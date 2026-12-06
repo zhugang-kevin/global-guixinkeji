@@ -1,0 +1,51 @@
+{%- liquid
+  assign mf = product.metafields.dorjea
+  assign material_origin = mf.material_origin.value | default: mf.material_source.value
+  assign material_image = mf.material_image.value
+  assign craft_method = mf.craft_method.value | default: mf.method.value
+  assign batch = mf.batch.value
+  assign production_date = mf.production_date.value
+  assign artisan_name = mf.artisan_name.value
+  assign workshop_name = mf.workshop_name.value
+  assign verification_level = mf.verification_level.value
+  assign verification_status = mf.verification_status.value
+-%}
+
+<section class="dj-specs dj-section" aria-labelledby="SpecsTitle-{{ section.id }}">
+  <div class="dj-page dj-specs__inner">
+    <div>
+      <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
+      <h2 class="dj-display" id="SpecsTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+      {%- if section.settings.body != blank -%}
+        <p class="dj-lede">{{ section.settings.body | escape }}</p>
+      {%- endif -%}
+    </div>
+
+    <table class="dj-specs__table">
+      <tbody>
+        <tr><th scope="row">Materials</th><td>{% if material_origin != blank %}{{ material_origin }}{% else %}<span class="dj-state dj-state--missing">Missing</span>{% endif %}</td></tr>
+        <tr><th scope="row">Material record</th><td>{% if material_image != blank %}<span class="dj-state dj-state--documented">Documented</span>{% elsif material_origin != blank %}<span class="dj-state dj-state--pending">Pending</span>{% else %}<span class="dj-state dj-state--missing">Missing</span>{% endif %}</td></tr>
+        <tr><th scope="row">Method</th><td>{% if craft_method != blank %}{{ craft_method }}{% else %}<span class="dj-state dj-state--missing">Missing</span>{% endif %}</td></tr>
+        <tr><th scope="row">Batch</th><td>{% if batch != blank %}{{ batch }}{% else %}<span class="dj-state dj-state--missing">Missing</span>{% endif %}</td></tr>
+        <tr><th scope="row">Production date</th><td>{% if production_date != blank %}{{ production_date }}{% else %}<span class="dj-state dj-state--missing">Missing</span>{% endif %}</td></tr>
+        <tr><th scope="row">Made by</th><td>{% if artisan_name != blank %}{{ artisan_name }}{% else %}<span class="dj-state dj-state--pending">Pending</span>{% endif %}</td></tr>
+        <tr><th scope="row">Workshop</th><td>{% if workshop_name != blank %}{{ workshop_name }}{% else %}<span class="dj-state dj-state--pending">Pending</span>{% endif %}</td></tr>
+        <tr><th scope="row">Verification</th><td>{% if verification_level != blank %}{{ verification_level }} / 5{% elsif verification_status != blank %}{{ verification_status | capitalize }}{% else %}<span class="dj-state dj-state--pending">Not yet assigned</span>{% endif %}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Product specs",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Product record" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "The fields we will not invent." },
+    { "type": "textarea", "id": "body", "label": "Body", "default": "A specification is useful only when it is specific. Empty fields show what the first real batch must supply." }
+  ],
+  "presets": [
+    { "name": "Product specs" }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,12 @@
+# Shopify pre-go-live snapshot drift verification
+status: PASS
+snapshot_date: 2026-11-28
+comparison: docs/_evidence/2026-11-28-local-manifest.txt vs docs/_evidence/2026-11-28-prod-manifest.txt
+local_manifest_sha256: e237458eb683231c73fcd70287d881ff9ec4fef7fe26b77c65d23bcaf4dda351
+production_manifest_sha256: e237458eb683231c73fcd70287d881ff9ec4fef7fe26b77c65d23bcaf4dda351
+local_entries: 218
+production_entries: 218
+scope_counts: app=22 dorjea-theme=67 server=119 tools=10
+diff_entries: 0
+comparison_result: byte-for-byte identical
+boundary: Historical local/production snapshot only. Subsequent local-only Shopify fixes are not deployed and are not represented by this result.

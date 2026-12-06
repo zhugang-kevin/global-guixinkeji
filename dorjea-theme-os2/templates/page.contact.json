@@ -1,0 +1,41 @@
+{
+  "sections": {
+    "page-hero": {
+      "type": "dorjea-page-hero",
+      "settings": {
+        "eyebrow": "DORJEA · Contact",
+        "owner": "Jiangxi Guixin Intelligent Technology Co., Ltd.",
+        "status": "Contact page"
+      }
+    },
+    "page-content": {
+      "type": "dorjea-page-content",
+      "settings": {}
+    },
+    "page-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "Read the record, not the mood.",
+        "body": "<p>Five checks, four provenance states and the records required before a product claim moves forward.</p>",
+        "scheme": "saffron",
+        "primary_label": "Read the standard",
+        "primary_url": "/pages/provenance-center"
+      }
+    },
+    "contact-form": {
+      "type": "contact-form",
+      "settings": {
+        "eyebrow": "Contact",
+        "heading": "Questions? We can help.",
+        "text": "<p>Send us a note about a product, an order or shipping. We aim to reply within 1-2 business days.</p>"
+      }
+    }
+  },
+  "order": [
+    "page-hero",
+    "page-content",
+    "contact-form",
+    "page-cta"
+  ]
+}

@@ -1,0 +1,11 @@
+import { chromium } from 'playwright-core';
+const q = process.argv[2];
+const url = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=40&format=json`;
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const page = await browser.newPage();
+await page.setExtraHTTPHeaders({ Accept: 'application/json' });
+const r = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+console.log('status', r.status());
+const txt = await page.locator('body').innerText();
+console.log(txt.slice(0,500));
+await browser.close();

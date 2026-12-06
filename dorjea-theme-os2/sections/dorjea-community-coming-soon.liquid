@@ -1,0 +1,37 @@
+{%- liquid
+  assign heading = section.settings.heading | default: 'The first collection is in development.'
+  assign body = section.settings.body | default: 'Morning, Stillness and Evening are directions, not live products. Join the list for the direction you want to follow.'
+-%}
+
+<section class="dj-coming-section dj-section" aria-labelledby="ComingSoonTitle-{{ section.id }}">
+  <div class="dj-page">
+    <div class="dj-section-head">
+      <div>
+        <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
+        <h2 class="dj-display" id="ComingSoonTitle-{{ section.id }}">{{ heading | escape }}</h2>
+      </div>
+      {%- if body != blank -%}
+        <p class="dj-lede">{{ body | escape }}</p>
+      {%- endif -%}
+    </div>
+    {% render 'dorjea-community-coming-soon-cards' %}
+    {%- if section.settings.note != blank -%}
+      <p class="dj-coming-section__note">{{ section.settings.note | escape }}</p>
+    {%- endif -%}
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Coming soon cards",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "The collection" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Three directions, three lists." },
+    { "type": "textarea", "id": "body", "label": "Body", "default": "Morning, Stillness and Evening are directions, not live products. Join the list for the direction you want to follow." },
+    { "type": "text", "id": "note", "label": "Note", "default": "Images are illustrative. No price or purchase button goes live until the batch and evidence exist." }
+  ],
+  "presets": [
+    { "name": "Coming soon cards" }
+  ]
+}
+{% endschema %}

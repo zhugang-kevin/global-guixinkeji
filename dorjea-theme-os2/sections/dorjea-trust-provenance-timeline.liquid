@@ -1,0 +1,125 @@
+{%- if settings.enable_verification -%}
+{%- liquid
+  assign trust_product = section.settings.product | default: product
+  assign mf = trust_product.metafields.dorjea
+
+  assign material_origin = mf.material_origin.value | default: mf.material_source.value
+  assign material_image = mf.material_image.value
+  assign workshop_name = mf.workshop_name.value
+  assign workshop_address = mf.workshop_address.value
+  assign workshop_image = mf.workshop_image.value
+  assign workshop_images = mf.workshop_images.value
+  assign artisan_consent = mf.artisan_consent.value
+  assign batch = mf.batch.value
+  assign production_date = mf.production_date.value
+  assign process_image = mf.process_image.value
+  assign verification_method = mf.verification_method.value
+  assign verification_status = mf.verification_status.value
+
+  assign state_material = 'missing'
+  if material_origin != blank
+    assign state_material = 'pending'
+    if material_image != blank
+      assign state_material = 'documented'
+    endif
+  endif
+
+  assign workshop_file_count = 0
+  if workshop_image != blank
+    assign workshop_file_count = workshop_file_count | plus: 1
+  endif
+  if workshop_images != blank
+    assign workshop_file_count = workshop_file_count | plus: workshop_images.size
+  endif
+
+  assign state_workshop = 'missing'
+  if workshop_name != blank
+    assign state_workshop = 'pending'
+    if workshop_address != blank and workshop_file_count > 0 and artisan_consent
+      assign state_workshop = 'documented'
+    endif
+  endif
+
+  assign state_craft = 'missing'
+  if batch != blank or production_date != blank
+    assign state_craft = 'pending'
+    if batch != blank and production_date != blank and process_image != blank
+      assign state_craft = 'documented'
+    endif
+  endif
+
+  assign state_verification = 'missing'
+  if verification_method != blank
+    assign state_verification = 'pending'
+    if verification_status == 'documented' or verification_status == 'verified'
+      assign state_verification = verification_status
+    endif
+  endif
+
+  assign state_distribution = 'missing'
+  if trust_product != blank and trust_product.available
+    assign state_distribution = 'pending'
+  endif
+-%}
+
+<section class="dj-provenance dj-section" id="{{ section.settings.anchor_id | default: 'Provenance' }}" aria-labelledby="ProvenanceTitle-{{ section.id }}">
+  <div class="dj-page dj-provenance__inner">
+    <div>
+      <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
+      <h2 class="dj-display" id="ProvenanceTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+      {%- if section.settings.body != blank -%}
+        <p class="dj-lede">{{ section.settings.body | escape }}</p>
+      {%- endif -%}
+      {%- if section.settings.link_label != blank and section.settings.link_url != blank -%}
+        <a class="dj-link dj-link--dark" href="{{ section.settings.link_url }}">{{ section.settings.link_label | escape }}</a>
+      {%- endif -%}
+    </div>
+
+    <ol class="dj-timeline">
+      <li>
+        <h3>01 · Material source</h3>
+        <p>Species, plant part, supplier and region. A receipt alone is not a material record.</p>
+        <span class="dj-state dj-state--{{ state_material }}">{{ state_material | capitalize }}</span>
+      </li>
+      <li>
+        <h3>02 · Workshop</h3>
+        <p>Workshop name, location and a dated workspace image or document.</p>
+        <span class="dj-state dj-state--{{ state_workshop }}">{{ state_workshop | capitalize }}</span>
+      </li>
+      <li>
+        <h3>03 · Crafting</h3>
+        <p>Batch ID, production date, rolling method and a process record.</p>
+        <span class="dj-state dj-state--{{ state_craft }}">{{ state_craft | capitalize }}</span>
+      </li>
+      <li>
+        <h3>04 · Verification</h3>
+        <p>A named reviewer checks the record against the claim using a stated method.</p>
+        <span class="dj-state dj-state--{{ state_verification }}">{{ state_verification | capitalize }}</span>
+      </li>
+      <li>
+        <h3>05 · Distribution</h3>
+        <p>Dispatch record and the destination terms confirmed before sale.</p>
+        <span class="dj-state dj-state--{{ state_distribution }}">{{ state_distribution | capitalize }}</span>
+      </li>
+    </ol>
+  </div>
+</section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Provenance timeline",
+  "settings": [
+    { "type": "product", "id": "product", "label": "Product (metafield source)" },
+    { "type": "text", "id": "anchor_id", "label": "Anchor ID", "default": "Provenance" },
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Maker & provenance" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Who made it, where, and how." },
+    { "type": "textarea", "id": "body", "label": "Body", "default": "A field is only documented when a record is supplied and checked. Until then, it stays Pending." },
+    { "type": "text", "id": "link_label", "label": "Link label" },
+    { "type": "url", "id": "link_url", "label": "Link" }
+  ],
+  "presets": [
+    { "name": "Provenance timeline" }
+  ]
+}
+{% endschema %}

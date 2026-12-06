@@ -1,0 +1,14 @@
+{%- if blog -%}
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Blog",
+      "@id": {{ shop.url | append: blog.url | append: '#blog' | json }},
+      "name": {{ blog.title | json }},
+      "description": {{ blog.description | default: blog.title | strip_html | truncate: 500 | json }},
+      "url": {{ shop.url | append: blog.url | json }},
+      "publisher": { "@id": {{ shop.url | append: '/#organization' | json }} },
+      "inLanguage": {{ request.locale.iso_code | json }}
+    }
+  </script>
+{%- endif -%}

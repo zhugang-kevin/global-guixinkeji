@@ -1,0 +1,150 @@
+{%- liquid
+  assign use_collection = false
+  if section.settings.use_collection_context and collection != blank
+    assign use_collection = true
+  endif
+
+  assign hero_title = section.settings.title
+  assign hero_accent = section.settings.title_accent
+  assign hero_subtitle = section.settings.subtitle
+  assign hero_image = section.settings.desktop_image
+  assign hero_mobile_image = section.settings.mobile_image
+  assign hero_eyebrow = section.settings.eyebrow
+
+  if use_collection
+    assign hero_title = collection.title
+    assign hero_accent = ''
+    assign hero_subtitle = collection.description | strip_html | truncate: 240
+    assign hero_image = collection.image | default: section.settings.desktop_image
+    assign hero_eyebrow = section.settings.eyebrow
+  endif
+
+  assign hero_alt = hero_image.alt | default: hero_title
+  assign overlay = section.settings.overlay_strength | divided_by: 100.0
+  assign primary_url = section.settings.primary_cta_url
+  if primary_url == '#Waitlist' and settings.enable_waitlist == false
+    assign primary_url = blank
+  endif
+  assign secondary_url = section.settings.secondary_cta_url
+  if secondary_url contains '/collections/coming-soon' and collections['coming-soon'] == blank
+    assign secondary_url = '#shopify-section-community-coming-soon'
+  endif
+-%}
+
+<section
+  class="dj-hero dj-hero--{{ section.settings.height }}"
+  style="--dj-hero-overlay: {{ overlay }}; --dj-hero-position: {{ section.settings.image_position }};"
+>
+  {%- if hero_image != blank -%}
+    <div class="dj-hero__media" aria-hidden="true">
+      <picture>
+        {%- if hero_mobile_image != blank -%}
+          <source media="(max-width: 749px)" srcset="{{ hero_mobile_image | image_url: width: 1200 }} 1200w">
+        {%- endif -%}
+        {{ hero_image | image_url: width: 2400 | image_tag:
+          loading: 'eager',
+          fetchpriority: 'high',
+          widths: '720,1080,1440,1800,2400',
+          sizes: '100vw',
+          alt: hero_alt
+        }}
+      </picture>
+    </div>
+  {%- elsif section.settings.use_default_image -%}
+    <div class="dj-hero__media" aria-hidden="true">
+      <img src="{{ 'dorjea-tibet.jpg' | asset_url }}" width="1600" height="1000" loading="eager" alt="">
+    </div>
+  {%- endif -%}
+  <div class="dj-hero__overlay" aria-hidden="true"></div>
+
+  <div class="dj-hero__inner">
+    {%- if hero_eyebrow != blank -%}
+      <p class="dj-eyebrow">{{ hero_eyebrow | escape }}</p>
+    {%- endif -%}
+    <h1 class="dj-hero__title">
+      {{ hero_title | escape }}
+      {%- if hero_accent != blank -%}<br><em>{{ hero_accent | escape }}</em>{%- endif -%}
+    </h1>
+    {%- if hero_subtitle != blank -%}
+      <p class="dj-hero__sub">{{ hero_subtitle | escape }}</p>
+    {%- endif -%}
+
+    {%- if section.settings.show_waitlist_form -%}
+      <div class="dj-hero__waitlist">
+        {% form 'customer', id: 'HeroWaitlist-{{ section.id }}', class: 'dj-hero__form' %}
+          <input type="hidden" name="contact[tags]" value="newsletter, waitlist">
+          <label class="visually-hidden" for="HeroWaitlistEmail-{{ section.id }}">{{ section.settings.waitlist_label | escape }}</label>
+          <input id="HeroWaitlistEmail-{{ section.id }}" type="email" name="contact[email]" value="{{ form.email }}" placeholder="{{ section.settings.waitlist_placeholder | escape }}" autocomplete="email" required>
+          <button type="submit">{{ section.settings.waitlist_button | escape }}</button>
+          {% if form.posted_successfully? %}<p class="dj-hero__form-note">{{ section.settings.waitlist_success | escape }}</p>{% endif %}
+          {% if form.errors %}<p class="dj-hero__form-note">{{ section.settings.waitlist_error | escape }}</p>{% endif %}
+        {% endform %}
+        {%- if section.settings.waitlist_note != blank -%}
+          <p class="dj-hero__form-note">{{ section.settings.waitlist_note | escape }}</p>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+
+    <div class="dj-hero__actions">
+      {%- if section.settings.primary_cta_label != blank and primary_url != blank -%}
+        <a class="dj-btn" href="{{ primary_url }}">{{ section.settings.primary_cta_label | escape }}</a>
+      {%- endif -%}
+      {%- if section.settings.secondary_cta_label != blank and secondary_url != blank -%}
+        <a class="dj-link dj-link--light" href="{{ secondary_url }}">{{ section.settings.secondary_cta_label | escape }}</a>
+      {%- endif -%}
+    </div>
+
+    {%- if section.settings.note != blank -%}
+      <p class="dj-hero__note">{{ section.settings.note | escape }}</p>
+    {%- endif -%}
+  </div>
+
+  {%- if section.settings.credit != blank and hero_image != blank -%}
+    <p class="dj-hero__credit">{{ section.settings.credit | escape }}</p>
+  {%- endif -%}
+  <div class="dj-hero__flags" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+</section>
+
+{% schema %}
+{
+  "name": "Hero",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Origin-first craft · Tibetan incense" },
+    { "type": "checkbox", "id": "use_collection_context", "label": "Use collection title, description and image when available", "default": false },
+    { "type": "textarea", "id": "title", "label": "Title", "default": "The Living Heritage" },
+    { "type": "text", "id": "title_accent", "label": "Title accent line", "default": "of Tibetan Handicraft." },
+    { "type": "textarea", "id": "subtitle", "label": "Subtitle", "default": "From incense to the stories of the artisans who create it. Origin, materials and method — stated plainly, never invented." },
+    { "type": "image_picker", "id": "desktop_image", "label": "Desktop image" },
+    { "type": "checkbox", "id": "use_default_image", "label": "Use the bundled Tibetan image when no image is selected", "default": true },
+    { "type": "image_picker", "id": "mobile_image", "label": "Mobile image" },
+    { "type": "select", "id": "image_position", "label": "Image position", "options": [
+      { "value": "30% 58%", "label": "Left / lower" },
+      { "value": "50% 50%", "label": "Center" },
+      { "value": "70% 50%", "label": "Right / center" },
+      { "value": "50% 20%", "label": "Center / upper" }
+    ], "default": "30% 58%" },
+    { "type": "range", "id": "overlay_strength", "min": 40, "max": 100, "step": 5, "unit": "%", "label": "Overlay strength", "default": 90 },
+    { "type": "select", "id": "height", "label": "Height", "options": [
+      { "value": "screen", "label": "Full screen" },
+      { "value": "large", "label": "Large" },
+      { "value": "medium", "label": "Medium" }
+    ], "default": "screen" },
+    { "type": "checkbox", "id": "show_waitlist_form", "label": "Show a waitlist form in the hero", "default": false },
+    { "type": "text", "id": "waitlist_label", "label": "Waitlist email label", "default": "Email" },
+    { "type": "text", "id": "waitlist_placeholder", "label": "Waitlist placeholder", "default": "Your email" },
+    { "type": "text", "id": "waitlist_button", "label": "Waitlist button", "default": "Join the waitlist" },
+    { "type": "text", "id": "waitlist_success", "label": "Waitlist success message", "default": "You are on the list. We will write when there is something real to show." },
+    { "type": "text", "id": "waitlist_error", "label": "Waitlist error message", "default": "That email does not look right. Please try again." },
+    { "type": "text", "id": "waitlist_note", "label": "Waitlist note", "default": "First collection and material notes. No advertising list." },
+    { "type": "text", "id": "primary_cta_label", "label": "Primary CTA label", "default": "Join the waitlist" },
+    { "type": "text", "id": "primary_cta_url", "label": "Primary CTA link (URL, path or #anchor)" },
+    { "type": "text", "id": "secondary_cta_label", "label": "Secondary CTA label", "default": "Explore the collection" },
+    { "type": "text", "id": "secondary_cta_url", "label": "Secondary CTA link (URL, path or #anchor)" },
+    { "type": "text", "id": "note", "label": "Note", "default": "Evidence is published before sale. Fields without a record remain Pending." },
+    { "type": "text", "id": "credit", "label": "Image credit" }
+  ],
+  "presets": [
+    { "name": "Hero" }
+  ]
+}
+{% endschema %}

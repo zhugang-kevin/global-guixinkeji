@@ -1,0 +1,157 @@
+{%- if settings.enable_evidence_gallery -%}
+  {%- liquid
+    assign trust_product = section.settings.product | default: product
+    assign mf = trust_product.metafields.dorjea
+    assign workshop_image = mf.workshop_image.value
+    assign workshop_images = mf.workshop_images.value
+    assign material_image = mf.material_image.value
+    assign process_image = mf.process_image.value
+    assign packaging_image = mf.packaging_image.value
+    assign shipping_image = mf.shipping_image.value
+    assign artisan_image = mf.artisan_image.value
+    assign artisan_consent = mf.artisan_consent.value
+
+    assign evidence_count = 0
+    if workshop_image != blank
+      assign evidence_count = evidence_count | plus: 1
+    endif
+    if workshop_images != blank
+      assign evidence_count = evidence_count | plus: workshop_images.size
+    endif
+    if material_image != blank
+      assign evidence_count = evidence_count | plus: 1
+    endif
+    if process_image != blank
+      assign evidence_count = evidence_count | plus: 1
+    endif
+    if packaging_image != blank
+      assign evidence_count = evidence_count | plus: 1
+    endif
+    if shipping_image != blank
+      assign evidence_count = evidence_count | plus: 1
+    endif
+    if artisan_image != blank and artisan_consent
+      assign evidence_count = evidence_count | plus: 1
+    endif
+  -%}
+
+  <section class="dj-evidence dj-section" aria-labelledby="EvidenceTitle-{{ section.id }}">
+    <div class="dj-page">
+      <div class="dj-section-head">
+        <div>
+          <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
+          <h2 class="dj-display" id="EvidenceTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+        </div>
+        {%- if section.settings.body != blank -%}
+          <p class="dj-lede">{{ section.settings.body | escape }}</p>
+        {%- endif -%}
+      </div>
+
+      {%- if evidence_count > 0 or section.blocks.size > 0 -%}
+        <div class="dj-evidence__grid">
+          {%- if artisan_image != blank and artisan_consent -%}
+            <figure class="dj-evidence__item">
+              {{ artisan_image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 25vw, 50vw', alt: 'Maker portrait' }}
+              <figcaption>Maker portrait · consent required</figcaption>
+            </figure>
+          {%- endif -%}
+          {%- if workshop_image != blank -%}
+            <figure class="dj-evidence__item">
+              {{ workshop_image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 25vw, 50vw', alt: 'Workshop record' }}
+              <figcaption>Workshop</figcaption>
+            </figure>
+          {%- endif -%}
+          {%- if workshop_images != blank -%}
+            {%- for image in workshop_images limit: 6 -%}
+              <figure class="dj-evidence__item">
+                {{ image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 25vw, 50vw', alt: 'Workshop record' }}
+                <figcaption>Workshop</figcaption>
+              </figure>
+            {%- endfor -%}
+          {%- endif -%}
+          {%- if material_image != blank -%}
+            <figure class="dj-evidence__item">
+              {{ material_image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 25vw, 50vw', alt: 'Material record' }}
+              <figcaption>Materials</figcaption>
+            </figure>
+          {%- endif -%}
+          {%- if process_image != blank -%}
+            <figure class="dj-evidence__item">
+              {{ process_image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 25vw, 50vw', alt: 'Process record' }}
+              <figcaption>Process</figcaption>
+            </figure>
+          {%- endif -%}
+          {%- if packaging_image != blank -%}
+            <figure class="dj-evidence__item">
+              {{ packaging_image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 25vw, 50vw', alt: 'Packaging record' }}
+              <figcaption>Packaging</figcaption>
+            </figure>
+          {%- endif -%}
+          {%- if shipping_image != blank -%}
+            <figure class="dj-evidence__item">
+              {{ shipping_image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 25vw, 50vw', alt: 'Dispatch record' }}
+              <figcaption>Dispatch</figcaption>
+            </figure>
+          {%- endif -%}
+
+          {%- for block in section.blocks -%}
+            {%- if block.settings.image != blank -%}
+              <figure class="dj-evidence__item" {{ block.shopify_attributes }}>
+                {{ block.settings.image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 25vw, 50vw', alt: block.settings.caption }}
+                <figcaption>{{ block.settings.caption | escape }}</figcaption>
+              </figure>
+            {%- endif -%}
+          {%- endfor -%}
+        </div>
+      {%- else -%}
+        <div class="dj-evidence__grid">
+          <div class="dj-evidence__empty">
+            <span class="dj-state dj-state--missing">Missing</span>
+            <div><h3>Workshop record</h3><p>Address, workspace photograph and a date. Not a stock interior.</p></div>
+          </div>
+          <div class="dj-evidence__empty">
+            <span class="dj-state dj-state--missing">Missing</span>
+            <div><h3>Maker at work</h3><p>A consented photograph of the person doing the named task.</p></div>
+          </div>
+          <div class="dj-evidence__empty">
+            <span class="dj-state dj-state--missing">Missing</span>
+            <div><h3>Material source</h3><p>Species, plant part, supplier and region. A label alone is not a source record.</p></div>
+          </div>
+          <div class="dj-evidence__empty">
+            <span class="dj-state dj-state--missing">Missing</span>
+            <div><h3>Batch record</h3><p>Batch ID, dates, cure time and pack weight. Connected to this listing.</p></div>
+          </div>
+        </div>
+      {%- endif -%}
+
+      <p class="dj-evidence__note">{{ section.settings.note | escape }}</p>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Evidence gallery",
+  "max_blocks": 12,
+  "settings": [
+    { "type": "product", "id": "product", "label": "Product (metafield source)" },
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Evidence gallery" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "The empty frames are the point." },
+    { "type": "textarea", "id": "body", "label": "Body", "default": "A workshop photograph, a maker portrait and a batch record are not interchangeable with a mood board. Nothing goes here until the file exists." },
+    { "type": "text", "id": "note", "label": "Note", "default": "Stock photography and AI-generated images are not accepted as evidence." }
+  ],
+  "blocks": [
+    {
+      "type": "image",
+      "name": "Evidence image",
+      "settings": [
+        { "type": "image_picker", "id": "image", "label": "Image" },
+        { "type": "text", "id": "caption", "label": "Caption" }
+      ]
+    }
+  ],
+  "presets": [
+    { "name": "Evidence gallery" }
+  ]
+}
+{% endschema %}

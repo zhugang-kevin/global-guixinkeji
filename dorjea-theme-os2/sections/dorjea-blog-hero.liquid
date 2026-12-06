@@ -1,0 +1,37 @@
+{% render 'structured-data-blog' %}
+
+<section class="dj-blog-hero" aria-labelledby="BlogHeroTitle-{{ section.id }}">
+  <div class="dj-page dj-blog-hero__grid">
+    <div>
+      <p class="dj-eyebrow">{{ section.settings.eyebrow | escape }}</p>
+      <h1 id="BlogHeroTitle-{{ section.id }}">
+        {{ section.settings.title_override | default: blog.title | escape }}
+        {%- if section.settings.title_accent != blank -%}<br><em>{{ section.settings.title_accent | escape }}</em>{%- endif -%}
+      </h1>
+      {%- assign deck = blog.description | strip_html | truncate: 260 -%}
+      {%- if deck == blank -%}{%- assign deck = section.settings.deck -%}{%- endif -%}
+      {%- if deck != blank -%}<p class="dj-blog-hero__deck">{{ deck }}</p>{%- endif -%}
+    </div>
+    <div class="dj-blog-hero__note">
+      <p class="dj-eyebrow">{{ section.settings.note_eyebrow | escape }}</p>
+      <p><strong>{{ blog.articles_count }} notes.</strong> {{ section.settings.note | escape }}</p>
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Blog hero",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Journal · Field notes" },
+    { "type": "text", "id": "title_override", "label": "Title override" },
+    { "type": "text", "id": "title_accent", "label": "Title accent line", "default": "from the craft." },
+    { "type": "textarea", "id": "deck", "label": "Fallback description", "default": "Plain-language notes on Tibetan incense, materials, process and safety. No mysticism, no medical claims." },
+    { "type": "text", "id": "note_eyebrow", "label": "Note eyebrow", "default": "Reading note" },
+    { "type": "textarea", "id": "note", "label": "Note", "default": "Articles are published with a source state. If a source list is not ready, the article says so." }
+  ],
+  "presets": [
+    { "name": "Blog hero" }
+  ]
+}
+{% endschema %}

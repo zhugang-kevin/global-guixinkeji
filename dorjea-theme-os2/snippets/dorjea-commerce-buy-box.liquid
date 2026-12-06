@@ -1,0 +1,100 @@
+{%- liquid
+  assign current_variant = product.selected_or_first_available_variant
+  assign form_id = 'DjProductForm-' | append: section.id
+  assign description = section.settings.description | default: product.description | strip_html | truncate: 240
+-%}
+
+<aside class="dj-buy" aria-labelledby="DjProductTitle-{{ section.id }}">
+  {%- if section.settings.eyebrow != blank -%}
+    <p class="dj-eyebrow">{{ section.settings.eyebrow | escape }}</p>
+  {%- endif -%}
+  <h1 class="dj-buy__title" id="DjProductTitle-{{ section.id }}">{{ product.title }}</h1>
+  {%- if description != blank -%}
+    <p class="dj-buy__description">{{ description }}</p>
+  {%- endif -%}
+  <div class="dj-buy__price">{% render 'price', product: product, variant: current_variant %}</div>
+  {%- if section.settings.fixture_note != blank -%}
+    <p class="dj-buy__fixture">{{ section.settings.fixture_note | escape }}</p>
+  {%- endif -%}
+
+  {%- form 'product', product, id: form_id, class: 'product-form dj-buy__form', novalidate: 'novalidate' -%}
+    <input type="hidden" name="id" value="{{ current_variant.id }}" data-variant-id>
+
+    {%- unless product.has_only_default_variant -%}
+      {%- for option in product.options_with_values -%}
+        <div class="field">
+          <label class="field__label" for="DjOption-{{ section.id }}-{{ forloop.index0 }}">{{ option.name }}</label>
+          <div class="select-wrap">
+            <select
+              id="DjOption-{{ section.id }}-{{ forloop.index0 }}"
+              class="field__select"
+              data-option-position="{{ forloop.index0 }}"
+              data-option-name="{{ option.name | escape }}"
+            >
+              {%- for value in option.values -%}
+                <option value="{{ value | escape }}"{% if option.selected_value == value %} selected{% endif %}>{{ value }}</option>
+              {%- endfor -%}
+            </select>
+            {% render 'icon', name: 'chevron-down' %}
+          </div>
+        </div>
+      {%- endfor -%}
+    {%- endunless -%}
+
+    {% render 'dorjea-trust-summary', product: product %}
+
+    <div class="dj-buy__controls">
+      {%- if section.settings.show_quantity -%}
+        <div class="quantity" role="group" aria-label="{{ 'products.product.quantity' | t }}">
+          <button type="button" class="quantity__button" data-qty-minus aria-label="{{ 'products.product.decrease_quantity' | t }}">
+            {% render 'icon', name: 'minus' %}
+          </button>
+          <label class="visually-hidden" for="DjQuantity-{{ section.id }}">{{ 'products.product.quantity' | t }}</label>
+          <input id="DjQuantity-{{ section.id }}" class="quantity__input" type="number" name="quantity" value="1" min="1" inputmode="numeric" data-qty-input>
+          <button type="button" class="quantity__button" data-qty-plus aria-label="{{ 'products.product.increase_quantity' | t }}">
+            {% render 'icon', name: 'plus' %}
+          </button>
+        </div>
+      {%- else -%}
+        <input type="hidden" name="quantity" value="1">
+      {%- endif -%}
+
+      <button
+        type="submit"
+        name="add"
+        class="dj-btn dj-btn--full"
+        data-add-to-cart
+        {% unless current_variant.available %}disabled{% endunless %}
+      >
+        <span data-add-to-cart-text>
+          {%- if current_variant.available -%}
+            {{ 'products.product.add_to_cart' | t }}
+          {%- else -%}
+            {{ 'products.product.sold_out' | t }}
+          {%- endif -%}
+        </span>
+      </button>
+    </div>
+
+    {%- if section.settings.show_dynamic_checkout -%}
+      <div class="product-form__dynamic-checkout" data-dynamic-checkout{% unless current_variant.available %} hidden{% endunless %}>{{ form | payment_button }}</div>
+    {%- endif -%}
+
+    <p class="dj-buy__stock" data-stock>
+      {%- if current_variant.available -%}{{ 'products.product.in_stock' | t }}{%- else -%}{{ 'products.product.out_of_stock' | t }}{%- endif -%}
+    </p>
+    {%- if section.settings.show_sku -%}
+      <p class="dj-buy__note" data-sku data-sku-label="{{ 'products.product.sku' | t }}">
+        {%- if current_variant.sku != blank -%}{{ 'products.product.sku' | t }}: {{ current_variant.sku }}{%- endif -%}
+      </p>
+    {%- endif -%}
+  {%- endform -%}
+
+  <p class="dj-buy__note">{{ section.settings.trust_note | escape }}</p>
+  <div class="dj-buy__links">
+    {%- if pages['provenance-center'] != blank -%}
+      <a href="{{ pages['provenance-center'].url }}">What “Pending” means →</a>
+    {%- endif -%}
+    <span>{{ section.settings.payment_note | escape }}</span>
+  </div>
+</aside>

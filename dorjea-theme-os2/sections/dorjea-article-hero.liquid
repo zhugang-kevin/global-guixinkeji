@@ -1,0 +1,57 @@
+{% render 'structured-data-article' %}
+{% render 'structured-data-breadcrumb' %}
+
+{%- liquid
+  assign words = article.content | strip_html | split: ' ' | size
+  assign read_time = words | divided_by: 200 | ceil
+  if read_time < 1
+    assign read_time = 1
+  endif
+  assign category = article.tags.first | default: article.metafields.dorjea.heritage_category.value | default: 'Journal'
+  assign author = article.author | default: 'DORJEA Editorial'
+  assign source_location = article.metafields.dorjea.source_location.value
+-%}
+
+<article class="dj-article-hero" aria-labelledby="ArticleTitle-{{ section.id }}">
+  <div class="dj-article-hero__inner">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="{{ routes.root_url }}">DORJEA</a><span aria-hidden="true">/</span><a href="{{ blog.url }}">Journal</a><span aria-hidden="true">/</span><span>{{ category | escape }}</span>
+    </nav>
+    <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
+    <h1 class="dj-article-title" id="ArticleTitle-{{ section.id }}">{{ article.title }}</h1>
+    <p class="dj-article-deck">{{ article.excerpt_or_content | strip_html | truncate: 260 }}</p>
+    <div class="dj-article-meta">
+      <span>{{ author | escape }}</span>
+      <span>{{ article.published_at | date: '%b %d, %Y' }}</span>
+      <span>{{ read_time }} min read</span>
+      {%- if source_location != blank -%}
+        <span>Source: {{ source_location | escape }}</span>
+      {%- else -%}
+        <span class="dj-state dj-state--pending">Source list pending</span>
+      {%- endif -%}
+    </div>
+  </div>
+
+  {%- if article.image != blank -%}
+    <figure class="dj-article-feature">
+      {{ article.image | image_url: width: 2000 | image_tag: loading: 'eager', widths: '720,1080,1440,1800,2000', sizes: '100vw', alt: article.image.alt | default: article.title }}
+      <figcaption>
+        <span>{{ section.settings.image_note | escape }}</span>
+        <span>{{ article.image.alt | default: article.title }}</span>
+      </figcaption>
+    </figure>
+  {%- endif -%}
+</article>
+
+{% schema %}
+{
+  "name": "Article hero",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Journal · Field note" },
+    { "type": "text", "id": "image_note", "label": "Image note", "default": "Illustrative or supplied image — see the article record." }
+  ],
+  "presets": [
+    { "name": "Article hero" }
+  ]
+}
+{% endschema %}

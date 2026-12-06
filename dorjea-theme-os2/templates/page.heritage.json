@@ -1,0 +1,96 @@
+{
+  "sections": {
+    "page-hero": {
+      "type": "dorjea-page-hero",
+      "settings": {
+        "eyebrow": "DORJEA · Heritage",
+        "owner": "Jiangxi Guixin Intelligent Technology Co., Ltd.",
+        "status": "Context page"
+      }
+    },
+    "page-content": {
+      "type": "dorjea-page-content",
+      "settings": {}
+    },
+    "page-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "Read the record, not the mood.",
+        "body": "<p>Five checks, four provenance states and the records required before a product claim moves forward.</p>",
+        "scheme": "saffron",
+        "primary_label": "Read the standard",
+        "primary_url": "/pages/provenance-center"
+      }
+    },
+    "heritage-values": {
+      "type": "dorjea-values",
+      "settings": {
+        "eyebrow": "The four values of DORJEA",
+        "heading": "A standard, not a mood.",
+        "intro": "Four commitments that decide what we publish, what we make and what we refuse to claim."
+      },
+      "blocks": {
+        "value-authenticity": {
+          "type": "value",
+          "settings": {
+            "number": "01",
+            "title": "Authenticity",
+            "body": "<p>Origin, material and method are stated. What cannot be verified is marked pending, not filled with atmosphere.</p>",
+            "scheme": "maroon"
+          }
+        },
+        "value-compassion": {
+          "type": "value",
+          "settings": {
+            "number": "02",
+            "title": "Compassion",
+            "body": "<p>A craft survives through people. We treat makers, materials and customers with care, and never build a story on someone else's labour.</p>",
+            "scheme": "lapis"
+          }
+        },
+        "value-preservation": {
+          "type": "value",
+          "settings": {
+            "number": "03",
+            "title": "Preservation",
+            "body": "<p>We record process and pay for documented work, so knowledge is not lost when the next generation chooses a different path.</p>",
+            "scheme": "turquoise"
+          }
+        },
+        "value-respect": {
+          "type": "value",
+          "settings": {
+            "number": "04",
+            "title": "Respect",
+            "body": "<p>We avoid claims of blessing, cure or spiritual guarantee. Tibetan Buddhist context is treated with respect, never as a sales shortcut.</p>",
+            "scheme": "saffron"
+          }
+        }
+      },
+      "block_order": [
+        "value-authenticity",
+        "value-compassion",
+        "value-preservation",
+        "value-respect"
+      ]
+    },
+    "related-articles": {
+      "type": "dorjea-content-related-articles",
+      "settings": {
+        "eyebrow": "Related reading",
+        "heading": "Understand the material before the object.",
+        "body": "Notes on materials, process and care. No mysticism, no medical claims.",
+        "blog": "field-notes",
+        "articles_to_show": 3
+      }
+    }
+  },
+  "order": [
+    "page-hero",
+    "page-content",
+    "heritage-values",
+    "related-articles",
+    "page-cta"
+  ]
+}

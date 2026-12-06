@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "incense_home": {
+      "type": "dorjea-incense-home",
+      "settings": {}
+    }
+  },
+  "order": ["incense_home"]
+}

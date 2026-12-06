@@ -1,0 +1,170 @@
+{
+  "sections": {
+    "brand-hero": {
+      "type": "dorjea-hero",
+      "settings": {
+        "eyebrow": "Origin-first craft · Tibetan incense",
+        "use_collection_context": false,
+        "title": "The Living Heritage",
+        "title_accent": "of Tibetan Handicraft.",
+        "subtitle": "From incense to the stories of the artisans who create it. Origin, materials and method — stated plainly, never invented.",
+        "image_position": "30% 58%",
+        "overlay_strength": 90,
+        "height": "screen",
+        "primary_cta_label": "",
+        "primary_cta_url": "",
+        "secondary_cta_label": "Explore the Collection",
+        "secondary_cta_url": "/collections/coming-soon",
+        "note": "Illustrative imagery. Real batch and workshop photography will replace it when available.",
+        "show_waitlist_form": true,
+        "waitlist_note": "First collection and material notes. No advertising list."
+      }
+    },
+    "brand-mission": {
+      "type": "dorjea-mission",
+      "settings": {
+        "eyebrow": "Why DORJEA exists",
+        "heading": "Some traditions do not disappear because they lose value. They disappear because they lose visibility.",
+        "body": "<p>Tibetan craft is often described with atmosphere and very little evidence. DORJEA exists to make the opposite normal: a Tibetan house that can show where a product is made, what is in it and who did the work — without turning a living culture into a prop.</p>",
+        "scheme": "lapis"
+      }
+    },
+    "brand-values": {
+      "type": "dorjea-values",
+      "settings": {
+        "eyebrow": "The four values of DORJEA",
+        "heading": "A standard, not a mood.",
+        "intro": "Four commitments that decide what we publish, what we make and what we refuse to claim."
+      },
+      "blocks": {
+        "value-authenticity": {
+          "type": "value",
+          "settings": {
+            "number": "01",
+            "title": "Authenticity",
+            "body": "<p>Origin, material and method are stated. What cannot be verified is marked pending, not filled with atmosphere.</p>",
+            "scheme": "maroon"
+          }
+        },
+        "value-compassion": {
+          "type": "value",
+          "settings": {
+            "number": "02",
+            "title": "Compassion",
+            "body": "<p>A craft survives through people. We treat makers, materials and customers with care, and never build a story on someone else's labour.</p>",
+            "scheme": "lapis"
+          }
+        },
+        "value-preservation": {
+          "type": "value",
+          "settings": {
+            "number": "03",
+            "title": "Preservation",
+            "body": "<p>We record process and pay for documented work, so knowledge is not lost when the next generation chooses a different path.</p>",
+            "scheme": "turquoise"
+          }
+        },
+        "value-respect": {
+          "type": "value",
+          "settings": {
+            "number": "04",
+            "title": "Respect",
+            "body": "<p>We avoid claims of blessing, cure or spiritual guarantee. Tibetan Buddhist context is treated with respect, never as a sales shortcut.</p>",
+            "scheme": "saffron"
+          }
+        }
+      },
+      "block_order": [
+        "value-authenticity",
+        "value-compassion",
+        "value-preservation",
+        "value-respect"
+      ]
+    },
+    "artisan-card": {
+      "type": "dorjea-artisan-card",
+      "settings": {
+        "eyebrow": "People, not a motif",
+        "pending_heading": "Maker profile pending.",
+        "source_note": "Maker profiles are published only with consent. No borrowed biography.",
+        "consent": false
+      }
+    },
+    "trust-verification": {
+      "type": "dorjea-trust-verification-index",
+      "settings": {
+        "eyebrow": "Verification index",
+        "heading": "Five checks. No decoration.",
+        "body": "A check moves forward only when the matching record exists. Missing and Pending remain visible.",
+        "show_level": true
+      }
+    },
+    "brand-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "Read the standard before you trust the label.",
+        "body": "<p>Five checks, four provenance states and the records required before a product claim moves forward.</p>",
+        "scheme": "saffron",
+        "primary_label": "Read our standard",
+        "primary_url": "/pages/provenance-center"
+      }
+    },
+    "community-coming-soon": {
+      "type": "dorjea-community-coming-soon",
+      "settings": {
+        "eyebrow": "The collection",
+        "heading": "Three directions, three lists.",
+        "body": "Morning, Stillness and Evening are directions, not live products. Join the list for the direction you want to follow.",
+        "note": "Images are illustrative. No price or purchase button goes live until the batch and evidence exist."
+      }
+    },
+    "home-faq": {
+      "type": "dorjea-content-faq",
+      "settings": {
+        "eyebrow": "Questions",
+        "heading": "Before you join the list.",
+        "body": "The first collection is in development. These are the questions we can answer now.",
+        "enable_schema": true
+      },
+      "blocks": {
+        "home-faq-live": {
+          "type": "question",
+          "settings": {
+            "question": "Is there a product for sale?",
+            "answer": "<p>No. The first collection is in development. The waitlist is for launch notes, not orders.</p>"
+          }
+        },
+        "home-faq-after": {
+          "type": "question",
+          "settings": {
+            "question": "What happens after I join?",
+            "answer": "<p>You receive the first collection notes and material stories. No daily email and no advertising list.</p>"
+          }
+        },
+        "home-faq-blessing": {
+          "type": "question",
+          "settings": {
+            "question": "Does DORJEA sell blessings or cures?",
+            "answer": "<p>No. DORJEA does not sell blessings, cures or spiritual guarantees. Tibetan Buddhist context is treated with respect.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "home-faq-live",
+        "home-faq-after",
+        "home-faq-blessing"
+      ]
+    }
+  },
+  "order": [
+    "brand-hero",
+    "brand-mission",
+    "brand-values",
+    "community-coming-soon",
+    "artisan-card",
+    "trust-verification",
+    "home-faq",
+    "brand-cta"
+  ]
+}

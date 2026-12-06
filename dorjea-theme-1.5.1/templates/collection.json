@@ -1,0 +1,19 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-collection",
+      "settings": {
+        "products_per_page": 12
+      }
+    },
+    "newsletter": {
+      "type": "newsletter",
+      "settings": {
+        "eyebrow": "The DORJEA note",
+        "heading": "Useful updates, not inbox noise.",
+        "text": "<p>New incense releases, provenance notes and practical guides. No inbox noise.</p>"
+      }
+    }
+  },
+  "order": ["main", "newsletter"]
+}

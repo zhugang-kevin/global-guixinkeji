@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藏区手作 · 合作社质检卡 / 装箱单（打印模板）</title>
+<style>
+  :root{--ink:#1f2329;--line:#cbd5e1;--brand:#b45309;--brand2:#0f766e}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#eef1f5;padding:16px}
+  .toolbar{position:sticky;top:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .toolbar h1{font-size:15px;margin:0;color:var(--brand)}
+  button{cursor:pointer;border:none;border-radius:8px;padding:8px 13px;font-size:13px;font-weight:600;color:#fff;background:var(--brand)}
+  button.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+  .page{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px;max-width:800px;margin:0 auto 18px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  h2{font-size:16px;color:var(--brand2);border-bottom:2px solid var(--brand2);padding-bottom:6px;margin:0 0 14px}
+  label{font-size:12px;color:#475569;display:block;margin:8px 0 3px}
+  input,select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font-size:13px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  @media(max-width:620px){.row,.row3{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{border:1px solid var(--line);padding:7px 8px;font-size:12px;text-align:left}
+  th{background:#f1f5f9}
+  .checkgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+  .checkgrid label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:6px}
+  .checkgrid input{width:auto}
+  .warn{background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;font-size:12px;margin:10px 0}
+  .ok{background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:12px;margin:10px 0}
+  @media print{
+    body{background:#fff;padding:0}
+    .toolbar{display:none}
+    .page{box-shadow:none;border:none;max-width:none;margin:0;padding:0}
+    @page{size:A4;margin:14mm}
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <h1>合作社质检卡 / 装箱单 · 打印模板</h1>
+  <button onclick="window.print()">🖨 打印 / 存PDF</button>
+  <button class="ghost" onclick="addRow()">+ 增加货品行</button>
+  <button class="ghost" onclick="resetAll()">清空重填</button>
+</div>
+
+<!-- 装箱单 -->
+<div class="page">
+  <h2>一、装箱单 / 集运仓交接单（Packing Slip）</h2>
+  <div class="row">
+    <div><label>内部订单号</label><input id="po_no" placeholder="TB-2026-0001"></div>
+    <div><label>发货日期</label><input id="po_date" type="date"></div>
+  </div>
+  <div class="row">
+    <div><label>合作社名称</label><input id="po_coop" placeholder="XX 手作合作社"></div>
+    <div><label>收货国 / 地区</label><input id="po_country" placeholder="United States"></div>
+  </div>
+  <div class="row">
+    <div><label>集运仓收货信息（国内段）</label><input id="po_warehouse" placeholder="深圳市XX区XX路XX号 4PX集运仓 收 13X-XXXX"></div>
+    <div><label>对应 Etsy 订单号</label><input id="po_etsy" placeholder="Etsy Order #XXXX"></div>
+  </div>
+
+  <table id="itemTable">
+    <thead><tr><th>序号</th><th>品类</th><th>材质</th><th>工匠</th><th>数量</th><th>单重(g)</th><th>质检结论</th><th>内部SKU</th></tr></thead>
+    <tbody id="itemBody"></tbody>
+  </table>
+  <div class="row3" style="margin-top:10px">
+    <div><label>合计件数</label><input id="po_total_qty" placeholder="自动/手填"></div>
+    <div><label>合计重量(g)</label><input id="po_total_w" placeholder="自动/手填"></div>
+    <div><label>国内段快递单号</label><input id="po_express" placeholder="SF1234567890"></div>
+  </div>
+  <div id="po_warn"></div>
+</div>
+
+<!-- 质检卡 -->
+<div class="page">
+  <h2>二、单件质检卡（Quality Card，随货附一张）</h2>
+  <div class="row3">
+    <div><label>质检卡编号</label><input id="qc_id" placeholder="QC-0001"></div>
+    <div><label>品类</label><input id="qc_type" placeholder="藏银吊坠"></div>
+    <div><label>工匠</label><input id="qc_artisan" placeholder="次仁"></div>
+  </div>
+  <div class="row3" style="margin-top:6px">
+    <div><label>日期</label><input id="qc_date" type="date"></div>
+    <div><label>尺寸/重量</label><input id="qc_size" placeholder="3×2cm,8g"></div>
+    <div><label>内部SKU</label><input id="qc_sku" placeholder="SKU-AG-P01"></div>
+  </div>
+
+  <label>质检项目（勾选通过项）</label>
+  <div class="checkgrid">
+    <label><input type="checkbox" checked> 外观无瑕疵（焊点/脱线/划痕）</label>
+    <label><input type="checkbox" checked> 尺寸重量与描述一致</label>
+    <label><input type="checkbox" checked> 染色 / 抛光均匀</label>
+    <label><input type="checkbox" checked> 配件牢固（扣/链/扣环）</label>
+    <label><input type="checkbox"> 木制品已贴 IPPC 熏蒸标识</label>
+    <label><input type="checkbox"> 附制作过程实拍图/视频</label>
+  </div>
+
+  <label>红线声明（必须全部"否"才能发货）</label>
+  <div class="checkgrid">
+    <label><input type="checkbox"> 含佛像/唐卡/经文/宗教仪轨元素？</label>
+    <label><input type="checkbox"> 含藏香/供品/宗教用品？</label>
+    <label><input type="checkbox"> 含红珊瑚/濒危物种/CITES 材料？</label>
+    <label><input type="checkbox"> 含肉类/食品？</label>
+  </div>
+  <div id="qc_redline" class="warn">⛔ 若出现任何勾选"是"，本件<b>禁止发货</b>，退回重做。宗教与濒危红线零容忍。</div>
+  <div class="row" style="margin-top:10px">
+    <div><label>质检员签名</label><input id="qc_sign" placeholder="（手签）"></div>
+    <div><label>结论</label>
+      <select id="qc_result"><option>合格·可发</option><option>返工</option><option>报废</option></select>
+    </div>
+  </div>
+</div>
+
+<script>
+const ITEM_FIELDS=['品类','材质','工匠','数量','单重(g)','质检结论','内部SKU'];
+function addRow(){
+  const tb=document.getElementById('itemBody');
+  const tr=document.createElement('tr');
+  tr.innerHTML='<td>'+(tb.children.length+1)+'</td>'+
+    ITEM_FIELDS.map(()=>'<td><input></td>').join('');
+  tb.appendChild(tr);
+}
+// 默认 3 行
+for(let i=0;i<3;i++) addRow();
+document.getElementById('qc_redline').className='ok';
+document.getElementById('qc_redline').innerHTML='✅ 默认全部"否"。任一红线项勾选"是"将自动变红并禁止发货。';
+
+// 红线联动：质检卡任一红线勾选→变红
+document.querySelectorAll('.page:nth-child(2) input[type=checkbox]').forEach(cb=>{
+  cb.addEventListener('change',()=>{
+    const red=document.getElementById('qc_redline');
+    const anyRed=[...document.querySelectorAll('.page:nth-child(2) .checkgrid:nth-of-type(2) input')].some(x=>x.checked);
+    if(anyRed){ red.className='warn'; red.innerHTML='⛔ 已勾选红线项"是"，本件<b>禁止发货</b>，退回重做。'; }
+    else { red.className='ok'; red.innerHTML='✅ 红线全部"否"，可正常发货。'; }
+  });
+});
+function resetAll(){ location.reload(); }
+</script>
+</body>
+</html>

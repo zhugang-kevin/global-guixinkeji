@@ -1,0 +1,132 @@
+'use strict';
+/* Shopify Webhook 接收与订阅注册。
+   接收侧只信任原始请求体上的 HMAC；没有验签、没有店铺归属、没有签名密钥，
+   一律不写订单/商品。事件 ID 用于幂等去重。 */
+const core = require('./shopify-core');
+
+function header(headers, name) {
+  const h = headers || {};
+  const lower = name.toLowerCase();
+  for (const key of Object.keys(h)) {
+    if (key.toLowerCase() === lower) return String(h[key] == null ? '' : h[key]).trim();
+  }
+  return '';
+}
+
+function bodyText(rawBody) {
+  if (Buffer.isBuffer(rawBody)) return rawBody.toString('utf8');
+  return String(rawBody == null ? '' : rawBody);
+}
+
+async function handle(input, deps) {
+  const d = deps || {};
+  const headers = input.headers || {};
+  const topic = header(headers, 'x-shopify-topic');
+  const shopDomainRaw = header(headers, 'x-shopify-shop-domain');
+  const eventId = header(headers, 'x-shopify-event-id');
+  const hmac = header(headers, 'x-shopify-hmac-sha256');
+  if (!topic || !shopDomainRaw || !eventId || !hmac) {
+    return { ok: false, code: 'SHOPIFY_WEBHOOK_HEADERS_MISSING', status: 400, msg: 'Webhook 缺少 topic / 店铺域名 / 事件 ID / 签名' };
+  }
+  let shopDomain;
+  try { shopDomain = core.normalizeShopDomain(shopDomainRaw); } catch (e) {
+    return { ok: false, code: e.code, status: 400, msg: e.message };
+  }
+
+  const ownerRes = await d.resolveOwner(shopDomain);
+  if (!ownerRes || !ownerRes.ok) {
+    return { ok: false, code: (ownerRes && ownerRes.code) || 'SHOPIFY_SHOP_NOT_CONNECTED', status: 404, msg: '这个店铺还没有登记归属商家' };
+  }
+  const owner = ownerRes.owner;
+
+  let secret = '';
+  try { secret = await d.resolveSecret(owner, shopDomain); } catch (e) { secret = ''; }
+  if (!secret) return { ok: false, code: 'SHOPIFY_WEBHOOK_SECRET_MISSING', status: 409, msg: '门户还没有保存这家店的 Webhook 签名密钥' };
+
+  const rawBody = bodyText(input.rawBody);
+  const verified = core.verifyWebhook(rawBody, hmac, secret);
+  if (!verified.ok) return { ok: false, code: verified.code, status: 401, msg: 'Webhook 签名验证失败' };
+
+  let payload;
+  try { payload = rawBody ? JSON.parse(rawBody) : {}; }
+  catch (e) { return { ok: false, code: 'INVALID_JSON', status: 400, msg: 'Webhook 请求体不是合法 JSON' }; }
+
+  try {
+    const out = d.ingest(owner, { shopDomain, topic, eventId, payload });
+    return Object.assign({ ok: true, owner, shopDomain, topic, eventId, payload }, out || {});
+  } catch (e) {
+    return { ok: false, code: e.code || 'SHOPIFY_WEBHOOK_INGEST_FAILED', status: 500, msg: String(e.message || e) };
+  }
+}
+
+const TOPIC_ENUM = {
+  'orders/create': 'ORDERS_CREATE',
+  'orders/updated': 'ORDERS_UPDATED',
+  'orders/cancelled': 'ORDERS_CANCELLED',
+  'orders/paid': 'ORDERS_PAID',
+  'orders/edited': 'ORDERS_EDITED',
+  'refunds/create': 'REFUNDS_CREATE',
+  'fulfillments/create': 'FULFILLMENTS_CREATE',
+  'fulfillments/update': 'FULFILLMENTS_UPDATE',
+  'products/create': 'PRODUCTS_CREATE',
+  'products/update': 'PRODUCTS_UPDATE',
+  'products/delete': 'PRODUCTS_DELETE'
+};
+const DEFAULT_TOPICS = [
+  'orders/create', 'orders/updated', 'orders/cancelled', 'orders/paid', 'orders/edited', 'refunds/create',
+  'fulfillments/create', 'fulfillments/update',
+  'products/create', 'products/update', 'products/delete'
+];
+const CREATE_MUTATION = `mutation CreateWebhook($topic: WebhookSubscriptionTopic!, $webhookSubscription: WebhookSubscriptionInput!) {
+  webhookSubscriptionCreate(topic: $topic, webhookSubscription: $webhookSubscription) {
+    webhookSubscription { id topic uri format }
+    userErrors { field message }
+  }
+}`;
+
+async function registerWebhooks(input, deps) {
+  const o = input || {};
+  const client = o.client;
+  if (!client || typeof client.request !== 'function') return { ok: false, code: 'SHOPIFY_CLIENT_REQUIRED' };
+  const callbackUrl = String(o.callbackUrl || '').trim();
+  if (!/^https:\/\/[^/\s]+/i.test(callbackUrl)) {
+    return { ok: false, code: 'SHOPIFY_WEBHOOK_URL_INVALID', msg: 'Webhook 回调地址必须是公网 HTTPS 地址' };
+  }
+  const topics = Array.isArray(o.topics) && o.topics.length ? o.topics : DEFAULT_TOPICS;
+  const unknown = topics.filter(t => !TOPIC_ENUM[t]);
+  if (unknown.length) return { ok: false, code: 'SHOPIFY_WEBHOOK_TOPIC_INVALID', msg: '不支持的主题：' + unknown.join(', ') };
+  const out = [];
+  for (const topic of topics) {
+    try {
+      const r = await client.request('/graphql.json', {
+        method: 'POST',
+        body: JSON.stringify({
+          query: CREATE_MUTATION,
+          variables: { topic: TOPIC_ENUM[topic], webhookSubscription: { uri: callbackUrl, format: 'JSON' } }
+        })
+      });
+      const body = (r && r.json) || {};
+      const payload = body.data && body.data.webhookSubscriptionCreate;
+      const errors = (payload && payload.userErrors) || [];
+      if (body.errors || !payload || errors.length || !payload.webhookSubscription || !payload.webhookSubscription.id || !payload.webhookSubscription.topic || !payload.webhookSubscription.uri) {
+        const reason = (errors[0] && errors[0].message) || 'Shopify 未返回完整订阅结果';
+        if (/already (been )?taken|already exists/i.test(reason)) out.push({ topic, ok: true, existing: true });
+        else out.push({ topic, ok: false, error: reason });
+      } else {
+        out.push({ topic, ok: true, id: payload.webhookSubscription.id, uri: payload.webhookSubscription.uri });
+      }
+    } catch (e) {
+      out.push({ topic, ok: false, error: String(e.message || e) });
+    }
+  }
+  const failed = out.filter(x => !x.ok);
+  return {
+    ok: failed.length === 0,
+    code: failed.length ? 'SHOPIFY_WEBHOOK_REGISTER_FAILED' : undefined,
+    subscriptions: out,
+    failed: failed.length,
+    total: out.length
+  };
+}
+
+module.exports = { handle, registerWebhooks, DEFAULT_TOPICS, TOPIC_ENUM };

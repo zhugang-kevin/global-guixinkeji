@@ -1,0 +1,88 @@
+'use strict';
+/* 漏推补偿：
+   1) 同步失败的事件落盘 payload，定时重放；
+   2) 按连接定时从 Shopify 拉取最近订单/商品，补齐漏掉的 Webhook。 */
+const service = require('./shopify-service');
+const vault = require('./shopify-vault');
+const clientMod = require('./shopify-client');
+const sync = require('./shopify-sync');
+const core = require('./shopify-core');
+
+let running = false;
+
+function retryable(code) {
+  return ['SHOPIFY_SYNC_FAILED', 'SHOPIFY_ORDER_NOT_FOUND', 'SHOPIFY_STORE_REQUIRED'].includes(String(code || ''));
+}
+
+function replayFailed(deps) {
+  const d = deps || {};
+  const events = d.events || service.failedEvents(d.limit || 20);
+  const results = [];
+  for (const e of events) {
+    let r;
+    try {
+      r = sync.applyEvent({ owner: e.owner, shopDomain: e.shopDomain, topic: e.topic, kind: e.kind, payload: e.replayPayload });
+    } catch (err) {
+      r = { ok: false, code: 'SHOPIFY_SYNC_FAILED' };
+    }
+    if (!d.dryRun) service.markSync(e.owner, e.shopDomain, e.eventId, r, r.ok ? null : e.replayPayload);
+    results.push({ eventId: e.eventId, topic: e.topic, ok: !!r.ok, code: r.code || '', action: r.action || '' });
+  }
+  return { ok: true, total: results.length, results };
+}
+
+async function reconcileOne(conn, deps) {
+  const d = deps || {};
+  const resolve = d.resolve || ((owner, shop) => vault.resolve(owner, shop));
+  const create = d.createClient || clientMod.createClient;
+  const credential = await resolve(conn.owner, conn.shopDomain);
+  const client = create(credential);
+  if (!client || typeof client.listAll !== 'function') throw Object.assign(new Error('Shopify 客户端不可用'), { code: 'SHOPIFY_CLIENT_REQUIRED' });
+  const sinceMs = Date.parse(conn.lastSyncAt || '');
+  const since = Number.isFinite(sinceMs) ? new Date(sinceMs - 5 * 60 * 1000).toISOString() : null;
+  const orderPath = '/orders.json?status=any&limit=250' + (since ? '&updated_at_min=' + encodeURIComponent(since) : '');
+  const productPath = '/products.json?limit=250' + (since ? '&updated_at_min=' + encodeURIComponent(since) : '');
+  const orders = await client.listAll(orderPath);
+  const products = await client.listAll(productPath);
+  const errors = [];
+  let orderCount = 0, productCount = 0;
+  for (const raw of orders) {
+    const o = core.normalizeOrder(raw);
+    if (!o.shopifyId) continue;
+    const r = sync.applyOrder(conn.owner, conn.shopDomain, raw);
+    if (r.ok) orderCount++;
+    else errors.push({ object: 'order', id: o.shopifyId, code: r.code || 'FAILED' });
+  }
+  for (const raw of products) {
+    if (!raw || raw.id == null) continue;
+    const r = sync.applyProduct(conn.owner, conn.shopDomain, raw);
+    if (r.ok) productCount++;
+    else errors.push({ object: 'product', id: raw.id, code: r.code || 'FAILED' });
+  }
+  if (!errors.length) service.markConnectionSync(conn.owner, conn.shopDomain, { orders: orderCount, products: productCount, at: new Date().toISOString() });
+  else service.markConnectionError(conn.owner, conn.shopDomain, JSON.stringify(errors.slice(0, 5)));
+  return { ok: !errors.length, orders: orderCount, products: productCount, errors };
+}
+
+async function reconcileAll(deps) {
+  if (running) return { ok: true, skipped: 'running', total: 0 };
+  running = true;
+  try {
+    const d = deps || {};
+    const conns = (d.connections || service.load().connections || []).filter(c => !d.owners || d.owners.includes(c.owner));
+    const results = [];
+    for (const c of conns) {
+      try {
+        results.push(Object.assign({ owner: c.owner, shopDomain: c.shopDomain }, await reconcileOne(c, d)));
+      } catch (e) {
+        if (!d.dryRun) service.markConnectionError(c.owner, c.shopDomain, e.message);
+        results.push({ owner: c.owner, shopDomain: c.shopDomain, ok: false, error: String(e.message || e), code: e.code || '' });
+      }
+    }
+    return { ok: true, total: results.length, results };
+  } finally {
+    running = false;
+  }
+}
+
+module.exports = { retryable, replayFailed, reconcileOne, reconcileAll };

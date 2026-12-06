@@ -1,0 +1,76 @@
+{%- if section.blocks.size > 0 -%}
+  <section class="dj-faq dj-section" aria-labelledby="FaqTitle-{{ section.id }}">
+    <div class="dj-page dj-faq__inner">
+      <div>
+        <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
+        <h2 class="dj-display" id="FaqTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+        {%- if section.settings.body != blank -%}
+          <p class="dj-lede">{{ section.settings.body | escape }}</p>
+        {%- endif -%}
+      </div>
+
+      <div class="dj-faq__list">
+        {%- for block in section.blocks -%}
+          <details class="dj-faq__item" {{ block.shopify_attributes }}>
+            <summary>{{ block.settings.question | escape }}</summary>
+            <div class="rte">{{ block.settings.answer }}</div>
+          </details>
+        {%- endfor -%}
+      </div>
+    </div>
+  </section>
+
+  {%- if section.settings.enable_schema -%}
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {%- for block in section.blocks -%}
+            {
+              "@type": "Question",
+              "name": {{ block.settings.question | json }},
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": {{ block.settings.answer | strip_html | json }}
+              }
+            }{% unless forloop.last %},{% endunless %}
+          {%- endfor -%}
+        ]
+      }
+    </script>
+  {%- endif -%}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "FAQ",
+  "max_blocks": 12,
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Questions" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Before you trust the label." },
+    { "type": "textarea", "id": "body", "label": "Body", "default": "The uncomfortable questions should be answered before the product is added to a cart." },
+    { "type": "checkbox", "id": "enable_schema", "label": "Output FAQ structured data", "default": true }
+  ],
+  "blocks": [
+    {
+      "type": "question",
+      "name": "Question",
+      "settings": [
+        { "type": "text", "id": "question", "label": "Question", "default": "What does “Pending” mean?" },
+        { "type": "richtext", "id": "answer", "label": "Answer", "default": "<p>Pending means the claim is expected or planned, but no record has been supplied yet. It is not a softer word for Verified.</p>" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "FAQ",
+      "blocks": [
+        { "type": "question", "settings": { "question": "What does “Pending” mean?", "answer": "<p>Pending means the claim is expected or planned, but no record has been supplied yet. It is not a softer word for Verified.</p>" } },
+        { "type": "question", "settings": { "question": "Is this a live product?", "answer": "<p>If a product has no batch record, price or evidence, it is not presented as a live offer. The first collection is in development.</p>" } },
+        { "type": "question", "settings": { "question": "Does DORJEA sell blessings or cures?", "answer": "<p>No. DORJEA does not sell blessings, cures or spiritual guarantees. Tibetan Buddhist context is treated with respect, not as a sales shortcut.</p>" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,615 @@
+// ============================================================
+// contracts.js — API 契约注册与校验（机器可校验，启动自检）
+// ------------------------------------------------------------
+// 为什么需要：此前"契约"只存在于文档里，接口字段改名/少字段都不会
+// 任何人发现。本模块把每个写端点的入参/出参声明为可执行契约：
+//   - validate(id, payload)：真实逐字段校验（类型/必填/枚举/范围）
+//   - validateResponse(id, res)：出参契约校验
+//   - selftest()：启动时自检所有契约是否完备（缺字段即报警）
+// 写端点必须先过契约校验才允许进入业务执行（见 exec.js）。
+// 零依赖。
+// ============================================================
+const semantic = require('./semantic');
+
+// 字段规格：{ type, required, enum, min, max, of, default }
+function define(c) {
+  if (!c || !c.id) throw new Error('契约必须有 id');
+  if (!c.method || !c.path) throw new Error('契约 ' + c.id + ' 缺 method/path');
+  if (c.write && (!c.module || !c.target)) throw new Error('写契约 ' + c.id + ' 必须声明 module 与 target（边界）');
+  // 重复 id 会让后一条静默覆盖前一条 —— 看起来有两条契约，实际只有一条生效。
+  // 这不是「无害重复」：改了一处没改另一处时，行为与源码对不上。记下来让 selftest 硬失败。
+  if (CONTRACTS.has(c.id)) DUPLICATE_IDS.push({ id: c.id, path: c.path, previousPath: CONTRACTS.get(c.id).path });
+  CONTRACTS.set(c.id, {
+    id: c.id, method: c.method, path: c.path, write: !!c.write,
+    module: c.module || null, target: c.target || null, entity: c.entity || null,
+    body: c.body || {}, response: c.response || { required: ['ok'] },
+    requireContext: !!c.requireContext, event: c.event || null,
+    partial: !!c.partial,
+    desc: c.desc || '', requireSuperAdmin: !!c.requireSuperAdmin, requireAuth: c.requireAuth !== false,
+    definedAt: new Date().toISOString()
+  });
+  return CONTRACTS.get(c.id);
+}
+
+const CONTRACTS = new Map();
+const DUPLICATE_IDS = [];
+
+// ---------- 通用字段规格 ----------
+const S = (required) => ({ type: 'string', required: !!required });
+const N = (required) => ({ type: 'number', required: !!required });
+const A = (of, required) => ({ type: 'array', of: of || 'string', required: !!required });
+const O = (required) => ({ type: 'object', required: !!required });
+
+// ---------- 授权与账号 ----------
+define({
+  id: 'auth.register', method: 'POST', path: '/api/auth/register', write: true,
+  module: 'auth', target: 'users', event: 'auth.registered', desc: '终端用户自助注册（未授权）',
+  // 邮箱或账号二选一：填了邮箱就把邮箱当账号名（老账号仍可用原账号名）
+  body: { username: S(false), email: S(false), password: S(true), displayName: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'auth.email.set', method: 'POST', path: '/api/admin/user/email', write: true,
+  module: 'auth', target: 'users', requireSuperAdmin: true, event: 'auth.email.set',
+  desc: '平台负责人给账号补/改登录邮箱（老账号过渡用；邮箱唯一，不跨账号复用，改完不影响原账号名登录）',
+  body: { username: S(true), email: S(true) },
+  response: { required: ['ok', 'user'] }
+});
+define({
+  id: 'auth.authorize', method: 'POST', path: '/api/admin/authorize', write: true,
+  module: 'auth', target: 'users', requireSuperAdmin: true, requireContext: true, event: 'auth.authorized',
+  desc: '平台主核对线下付款后授权激活（关键写；默认自动登记变更上下文，严格模式下必须显式提供）',
+  body: { username: S(true), authorized: { type: 'bool' }, paymentMethod: S(false), paymentNote: S(false), paymentAmount: N(false), plan: S(false), months: N(false) },
+  response: { required: ['ok', 'user'] }
+});
+define({
+  id: 'auth.renew', method: 'POST', path: '/api/admin/renew', write: true,
+  module: 'auth', target: 'users', requireSuperAdmin: true, requireContext: true, event: 'auth.renewed',
+  desc: '订阅续期（关键写，必须带变更上下文）',
+  body: { username: S(true), months: N(true), paymentAmount: N(false), paymentMethod: S(false), paymentNote: S(false) },
+  response: { required: ['ok', 'user'] }
+});
+define({
+  id: 'auth.config', method: 'POST', path: '/api/admin/config', write: true,
+  module: 'auth', target: 'config', requireSuperAdmin: true, event: 'auth.configured',
+  desc: '收款码 / 价格 / 有效期配置',
+  body: { paymentQrUrl: S(false), paymentNote: S(false), priceCny: N(false), periodMonths: N(false), contactNote: S(false), companyName: S(false), icpNo: S(false), contactEmail: S(false), domain: S(false), strictChangeContext: { type: 'bool' } },
+  response: { required: ['ok', 'config'] }
+});
+define({
+  id: 'auth.brand.set', method: 'POST', path: '/api/admin/brand', write: true,
+  module: 'auth', target: 'config', requireSuperAdmin: true, event: 'auth.brandSet',
+  desc: '改平台名称 / 副标题 / 一句话定位 / 页脚那句话（写到 data/brand.json；空字段保留原值，不改代码）',
+  body: { mark: S(false), title: S(false), subtitle: S(false), fullTitle: S(false), slogan: S(false), bottomLine: S(false) },
+  response: { required: ['ok', 'brand', 'tagline'] }
+});
+define({
+  id: 'auth.user.create', method: 'POST', path: '/api/admin/users', write: true,
+  module: 'auth', target: 'users', requireSuperAdmin: true, event: 'auth.userCreated',
+  desc: '平台主代建账号',
+  // 邮箱或账号二选一：填了邮箱就把邮箱当账号名（老账号仍可用原账号名）
+  body: { username: S(false), email: S(false), password: S(true), displayName: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'auth.password', method: 'POST', path: '/api/auth/password', write: true,
+  module: 'auth', target: 'users', event: 'auth.passwordChanged',
+  desc: '修改本人登录密码（含超级管理员）：校验旧密码、写新哈希、吊销其它会话',
+  body: { oldPassword: S(true), newPassword: S(true) },
+  response: { required: ['ok', 'username'] }
+});
+define({
+  id: 'auth.password.adminReset', method: 'POST', path: '/api/admin/user/reset-password', write: true,
+  module: 'auth', target: 'users', requireSuperAdmin: true, requireContext: true, event: 'auth.password.adminReset',
+  desc: '平台负责人直接重置某个账号的密码（本阶段不接邮件服务时的主要通路）：' +
+    '不填就生成一次性临时口令并只在本次响应里返回、吊销该账号全部会话、清掉还没用掉的重置码，同时要求对方登录后立即改密',
+  body: { username: S(true), newPassword: S(false) },
+  response: { required: ['ok', 'username', 'revokedSessions'] }
+});
+
+// ---------- 安全设置 ----------
+define({
+  id: 'auth.mfa.enable', method: 'POST', path: '/api/admin/mfa/enable', write: true,
+  module: 'auth', target: 'users', requireSuperAdmin: true, event: 'auth.mfaEnabled',
+  desc: '管理员开启二次验证：校验绑定阶段生成的 TOTP 密钥，生成一次性恢复码（只返回一次）',
+  body: { code: S(true) }, response: { required: ['ok', 'recoveryCodes'] }
+});
+define({
+  id: 'auth.mfa.disable', method: 'POST', path: '/api/admin/mfa/disable', write: true,
+  module: 'auth', target: 'users', requireSuperAdmin: true, requireContext: true, event: 'auth.mfaDisabled',
+  desc: '关闭二次验证：必须同时验证当前密码与动态码/恢复码（关键安全操作）',
+  body: { password: S(true), code: S(true) }, response: { required: ['ok', 'enabled'] }
+});
+define({
+  id: 'backup.run', method: 'POST', path: '/api/admin/backup/run', write: true,
+  module: 'backup', target: 'backups', requireSuperAdmin: true, event: 'backup.created',
+  desc: '立即创建一份本地数据快照（逐文件 SHA-256），并轮转旧备份',
+  body: { reason: S(false) }, response: { required: ['ok'] }
+});
+
+// ---------- 店铺 ----------
+define({
+  id: 'store.add', method: 'POST', path: '/api/stores/add', write: true,
+  module: 'stores', target: 'stores', entity: 'store', event: 'store.added',
+  desc: '新增店铺（本地台账容器：商品/订单/回款按店归属）',
+  body: { name: S(true), platform: S(true), shopUrl: S(false), country: S(false), status: S(false), openedAt: S(false), note: S(false) },
+  response: { required: ['ok', 'store'] }
+});
+define({
+  id: 'store.update', method: 'POST', path: '/api/stores/update', write: true,
+  module: 'stores', target: 'stores', entity: 'store', event: 'store.updated', partial: true,
+  body: { id: S(true), name: S(false), platform: S(false), shopUrl: S(false), country: S(false), status: S(false), openedAt: S(false), note: S(false) },
+  response: { required: ['ok', 'store'] }
+});
+define({
+  id: 'store.remove', method: 'POST', path: '/api/stores/remove', write: true,
+  module: 'stores', target: 'stores', event: 'store.removed',
+  desc: '删除店铺（仍挂着商品或订单时拒绝，避免账目失去归属）',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+
+// ---------- Listing ----------
+define({
+  id: 'listing.save', method: 'POST', path: '/api/listing/save', write: true,
+  module: 'listing', target: 'listings', entity: 'listing', event: 'listing.saved',
+  desc: '保存 Listing 到资产库（后端强制二次红线校验）',
+  body: {
+    title: S(true), desc: S(false), tags: A('string'), type: S(false), material: S(false),
+    craft: S(false), size: S(false), use: S(false), region: S(false),
+    bullets: A('string'), facts: O(false), untranslated: A('object'), missing: A('object'),
+    price: N(false), priceUsd: N(false), weightKg: N(false),
+    destCountry: S(false), toCountry: S(false), status: S(false), source: S(false), supplyId: S(false),
+    storeId: S(false), platform: S(false)
+  },
+  response: { required: ['ok', 'listing'] }
+});
+define({
+  id: 'listing.update', method: 'POST', path: '/api/listing/update', write: true,
+  module: 'listing', target: 'listings', entity: 'listing', event: 'listing.updated', partial: true,
+  desc: '修改 Listing',
+  body: { id: S(true), title: S(false), desc: S(false), tags: A('string'), status: S(false),
+    size: S(false), use: S(false), region: S(false), bullets: A('string'), facts: O(false),
+    material: S(false), craft: S(false),
+    price: N(false), priceUsd: N(false), destCountry: S(false), toCountry: S(false), storeId: S(false), platform: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'listing.remove', method: 'POST', path: '/api/listing/remove', write: true,
+  module: 'listing', target: 'listings', event: 'listing.removed', desc: '删除 Listing',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'listing.publish', method: 'POST', path: '/api/listing/publish', write: true,
+  module: 'listing', target: 'listings', entity: 'listing', requireContext: true, event: 'listing.published', partial: true,
+  desc: '发布 Listing（过 SEO/GEO/AEO/AIEO 门禁 + 变更上下文）',
+  body: { id: S(true), url: S(false), html: S(false), changeContextId: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'listing.signoff.submit', method: 'POST', path: '/api/listing/signoff/submit', write: true,
+  module: 'listing', target: 'listing_signoffs', entity: 'listingSignoff', event: 'listing.signoff.submitted',
+  desc: '把一条内容提交给独立审稿人（服务端重算内容核对码，不信任客户端哈希）',
+  body: { reviewer: S(true), listingId: S(false), listing: O(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'listing.signoff.review', method: 'POST', path: '/api/listing/signoff/review', write: true,
+  module: 'listing', target: 'listing_signoffs', entity: 'listingSignoff', event: 'listing.signoff.reviewed',
+  desc: '审稿人签收：只能处理指派给自己的内容；通过/退回都必须留记录',
+  body: { id: S(true), decision: { type: 'string', required: true, enum: ['approved', 'rejected'] }, note: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'listing.signoff.owner', method: 'POST', path: '/api/listing/signoff/owner', write: true,
+  module: 'listing', target: 'listing_signoffs', entity: 'listingSignoff', event: 'listing.signoff.signed',
+  requireSuperAdmin: true,
+  desc: '项目负责人签收：必须审稿人已通过，且显式确认；签收绑定当前核对码',
+  body: { id: S(true), note: S(false), confirm: { type: 'bool', required: true } },
+  response: { required: ['ok'] }
+});
+
+// ---------- 结算 ----------
+define({
+  id: 'settlement.add', method: 'POST', path: '/api/settlement/add', write: true,
+  module: 'settlement', target: 'settlements', entity: 'settlement', event: 'settlement.added',
+  desc: '新增结算结汇单',
+  body: {
+    date: S(false), orderNo: S(false), platform: S(false), currency: S(false),
+    grossAmount: N(true), gross: N(false), platformFee: N(false), paymentProvider: S(false),
+    providerFee: N(false), fxRate: N(true), fx: N(false), fxFee: N(false),
+    domesticAccount: S(false), note: S(false), storeId: S(false)
+  },
+  response: { required: ['ok', 'settlement'] }
+});
+define({
+  id: 'settlement.update', method: 'POST', path: '/api/settlement/update', write: true,
+  module: 'settlement', target: 'settlements', entity: 'settlement', event: 'settlement.updated', partial: true,
+  body: { id: S(true), date: S(false), platform: S(false), currency: S(false), grossAmount: N(false), platformFee: N(false), paymentProvider: S(false), providerFee: N(false), fxRate: N(false), fxFee: N(false), domesticAccount: S(false), note: S(false), status: S(false), storeId: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'settlement.remove', method: 'POST', path: '/api/settlement/remove', write: true,
+  module: 'settlement', target: 'settlements', event: 'settlement.removed',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'settlement.pingpong.import', method: 'POST', path: '/api/settlement/pingpong/import', write: true,
+  module: 'settlement', target: 'settlements', requireSuperAdmin: true, requireContext: true, event: 'settlement.imported',
+  desc: 'PingPong 对账单 CSV → 结算单自动同步（关键写；涉及资金，默认自动登记变更上下文）',
+  body: { csv: S(true), fxRate: N(true), platform: S(false), domesticAccount: S(false), owner: S(false), statementId: S(false), dryRun: { type: 'bool' } },
+  response: { required: ['ok'] }
+});
+
+// ---------- 报关 ----------
+define({
+  id: 'customs.add', method: 'POST', path: '/api/customs/add', write: true,
+  module: 'customs', target: 'customs', entity: 'customsBatch', event: 'customs.added',
+  desc: '新增 9610 报关批次',
+  body: { items: A('object', true), declareType: S(false), declareDate: S(false), carrier: S(false), trackingNos: A('string'), orderNo: S(false), note: S(false),
+    domesticConsignor: S(false), domesticConsignorCode: S(false), overseasConsignee: S(false), overseasAddress: S(false),
+    ecommerceEnterprise: S(false), ecommercePlatform: S(false), logisticsEnterprise: S(false),
+    tradeCountry: S(false), originCountry: S(false), batchDestCountry: S(false),
+    transportMode: S(false), tradeTerms: S(false), currency: S(false),
+    grossWeightKg: N(false), packageCount: N(false), packageType: S(false),
+    invoiceNo: S(false), contractNo: S(false), destinationPort: S(false), licenseNo: S(false), marks: S(false) },
+  response: { required: ['ok', 'batch'] }
+});
+define({
+  id: 'customs.update', method: 'POST', path: '/api/customs/update', write: true,
+  module: 'customs', target: 'customs', entity: 'customsBatch', event: 'customs.updated', partial: true,
+  body: { id: S(true), declareType: S(false), carrier: S(false), trackingNos: A('string'), items: A('object'), note: S(false),
+    domesticConsignor: S(false), domesticConsignorCode: S(false), overseasConsignee: S(false), overseasAddress: S(false),
+    ecommerceEnterprise: S(false), ecommercePlatform: S(false), logisticsEnterprise: S(false),
+    tradeCountry: S(false), originCountry: S(false), batchDestCountry: S(false),
+    transportMode: S(false), tradeTerms: S(false), currency: S(false),
+    grossWeightKg: N(false), packageCount: N(false), packageType: S(false),
+    invoiceNo: S(false), contractNo: S(false), destinationPort: S(false), licenseNo: S(false), marks: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'customs.remove', method: 'POST', path: '/api/customs/remove', write: true,
+  module: 'customs', target: 'customs', event: 'customs.removed',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'customs.submit', method: 'POST', path: '/api/customs/submit', write: true,
+  module: 'customs', target: 'customs', event: 'customs.submitted', desc: '报关批次提交申报',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'customs.release', method: 'POST', path: '/api/customs/release', write: true,
+  module: 'customs', target: 'customs', event: 'customs.released', desc: '报关批次放行',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+
+// ---------- 物流 ----------
+define({
+  id: 'logistics.add', method: 'POST', path: '/api/logistics/add', write: true,
+  module: 'logistics', target: 'logistics', entity: 'shipment', event: 'logistics.added',
+  desc: '创建运单（按费率卡实时计价）',
+  body: {
+    weightKg: N(true), weight: N(false), carrier: S(false), service: S(false),
+    toCountry: S(false), destCountry: S(false), orderNo: S(false), toName: S(false),
+    declaredValueUsd: N(false), amountUsd: N(false), fromWh: S(false), trackingNo: S(false), note: S(false)
+  },
+  response: { required: ['ok', 'shipment'] }
+});
+define({
+  id: 'logistics.update', method: 'POST', path: '/api/logistics/update', write: true,
+  module: 'logistics', target: 'logistics', entity: 'shipment', event: 'logistics.updated', partial: true,
+  body: { id: S(true), trackingNo: S(false), note: S(false), toCountry: S(false), destCountry: S(false), toName: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.track', method: 'POST', path: '/api/logistics/track', write: true,
+  module: 'logistics', target: 'logistics', event: 'logistics.tracked',
+  desc: '更新运单轨迹与状态',
+  body: { id: S(true), status: S(true), location: S(false), note: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.remove', method: 'POST', path: '/api/logistics/remove', write: true,
+  module: 'logistics', target: 'logistics', event: 'logistics.removed',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.ratecard.import', method: 'POST', path: '/api/logistics/ratecard/import', write: true,
+  module: 'logistics', target: 'ratecard', requireSuperAdmin: true, requireContext: true, event: 'logistics.ratecardImported',
+  desc: '导入货代真实报价（替换占位费率卡；影响成本基准，默认自动登记变更上下文）',
+  body: { csv: S(false), rateCard: O(false) },
+  response: { required: ['ok'] }
+});
+
+// ---------- 上中下游 ----------
+define({
+  id: 'supply.add', method: 'POST', path: '/api/nodes/supply/add', write: true,
+  module: 'supply', target: 'supply', entity: 'supply', event: 'supply.added',
+  desc: '上游供给登记（产能 / 库存 / 交期）',
+  body: { product: S(true), qtyAvailable: N(true), qty: N(false), category: S(false), artisan: S(false), leadTimeDays: N(false), unitCostCny: N(false), status: S(false) },
+  response: { required: ['ok', 'supply'] }
+});
+define({
+  id: 'order.create', method: 'POST', path: '/api/nodes/order', write: true,
+  module: 'downstream', target: 'orders', entity: 'order', event: 'downstream.orderCreated',
+  desc: '下游成交订单 → 触发 RPA 履约（结算/报关/物流真实落库）',
+  body: { orderNo: S(true), listingId: S(false), supplyId: S(false), qty: N(true), amountUsd: N(true), currency: S(false), platform: S(false), storeId: S(false), destCountry: S(false), toCountry: S(false), buyerName: S(false), fxRate: N(false), platformFee: N(false), providerFee: N(false), carrier: S(false), service: S(false), weightKg: N(false) },
+  response: { required: ['ok'] }
+});
+
+// ---------- RPA / 变更上下文 / AI ----------
+define({
+  id: 'order.update', method: 'POST', path: '/api/nodes/order/update', write: true,
+  module: 'downstream', target: 'orders', entity: 'order', event: 'downstream.orderUpdated', partial: true,
+  desc: '旧订单补归属店铺 / 修正平台 / 改履约状态（只动自己的订单）',
+  body: { orderNo: S(true), storeId: S(false), platform: S(false), status: S(false) },
+  response: { required: ['ok', 'order'] }
+});
+
+define({
+  id: 'rpa.run', method: 'POST', path: '/api/rpa/run', write: true,
+  module: 'rpa', target: 'rpa_jobs', event: 'rpa.started',
+  desc: '手动触发 RPA 作业（履约 / 发布 / 对账）',
+  body: { type: S(true), input: O(false), changeContextId: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'change.create', method: 'POST', path: '/api/changes', write: true,
+  module: 'change', target: 'changes', entity: 'change', event: 'change.created',
+  desc: '创建变更上下文（PR 上下文）',
+  body: { title: S(true), why: S(true), impact: S(true), author: S(true), ticket: S(false), links: A('string') },
+  response: { required: ['ok', 'change'] }
+});
+define({
+  id: 'ai.enhance', method: 'POST', path: '/api/ai/enhance', write: true,
+  module: 'ai', target: 'ai_runs', event: 'ai.enhanced',
+  desc: 'AI 文案增强（输出必须过红线与 SEO 校验，失败即退回规则版并标注）',
+  body: { listingId: S(false), listing: O(false), locale: S(false), tone: S(false), changeContextId: S(false) },
+  response: { required: ['ok'] }
+});
+
+// ---------- 校验实现 ----------
+function typeOk(spec, v) {
+  switch (spec.type) {
+    case 'string': return typeof v === 'string';
+    case 'number': return typeof v === 'number' && Number.isFinite(v);
+    case 'bool': return typeof v === 'boolean';
+    case 'array': return Array.isArray(v);
+    case 'object': return !!v && typeof v === 'object' && !Array.isArray(v);
+    default: return true;
+  }
+}
+
+// 入参契约校验（真实逐字段）
+function validate(id, payload) {
+  const c = CONTRACTS.get(id);
+  if (!c) return { ok: false, errors: [{ field: id, msg: '未知契约：' + id }], contract: null };
+  const errors = [];
+  const body = payload && typeof payload === 'object' ? payload : {};
+  for (const f in c.body) {
+    const spec = c.body[f];
+    const v = body[f];
+    const missing = v === undefined || v === null || v === '';
+    if (missing) { if (spec.required) errors.push({ field: f, msg: '缺少必填参数 ' + f }); continue; }
+    if (!typeOk(spec, v)) { errors.push({ field: f, msg: f + ' 类型应为 ' + spec.type }); continue; }
+    if (spec.type === 'number') {
+      if (spec.min !== undefined && v < spec.min) errors.push({ field: f, msg: f + ' 不得小于 ' + spec.min });
+      if (spec.max !== undefined && v > spec.max) errors.push({ field: f, msg: f + ' 不得大于 ' + spec.max });
+    }
+    if (spec.enum && !spec.enum.includes(v)) errors.push({ field: f, msg: f + ' 取值非法（允许：' + spec.enum.join('/') + '）' });
+    if (spec.type === 'array' && spec.of && spec.of !== 'object') {
+      for (let i = 0; i < v.length; i++) if (typeof v[i] !== spec.of) { errors.push({ field: f + '[' + i + ']', msg: '元素类型须为 ' + spec.of }); break; }
+    }
+  }
+  // 语义层校验（若契约声明了实体）
+  if (c.entity) {
+    const sem = semantic.check(c.entity, semantic.normalize(c.entity, body), { partial: !!c.partial });
+    for (const e of sem.errors) {
+      if (!errors.some(x => x.field === e.field)) errors.push(e);
+    }
+  }
+  return { ok: errors.length === 0, errors, contract: c };
+}
+
+// 出参契约校验
+function validateResponse(id, res) {
+  const c = CONTRACTS.get(id);
+  if (!c) return { ok: false, errors: [{ field: id, msg: '未知契约：' + id }] };
+  const errors = [];
+  const req = c.response && c.response.required ? c.response.required : [];
+  for (const f of req) {
+    if (!res || res[f] === undefined || res[f] === null) errors.push({ field: f, msg: '响应缺少字段 ' + f });
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+define({
+  id: 'system.rulepack.select', method: 'POST', path: '/api/system/rulepack/select', write: true,
+  module: 'redline', target: 'redline_log', event: 'rulepack.selected',
+  desc: '按当前登录账号切换合规 / 文案规则包（偏好按 owner 隔离，绝不跨租户生效；所有写必经统一执行器并落入审计链）',
+  body: { packId: S(true) },
+  response: { required: ['ok', 'owner', 'packId'] }
+});
+
+define({
+  id: 'handoff.export', method: 'POST', path: '/api/handoff/export', write: true,
+  module: 'handoff', target: 'handoff_packs', event: 'handoff.packed',
+  desc: '把一条 Listing 及其关联的报关清单 / HS 参考 / 运价 / 结算 / 红线报告打成不可变快照交付包（本地生成，不调用任何外部 API）',
+  body: { listingId: S(true), orderNo: S(false), carrier: S(false), service: S(false), note: S(false), changeContextId: S(false) },
+  response: { required: ['ok', 'pack'] }
+});
+
+define({
+  id: 'explore.lead', method: 'POST', path: '/api/explore/lead', write: true,
+  module: 'explore', target: 'explore_leads', event: 'explore.lead.created',
+  desc: '免费 / 付费账号提交服务需求线索（免费会话唯一可写域；平台不代收费用、不担保成交）',
+  body: {
+    providerId: S(true), contact: S(true), category: S(false), destCountry: S(false),
+    weightKg: N(false), qty: N(false), budgetCny: N(false), message: S(false), changeContextId: S(false)
+  },
+  response: { required: ['ok', 'lead'] }
+});
+define({
+  id: 'explore.providers.import', method: 'POST', path: '/api/explore/providers/import', write: true,
+  module: 'explore', target: 'providers', requireSuperAdmin: true, event: 'explore.providers.imported',
+  desc: '平台主人工维护服务商目录（全部标记 verified=false，平台不核验资质与报价）',
+  body: { providers: A('object', true) },
+  response: { required: ['ok'] }
+});
+
+// ---------- 增长工作台 ----------
+define({
+  id: 'growth.signals.analyze', method: 'POST', path: '/api/growth/signals/analyze', write: true,
+  module: 'growth', target: 'growth_signals', event: 'growth.signals.analyzed',
+  desc: '按商品/场景聚类已授权询盘、搜索词、客服问题；没有数据明确样本不足',
+  body: { inquiries: A('object', false), searchTerms: A('object', false), faq: A('object', false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.recipe.create', method: 'POST', path: '/api/growth/recipes', write: true,
+  module: 'growth', target: 'growth_recipes', event: 'growth.recipe.created',
+  desc: '从同一商品事实生成可编辑内容配方（标题/正文/脚本/FAQ/报价入口）',
+  body: { productId: S(true), channel: S(false), topic: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.publish', method: 'POST', path: '/api/growth/publish', write: true,
+  module: 'growth', target: 'growth_publish', event: 'growth.publish.recorded',
+  desc: '记录发布状态；标记已发布必须提供链接或发布凭证',
+  body: { recipeId: S(true), status: S(true), url: S(false), note: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.event', method: 'POST', path: '/api/growth/events', write: true,
+  module: 'growth', target: 'growth_events', event: 'growth.event.recorded',
+  desc: '记录曝光/点击/咨询/报价/接受/订单事件，区分来源',
+  body: { productId: S(false), recipeId: S(false), inquiryId: S(false), type: S(true), value: N(false), source: S(false), at: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.inquiry.create', method: 'POST', path: '/api/growth/inquiries', write: true,
+  module: 'growth', target: 'growth_inquiries', event: 'growth.inquiry.created',
+  desc: '导入询盘，去重、归属负责人、设置超时',
+  body: { productId: S(false), buyer: S(false), text: S(true), source: S(false), assignee: S(false), dueHours: N(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.inquiry.update', method: 'POST', path: '/api/growth/inquiries/update', write: true,
+  module: 'growth', target: 'growth_inquiries', event: 'growth.inquiry.updated',
+  desc: '更新询盘负责人、状态和下一步',
+  body: { id: S(true), status: S(false), assignee: S(false), next: S(false) },
+  response: { required: ['ok'] }
+});
+
+define({
+  id: 'growth.experiment.create', method: 'POST', path: '/api/growth/experiments', write: true,
+  module: 'growth', target: 'growth_events', event: 'growth.experiment.created',
+  desc: '内容 A/B 实验：至少两个版本；样本不足不下结论',
+  body: { productId: S(false), name: S(false), variants: A('object', true) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.followup.create', method: 'POST', path: '/api/growth/followups', write: true,
+  module: 'growth', target: 'growth_inquiries', event: 'growth.followup.created',
+  desc: '未成交原因与回访计划：必须有原因和合理回访时间',
+  body: { inquiryId: S(false), productId: S(false), reason: S(true), dueAt: S(false), assignee: S(false), note: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.followup.update', method: 'POST', path: '/api/growth/followups/update', write: true,
+  module: 'growth', target: 'growth_inquiries', event: 'growth.followup.updated',
+  desc: '更新回访状态与记录',
+  body: { id: S(true), status: S(false), note: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.economics.add', method: 'POST', path: '/api/growth/economics', write: true,
+  module: 'growth', target: 'growth_events', event: 'growth.economics.added',
+  desc: '单品经营账：有来源与期间才算经营账，否则只算估算',
+  body: { productId: S(false), channel: S(false), revenueCny: N(true), refundsCny: N(false), cogsCny: N(true), adCny: N(false), materialCny: N(false), serviceCny: N(false), feesCny: N(false), source: S(false), periodStart: S(false), periodEnd: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.batch.create', method: 'POST', path: '/api/growth/batches', write: true,
+  module: 'growth', target: 'growth_events', event: 'growth.batch.created',
+  desc: '园区/服务商批次：企业、任务、企业接受记录',
+  body: { name: S(false), companies: A('string', true), tasks: A('object', true) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.batch.accept', method: 'POST', path: '/api/growth/batches/accept', write: true,
+  module: 'growth', target: 'growth_events', event: 'growth.batch.accepted',
+  desc: '企业确认批次任务成果',
+  body: { batchId: S(true), taskId: S(true), accepted: { type: 'bool' } },
+  response: { required: ['ok'] }
+});
+
+// ---------- 经营流程 ----------
+define({
+  id: 'flow.product.create', method: 'POST', path: '/api/flow/products', write: true,
+  module: 'flow', target: 'flow_products', event: 'flow.product.created',
+  desc: '商品/批次事实档案：SKU、事实、来源、证据编号、有效期',
+  body: { name: S(true), skus: A('object', true), facts: A('object', false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'flow.inquiry.create', method: 'POST', path: '/api/flow/inquiries', write: true,
+  module: 'flow', target: 'flow_inquiries', event: 'flow.inquiry.created',
+  desc: '询价拆解：SKU/数量/颜色/箱规/起订量/贸易条件/目的地/币种',
+  body: { productId: S(true), items: A('object', true), mix: { type: 'bool' }, cartonQty: N(false), moq: N(false), incoterm: S(false), destination: S(false), currency: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'flow.quote.create', method: 'POST', path: '/api/flow/quotes', write: true,
+  module: 'flow', target: 'flow_quotes', event: 'flow.quote.created',
+  desc: '有条件配置报价：混装/包装/箱规/起订量/兼容条件/版本',
+  body: { productId: S(true), inquiryId: S(false), quoteId: S(false), pricing: O(true), compatibility: A('object', false), version: N(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'flow.acceptance.create', method: 'POST', path: '/api/flow/acceptances', write: true,
+  module: 'flow', target: 'flow_acceptances', event: 'flow.acceptance.created',
+  desc: '买方确认：accept/revise/partial/reject + 证据包索引',
+  body: { quoteId: S(true), quoteVersion: N(false), buyer: S(true), decision: S(true), note: S(false), evidence: A('object', false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'flow.refs.add', method: 'POST', path: '/api/flow/refs', write: true,
+  module: 'flow', target: 'flow_refs', event: 'flow.refs.added',
+  desc: '登记图片/文案/报价/订单对商品事实的引用，供变更影响清单使用',
+  body: { refs: A('object', true) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'flow.order.result', method: 'POST', path: '/api/flow/orders', write: true,
+  module: 'flow', target: 'flow_orders', event: 'flow.order.result',
+  desc: '订单结果与成本记录：实际/估算分开',
+  body: { orderId: S(false), productId: S(false), revenueCny: N(true), refundsCny: N(false), cogsCny: N(true), feesCny: N(false), adCny: N(false), returnShippingCny: N(false), recoverableGoodsCny: N(false), settled: { type: 'bool' }, settlementRef: S(false), settledAt: S(false) },
+  response: { required: ['ok'] }
+});
+
+function get(id) { return CONTRACTS.get(id) || null; }
+function list() { return Array.from(CONTRACTS.values()); }
+
+// 启动自检：所有契约必须完备（缺 module/target/schema 即报警）
+function selftest() {
+  const problems = [];
+  // 重复 id：后一条覆盖前一条，等于有一条契约是死的
+  for (const d of DUPLICATE_IDS) problems.push('重复契约 id：' + d.id + '（' + d.previousPath + ' 被 ' + d.path + ' 覆盖）');
+  // 同一 method+path 只能有一个契约，否则路由与契约对不上
+  const seen = new Map();
+  for (const c of CONTRACTS.values()) {
+    const k = c.method + ' ' + c.path;
+    if (seen.has(k)) problems.push('重复的接口路径：' + k + '（' + seen.get(k) + ' 与 ' + c.id + '）');
+    else seen.set(k, c.id);
+  }
+  for (const c of CONTRACTS.values()) {
+    if (!c.id || !c.method || !c.path) problems.push(c.id + ': 缺 id/method/path');
+    if (c.write && !c.module) problems.push(c.id + ': 写契约未声明 module');
+    if (c.write && !c.target) problems.push(c.id + ': 写契约未声明 target（无法做边界校验）');
+    if (!Object.keys(c.body || {}).length && c.write) problems.push(c.id + ': 写契约无入参定义');
+    if (c.entity && !semantic.ENTITIES[c.entity]) problems.push(c.id + ': 语义实体 ' + c.entity + ' 未定义');
+  }
+  return { ok: problems.length === 0, problems, count: CONTRACTS.size, duplicates: DUPLICATE_IDS.slice() };
+}
+
+module.exports = { define, get, list, validate, validateResponse, selftest, CONTRACTS };

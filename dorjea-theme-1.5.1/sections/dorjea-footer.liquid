@@ -1,0 +1,111 @@
+<link rel="stylesheet" href="{{ 'dorjea-footer.css' | asset_url }}">
+
+<footer class="djf" role="contentinfo" aria-label="DORJEA footer">
+  <div class="djf__motif" aria-hidden="true">
+    <svg viewBox="0 0 520 520" fill="none" stroke="currentColor" stroke-width="1">
+      <circle cx="260" cy="260" r="168"/>
+      <circle cx="260" cy="260" r="58"/>
+      <path d="M260 38v444M38 260h444M104 104l312 312M416 104 104 416"/>
+      <path d="M166 260c0-52 42-94 94-94s94 42 94 94-42 94-94 94"/>
+    </svg>
+  </div>
+
+  <div class="page-width djf__top">
+    <div class="djf__brand">
+      <span class="djf__seal">DORJEA</span>
+      <div class="djf__wordmark">DORJEA</div>
+      <p class="djf__tagline">Tibetan incense · TIBETAN HANDICRAFT</p>
+      <p class="djf__quote">One stick, back to the plateau.</p>
+    </div>
+    <div class="djf__side">
+      <p class="djf__eyebrow">FROM THE HIGHLANDS</p>
+      <p>Tibetan incense, with materials, origin and process stated plainly. No miracle claims. The first collection is in development.</p>
+      {% if pages['wholesale'] != blank %}<a href="{{ pages['wholesale'].url }}">Wholesale &amp; Trade →</a>{% elsif pages['contact'] != blank %}<a href="{{ pages['contact'].url }}">Wholesale &amp; Trade →</a>{% endif %}
+    </div>
+  </div>
+
+  <div class="page-width djf__grid">
+    <div class="djf__col">
+      <h3>Incense</h3>
+      <a href="{{ routes.root_url }}#dih-collection">Morning</a>
+      <a href="{{ routes.root_url }}#dih-collection">Stillness</a>
+      <a href="{{ routes.root_url }}#dih-collection">Evening</a>
+      <span>Gift line · In preparation</span>
+    </div>
+    <div class="djf__col">
+      <h3>Our Standard</h3>
+      {% if pages['about'] != blank %}<a href="{{ pages['about'].url }}">About DORJEA</a>{% endif %}
+      {% if pages['craft'] != blank %}<a href="{{ pages['craft'].url }}">Craft &amp; provenance</a>{% else %}<a href="{{ routes.root_url }}#dih-process">Craft &amp; provenance</a>{% endif %}
+      {% if pages['provenance'] != blank %}<a href="{{ pages['provenance'].url }}">Provenance Center</a>{% endif %}
+      {% if pages['materials-compliance'] != blank %}<a href="{{ pages['materials-compliance'].url }}">Materials &amp; compliance</a>{% endif %}
+      {% if pages['artisans'] != blank %}<a href="{{ pages['artisans'].url }}">People &amp; artisans</a>{% endif %}
+      {% if pages['our-cause'] != blank %}<a href="{{ pages['our-cause'].url }}">Our cause</a>{% endif %}
+    </div>
+    <div class="djf__col">
+      <h3>Wholesale & Trade</h3>
+      {% if pages['wholesale'] != blank %}<a href="{{ pages['wholesale'].url }}">Wholesale</a>{% endif %}
+      {% if pages['agency'] != blank %}<a href="{{ pages['agency'].url }}">Regional agency</a>{% endif %}
+      {% if pages['wholesale'] != blank %}<a href="{{ pages['wholesale'].url }}">Private label</a>{% endif %}
+      {% if pages['contact'] != blank %}<a href="{{ pages['contact'].url }}">Partner application</a>{% endif %}
+    </div>
+    <div class="djf__col">
+      <h3>Learn</h3>
+      <a href="{{ routes.root_url }}#dih-process">Craft process</a>
+      <a href="{{ routes.root_url }}#dih-collection">How to choose</a>
+      {% if pages['journal'] != blank %}<a href="{{ pages['journal'].url }}">Journal</a>{% endif %}
+      {% if pages['support'] != blank %}<a href="{{ pages['support'].url }}">Support</a>{% endif %}
+      {% if pages['faq'] != blank %}<a href="{{ pages['faq'].url }}">FAQ</a>{% endif %}
+      {% if pages['shipping-returns'] != blank %}<a href="{{ pages['shipping-returns'].url }}">Shipping &amp; returns</a>{% endif %}
+      {% if pages['contact'] != blank %}<a href="{{ pages['contact'].url }}">Contact us</a>{% elsif shop.email != blank %}<a href="mailto:{{ shop.email }}">Contact us</a>{% endif %}
+    </div>
+    <div class="djf__col djf__col--letter">
+      <h3>Letters from DORJEA</h3>
+      <p>New releases, craft notes and how-to; no advertising. For wholesale or agency, use the partner application, not this list.</p>
+      {% form 'customer', class: 'djf__form' %}
+        <input type="hidden" name="contact[tags]" value="newsletter">
+        <label class="visually-hidden" for="DjfEmail">Email</label>
+        <input id="DjfEmail" type="email" name="contact[email]" value="{{ form.email }}" placeholder="Your email" autocomplete="email" required>
+        <button type="submit">Subscribe</button>
+        {% if form.posted_successfully? %}<p class="djf__form-note">Subscribed. Thank you.</p>{% endif %}
+        {% if form.errors %}<p class="djf__form-note">That email does not look right. Please try again.</p>{% endif %}
+      {% endform %}
+      <p class="djf__note">We collect nothing unrelated to incense. Unsubscribe any time.</p>
+    </div>
+  </div>
+
+  <div class="page-width djf__bottom">
+    <div>© {{ 'now' | date: '%Y' }} DORJEA · Jiangxi Guixin Intelligent Technology Co., Ltd.</div>
+    <div class="djf__policies">
+      {% if shop.privacy_policy != blank %}<a href="{{ shop.privacy_policy.url }}">Privacy policy</a>{% endif %}
+      {% if shop.refund_policy != blank %}<a href="{{ shop.refund_policy.url }}">Refund policy</a>{% endif %}
+      {% if shop.shipping_policy != blank %}<a href="{{ shop.shipping_policy.url }}">Shipping policy</a>{% endif %}
+      {% if shop.terms_of_service != blank %}<a href="{{ shop.terms_of_service.url }}">Terms of service</a>{% endif %}
+    </div>
+    <div class="djf__payments">
+      {% if shop.enabled_payment_types.size > 0 %}
+        {% for type in shop.enabled_payment_types %}
+          {{ type | payment_type_svg_tag: class: 'djf__payment-icon' }}
+        {% endfor %}
+      {% else %}
+        <span>Payment methods not configured yet · See checkout</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="page-width djf__legal">
+    <span>Photography: <a href="https://www.flickr.com/photos/29001414@N00/9526246113" target="_blank" rel="noopener">zeevveez</a>, <a href="https://www.flickr.com/photos/7450164@N08/8593441014" target="_blank" rel="noopener">Wesley Peyton</a>, <a href="https://commons.wikimedia.org/w/index.php?curid=2522362" target="_blank" rel="noopener">Luo Shaoyang</a> (CC BY 2.0); juniper image CC0</span>
+    <span>Product details pending final verification · Dispatch, duties and payment methods follow the live product and checkout pages</span>
+  </div>
+</footer>
+
+{% schema %}
+{
+  "name": "DORJEA Footer",
+  "settings": [],
+  "presets": [
+    {
+      "name": "DORJEA Footer"
+    }
+  ]
+}
+{% endschema %}

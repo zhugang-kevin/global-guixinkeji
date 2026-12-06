@@ -1,0 +1,54 @@
+{
+  "sections": {
+    "cart-main": {
+      "type": "main-cart",
+      "settings": {}
+    },
+    "cart-trust": {
+      "type": "dorjea-commerce-cart-trust",
+      "settings": {
+        "eyebrow": "Before checkout",
+        "heading": "Read the record, not the mood.",
+        "body": "Every live listing links to its provenance record. Shipping, duties and returns follow the checkout terms."
+      },
+      "blocks": {
+        "cart-trust-provenance": {
+          "type": "note",
+          "settings": {
+            "heading": "Provenance record",
+            "body": "The product page states what is documented and what is still Pending."
+          }
+        },
+        "cart-trust-shipping": {
+          "type": "note",
+          "settings": {
+            "heading": "Shipping",
+            "body": "Dispatch origin, lead time and duties are confirmed at checkout before payment."
+          }
+        },
+        "cart-trust-returns": {
+          "type": "note",
+          "settings": {
+            "heading": "Returns",
+            "body": "The current refund and return terms apply. No claim is made beyond the published policy."
+          }
+        }
+      },
+      "block_order": ["cart-trust-provenance", "cart-trust-shipping", "cart-trust-returns"]
+    },
+    "cart-related": {
+      "type": "dorjea-commerce-product-grid",
+      "settings": {
+        "eyebrow": "Continue",
+        "heading": "The product, and the standard.",
+        "body": "Other DORJEA directions, each with its own provenance record.",
+        "products_to_show": 3,
+        "columns_desktop": "3",
+        "scheme": "maroon",
+        "cta_label": "View all",
+        "cta_url": "/collections/all"
+      }
+    }
+  },
+  "order": ["cart-main", "cart-trust", "cart-related"]
+}

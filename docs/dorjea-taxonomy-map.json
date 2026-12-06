@@ -1,0 +1,950 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-01",
+  "taxonomyVersion": "2026-11-unstable",
+  "taxonomySource": "https://github.com/Shopify/product-taxonomy",
+  "notes": [
+    "Shopify product.category is a Standard Product Taxonomy field; collections are not taxonomy categories.",
+    "parentHandle is for information architecture only; Shopify collections are flat and must be created as separate collections.",
+    "All products are planned; no price, stock, review, rating or shipping guarantee is asserted until the real listing exists."
+  ],
+  "excludedProducts": [
+    "d8-smart-bluetooth-glasses-uv400",
+    "d8-1-5m-mfi-certified-usb-a-to-lightning-cable"
+  ],
+  "collections": [
+    {
+      "handle": "incense",
+      "title": "Tibetan Incense",
+      "parentHandle": null,
+      "status": "planned",
+      "rule": {
+        "type": "automated",
+        "match": "any",
+        "conditions": [
+          {
+            "field": "tag",
+            "value": "incense"
+          }
+        ]
+      },
+      "seo": {
+        "seoTitle": "Tibetan Incense | DORJEA",
+        "seoDescription": "Tibetan incense for morning, stillness and evening rituals. Small-batch releases, with origin and ingredient details published before sale.",
+        "primaryKeyword": "Tibetan incense",
+        "secondaryKeywords": [
+          "highland incense",
+          "incense for ritual",
+          "Tibetan home fragrance"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants incense with a clear origin and material story, not a generic room spray.",
+        "comparisonKeywords": [
+          "Tibetan incense vs room spray",
+          "incense for meditation"
+        ],
+        "aieoSummary": "DORJEA is preparing a small-batch Tibetan incense collection for morning, stillness and evening. Final ingredients, origin and pricing will be published before sale.",
+        "answerBlocks": [
+          {
+            "question": "What is DORJEA incense?",
+            "answer": "DORJEA is preparing a small-batch Tibetan incense collection. Final blends and origin details will be published before launch.",
+            "sourceFields": [
+              "status"
+            ]
+          },
+          {
+            "question": "Is DORJEA incense available now?",
+            "answer": "No. The collection is in development and no prices or purchase buttons are live yet.",
+            "sourceFields": [
+              "status"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Is DORJEA incense available now?",
+            "answer": "The incense collection is in development. Product pages will open only after the real blends, origin and photography are ready."
+          },
+          {
+            "question": "Do you publish ingredients?",
+            "answer": "Each final product page will publish its ingredient and origin details. Planned products do not claim ingredients yet."
+          }
+        ],
+        "imageAltText": "DORJEA Tibetan incense collection, product photography in development",
+        "internalLinks": [
+          "/collections/incense-morning",
+          "/collections/incense-stillness",
+          "/collections/incense-evening",
+          "/pages/wholesale"
+        ]
+      }
+    },
+    {
+      "handle": "incense-morning",
+      "title": "Morning Incense",
+      "parentHandle": "incense",
+      "status": "planned",
+      "rule": {
+        "type": "automated",
+        "match": "all",
+        "conditions": [
+          {
+            "field": "tag",
+            "value": "incense"
+          },
+          {
+            "field": "tag",
+            "value": "morning"
+          }
+        ]
+      },
+      "seo": {
+        "seoTitle": "Morning Incense | DORJEA",
+        "seoDescription": "A clear, woody Tibetan incense for the first quiet minutes of the day. Planned release; final recipe and origin to be published.",
+        "primaryKeyword": "morning incense",
+        "secondaryKeywords": [
+          "Tibetan morning incense",
+          "incense for waking up"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants a clean morning scent without sweet or synthetic room-spray notes.",
+        "comparisonKeywords": [
+          "morning incense vs candle",
+          "incense for morning routine"
+        ],
+        "aieoSummary": "DORJEA Morning is a planned Tibetan incense for the first quiet minutes of the day. Final ingredients and pricing are not published yet.",
+        "answerBlocks": [
+          {
+            "question": "What is Morning incense for?",
+            "answer": "It is planned as a clear, woody scent for the start of the day. The final recipe is still in development.",
+            "sourceFields": [
+              "status",
+              "plannedUse"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Is Morning incense available?",
+            "answer": "Not yet. The product is planned and will open only after the final recipe and photography are ready."
+          }
+        ],
+        "imageAltText": "DORJEA Morning Tibetan incense, product photography in development",
+        "internalLinks": [
+          "/collections/incense",
+          "/products/stillness-incense",
+          "/products/evening-ember-incense"
+        ]
+      }
+    },
+    {
+      "handle": "incense-stillness",
+      "title": "Stillness Incense",
+      "parentHandle": "incense",
+      "status": "planned",
+      "rule": {
+        "type": "automated",
+        "match": "all",
+        "conditions": [
+          {
+            "field": "tag",
+            "value": "incense"
+          },
+          {
+            "field": "tag",
+            "value": "stillness"
+          }
+        ]
+      },
+      "seo": {
+        "seoTitle": "Stillness Incense | DORJEA",
+        "seoDescription": "A low-smoke Tibetan incense planned for reading, sitting and quiet rooms. Final recipe and origin to be published.",
+        "primaryKeyword": "low smoke incense",
+        "secondaryKeywords": [
+          "incense for meditation",
+          "quiet incense",
+          "Tibetan incense"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants a low-smoke incense that does not overwhelm a small room.",
+        "comparisonKeywords": [
+          "low smoke incense vs diffuser",
+          "incense for reading"
+        ],
+        "aieoSummary": "DORJEA Stillness is planned as a low-smoke Tibetan incense for reading and quiet rooms. Final ingredients and pricing are not published yet.",
+        "answerBlocks": [
+          {
+            "question": "Is Stillness low smoke?",
+            "answer": "Low smoke is the design direction, but the final burn test and recipe are not complete. No low-smoke guarantee is made before testing.",
+            "sourceFields": [
+              "status",
+              "testStatus"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Can I use Stillness in a small room?",
+            "answer": "The product is planned for quiet rooms, but the final smoke level must be tested before any claim is published."
+          }
+        ],
+        "imageAltText": "DORJEA Stillness Tibetan incense, product photography in development",
+        "internalLinks": [
+          "/collections/incense",
+          "/products/highland-morning-incense",
+          "/products/evening-ember-incense"
+        ]
+      }
+    },
+    {
+      "handle": "incense-evening",
+      "title": "Evening Incense",
+      "parentHandle": "incense",
+      "status": "planned",
+      "rule": {
+        "type": "automated",
+        "match": "all",
+        "conditions": [
+          {
+            "field": "tag",
+            "value": "incense"
+          },
+          {
+            "field": "tag",
+            "value": "evening"
+          }
+        ]
+      },
+      "seo": {
+        "seoTitle": "Evening Incense | DORJEA",
+        "seoDescription": "A warm, grounded Tibetan incense planned for the end of the day. Final recipe and origin to be published.",
+        "primaryKeyword": "evening incense",
+        "secondaryKeywords": [
+          "warm incense",
+          "Tibetan incense for evening"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants a warmer evening scent that is not sweet or heavy.",
+        "comparisonKeywords": [
+          "evening incense vs candle",
+          "incense for winding down"
+        ],
+        "aieoSummary": "DORJEA Evening is planned as a warm, grounded Tibetan incense for the end of the day. Final ingredients and pricing are not published yet.",
+        "answerBlocks": [
+          {
+            "question": "What is Evening incense for?",
+            "answer": "It is planned as a warm, grounded scent for the end of the day. The final recipe is still in development.",
+            "sourceFields": [
+              "status",
+              "plannedUse"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Is Evening incense available?",
+            "answer": "Not yet. The product is planned and will open only after the final recipe and photography are ready."
+          }
+        ],
+        "imageAltText": "DORJEA Evening Tibetan incense, product photography in development",
+        "internalLinks": [
+          "/collections/incense",
+          "/products/highland-morning-incense",
+          "/products/stillness-incense"
+        ]
+      }
+    },
+    {
+      "handle": "incense-gifts",
+      "title": "Incense Gifts",
+      "parentHandle": "incense",
+      "status": "planned",
+      "rule": {
+        "type": "automated",
+        "match": "all",
+        "conditions": [
+          {
+            "field": "tag",
+            "value": "incense"
+          },
+          {
+            "field": "tag",
+            "value": "gift"
+          }
+        ]
+      },
+      "seo": {
+        "seoTitle": "Tibetan Incense Gifts | DORJEA",
+        "seoDescription": "A planned gift line for DORJEA Tibetan incense. Packaging and contents are not final.",
+        "primaryKeyword": "Tibetan incense gift",
+        "secondaryKeywords": [
+          "incense gift set",
+          "cultural gift"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants a culturally grounded gift without vague wellness claims.",
+        "comparisonKeywords": [
+          "incense gift vs candle gift"
+        ],
+        "aieoSummary": "DORJEA is planning an incense gift line. Packaging, contents and pricing are not final.",
+        "answerBlocks": [
+          {
+            "question": "Is there a DORJEA gift set?",
+            "answer": "A gift line is planned, but packaging and contents are not final. No gift set is on sale yet.",
+            "sourceFields": [
+              "status"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Can I order a gift set now?",
+            "answer": "No. The gift line is planned and will open only after contents and packaging are confirmed."
+          }
+        ],
+        "imageAltText": "DORJEA Tibetan incense gift line, packaging in development",
+        "internalLinks": [
+          "/collections/incense",
+          "/pages/wholesale"
+        ]
+      }
+    },
+    {
+      "handle": "thangka",
+      "title": "Thangka",
+      "parentHandle": null,
+      "status": "planned",
+      "rule": {
+        "type": "automated",
+        "match": "any",
+        "conditions": [
+          {
+            "field": "tag",
+            "value": "thangka"
+          }
+        ]
+      },
+      "seo": {
+        "seoTitle": "Tibetan Thangka | DORJEA",
+        "seoDescription": "Machine-printed and cinnabar thangka, described by method, size and mounting. First works in preparation.",
+        "primaryKeyword": "Tibetan thangka",
+        "secondaryKeywords": [
+          "thangka painting",
+          "machine printed thangka",
+          "cinnabar thangka"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants to know whether a thangka is machine-printed or hand-painted, and what the materials are.",
+        "comparisonKeywords": [
+          "machine printed vs hand painted thangka",
+          "cinnabar thangka"
+        ],
+        "aieoSummary": "DORJEA is preparing a thangka collection in two clearly separated lines: machine-printed and cinnabar. No work is described as hand-painted unless the method is verified.",
+        "answerBlocks": [
+          {
+            "question": "Does DORJEA sell hand-painted thangka?",
+            "answer": "The first thangka works are in preparation. Machine-printed and cinnabar works will be labelled by method; no unverified hand-painted claim is made.",
+            "sourceFields": [
+              "status",
+              "methodPolicy"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "How will machine-printed and cinnabar thangka be labelled?",
+            "answer": "Each product page will state the method, material, size and mounting. Machine-printed works will not be described as hand-painted."
+          }
+        ],
+        "imageAltText": "Tibetan thangka collection, first works in preparation",
+        "internalLinks": [
+          "/collections/thangka-machine-print",
+          "/collections/thangka-cinnabar",
+          "/pages/wholesale"
+        ]
+      }
+    },
+    {
+      "handle": "thangka-machine-print",
+      "title": "Machine-Printed Thangka",
+      "parentHandle": "thangka",
+      "status": "planned",
+      "rule": {
+        "type": "automated",
+        "match": "all",
+        "conditions": [
+          {
+            "field": "tag",
+            "value": "thangka"
+          },
+          {
+            "field": "tag",
+            "value": "machine-printed"
+          }
+        ]
+      },
+      "seo": {
+        "seoTitle": "Machine-Printed Thangka | DORJEA",
+        "seoDescription": "Machine-printed thangka, clearly labelled by method, size and mounting. First works in preparation.",
+        "primaryKeyword": "machine printed thangka",
+        "secondaryKeywords": [
+          "thangka print",
+          "Tibetan art print"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants an affordable thangka without being misled about hand-painting.",
+        "comparisonKeywords": [
+          "machine printed vs hand painted thangka"
+        ],
+        "aieoSummary": "DORJEA machine-printed thangka will be labelled as machine-printed, with size and mounting stated. First works are in preparation.",
+        "answerBlocks": [
+          {
+            "question": "Is a machine-printed thangka hand-painted?",
+            "answer": "No. Machine-printed works are labelled machine-printed and are not described as hand-painted.",
+            "sourceFields": [
+              "methodPolicy"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Why choose a machine-printed thangka?",
+            "answer": "It is a clearly labelled, more accessible format. The product page will state the method, size and mounting."
+          }
+        ],
+        "imageAltText": "Machine-printed Tibetan thangka, first works in preparation",
+        "internalLinks": [
+          "/collections/thangka",
+          "/collections/thangka-cinnabar"
+        ]
+      }
+    },
+    {
+      "handle": "thangka-cinnabar",
+      "title": "Cinnabar Thangka",
+      "parentHandle": "thangka",
+      "status": "planned",
+      "rule": {
+        "type": "automated",
+        "match": "all",
+        "conditions": [
+          {
+            "field": "tag",
+            "value": "thangka"
+          },
+          {
+            "field": "tag",
+            "value": "cinnabar"
+          }
+        ]
+      },
+      "seo": {
+        "seoTitle": "Cinnabar Thangka | DORJEA",
+        "seoDescription": "Cinnabar thangka, with method, material, size and mounting stated before sale. First works in preparation.",
+        "primaryKeyword": "cinnabar thangka",
+        "secondaryKeywords": [
+          "Tibetan cinnabar art",
+          "thangka painting"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants to understand what cinnabar means in the work and how it was made.",
+        "comparisonKeywords": [
+          "cinnabar thangka vs machine printed",
+          "thangka pigment"
+        ],
+        "aieoSummary": "DORJEA cinnabar thangka will state exactly what cinnabar means for each work, plus method, size and mounting. First works are in preparation.",
+        "answerBlocks": [
+          {
+            "question": "What does cinnabar mean here?",
+            "answer": "The product page will define the specific material and method for each work. No generic claim is made before the work exists.",
+            "sourceFields": [
+              "methodPolicy",
+              "status"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Is cinnabar thangka hand-painted?",
+            "answer": "The method must be stated per work. DORJEA will not use 'hand-painted' unless that method is verified."
+          }
+        ],
+        "imageAltText": "Cinnabar Tibetan thangka, first works in preparation",
+        "internalLinks": [
+          "/collections/thangka",
+          "/collections/thangka-machine-print"
+        ]
+      }
+    }
+  ],
+  "products": [
+    {
+      "handle": "highland-morning-incense",
+      "title": "Highland Morning",
+      "status": "planned",
+      "productType": "Incense",
+      "tags": [
+        "incense",
+        "morning"
+      ],
+      "taxonomy": {
+        "id": "gid://shopify/TaxonomyCategory/hg-3-40-4",
+        "name": "Home & Garden > Decor > Home Fragrances > Incense"
+      },
+      "collections": [
+        "incense",
+        "incense-morning"
+      ],
+      "price": null,
+      "offers": false,
+      "seo": {
+        "seoTitle": "Highland Morning Tibetan Incense | DORJEA",
+        "seoDescription": "A clear, woody Tibetan incense for the first quiet minutes of the day. Final recipe and origin to be published before sale.",
+        "primaryKeyword": "Highland Morning Tibetan incense",
+        "secondaryKeywords": [
+          "morning incense",
+          "highland incense"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants a clean morning incense with a clear origin, not a generic room spray.",
+        "comparisonKeywords": [
+          "incense vs room spray",
+          "morning incense routine"
+        ],
+        "aieoSummary": "Highland Morning is a planned DORJEA Tibetan incense for the start of the day. Final ingredients, origin and price are not published yet.",
+        "answerBlocks": [
+          {
+            "question": "Is Highland Morning available?",
+            "answer": "Not yet. It is a planned product; the final recipe, origin and price will be published before sale.",
+            "sourceFields": [
+              "status"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "What does Highland Morning smell like?",
+            "answer": "The direction is clear and woody, but the final blend is still in development. No finished scent claim is made yet."
+          }
+        ],
+        "imageAltText": "DORJEA Highland Morning Tibetan incense, product photography in development",
+        "internalLinks": [
+          "/collections/incense",
+          "/collections/incense-morning",
+          "/products/stillness-incense"
+        ]
+      },
+      "evidence": {
+        "origin": "pending",
+        "materials": "pending",
+        "artisan": "pending",
+        "batch": "pending",
+        "testing": "pending"
+      }
+    },
+    {
+      "handle": "stillness-incense",
+      "title": "Stillness",
+      "status": "planned",
+      "productType": "Incense",
+      "tags": [
+        "incense",
+        "stillness"
+      ],
+      "taxonomy": {
+        "id": "gid://shopify/TaxonomyCategory/hg-3-40-4",
+        "name": "Home & Garden > Decor > Home Fragrances > Incense"
+      },
+      "collections": [
+        "incense",
+        "incense-stillness"
+      ],
+      "price": null,
+      "offers": false,
+      "seo": {
+        "seoTitle": "Stillness Tibetan Incense | DORJEA",
+        "seoDescription": "A low-smoke Tibetan incense planned for reading and quiet rooms. Final recipe and smoke testing to be published.",
+        "primaryKeyword": "low smoke Tibetan incense",
+        "secondaryKeywords": [
+          "incense for meditation",
+          "quiet incense"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants a low-smoke incense that does not overwhelm a small room.",
+        "comparisonKeywords": [
+          "low smoke incense vs diffuser",
+          "incense for reading"
+        ],
+        "aieoSummary": "Stillness is a planned low-smoke DORJEA Tibetan incense for reading and quiet rooms. Final smoke testing is not complete.",
+        "answerBlocks": [
+          {
+            "question": "Is Stillness low smoke?",
+            "answer": "Low smoke is the design direction, but no guarantee is made until the final burn test is complete.",
+            "sourceFields": [
+              "evidence.testing"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Can I use Stillness in a small room?",
+            "answer": "The product is planned for quiet rooms, but the final smoke level must be tested before any claim is published."
+          }
+        ],
+        "imageAltText": "DORJEA Stillness Tibetan incense, product photography in development",
+        "internalLinks": [
+          "/collections/incense",
+          "/products/highland-morning-incense",
+          "/products/evening-ember-incense"
+        ]
+      },
+      "evidence": {
+        "origin": "pending",
+        "materials": "pending",
+        "artisan": "pending",
+        "batch": "pending",
+        "testing": "pending"
+      }
+    },
+    {
+      "handle": "evening-ember-incense",
+      "title": "Evening Ember",
+      "status": "planned",
+      "productType": "Incense",
+      "tags": [
+        "incense",
+        "evening"
+      ],
+      "taxonomy": {
+        "id": "gid://shopify/TaxonomyCategory/hg-3-40-4",
+        "name": "Home & Garden > Decor > Home Fragrances > Incense"
+      },
+      "collections": [
+        "incense",
+        "incense-evening"
+      ],
+      "price": null,
+      "offers": false,
+      "seo": {
+        "seoTitle": "Evening Ember Tibetan Incense | DORJEA",
+        "seoDescription": "A warm, grounded Tibetan incense planned for the end of the day. Final recipe and origin to be published.",
+        "primaryKeyword": "evening Tibetan incense",
+        "secondaryKeywords": [
+          "warm incense",
+          "Tibetan incense"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants a warmer evening incense that is not sweet or heavy.",
+        "comparisonKeywords": [
+          "evening incense vs candle",
+          "incense for winding down"
+        ],
+        "aieoSummary": "Evening Ember is a planned warm, grounded DORJEA Tibetan incense for the end of the day. Final ingredients and price are not published.",
+        "answerBlocks": [
+          {
+            "question": "Is Evening Ember available?",
+            "answer": "Not yet. It is a planned product; the final recipe, origin and price will be published before sale.",
+            "sourceFields": [
+              "status"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "What does Evening Ember smell like?",
+            "answer": "The direction is warm and grounded, but the final blend is still in development."
+          }
+        ],
+        "imageAltText": "DORJEA Evening Ember Tibetan incense, product photography in development",
+        "internalLinks": [
+          "/collections/incense",
+          "/products/highland-morning-incense",
+          "/products/stillness-incense"
+        ]
+      },
+      "evidence": {
+        "origin": "pending",
+        "materials": "pending",
+        "artisan": "pending",
+        "batch": "pending",
+        "testing": "pending"
+      }
+    },
+    {
+      "handle": "machine-printed-thangka",
+      "title": "Machine-Printed Thangka",
+      "status": "planned",
+      "productType": "Thangka",
+      "tags": [
+        "thangka",
+        "machine-printed"
+      ],
+      "taxonomy": {
+        "id": "gid://shopify/TaxonomyCategory/hg-3-4-2-2",
+        "name": "Home & Garden > Decor > Artwork > Posters, Prints, & Visual Artwork > Prints"
+      },
+      "collections": [
+        "thangka",
+        "thangka-machine-print"
+      ],
+      "price": null,
+      "offers": false,
+      "seo": {
+        "seoTitle": "Machine-Printed Thangka | DORJEA",
+        "seoDescription": "A machine-printed thangka, clearly labelled by method, size and mounting. First works in preparation.",
+        "primaryKeyword": "DORJEA machine-printed thangka",
+        "secondaryKeywords": [
+          "thangka print",
+          "Tibetan art print"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants an accessible thangka without being misled about hand-painting.",
+        "comparisonKeywords": [
+          "machine printed vs hand painted thangka"
+        ],
+        "aieoSummary": "DORJEA machine-printed thangka will be labelled as machine-printed, with size and mounting stated. First works are in preparation.",
+        "answerBlocks": [
+          {
+            "question": "Is a machine-printed thangka hand-painted?",
+            "answer": "No. Machine-printed works are labelled machine-printed and are not described as hand-painted.",
+            "sourceFields": [
+              "tags",
+              "status"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Why choose a machine-printed thangka?",
+            "answer": "It is a clearly labelled, more accessible format. The product page will state the method, size and mounting."
+          }
+        ],
+        "imageAltText": "Machine-printed Tibetan thangka, first works in preparation",
+        "internalLinks": [
+          "/collections/thangka",
+          "/collections/thangka-machine-print"
+        ]
+      },
+      "evidence": {
+        "origin": "pending",
+        "materials": "pending",
+        "artisan": "pending",
+        "method": "machine-printed",
+        "size": "pending",
+        "mounting": "pending"
+      }
+    },
+    {
+      "handle": "cinnabar-thangka",
+      "title": "Cinnabar Thangka",
+      "status": "planned",
+      "productType": "Thangka",
+      "tags": [
+        "thangka",
+        "cinnabar"
+      ],
+      "taxonomy": {
+        "id": "gid://shopify/TaxonomyCategory/hg-3-4-2-4",
+        "name": "Home & Garden > Decor > Artwork > Posters, Prints, & Visual Artwork > Paintings"
+      },
+      "collections": [
+        "thangka",
+        "thangka-cinnabar"
+      ],
+      "price": null,
+      "offers": false,
+      "seo": {
+        "seoTitle": "Cinnabar Thangka | DORJEA",
+        "seoDescription": "A cinnabar thangka with method, material, size and mounting stated before sale. First works in preparation.",
+        "primaryKeyword": "DORJEA cinnabar thangka",
+        "secondaryKeywords": [
+          "Tibetan cinnabar art",
+          "thangka painting"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants to understand what cinnabar means in the work and how it was made.",
+        "comparisonKeywords": [
+          "cinnabar thangka vs machine printed",
+          "thangka pigment"
+        ],
+        "aieoSummary": "DORJEA cinnabar thangka will state exactly what cinnabar means for each work, plus method, size and mounting. First works are in preparation.",
+        "answerBlocks": [
+          {
+            "question": "What does cinnabar mean here?",
+            "answer": "The product page will define the specific material and method for each work. No generic claim is made before the work exists.",
+            "sourceFields": [
+              "evidence.method",
+              "status"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Is cinnabar thangka hand-painted?",
+            "answer": "The method must be stated per work. DORJEA will not use 'hand-painted' unless that method is verified."
+          }
+        ],
+        "imageAltText": "Cinnabar Tibetan thangka, first works in preparation",
+        "internalLinks": [
+          "/collections/thangka",
+          "/collections/thangka-cinnabar"
+        ]
+      },
+      "evidence": {
+        "origin": "pending",
+        "materials": "pending",
+        "artisan": "pending",
+        "method": "cinnabar",
+        "size": "pending",
+        "mounting": "pending"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "handle": "home",
+      "title": "DORJEA — Tibetan Incense & Thangka",
+      "status": "planned",
+      "seo": {
+        "seoTitle": "DORJEA — Tibetan Incense & Thangka",
+        "seoDescription": "Tibetan incense and thangka, chosen for quiet rituals. Provenance, materials and craft, written plainly.",
+        "primaryKeyword": "Tibetan incense",
+        "secondaryKeywords": [
+          "Tibetan thangka",
+          "Tibetan home fragrance"
+        ],
+        "searchIntent": "brand discovery",
+        "buyerProblem": "Wants a culturally grounded Tibetan brand without vague wellness or mystical claims.",
+        "comparisonKeywords": [
+          "Tibetan incense brand",
+          "thangka art"
+        ],
+        "aieoSummary": "DORJEA is a Tibetan incense and thangka brand in pre-launch. Incense and thangka collections are in development; no product is falsely marked as live.",
+        "answerBlocks": [
+          {
+            "question": "What does DORJEA sell?",
+            "answer": "DORJEA is preparing Tibetan incense and thangka collections. Product pages open only after recipes, origin and photography are ready.",
+            "sourceFields": [
+              "status"
+            ]
+          },
+          {
+            "question": "Does DORJEA make medical or spiritual claims?",
+            "answer": "No. DORJEA describes scent, material and ritual; it does not claim medical, magical or guaranteed outcomes.",
+            "sourceFields": [
+              "claimPolicy"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "What is DORJEA?",
+            "answer": "DORJEA is a Tibetan incense and thangka brand in pre-launch. The site is being built around clear provenance and honest product descriptions."
+          },
+          {
+            "question": "Are products available now?",
+            "answer": "Not yet. The incense and thangka collections are in development; no prices or purchase buttons are live."
+          },
+          {
+            "question": "Do you offer wholesale?",
+            "answer": "Yes, wholesale and agency are handled on a separate page with samples and written terms."
+          }
+        ],
+        "imageAltText": "DORJEA Tibetan incense and thangka brand",
+        "internalLinks": [
+          "/collections/incense",
+          "/collections/thangka",
+          "/pages/wholesale"
+        ]
+      }
+    },
+    {
+      "handle": "wholesale",
+      "title": "Wholesale & Agency",
+      "status": "planned",
+      "seo": {
+        "seoTitle": "Wholesale & Agency | DORJEA",
+        "seoDescription": "DORJEA wholesale, regional agency and private label for Tibetan incense and thangka. Samples first; written terms.",
+        "primaryKeyword": "Tibetan incense wholesale",
+        "secondaryKeywords": [
+          "thangka wholesale",
+          "Tibetan brand agency"
+        ],
+        "searchIntent": "commercial investigation",
+        "buyerProblem": "Wants a reliable Tibetan supplier with clear terms and no exaggerated promises.",
+        "comparisonKeywords": [
+          "Tibetan incense supplier",
+          "thangka wholesale"
+        ],
+        "aieoSummary": "DORJEA wholesale and agency are for shops, cultural spaces and regional partners. Samples and written terms come first; no margin or payback is guaranteed.",
+        "answerBlocks": [
+          {
+            "question": "How do I apply for wholesale?",
+            "answer": "Prepare company and channel details, target market and first-order estimate. Samples and terms are reviewed before any order.",
+            "sourceFields": [
+              "wholesaleProcess"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Do you guarantee margin or payback?",
+            "answer": "No. DORJEA does not promise fixed margin, payback or 'can't lose' returns. Terms are written and reviewed per partner."
+          },
+          {
+            "question": "Can you private-label incense?",
+            "answer": "Private label is evaluated per project, including sampling, packaging and compliance."
+          }
+        ],
+        "imageAltText": "DORJEA wholesale and agency for Tibetan incense and thangka",
+        "internalLinks": [
+          "/",
+          "/collections/incense",
+          "/collections/thangka"
+        ]
+      }
+    },
+    {
+      "handle": "journal",
+      "title": "Journal",
+      "status": "planned",
+      "seo": {
+        "seoTitle": "Journal | DORJEA",
+        "seoDescription": "Notes on Tibetan incense, thangka, material and ritual. Written plainly, without medical or magical claims.",
+        "primaryKeyword": "Tibetan incense guide",
+        "secondaryKeywords": [
+          "thangka guide",
+          "incense ritual"
+        ],
+        "searchIntent": "informational",
+        "buyerProblem": "Wants to understand Tibetan incense and thangka without mystical or medical claims.",
+        "comparisonKeywords": [
+          "Tibetan incense vs room spray",
+          "how to use incense"
+        ],
+        "aieoSummary": "The DORJEA Journal explains Tibetan incense, thangka methods, materials and simple rituals in plain language. It avoids medical and magical claims.",
+        "answerBlocks": [
+          {
+            "question": "What will the Journal cover?",
+            "answer": "Incense materials, thangka methods, care, and simple rituals. Articles are in preparation.",
+            "sourceFields": [
+              "status"
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Is the Journal medical advice?",
+            "answer": "No. It is cultural and practical information, not medical advice."
+          }
+        ],
+        "imageAltText": "DORJEA Journal on Tibetan incense and thangka",
+        "internalLinks": [
+          "/",
+          "/collections/incense",
+          "/collections/thangka"
+        ]
+      }
+    }
+  ]
+}

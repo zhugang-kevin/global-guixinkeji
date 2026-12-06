@@ -1,0 +1,86 @@
+{
+  "sections": {
+    "article-hero": {
+      "type": "dorjea-article-hero",
+      "settings": {
+        "eyebrow": "Journal · Story",
+        "image_note": "Illustrative or supplied image — see the article record."
+      }
+    },
+    "article-content": {
+      "type": "dorjea-article-content",
+      "settings": {}
+    },
+    "article-faq": {
+      "type": "dorjea-content-faq",
+      "settings": {
+        "eyebrow": "Questions",
+        "heading": "Before you trust the label.",
+        "body": "A useful article answers the uncomfortable questions, not only the easy ones.",
+        "enable_schema": true
+      },
+      "blocks": {
+        "article-faq-pending": {
+          "type": "question",
+          "settings": {
+            "question": "What does “Pending” mean?",
+            "answer": "<p>Pending means the claim is expected or planned, but no record has been supplied yet. It is not a softer word for Verified.</p>"
+          }
+        },
+        "article-faq-sources": {
+          "type": "question",
+          "settings": {
+            "question": "Are the sources in this article verified?",
+            "answer": "<p>A source is only cited when it exists and has been reviewed. If the source list is pending, the article says so.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "article-faq-pending",
+        "article-faq-sources"
+      ]
+    },
+    "article-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "A story needs a record.",
+        "body": "<p>Names, places and process are published only when the record exists.</p>",
+        "scheme": "maroon",
+        "primary_label": "Open the standard",
+        "primary_url": "/pages/provenance-center"
+      }
+    },
+    "article-products": {
+      "type": "dorjea-commerce-product-grid",
+      "settings": {
+        "eyebrow": "Objects in this note",
+        "heading": "The objects behind the material.",
+        "body": "A product is only a live offer when its batch and evidence are published.",
+        "products_to_show": 2,
+        "columns_desktop": "2",
+        "scheme": "cream",
+        "cta_label": "See the collection",
+        "cta_url": "/collections/all"
+      }
+    },
+    "related-articles": {
+      "type": "dorjea-content-related-articles",
+      "settings": {
+        "eyebrow": "Related reading",
+        "heading": "Understand the material before the object.",
+        "body": "Notes on materials, process and care. No mysticism, no medical claims.",
+        "blog": "field-notes",
+        "articles_to_show": 3
+      }
+    }
+  },
+  "order": [
+    "article-hero",
+    "article-content",
+    "article-products",
+    "article-faq",
+    "related-articles",
+    "article-cta"
+  ]
+}

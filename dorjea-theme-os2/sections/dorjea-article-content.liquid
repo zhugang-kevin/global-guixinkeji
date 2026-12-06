@@ -1,0 +1,52 @@
+{%- liquid
+  assign author = article.author | default: 'DORJEA Editorial'
+  assign author_role = article.metafields.dorjea.author_role.value | default: 'Editorial'
+  assign source_location = article.metafields.dorjea.source_location.value
+-%}
+
+<div class="dj-article-layout">
+  <div class="dj-article-body rte" data-toc-source>
+    {{ article.content }}
+  </div>
+
+  <aside class="dj-article-aside" aria-label="Article sidebar">
+    <nav class="dj-toc" data-toc aria-label="In this article">
+      <p class="dj-eyebrow">In this article</p>
+      <div data-toc-links></div>
+    </nav>
+
+    <div class="dj-aside-card">
+      <p class="dj-eyebrow">Author</p>
+      <div class="dj-author">
+        <span class="dj-author__badge" aria-hidden="true">{{ author | slice: 0 }}</span>
+        <div><strong>{{ author | escape }}</strong><span>{{ author_role | escape }}</span></div>
+      </div>
+    </div>
+
+    <div class="dj-aside-card">
+      <p class="dj-eyebrow">Evidence</p>
+      {%- if source_location != blank -%}
+        <p>Source location: {{ source_location | escape }}. The source list and reviewer are published with the article when supplied.</p>
+      {%- else -%}
+        <p>Source list pending. This article does not imply a citation, a laboratory test or an expert endorsement until the source block is supplied.</p>
+      {%- endif -%}
+      <a class="dj-link dj-link--dark" href="{{ routes.root_url }}pages/provenance-center">Read our standard</a>
+    </div>
+
+    <div class="dj-aside-card dj-aside-card--lapis">
+      <p class="dj-eyebrow">Product status</p>
+      <p>The first incense collection is in development. No product is on sale until the batch and evidence exist.</p>
+      <a class="dj-link dj-link--light" href="{{ routes.all_products_collection_url }}">See the collection</a>
+    </div>
+  </aside>
+</div>
+
+{% schema %}
+{
+  "name": "Article content",
+  "settings": [],
+  "presets": [
+    { "name": "Article content" }
+  ]
+}
+{% endschema %}

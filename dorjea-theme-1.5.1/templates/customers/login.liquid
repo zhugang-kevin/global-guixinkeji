@@ -1,0 +1,32 @@
+<section class="customer-page">
+  <div class="page-width">
+    <div class="customer-page__inner">
+      <div class="customer-card">
+        <h1>{{ 'customer.login.title' | t }}</h1>
+
+        {%- form 'customer_login' -%}
+          {%- if form.errors -%}
+            <div class="form__message form__message--error">{{ form.errors | default_errors }}</div>
+          {%- endif -%}
+
+          <div class="customer-form">
+            <div class="field">
+              <label class="field__label" for="CustomerEmail">{{ 'customer.login.email' | t }}</label>
+              <input id="CustomerEmail" type="email" name="customer[email]" autocomplete="email" autocorrect="off" autocapitalize="off" required>
+            </div>
+            <div class="field">
+              <label class="field__label" for="CustomerPassword">{{ 'customer.login.password' | t }}</label>
+              <input id="CustomerPassword" type="password" name="customer[password]" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="button button--full">{{ 'customer.login.sign_in' | t }}</button>
+          </div>
+
+          <div class="customer-links">
+            <a href="{{ routes.account_recover_url }}">{{ 'customer.login.forgot_password' | t }}</a>
+            <a href="{{ routes.account_register_url }}">{{ 'customer.login.create_account' | t }}</a>
+          </div>
+        {%- endform -%}
+      </div>
+    </div>
+  </div>
+</section>

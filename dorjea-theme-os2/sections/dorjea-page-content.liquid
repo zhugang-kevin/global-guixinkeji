@@ -1,0 +1,42 @@
+{%- liquid
+  assign page_updated = page.updated_at | date: '%b %d, %Y'
+-%}
+
+<div class="dj-page-layout">
+  <div class="dj-page-body rte" data-toc-source>
+    {%- if page.content != blank -%}
+      {{ page.content }}
+    {%- else -%}
+      <p class="dj-state dj-state--pending">Content pending</p>
+      <p>This page has not been written yet. No standard or claim is implied by the empty template.</p>
+    {%- endif -%}
+  </div>
+
+  <aside class="dj-page-aside" aria-label="Page sidebar">
+    <nav class="dj-toc" data-toc aria-label="On this page">
+      <p class="dj-eyebrow">On this page</p>
+      <div data-toc-links></div>
+    </nav>
+
+    <div class="dj-aside-card">
+      <p class="dj-eyebrow">Page record</p>
+      <p>Last updated {{ page_updated }}. Operated by Jiangxi Guixin Intelligent Technology Co., Ltd.</p>
+    </div>
+
+    <div class="dj-aside-card dj-aside-card--lapis">
+      <p class="dj-eyebrow">The rule</p>
+      <p>If a claim cannot be traced to a record, it does not go on the product page.</p>
+      <a class="dj-link dj-link--light" href="{{ routes.root_url }}pages/provenance-center">Read the standard</a>
+    </div>
+  </aside>
+</div>
+
+{% schema %}
+{
+  "name": "Page content",
+  "settings": [],
+  "presets": [
+    { "name": "Page content" }
+  ]
+}
+{% endschema %}

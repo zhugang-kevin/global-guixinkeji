@@ -1,0 +1,65 @@
+{%- if settings.enable_waitlist -%}
+  {%- liquid
+    assign anchor = section.settings.anchor_id | default: 'Waitlist'
+  -%}
+  <section class="dj-waitlist dj-section" id="{{ anchor }}" aria-labelledby="WaitlistTitle-{{ section.id }}">
+    <div class="dj-page dj-waitlist__inner">
+      <div>
+        {%- if section.settings.eyebrow != blank -%}
+          <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
+        {%- endif -%}
+        <h2 class="dj-display" id="WaitlistTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+        {%- if section.settings.body != blank -%}
+          <div class="dj-lede rte">{{ section.settings.body }}</div>
+        {%- endif -%}
+      </div>
+
+      <div>
+        {%- form 'customer', id: 'WaitlistForm-{{ section.id }}', class: 'dj-waitlist__form-wrap' -%}
+          <input type="hidden" name="contact[tags]" value="waitlist">
+          <label class="visually-hidden" for="WaitlistEmail-{{ section.id }}">Email</label>
+          <div class="dj-waitlist__form">
+            <input
+              id="WaitlistEmail-{{ section.id }}"
+              type="email"
+              name="contact[email]"
+              value="{{ form.email }}"
+              placeholder="{{ section.settings.placeholder | escape }}"
+              autocomplete="email"
+              required
+            >
+            <button class="dj-btn dj-btn--maroon" type="submit">{{ section.settings.button_label | escape }}</button>
+          </div>
+          {%- if form.posted_successfully? -%}
+            <p class="dj-waitlist__message dj-waitlist__message--success">{{ section.settings.success_message | escape }}</p>
+          {%- endif -%}
+          {%- if form.errors -%}
+            <div class="dj-waitlist__message dj-waitlist__message--error">{{ form.errors | default_errors }}</div>
+          {%- endif -%}
+        {%- endform -%}
+        {%- if section.settings.consent != blank -%}
+          <p class="dj-waitlist__consent">{{ section.settings.consent | escape }}</p>
+        {%- endif -%}
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Waitlist",
+  "settings": [
+    { "type": "text", "id": "anchor_id", "label": "Anchor ID", "default": "Waitlist" },
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Waitlist" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Stay close to the launch." },
+    { "type": "richtext", "id": "body", "label": "Body", "default": "<p>First collection, material notes and the occasional craft story. No advertising list.</p>" },
+    { "type": "text", "id": "placeholder", "label": "Email placeholder", "default": "Your email" },
+    { "type": "text", "id": "button_label", "label": "Button label", "default": "Join the waitlist" },
+    { "type": "text", "id": "success_message", "label": "Success message", "default": "You are on the list. We will write when there is something real to show." },
+    { "type": "text", "id": "consent", "label": "Consent note", "default": "By joining you agree to occasional DORJEA email. Unsubscribe any time." }
+  ],
+  "presets": [
+    { "name": "Waitlist" }
+  ]
+}
+{% endschema %}

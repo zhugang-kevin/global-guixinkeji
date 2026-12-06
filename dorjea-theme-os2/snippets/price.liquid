@@ -1,0 +1,28 @@
+{%- liquid
+  assign price_target = variant | default: product
+  assign current_price = price_target.price | default: 0
+  assign compare_price = price_target.compare_at_price | default: 0
+  assign price_varies = price_target.price_varies | default: false
+-%}
+
+<div class="price{% if compare_price > current_price %} price--sale{% endif %}" data-price-wrap>
+  {%- if price_varies -%}
+    <span class="price__from">{{ 'products.product.from' | t }}</span>
+  {%- endif -%}
+  <span class="price__current" data-price>{{ current_price | money }}</span>
+  <s class="price__compare" data-compare-price{% unless compare_price > current_price %} hidden{% endunless %}>
+    {%- if compare_price > current_price -%}{{ compare_price | money }}{%- endif -%}
+  </s>
+</div>
+
+{%- if variant.unit_price_measurement and variant.unit_price -%}
+  <p class="price__unit">
+    {{ variant.unit_price | money }}
+    <span aria-hidden="true">/</span>
+    <span class="visually-hidden">{{ 'products.product.unit_price_separator' | t }}</span>
+    {%- if variant.unit_price_measurement.reference_value != 1 -%}
+      {{ variant.unit_price_measurement.reference_value }}
+    {%- endif -%}
+    {{ variant.unit_price_measurement.reference_unit }}
+  </p>
+{%- endif -%}

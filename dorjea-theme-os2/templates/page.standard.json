@@ -1,0 +1,43 @@
+{
+  "sections": {
+    "page-hero": {
+      "type": "dorjea-page-hero",
+      "settings": {
+        "eyebrow": "DORJEA · Page",
+        "owner": "Jiangxi Guixin Intelligent Technology Co., Ltd.",
+        "status": "Published page"
+      }
+    },
+    "page-content": {
+      "type": "dorjea-page-content",
+      "settings": {}
+    },
+    "page-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "Read the record, not the mood.",
+        "body": "<p>Five checks, four provenance states and the records required before a product claim moves forward.</p>",
+        "scheme": "saffron",
+        "primary_label": "Read the standard",
+        "primary_url": "/pages/provenance-center"
+      }
+    },
+    "related-articles": {
+      "type": "dorjea-content-related-articles",
+      "settings": {
+        "eyebrow": "Related reading",
+        "heading": "Understand the material before the object.",
+        "body": "Notes on materials, process and care. No mysticism, no medical claims.",
+        "blog": "field-notes",
+        "articles_to_show": 3
+      }
+    }
+  },
+  "order": [
+    "page-hero",
+    "page-content",
+    "related-articles",
+    "page-cta"
+  ]
+}

@@ -1,0 +1,26 @@
+# G4 交叉验证复核（2026-11-29）
+
+## 结论
+
+G4 真店铺授权 UI 的最终证据为 **PASS 24 / FAIL 0**，本会话已独立核验其 JSON、截图与清理状态；未发现产品代码回归。
+
+## 复核事实
+
+- 证据 JSON：`docs/_theme_evidence/g4-browser-20261128.json`（生成时间 2026-11-28T16:04:53Z）
+- JSON SHA-256：`271e3beccdca6ca6ff67594912993ca1c647b8aa7e3f12146f885bbc52c26133`
+- 检查项：24 项，全部 PASS，0 FAIL
+- 截图：3 张，SHA-256 互不相同
+- 清理：`temporaryDataRemoved=true`、`temporaryProfileRemoved=true`、`temporaryWorkDirectoryRemoved=true`
+- 临时目录残留：`server/.verify-g4-browser-*` 为 0
+- 脚本契约：`tools/verify-g4-browser.js:213` 使用 `g4_...` 非邮箱 username；`:216` 新增“username 至少 3 位且不含 @”断言
+- 产品校验：`server/auth-core.js:582` 未修改
+- 清理实现：`tools/verify-g4-browser.js:41` 先关闭 hashchain 句柄，`:209` 注册进程退出清理钩子
+
+## 与旧日志的关系
+
+- `independent-g4-browser.log` 是 2026-11-28 23:38 的旧版本结果（23/0），仅作审计留存，已被 00:04 的 24/0 结果取代。
+- 24/0 结果同时写入对方验收报告 `docs/shopify-prepayment-acceptance-20261127.md`，其中 G4 JSON 哈希与上方一致。
+
+## 边界
+
+本轮复核未部署、未重启生产、未访问真实 Shopify 店铺；生产运行时文件未变化。

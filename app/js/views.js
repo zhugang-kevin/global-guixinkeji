@@ -1,0 +1,4284 @@
+/* ============================================================
+   views.js — 各业务页面（桌面版）
+   ------------------------------------------------------------
+   全部页面遵守同一套结构：
+     ① 页头（标题 + 一句人话说明 + 主操作）
+     ② 指标条（真实数据，不写死）
+     ③ 工作卡（表单 / 表格）
+   语言约定：界面只出现做生意的人看得懂的话，不出现技术词。
+   技术名词一律翻译成「这对你的生意意味着什么」。
+   所有表格统一走 OPCTable；所有写操作走 OPC.apiPost；
+   所有渲染值经 OPC.esc；所有动作经 data-act 事件委托。
+   ============================================================ */
+(function (global) {
+  'use strict';
+  var OPC = global.OPC, T = global.OPCTable, Shell = global.OPCShell;
+
+  /* ---------------------------------------------------------
+     业务状态
+     --------------------------------------------------------- */
+  var S = {
+    factory: { batch: [], lastSingle: null, editing: null, signoff: {} },
+    listings: { rows: [], filter: { storeId: '', platform: '', status: '', from: '', to: '', sort: 'date' } },
+    stores: { platforms: [], rows: [], unassigned: { products: 0, orders: 0 },
+      filter: { storeId: '', platform: '', orderStatus: '', from: '', to: '', sort: 'date' } },
+    ratecard: null,
+    delivery: { list: [], selected: '', intakeOwner: '' }
+  };
+
+  function pageHead(title, desc, actionsHtml) {
+    return '<div class="page-head"><div><h1>' + OPC.esc(title) + '</h1>' +
+      '<div class="desc">' + desc + '</div></div>' +
+      '<div class="actions">' + (actionsHtml || '') + '</div></div>';
+  }
+  function card(title, desc, bodyHtml, toolsHtml) {
+    return '<div class="card"><header><h2>' + OPC.esc(title) + '</h2>' +
+      (desc ? '<span class="desc">' + desc + '</span>' : '') +
+      (toolsHtml ? '<div class="tools">' + toolsHtml + '</div>' : '') +
+      '</header><div class="body' + (toolsHtml ? ' tight' : '') + '">' + bodyHtml + '</div></div>';
+  }
+  function kpi(label, val, sub, mod) {
+    return '<div class="kpi ' + (mod || '') + '"><div class="label">' + OPC.esc(label) + '</div>' +
+      '<div class="val">' + OPC.esc(val) + '</div><div class="sub">' + (sub || '') + '</div></div>';
+  }
+  function field(label, inner, hint, span) {
+    return '<div class="field' + (span ? ' span' + span : '') + '"><label>' + OPC.esc(label) + '</label>' +
+      inner + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>';
+  }
+  function input(id, ph, type) {
+    return '<input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + OPC.esc(ph || '') + '">';
+  }
+  function select(id, opts, ph) {
+    return '<select id="' + id + '">' + (ph ? '<option value="">' + OPC.esc(ph) + '</option>' : '') +
+      opts.map(function (o) {
+        var v = Array.isArray(o) ? o[0] : o;
+        var l = Array.isArray(o) ? o[1] : o;
+        return '<option value="' + OPC.esc(v) + '">' + OPC.esc(l) + '</option>';
+      }).join('') +
+      '</select>';
+  }
+  function btn(label, act, kind, arg) {
+    return '<button type="button" class="btn ' + (kind || '') + '" data-act="' + OPC.esc(act) + '"' +
+      (arg !== undefined ? ' data-arg="' + OPC.esc(arg) + '"' : '') + '>' + OPC.esc(label) + '</button>';
+  }
+  function platformOptions(selected) {
+    var list = S.stores.platforms || [];
+    if (!list.length) return '<option value="">（平台清单加载中…）</option>';
+    return list.map(function (p) {
+      return '<option value="' + OPC.esc(p.id) + '"' + (p.id === selected ? ' selected' : '') + '>' + OPC.esc(p.label) + '</option>';
+    }).join('');
+  }
+  function platformLabel(id) {
+    var hit = (S.stores.platforms || []).filter(function (p) { return p.id === id; })[0];
+    return hit ? hit.label : (id || '—');
+  }
+  function storeOptions(selected, withAll) {
+    var rows = S.stores.rows || [];
+    var html = withAll ? '<option value="">全部店铺</option>' : '<option value="">不归店（先不选）</option>';
+    html += rows.map(function (s) {
+      return '<option value="' + OPC.esc(s.id) + '"' + (s.id === selected ? ' selected' : '') + '>' +
+        OPC.esc(s.name) + '（' + OPC.esc(s.platformLabel || s.platform) + '）</option>';
+    }).join('');
+    return html;
+  }
+  function loadStoresCache() {
+    return OPC.apiGet('/api/platforms').then(function (p) {
+      if (p && p.platforms) S.stores.platforms = p.platforms;
+      return OPC.apiGet('/api/stores');
+    }).then(function (r) {
+      if (r) {
+        S.stores.rows = r.stores || [];
+        S.stores.unassigned = r.unassigned || { products: 0, orders: 0 };
+      }
+      return r;
+    });
+  }
+  function el(tag, html) { var e = document.createElement(tag); e.innerHTML = html; return e; }
+
+  function statusPill(s) {
+    var map = { draft: ['warn', '还没上架'], listed: ['ok', '在卖'], archived: ['', '已下架'] };
+    var m = map[s] || ['', s || '—'];
+    return '<span class="pill ' + m[0] + '">' + OPC.esc(m[1]) + '</span>';
+  }
+  function statusPillText(s) {
+    var map = { draft: '还没上架', listed: '在卖', archived: '已下架' };
+    return map[s] || s || '—';
+  }
+  /* 把一组数字说成人话，不把原始结构摊到界面上 */
+  function noteMetrics(m) {
+    var parts = [];
+    Object.keys(m || {}).forEach(function (k) {
+      if (['gmvUsd', 'gmvByCurrency', 'gmvCurrency', 'mixedCurrency'].indexOf(k) >= 0) return;
+      parts.push(k + '：' + m[k]);
+    });
+    if (m && m.gmvByCurrency) parts.push('成交额：' + moneyByCurrency(m.gmvByCurrency, m.gmvUsd));
+    return parts.length ? parts.join('，') : '暂时没有数字';
+  }
+  function moneyText(amount, currency) {
+    var cur = String(currency || 'USD').toUpperCase();
+    var n = Number(amount) || 0;
+    return cur + ' ' + (Math.round(n * 100) / 100).toFixed(2);
+  }
+  function moneyByCurrency(byCurrency, fallbackUsd) {
+    var map = byCurrency || {};
+    var keys = Object.keys(map);
+    if (!keys.length) return '$' + (Math.round((Number(fallbackUsd) || 0) * 100) / 100).toFixed(2);
+    if (keys.length === 1) return moneyText(map[keys[0]], keys[0]);
+    return keys.map(function (k) { return moneyText(map[k], k); }).join(' / ') + '（多币种未折算）';
+  }
+  /* 预览结果按行展示，用户能一眼看懂 */
+  function prettyPreview(rows) {
+    if (!rows) return '';
+    if (!Array.isArray(rows)) return String(rows);
+    return rows.slice(0, 20).map(function (r, i) {
+      if (r && typeof r === 'object') {
+        return '第 ' + (i + 1) + ' 行：' + Object.keys(r).map(function (k) { return k + ' ' + r[k]; }).join('，');
+      }
+      return String(r);
+    }).join('\n');
+  }
+
+  /* =========================================================
+     页面 1：我的生意（首页）
+     ========================================================= */
+  function viewDash(host) {
+    host.innerHTML = pageHead('我的生意',
+      '这里是你生意的全貌：有多少商品、卖出去多少钱、货走到哪一步。数字都来自你自己的记录。',
+      btn('写第一个商品介绍', 'go.factory', 'primary') + btn('看我的商品', 'go.listings', 'ghost'));
+
+    var kpiHost = document.createElement('div');
+    kpiHost.className = 'grid g4';
+    kpiHost.id = 'dash_kpis';
+    kpiHost.innerHTML = kpi('我的商品', '—', '读取中…') + kpi('结算单', '—', '读取中…') +
+      kpi('累计回款', '—', '读取中…') + kpi('报关 / 待发', '—', '读取中…');
+    host.appendChild(kpiHost);
+
+    host.appendChild(el('div', '<div class="card"><header><h2>你现在走到哪一步</h2>' +
+      '<span class="desc">按顺序做，做完会自动打勾</span></header>' +
+      '<div class="body"><div class="onboard" id="dash_onboard">正在读取进度…</div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>能不能卖 · 服务期</h2></header><div class="body" id="dash_state"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>我的商品（最近 10 个）</h2>' +
+      '<div class="tools">' + btn('查看全部', 'go.listings', 'ghost sm') + '</div></header>' +
+      '<div class="body" id="dash_listings"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>接下来可以做什么</h2></header><div class="body">' +
+      '<div class="row">' +
+      [['收款与结汇', 'settlement'], ['出口报关（跨境电商 9610）', 'customs'], ['发货与物流', 'logistics'],
+       ['生意上下游', 'nodes'], ['自动跟单', 'rpa'], ['文案润色', 'ai']].map(function (p) {
+        return '<button type="button" class="btn ghost" data-act="go.' + p[1] + '">' + OPC.esc(p[0]) + '</button>';
+      }).join('') + '</div></div></div>'));
+
+    host.appendChild(el('div', '<div class="company-foot" id="dash_company"></div>'));
+    loadDashCompany();
+
+    loadDash();
+  }
+
+  function loadDashCompany() {
+    OPC.guard(OPC.apiGet('/api/config/public', { auth: false })).then(function (c) {
+      var box = document.getElementById('dash_company');
+      if (!box) return;
+      var l = (c && c.legal) || {};
+      var co = l.companyName || (OPC.company ? OPC.company() : '规芯科技');
+      var logo = (OPC.brand && OPC.brand().logo) || '/assets/logo-300.png';
+      var brandFull = (OPC.brand && OPC.brand().fullTitle) || '外贸系统 · 国际贸易独立站';
+      var icp = l.icpNo || '待备案';
+      box.innerHTML =
+        '<div class="cf-brand"><img src="' + OPC.esc(logo) + '" alt=""><div><b>' + OPC.esc(co) + '</b><span>' + OPC.esc(brandFull) + '</span></div></div>' +
+        '<div class="cf-meta">' +
+        '<span>官网：' + OPC.esc(l.domain || 'guixinkeji.cn') + '</span>' +
+        '<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">ICP备案号：' + OPC.esc(icp) + '</a>' +
+        (l.contactEmail ? '<a href="mailto:' + OPC.esc(l.contactEmail) + '">' + OPC.esc(l.contactEmail) + '</a>' : '<span>联系邮箱待配置</span>') +
+        '<a href="/about.html" target="_blank" rel="noopener">关于我们</a>' +
+        '<a href="/privacy.html" target="_blank" rel="noopener">隐私政策</a>' +
+        '<a href="/terms.html" target="_blank" rel="noopener">用户协议</a>' +
+        '</div>';
+    });
+  }
+
+  function loadDash() {
+    var u = OPC.session.user();
+    var st = document.getElementById('dash_state');
+    if (st) {
+      var days = (u && u.expiresAt) ? Math.ceil((new Date(u.expiresAt) - new Date()) / 86400000) : null;
+      var cls = days !== null && days <= 30 ? 'warn' : 'ok';
+      st.innerHTML = '<div class="alert ' + cls + '">' +
+        '<span class="ico">🛡</span><div>每个商品在写成外文介绍前，系统会先检查有没有不能卖的内容（宗教类、濒危动植物等），命中就不生成。' +
+        (u && u.expiresAt
+          ? '服务到期日 <b>' + OPC.fmtDate(u.expiresAt) + '</b>（还剩 ' + days + ' 天）' +
+            (days <= 30 ? '，快到期了，记得找平台负责人续期。' : '。')
+          : ' 当前账号为长期有效。') +
+        '</div></div>';
+    }
+
+    OPC.guard(OPC.apiGet('/api/dashboard/kpi')).then(function (res) {
+      if (!res) return;
+      var d = res.kpi || {};
+      var kh = document.getElementById('dash_kpis');
+      if (kh) {
+        kh.innerHTML =
+          kpi('我的商品', d.listingsTotal || 0,
+            '在卖 ' + ((d.listingsByStatus || {}).listed || 0) + ' · 草稿 ' + ((d.listingsByStatus || {}).draft || 0)) +
+          kpi('结算单', d.settlements || 0, '累计 ' + (d.settlements || 0) + ' 笔') +
+          kpi('累计回款', '¥' + Math.round(d.cnyNet || 0).toLocaleString('zh-CN'), '国外回款换成人民币后的净额', 'money') +
+          kpi('报关 / 待发', (d.customsBatches || 0) + ' / ' + (d.pendingShipments || 0), '已报关单数 / 待发货数',
+            (d.pendingShipments || 0) > 0 ? 'todo' : '');
+      }
+      Shell.setStatus([
+        { k: '当前', v: '我的生意' },
+        { k: '账号', v: (u && u.username) || '-' },
+        { k: '商品', v: String(d.listingsTotal || 0) },
+        { k: '结算单', v: String(d.settlements || 0) }
+      ]);
+      renderOnboard(d);
+    });
+
+    OPC.guard(OPC.apiGet('/api/listing/list')).then(function (res) {
+      if (!res) return;
+      var rows = (res.listings || []).slice(0, 10);
+      var box = document.getElementById('dash_listings');
+      if (!box) return;
+      box.innerHTML = rows.length
+        ? '<div class="table-wrap"><table class="dt"><thead><tr><th>商品名</th><th>是什么</th><th class="num">售价（美元）</th><th>状态</th><th>建立</th></tr></thead><tbody>' +
+          rows.map(function (l) {
+            return '<tr><td class="strong">' + OPC.esc(l.title) + '</td><td>' + OPC.esc(l.type || '—') + '</td>' +
+              '<td class="num">' + (l.price === null || l.price === undefined ? '—' : '$' + l.price) + '</td>' +
+              '<td>' + statusPill(l.status) + '</td><td class="mono">' + OPC.esc(String(l.createdAt || '').slice(0, 10)) + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<div class="alert info">还没有商品。去「写商品介绍」把你的第一件产品写出来，两分钟就能看到英文介绍。</div>';
+    });
+  }
+
+  /* 新手进度：完全由真实数据判定，不写死勾选状态 */
+  function renderOnboard(d) {
+    var box = document.getElementById('dash_onboard');
+    if (!box) return;
+    var hasListing = (d.listingsTotal || 0) > 0;
+    var hasSettle = (d.settlements || 0) > 0;
+    var hasCustoms = (d.customsBatches || 0) > 0;
+    var steps = [
+      { n: '第一步', t: '写出第一个商品', d: '把中文的产品信息填进去，系统写成外国人看得懂的英文介绍。', done: hasListing, act: 'go.factory', btn: '去写商品' },
+      { n: '第二步', t: '记一笔真实回款', d: '卖出去的钱到账后记下来，系统算出手上能拿到多少人民币。', done: hasSettle, act: 'go.settlement', btn: '去记回款' },
+      { n: '第三步', t: '走一票出口报关', d: '把货合法送出中国要用的单据，先建一票看看到底要填什么。', done: hasCustoms, act: 'go.customs', btn: '去建报关' },
+      { n: '第四步', t: '看清整条生意链', d: '货源、商品、成交、回款连起来看；哪一段断了，系统会直接指出来。', done: hasListing && hasSettle, act: 'go.nodes', btn: '看生意链条' }
+    ];
+    var marked = false;
+    var html = '';
+    steps.forEach(function (s) {
+      var cls = s.done ? 'done' : (marked ? '' : 'now');
+      if (!s.done && !marked) marked = true;
+      html += '<div class="onboard-step ' + cls + '">' +
+        '<div class="onboard-n">' + (s.done ? '✓ ' : '') + s.n + '</div>' +
+        '<div class="onboard-t">' + OPC.esc(s.t) + '</div>' +
+        '<div class="onboard-d">' + OPC.esc(s.d) + '</div>' +
+        (cls === 'now'
+          ? '<button type="button" class="btn ghost sm" data-act="' + s.act + '">' + OPC.esc(s.btn) + '</button>'
+          : '') +
+        '</div>';
+    });
+    box.innerHTML = html;
+  }
+
+  /* =========================================================
+     页面 2：我的商品
+     ========================================================= */
+  function viewListings(host) {
+    host.innerHTML = pageHead('我的商品',
+      '你所有商品的存放处。可以按店铺、平台、状态和日期筛，还能看每个商品卖了多少件。',
+      btn('管理店铺', 'go.stores', 'ghost') + btn('写新商品', 'go.factory', 'teal') + btn('刷新', 'act.listings.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>商品清单</h2>' +
+      '<span class="desc" id="lst_count"></span></header><div class="body">' +
+      '<div class="form-grid c4">' +
+      field('哪家店', '<select id="lf_store">' + storeOptions(S.listings.filter.storeId, true) + '</select>') +
+      field('哪个平台', '<select id="lf_platform"><option value="">全部平台</option>' + platformOptions(S.listings.filter.platform) + '</select>') +
+      field('上架状态', '<select id="lf_status">' +
+        '<option value="">全部状态</option>' +
+        '<option value="draft"' + (S.listings.filter.status === 'draft' ? ' selected' : '') + '>还没上架</option>' +
+        '<option value="listed"' + (S.listings.filter.status === 'listed' ? ' selected' : '') + '>在卖</option>' +
+        '<option value="archived"' + (S.listings.filter.status === 'archived' ? ' selected' : '') + '>已下架</option>' +
+        '</select>') +
+      field('排序', '<select id="lf_sort">' +
+        '<option value="date"' + (S.listings.filter.sort !== 'sales' ? ' selected' : '') + '>最新建立</option>' +
+        '<option value="sales"' + (S.listings.filter.sort === 'sales' ? ' selected' : '') + '>销量从高到低</option>' +
+        '</select>') +
+      field('从哪天起', '<input id="lf_from" type="date" value="' + OPC.esc(S.listings.filter.from || '') + '">') +
+      field('到哪天', '<input id="lf_to" type="date" value="' + OPC.esc(S.listings.filter.to || '') + '">') +
+      field('操作', '<div class="row">' + btn('按这个筛', 'act.listings.filter', 'teal') + btn('清空条件', 'act.listings.reset', 'ghost') + '</div>', '', 2) +
+      '</div>' +
+      '<div class="hint" id="lst_hint" style="margin-top:8px">Shopify 商品需双签后提交真实刊登任务；其余平台的“上架”是本地台账状态。</div>' +
+      '</div><div class="body tight" id="lst_tbl"></div></div>' +
+      '<div class="card"><header><h2>Shopify 刊登任务</h2></header><div class="body" id="sh_jobs">正在读取…</div></div>'));
+
+    loadListings();
+  }
+  function listingFilterQuery() {
+    var f = S.listings.filter;
+    var p = [];
+    if (f.storeId) p.push('storeId=' + encodeURIComponent(f.storeId));
+    if (f.platform) p.push('platform=' + encodeURIComponent(f.platform));
+    if (f.status) p.push('productStatus=' + encodeURIComponent(f.status));
+    if (f.from) p.push('from=' + encodeURIComponent(f.from));
+    if (f.to) p.push('to=' + encodeURIComponent(f.to));
+    if (f.sort) p.push('sort=' + encodeURIComponent(f.sort));
+    return p.length ? ('?' + p.join('&')) : '';
+  }
+  function loadListings() {
+    OPC.guard(OPC.apiGet('/api/shopify/jobs')).then(function (res) {
+      var box = document.getElementById('sh_jobs'); if (!box || !res) return;
+      var jobs = (res.jobs || []).slice().reverse();
+      var draw = function (a) {
+        var head = '';
+        if (a && a.needsAttention) {
+          head = '<div class="alert warn" style="margin-bottom:8px">有 <b>' + (a.counts.blocked || 0) + '</b> 个任务需要处理，<b>' + (a.counts.drifted || 0) + '</b> 个已发布商品有远端变化。' +
+            '<button type="button" class="btn ghost sm" data-act="act.shopify.drift" style="margin-left:8px">检查远端变化</button></div>';
+        }
+        box.innerHTML = head + (jobs.length ? jobs.map(function (j) {
+          var acts = '';
+          if (j.status !== 'published') {
+            acts += j.paused ? btn('恢复', 'act.shopify.resume', 'ghost sm', j.id) : btn('暂停', 'act.shopify.pause', 'ghost sm', j.id);
+            if (['awaiting_credentials', 'needs_reconciliation', 'awaiting_media', 'manual_review', 'approval_expired', 'published_stale'].indexOf(j.status) >= 0) {
+              acts += btn('重试', 'act.shopify.retry', 'teal sm', j.id);
+            }
+          }
+          return '<div class="row" style="margin:6px 0;align-items:center;gap:6px;flex-wrap:wrap"><b>' + OPC.esc(j.handle || j.listingId) + '</b>' +
+            '<span class="pill">' + OPC.esc(j.status) + '</span>' +
+            (j.paused ? '<span class="pill warn">已暂停</span>' : '') +
+            (j.drift ? '<span class="pill no">远端' + OPC.esc(j.drift) + '</span>' : '') +
+            '<span class="hint">' + OPC.esc(j.lastError || '') + '</span>' +
+            '<span class="row" style="gap:6px;margin-left:auto">' + acts + '</span></div>';
+        }).join('') : '<p class="hint">还没有 Shopify 刊登任务。</p>');
+      };
+      OPC.apiGet('/api/shopify/jobs/alerts').then(function (a) { draw(a); }).catch(function () { draw(null); });
+    });
+    OPC.guard(loadStoresCache()).then(function () {
+      var st = document.getElementById('lf_store');
+      if (st) st.innerHTML = storeOptions(S.listings.filter.storeId, true);
+      var pf = document.getElementById('lf_platform');
+      if (pf) pf.innerHTML = '<option value="">全部平台</option>' + platformOptions(S.listings.filter.platform);
+      return OPC.apiGet('/api/stores/overview' + listingFilterQuery());
+    }).then(function (res) {
+      if (!res) return;
+      var rows = res.products || [];
+      S.listings.rows = rows;
+      var box = document.getElementById('lst_tbl');
+      if (!box) return;
+      T.mountTable(box, {
+        id: 'listings',
+        rows: rows,
+        emptyText: '这个条件下没有商品',
+        searchPlaceholder: '搜商品名、店铺、平台或标签…',
+        columns: [
+          { key: 'title', label: '商品名', render: function (r) { return '<b>' + OPC.esc(r.title) + '</b>'; } },
+          { key: 'storeName', label: '哪家店', render: function (r) { return r.storeName ? OPC.esc(r.storeName) : '<span class="pill warn">未归店</span>'; } },
+          { key: 'platform', label: '平台', render: function (r) { return OPC.esc(r.platformLabel || r.platform || '—'); } },
+          { key: 'price', label: '售价（美元）', align: 'num', render: function (r) { return r.price === null || r.price === undefined ? '—' : '$' + OPC.esc(r.price); } },
+          {
+            key: 'status', label: '状态', render: function (r) {
+              return statusPill(r.status) + (r.seoScore != null ? ' <span class="hint">内容检查 ' + r.seoScore + ' 分</span>' : '');
+            }
+          },
+          { key: 'salesQty', label: '已卖（件）', align: 'num', render: function (r) { return String(r.salesQty || 0); } },
+          { key: 'createdAt', label: '建立时间', render: function (r) { return '<span class="mono">' + OPC.esc(OPC.fmtDate(r.createdAt)) + '</span>'; } },
+          {
+            key: '_act', label: '操作', sortable: false, align: 'right', render: function (r) {
+              return (!r.storeId ? btn('归店', 'act.listing.store', 'ghost sm', r.id) : '') +
+                btn(r.platform === 'Shopify' ? '上传 Shopify' : '上架', 'act.listing.publish', 'teal sm', r.id) +
+                btn('删除', 'act.listing.remove', 'danger sm', r.id);
+            }
+          }
+        ]
+      }, loadListings);
+      var c = document.getElementById('lst_count');
+      if (c) c.textContent = '共 ' + rows.length + ' 个 · 只有你自己看得到';
+      var hint = document.getElementById('lst_hint');
+      if (hint) {
+        var un = res.unassigned || S.stores.unassigned || {};
+        hint.innerHTML = (un.products
+          ? '<b>还有 ' + un.products + ' 个商品没有归店。</b>到「我的店铺」建店后，商品保存时选店铺即可归店；已有商品可在下方按未归店筛选后重新保存。'
+          : '商品都已归店。') +
+          ' Shopify 商品使用真实刊登任务；其它平台的上架是本地台账记录。';
+      }
+    });
+  }
+
+  /* =========================================================
+     页面：我的店铺（店铺台账 + 订单筛选）
+     ========================================================= */
+  function viewStores(host) {
+    var f = S.stores.filter;
+    host.innerHTML = pageHead('我的店铺',
+      '一个平台可以开多家店。商品、订单、回款都归到具体店铺，销量按店算；平台只是“在哪卖”的标签，系统没有连平台的自动开店/上架/拉单功能。',
+      btn('写新商品', 'go.factory', 'teal') + btn('刷新', 'act.stores.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="grid g4" id="st_kpis"></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>① 我的店铺</h2>' +
+      '<span class="desc">暂停的店不能再挂新商品；还挂着商品或订单的店不能删</span></header>' +
+      '<div class="body tight" id="st_tbl"></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>② 新开一家店</h2>' +
+      '<span class="desc">这是本地账本，不会自动去平台开店</span></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('店铺名', input('st_name', '例如：亚马逊-US 主店')) +
+      field('在哪个平台', '<select id="st_platform">' + platformOptions('') + '</select>') +
+      field('店铺状态', '<select id="st_status"><option value="active">营业中</option><option value="paused">暂停</option><option value="closed">已关闭</option></select>') +
+      field('店铺链接（可以不填）', input('st_url', 'https://…')) +
+      field('Shopify 店铺域名（Shopify 店才填）', input('st_shop_domain', 'xxx.myshopify.com')) +
+      field('Shopify 销售渠道（点读取）', input('st_shop_pub', 'gid://shopify/Publication/…') + btn('读取', 'act.store.pubs_new', 'ghost sm') + '<div id="st_shop_channels" class="hint"></div>') +
+      field('Shopify 库存地点（可选）', input('st_shop_loc', 'gid://shopify/Location/…')) +
+      field('主要卖给哪个国家（可以不填）', input('st_country', 'US')) +
+      field('哪天开的（可以不填）', '<input id="st_opened" type="date">') +
+      field('备注（可以不填）', input('st_note', '例如：公司主体 / 站点'), '', 2) +
+      field('操作', '<div class="row">' + btn('开这家店', 'act.store.add', 'teal') + '</div>', '', 1) +
+      '</div>' +
+      '<div id="st_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>③ 订单：按店铺 / 平台 / 状态 / 日期筛</h2>' +
+      '<span class="desc">只统计你自己的订单，取消的不算销量</span></header><div class="body">' +
+      '<div class="form-grid c4">' +
+      field('哪家店', '<select id="sf_store">' + storeOptions(f.storeId, true) + '</select>') +
+      field('哪个平台', '<select id="sf_platform"><option value="">全部平台</option>' + platformOptions(f.platform) + '</select>') +
+      field('订单状态', '<select id="sf_status">' +
+        '<option value="">全部状态</option>' +
+        [['paid', '已付款'], ['fulfilled', '已备货'], ['shipped', '已发货'], ['settled', '已回款'], ['cancelled', '已取消']].map(function (x) {
+          return '<option value="' + x[0] + '"' + (f.orderStatus === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
+        }).join('') +
+        '</select>') +
+      field('排序', '<select id="sf_sort">' +
+        '<option value="date"' + (f.sort !== 'amount' ? ' selected' : '') + '>最新成交</option>' +
+        '<option value="amount"' + (f.sort === 'amount' ? ' selected' : '') + '>金额从高到低</option>' +
+        '</select>') +
+      field('从哪天起', '<input id="sf_from" type="date" value="' + OPC.esc(f.from || '') + '">') +
+      field('到哪天', '<input id="sf_to" type="date" value="' + OPC.esc(f.to || '') + '">') +
+      field('操作', '<div class="row">' + btn('按这个筛', 'act.stores.filter', 'teal') + btn('清空条件', 'act.stores.reset', 'ghost') + '</div>', '', 2) +
+      '</div></div><div class="body tight" id="st_orders"></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>④ 还没归店的记录</h2></header>' +
+      '<div class="body" id="st_unassigned"></div></div>'));
+
+    loadStores();
+  }
+  function storeFilterQuery() {
+    var f = S.stores.filter;
+    var p = [];
+    if (f.storeId) p.push('storeId=' + encodeURIComponent(f.storeId));
+    if (f.platform) p.push('platform=' + encodeURIComponent(f.platform));
+    if (f.orderStatus) p.push('orderStatus=' + encodeURIComponent(f.orderStatus));
+    if (f.from) p.push('from=' + encodeURIComponent(f.from));
+    if (f.to) p.push('to=' + encodeURIComponent(f.to));
+    if (f.sort) p.push('sort=' + encodeURIComponent(f.sort));
+    return p.length ? ('?' + p.join('&')) : '';
+  }
+  function loadStores() {
+    OPC.guard(loadStoresCache()).then(function () {
+      var sp = document.getElementById('st_platform');
+      if (sp) sp.innerHTML = platformOptions('');
+      var fs = document.getElementById('sf_store');
+      if (fs) fs.innerHTML = storeOptions(S.stores.filter.storeId, true);
+      var fp = document.getElementById('sf_platform');
+      if (fp) fp.innerHTML = '<option value="">全部平台</option>' + platformOptions(S.stores.filter.platform);
+      return OPC.apiGet('/api/stores/overview' + storeFilterQuery());
+    }).then(function (res) {
+      if (!res) return;
+      var total = res.total || {};
+      var kh = document.getElementById('st_kpis');
+      if (kh) {
+        kh.innerHTML =
+          kpi('店铺', total.stores || 0, '一个平台可以有多家', '') +
+          kpi('商品', total.products || 0, '按当前筛选', '') +
+          kpi('订单', total.orders || 0, '按当前筛选', '') +
+          kpi('成交额', moneyByCurrency(total.salesByCurrency, total.salesUsd), '共 ' + (total.salesQty || 0) + ' 件（不含取消，原币未折算）', 'money');
+      }
+      var box = document.getElementById('st_tbl');
+      if (box) {
+        var rows = res.stores || [];
+        S.stores.rows = rows;
+        T.mountTable(box, {
+          id: 'stores',
+          rows: rows,
+          emptyText: '还没有店铺。先在下面开第一家店，再把商品挂进去。',
+          searchPlaceholder: '搜店铺名或平台…',
+          columns: [
+            { key: 'name', label: '店铺名', render: function (r) { return '<b>' + OPC.esc(r.name) + '</b>'; } },
+            { key: 'platformLabel', label: '平台' },
+            { key: 'status', label: '状态', render: function (r) { return '<span class="pill ' + (r.status === 'active' ? 'ok' : (r.status === 'paused' ? 'warn' : '')) + '">' + OPC.esc(r.statusLabel || r.status) + '</span>'; } },
+            { key: 'productCount', label: '商品', align: 'num' },
+            { key: 'orderCount', label: '订单', align: 'num' },
+            { key: 'salesQty', label: '销量（件）', align: 'num' },
+            { key: 'salesUsd', label: '成交额（原币）', align: 'num', render: function (r) { return moneyByCurrency(r.salesByCurrency, r.salesUsd); } },
+            { key: 'lastOrderAt', label: '最近出单', render: function (r) { return r.lastOrderAt ? OPC.esc(OPC.fmtDate(r.lastOrderAt)) : '<span class="hint">还没出单</span>'; } },
+            {
+              key: '_act', label: '操作', sortable: false, align: 'right', render: function (r) {
+                return (r.platform === 'Shopify' ? btn('上架设置', 'act.store.shopify', 'ghost sm', r.id) : '') +
+                  (r.status === 'closed'
+                  ? btn('恢复营业', 'act.store.status', 'teal sm', r.id + '|active')
+                  : (r.status === 'paused'
+                    ? btn('恢复营业', 'act.store.status', 'teal sm', r.id + '|active') + btn('关闭', 'act.store.status', 'ghost sm', r.id + '|closed')
+                    : btn('暂停', 'act.store.status', 'ghost sm', r.id + '|paused') + btn('关闭', 'act.store.status', 'ghost sm', r.id + '|closed'))) +
+                  btn('删除', 'act.store.remove', 'danger sm', r.id);
+              }
+            }
+          ]
+        }, loadStores);
+      }
+      var ob = document.getElementById('st_orders');
+      if (ob) {
+        var orders = res.orders || [];
+        T.mountTable(ob, {
+          id: 'store_orders',
+          rows: orders,
+          emptyText: '这个条件下没有订单。订单在「生意上下游」里记；记的时候选店铺，就会归到这里。',
+          searchPlaceholder: '搜订单号、店铺或平台…',
+          columns: [
+            { key: 'orderNo', label: '订单号', render: function (r) { return '<span class="mono">' + OPC.esc(r.orderNo) + '</span>'; } },
+            { key: 'storeName', label: '哪家店', render: function (r) { return r.storeName ? OPC.esc(r.storeName) : '<span class="pill warn">未归店</span>'; } },
+            { key: 'platformLabel', label: '平台' },
+            { key: 'listingTitle', label: '哪个商品', render: function (r) { return OPC.esc(r.listingTitle || '—'); } },
+            { key: 'qty', label: '数量', align: 'num' },
+            { key: 'amountUsd', label: '金额（原币）', align: 'num', render: function (r) { return moneyText(r.amountUsd, r.currency); } },
+            { key: 'piiMissing', label: '客户资料', render: function (r) { return r.piiMissing ? '<span class="pill warn">缺邮箱/地址</span>' : '<span class="pill ok">完整</span>'; } },
+            { key: 'status', label: '状态', render: function (r) { return orderStatusPill(r.status); } },
+            { key: 'createdAt', label: '成交时间', render: function (r) { return '<span class="mono">' + OPC.esc(OPC.fmtDate(r.createdAt)) + '</span>'; } },
+            { key: '_act', label: '操作', sortable: false, align: 'right', render: function (r) { return !r.storeId ? btn('归店', 'act.order.store', 'ghost sm', r.orderNo) : ''; } }
+          ]
+        }, loadStores);
+        var cnt = document.getElementById('st_order_count');
+        if (cnt) cnt.textContent = '共 ' + orders.length + ' 单';
+      }
+      var ub = document.getElementById('st_unassigned');
+      if (ub) {
+        var un = S.stores.unassigned || { products: 0, orders: 0 };
+        ub.innerHTML = (un.products || un.orders)
+          ? '<div class="alert warn"><b>还有 ' + un.products + ' 个商品、' + un.orders + ' 个订单没有归店。</b>' +
+            '它们会出现在报表的“未归店”里，不会被算到任何一家店。' +
+            '<div class="row" style="margin-top:8px">' + btn('去商品页处理', 'go.listings', 'ghost sm') + btn('去记订单', 'go.nodes', 'ghost sm') + '</div></div>'
+          : '<div class="alert ok">所有商品和订单都已归店。</div>';
+      }
+    });
+  }
+  function orderStatusPill(s) {
+    var map = { paid: ['info', '已付款'], fulfilled: ['warn', '已备货'], shipped: ['info', '已发货'], settled: ['ok', '已回款'], cancelled: ['', '已取消'] };
+    var m = map[s] || ['', s || '—'];
+    return '<span class="pill ' + m[0] + '">' + OPC.esc(m[1]) + '</span>';
+  }
+
+  /* =========================================================
+     页面 3：写商品介绍
+     ========================================================= */
+  function viewFactory(host) {
+    host.innerHTML = pageHead('写商品介绍',
+      '把中文的产品信息填进去，系统写成外国人看得懂的英文介绍，并先做一遍能不能卖的检查。',
+      '<span id="api_status" class="pill">正在检查…</span>');
+
+    host.appendChild(el('div', '<div class="card"><header><h2>按品类选规则</h2>' +
+      '<span class="desc">只影响你自己这个账号，不影响别人</span></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('我卖的东西属于', '<select id="pack_select"></select>') +
+      field('操作', '<div class="row">' + btn('用这套规则', 'act.pack.select', 'teal') + '</div>') +
+      '</div>' +
+      '<div id="pack_coverage" class="alert warn" style="margin-top:10px">正在读取规则…</div>' +
+      '<div class="hint"><b>先把话说清楚：</b>这些规则是帮你提前避开明显不能卖的东西，<b>不是官方的合规结论</b>。' +
+      '遇到规则里没写到的品类，系统会直接拒绝生成，不会放过去 —— 因为「没拦住」不等于「可以卖」。</div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>① 写一个商品</h2>' +
+      '<span class="desc">填中文 → 系统写成英文 → 存进商品库</span></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('这是什么', input('s_type', '帆布托特包')) +
+      field('什么做的', input('s_material', '12安帆布')) +
+      field('怎么做的', input('s_craft', '丝网印刷')) +
+      field('多大多重', input('s_size', '38×42cm，260g')) +
+      field('谁做的', input('s_artisan', '小林工作室')) +
+      field('产地故事', input('s_story', '杭州周边的小工作室')) +
+      field('用来干什么', input('s_use', '日常通勤')) +
+      field('打算卖多少美元', input('s_price', '19')) +
+      field('挂到哪家店（可以先不选）', '<select id="s_store">' + storeOptions('') + '</select>', '店铺决定商品算哪家店的销量；还没建店可先去「我的店铺」') +
+      field('操作', '<div class="row">' + btn('写成英文介绍', 'act.factory.single', 'teal') + btn('清空', 'act.factory.clear', 'ghost') + '</div>', '', 3) +
+      '</div>' +
+      '<div id="singleOut" class="hidden" style="margin-top:14px"></div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>② 一次写多个</h2>' +
+      '<span class="desc">一行一个产品，用竖线 | 隔开 8 项</span></header><div class="body">' +
+      '<div class="hint" style="margin-bottom:6px">这是什么 | 什么做的 | 怎么做的 | 多大多重 | 谁做的 | 产地故事 | 用来干什么 | 卖多少美元</div>' +
+      '<textarea id="batch" rows="6" placeholder="帆布托特包|12安帆布|丝网印刷|38×42cm,260g|小林工作室|杭州周边的小工作室|日常通勤|19"></textarea>' +
+      '<div class="row" style="margin-top:10px">' + btn('一起写成英文', 'act.factory.batch', 'teal') +
+      btn('导出商品清单（表格）', 'act.factory.export', 'ghost') +
+      btn('导出质检单', 'act.factory.qasheet', 'ghost') +
+      btn('复制全部', 'act.factory.copy', 'ghost') + '</div>' +
+      '<div class="hint" style="margin-top:6px">导出由系统判交付状态：审稿人和项目负责人双签齐全才写「已验收版」，' +
+      '否则只能导出「未验收版」；红线命中的一律「禁止交付」。</div>' +
+      '<div id="batchOut" class="hidden" style="margin-top:12px"></div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>③ 哪些东西不能卖</h2></header><div class="body">' +
+      '<div id="redline" class="alert info"></div>' +
+      '<div id="pack_forbid_current" class="hint">正在读取当前规则…</div>' +
+      '<div class="hint">通用规则会拦下这些：象牙、犀牛角、仿牌、假冒，以及任何濒危动植物制品。' +
+      '木制品要做出境熏蒸处理并加 IPPC 标识（只提醒，不拦你）。' +
+      '如果你卖的是藏区手作、宗教用品这类敏感品类，到上面「我卖的东西属于」切换到对应的规则，词表会严格得多。</div>' +
+      '<div id="save_msg" class="hidden" style="margin-top:10px"></div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>④ 打包交给合作方</h2>' +
+      '<span class="desc">把一个商品的介绍、报关要素、运费、结算和检查结果打成一个包，直接发给报关行、货代或运营</span></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('哪个商品', '<select id="ho_listing"></select>') +
+      field('订单号（可以不填，填了能自动关联收款）', input('ho_order', '')) +
+      field('发货线路（可以不选）', '<select id="ho_route"></select>') +
+      '</div>' +
+      '<div class="row" style="margin-top:10px">' + btn('打成一个包', 'act.handoff.build', 'teal') +
+      btn('刷新列表', 'act.handoff.reload', 'ghost') + '</div>' +
+      '<div class="alert warn" style="margin-top:10px"><b>先看清这个包能做什么、不能做什么：</b>' +
+      '它是把你自己填的资料整理好，<b>没有经过任何官方核验，也不能当报关结果用</b>。' +
+      '报关清单必须由报关行正式申报；运费如果是系统自带的示例数字，不能拿去对外报价。' +
+      '缺哪一项，包里会写明缺什么、为什么缺，不会假装齐全。</div>' +
+      '<div id="ho_result" class="hidden" style="margin-top:12px"></div>' +
+      '<div id="ho_list" class="hint" style="margin-top:12px">正在读取最近打好的包…</div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>⑤ 审稿与签收</h2>' +
+      '<span class="desc">另一个账号审稿，项目负责人签收；签字绑定内容核对码，改一个字就失效</span></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('审哪个已存商品', '<select id="sgn_listing"></select>') +
+      field('交给谁审（必须是另一个账号）', input('sgn_reviewer', '审稿人账号')) +
+      field('操作', '<div class="row">' + btn('提交审稿', 'act.signoff.submit', 'teal') +
+        btn('刷新签收单', 'act.signoff.reload', 'ghost') + '</div>', '', 3) +
+      '</div>' +
+      '<div class="alert info" style="margin-top:10px"><b>为什么要两个人：</b>' +
+      '执行的人不能自己审自己。审稿人逐条核对译文有没有漏、有没有错，通过后再由项目负责人签收。' +
+      '两个签字都绑定同一串<b>内容核对码</b>：标题、描述、卖点、价格、尺寸、材质、工艺、用途、产地任一改动，' +
+      '核对码就会变，旧签字自动失效，导出也只给「未验收版」。</div>' +
+      '<div id="sgn_summary" class="hint" style="margin-top:10px">正在读取签收单…</div>' +
+      '<div id="sgn_mine" style="margin-top:10px"></div>' +
+      '<div id="sgn_inbox" style="margin-top:10px"></div>' +
+      '<div id="sgn_owner" style="margin-top:10px"></div>' +
+      '</div></div>'));
+
+    OPC.checkApi().then(function (ok) {
+      Shell.paintConn(ok);
+      var s = document.getElementById('api_status');
+      if (s) {
+        s.className = 'pill ' + (ok ? 'ok' : 'no');
+        s.textContent = ok ? '系统运行正常' : '系统没有响应（不会用假数据糊弄你）';
+      }
+      if (!ok) OPC.toastWarn('系统还没启动，暂时写不了商品介绍。请先打开主程序再刷新。');
+      OPC.guard(loadStoresCache()).then(function () {
+        var sel = document.getElementById('s_store');
+        if (sel) sel.innerHTML = storeOptions(sel.value || '');
+      });
+      loadRulepackCard();
+      loadHandoffCard();
+      loadSignoff();
+    });
+  }
+
+  function loadRulepackCard() {
+    var sel = document.getElementById('pack_select');
+    var cov = document.getElementById('pack_coverage');
+    var forb = document.getElementById('pack_forbid_current');
+    if (!sel || !cov) return;
+    OPC.apiGet('/api/system/rulepack').then(function (r) {
+      if (!r || !r.ok || !r.current) {
+        cov.textContent = '暂时读不到规则设置。系统不会猜，也不会用默认规则替你做判断。';
+        return;
+      }
+      sel.innerHTML = (r.packs || []).map(function (p) {
+        return '<option value="' + OPC.esc(p.id) + '"' + (p.id === r.currentId ? ' selected' : '') + '>' +
+          OPC.esc(p.label) + '</option>';
+      }).join('');
+      var c = r.current.coverage || {};
+      cov.innerHTML = '<b>现在用的是：</b>' + OPC.esc(r.current.label) +
+        '　<b>官方核验过：</b>' + (c.verified ? '是' : '否') +
+        '　<b>遇到没写到的品类：</b>' + (c.enforce ? '直接拒绝生成' : '放过去') +
+        '<br><b>这套规则管什么：</b>' + OPC.esc(c.scope || '') +
+        '<br><b>要注意：</b>' + OPC.esc(c.note || '') +
+        (c.externalNote ? '<br><b>外部依据：</b>' + OPC.esc(c.externalNote) : '') +
+        (r.warning ? '<br><b>提醒：</b>' + OPC.esc(r.warning) : '') +
+        (r.invalidCustomPacks && r.invalidCustomPacks.length
+          ? '<br><b>有 ' + OPC.esc(r.invalidCustomPacks.length) + ' 套自定义规则格式不对，已跳过不用</b>' : '');
+      if (forb) {
+        var words = (r.current.forbid || []).map(function (f) { return f.zh; }).join('、');
+        forb.innerHTML = '<b>这套规则会拦下的词（' + (r.current.forbidCount || 0) + ' 个）：</b>' +
+          OPC.esc(words || '（没有）') + (c.enforce ? '。命中就整批不生成。' : '。');
+      }
+    }).catch(function () {
+      cov.textContent = '暂时读不到规则设置，请刷新重试。系统不会猜，也不会用默认规则替你做判断。';
+    });
+  }
+
+  /* ---------------------------------------------------------
+     交付包
+     --------------------------------------------------------- */
+  var HO = { pack: null };
+
+  function hoPick(name) {
+    var list = (HO.pack && HO.pack.files) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i];
+    return null;
+  }
+
+  function hoDownload(name, text, mime) {
+    try {
+      if (typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) throw new Error('NO_BLOB');
+      var blob = new Blob([text], { type: mime || 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click();
+      if (a.parentNode) a.parentNode.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { } }, 1500);
+      return true;
+    } catch (e) {
+      OPC.openModal({
+        title: '这个窗口不能直接下载', wide: true,
+        body: '<div class="hint">请全选下面的内容，复制到记事本，存成文件：<b>' + OPC.esc(name) + '</b></div>' +
+          '<textarea rows="14" style="width:100%;font-size:12px">' + OPC.esc(text) + '</textarea>'
+      });
+      return false;
+    }
+  }
+
+  function renderHandoffResult(pack) {
+    var box = document.getElementById('ho_result');
+    if (!box || !pack) return;
+    box.classList.remove('hidden');
+    var files = pack.files || [];
+    var rows = files.map(function (f) {
+      return '<div class="row" style="justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
+        '<span style="font-size:12.5px">' + OPC.esc(f.name) + '</span>' +
+        '<span class="hint">' + OPC.fmtBytes(f.bytes) + ' · 核对码 ' + OPC.esc(String(f.sha256).slice(0, 10)) + '</span>' +
+        btn('下载', 'act.handoff.download', 'ghost sm', f.name) + '</div>';
+    }).join('');
+    var miss = (pack.missing || []).length
+      ? '<ul style="font-size:12.5px;line-height:1.8">' + pack.missing.map(function (m) {
+        return '<li><b>' + OPC.esc(m.part) + '</b>：' + OPC.esc(OPC.explain(m.code, m.reason)) + '</li>';
+      }).join('') + '</ul>'
+      : '<div class="hint">没有缺的，能关联上的都放进去了。</div>';
+    var d = pack.delivery || { label: '未验收版', locked: true, reason: '这个旧包没有签收记录，只能当草稿' };
+    var dcls = d.label === '已验收' ? 'ok' : (d.label === '禁止交付' ? 'danger' : 'warn');
+    box.innerHTML =
+      '<div class="alert info"><b>这个包：' + OPC.esc(pack.id) + '　第 ' + pack.version + ' 版</b>　共 ' +
+      files.length + ' 份文件 · ' + OPC.fmtBytes(pack.totalBytes) + '　做好于 ' + OPC.esc(OPC.fmtDateTime(pack.createdAt)) + '</div>' +
+      '<div class="alert ' + dcls + '" style="margin-top:8px"><b>交付状态：' + OPC.esc(d.label) + '</b>　' +
+      OPC.esc(d.reason || '') +
+      (d.locked ? '<br><b>未通过「独立审稿 + 项目负责人签收」，只能内部流转，不得对外交付 / 上架 / 申报。</b>' : '') + '</div>' +
+      '<div class="alert warn" style="margin-top:8px"><b>它不是官方文件。</b>' +
+      '没有被海关或任何机构核验，也不能当报关结果用。报关清单只是替你整理好的内容，必须由报关行正式申报。</div>' +
+      '<div style="margin-top:8px">' + rows + '</div>' +
+      '<div class="row" style="margin-top:10px">' + btn('下载整个包', 'act.handoff.download', 'teal', '__all__') +
+      btn('下载使用说明', 'act.handoff.download', 'ghost', '00-README.txt') + '</div>' +
+      '<div class="hint" style="margin-top:8px"><b>少了哪些、为什么少：</b></div>' + miss;
+  }
+
+  function loadHandoffPacks() {
+    var box = document.getElementById('ho_list');
+    if (!box) return;
+    OPC.guard(OPC.apiGet('/api/handoff/list')).then(function (res) {
+      if (!res) return;
+      var packs = res.packs || [];
+      if (!packs.length) { box.innerHTML = '还没打过包。选一个商品，打第一个包。'; return; }
+      box.innerHTML = '<b>最近打好的包（' + packs.length + ' 个）：</b>' + packs.slice(0, 8).map(function (p) {
+        var d = p.delivery || { label: '未验收版' };
+        var cls = d.label === '已验收' ? 'ok' : (d.label === '禁止交付' ? 'no' : 'warn');
+        return '<div class="row" style="justify-content:space-between;align-items:center;padding:4px 0">' +
+          '<span style="font-size:12.5px">' + OPC.esc(p.id) + '　第 ' + p.version + ' 版 ' +
+          '<span class="pill ' + cls + '">' + OPC.esc(d.label) + '</span></span>' +
+          '<span class="hint">' + OPC.esc(p.listingTitle || '—') + ' · ' + (p.fileCount || 0) + ' 份文件</span>' +
+          btn('查看', 'act.handoff.open', 'ghost sm', p.id) + '</div>';
+      }).join('');
+    });
+  }
+
+  function loadHandoffCard() {
+    var sel = document.getElementById('ho_listing');
+    if (!sel) return;
+    OPC.guard(OPC.apiGet('/api/listing/list')).then(function (res) {
+      if (!res) return;
+      var rows = res.listings || [];
+      sel.innerHTML = rows.length
+        ? rows.map(function (r) {
+          return '<option value="' + OPC.esc(r.id) + '">' + OPC.esc(r.title) + '</option>';
+        }).join('')
+        : '<option value="">（还没有商品，先去保存一个）</option>';
+      if (rows.length === 1) sel.value = rows[0].id;
+    });
+    OPC.guard(OPC.apiGet('/api/logistics/ratecard')).then(function (res) {
+      var route = document.getElementById('ho_route');
+      if (!res || !route) return;
+      var opts = ['<option value="">这次不算运费（以后能查到为什么没算）</option>'];
+      var cardData = res.rateCard || {};
+      Object.keys(cardData).forEach(function (carrier) {
+        Object.keys(cardData[carrier] || {}).forEach(function (svc) {
+          opts.push('<option value="' + OPC.esc(carrier + '|' + svc) + '">' + OPC.esc(carrier + ' / ' + svc) + '</option>');
+        });
+      });
+      if (res.placeholder) opts.push('<option value="" disabled>（现在的运费是系统自带的示例数字，不能对外报价）</option>');
+      route.innerHTML = opts.join('');
+    });
+    loadHandoffPacks();
+  }
+
+  /* ---------------------------------------------------------
+     审稿与签收（服务端记录，前端只负责发起和展示）
+     --------------------------------------------------------- */
+  function signoffPill(st) {
+    if (!st) return '<span class="pill warn">未提交</span>';
+    var cls = !st.deliveryLocked ? 'ok'
+      : ((st.lockReason === 'REVIEW_REJECTED' || st.lockReason === 'SNAPSHOT_TAMPERED') ? 'no' : 'warn');
+    return '<span class="pill ' + cls + '">' + OPC.esc(st.label || '未验收版') + '</span>';
+  }
+
+  function signoffRow(r, actions) {
+    var who = '审稿人：' + (r.reviewer ? r.reviewer.username : '未签') +
+      ' · 负责人：' + (r.ownerSign ? r.ownerSign.username : '未签');
+    return '<div class="row" style="justify-content:space-between;align-items:flex-start;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
+      '<div style="min-width:0">' +
+      '<div><b>' + OPC.esc(r.title || '—') + '</b> ' + signoffPill(r) + '</div>' +
+      '<div class="hint">' + OPC.esc(r.reasonText || '') + '</div>' +
+      '<div class="hint">' + OPC.esc(who) + ' · 核对码 ' +
+      OPC.esc(String(r.contentHash || '').replace(/^sha256:/, '').slice(0, 10)) + '</div>' +
+      '</div><div class="row">' + (actions || '') + '</div></div>';
+  }
+
+  function loadSignoffListings() {
+    var sel = document.getElementById('sgn_listing');
+    if (!sel) return;
+    OPC.guard(OPC.apiGet('/api/listing/list')).then(function (res) {
+      if (!res) return;
+      var rows = res.listings || [];
+      sel.innerHTML = rows.length
+        ? rows.map(function (r) {
+          return '<option value="' + OPC.esc(r.id) + '">' + OPC.esc(r.title) + '</option>';
+        }).join('')
+        : '<option value="">（还没有已存商品，先写一个并保存）</option>';
+    });
+  }
+
+  function loadSignoff() {
+    if (!document.getElementById('sgn_summary')) return;
+    loadSignoffListings();
+    var savedReviewer = OPC.lsGet('opc.reviewer') || '';
+    var inp = document.getElementById('sgn_reviewer');
+    if (inp && !inp.value) inp.value = savedReviewer;
+
+    OPC.guard(OPC.apiGet('/api/listing/signoff/list')).then(function (res) {
+      if (!res) return null;
+      var sum = res.summary || {};
+      document.getElementById('sgn_summary').innerHTML =
+        '<b>我的签收单：</b>已验收 ' + (sum.signed || 0) +
+        ' · 待审稿 ' + (sum.reviewPending || 0) +
+        ' · 待负责人签收 ' + (sum.ownerPending || 0) +
+        ' · 审稿退回 ' + (sum.rejected || 0);
+      var mine = res.records || [];
+      document.getElementById('sgn_mine').innerHTML = '<b>签收记录（' + mine.length + '）</b>' +
+        (mine.length ? mine.map(function (r) { return signoffRow(r, ''); }).join('')
+          : '<div class="hint">还没有提交过。先在下面「我的商品」里存好，再在这里选商品、填审稿人账号提交。</div>');
+      return OPC.apiGet('/api/listing/signoff/inbox');
+    }).then(function (res) {
+      if (!res) return null;
+      var recs = res.records || [];
+      var inbox = document.getElementById('sgn_inbox');
+      if (inbox) {
+        inbox.innerHTML = '<b>待我审稿（' + recs.length + '）</b>' +
+          (recs.length ? recs.map(function (r) {
+            return signoffRow(r, btn('通过', 'act.signoff.approve', 'teal sm', r.id) +
+              btn('退回', 'act.signoff.reject', 'danger sm', r.id));
+          }).join('') : '<div class="hint">没有指派给你的审稿任务。只有被点名的审稿人账号才能处理。</div>');
+      }
+      if ((OPC.session.user() || {}).role !== 'superadmin') {
+        var ownerBox = document.getElementById('sgn_owner');
+        if (ownerBox) ownerBox.innerHTML = '';
+        return null;
+      }
+      return OPC.apiGet('/api/listing/signoff/pending-owner');
+    }).then(function (res) {
+      var box = document.getElementById('sgn_owner');
+      if (!box) return;
+      if (!res) { box.innerHTML = ''; return; }
+      var recs = res.records || [];
+      box.innerHTML = '<b>待负责人签收（' + recs.length + '）</b>' +
+        (recs.length ? recs.map(function (r) {
+          return signoffRow(r, btn('确认签收', 'act.signoff.owner_sign', 'teal sm', r.id));
+        }).join('') : '<div class="hint">没有等你签收的内容。审稿人通过后会出现在这里。</div>');
+    });
+  }
+
+  function submitSignoff(listingId, card, target, i) {
+    var reviewer = String(OPC.value('sgn_reviewer') || '').trim();
+    if (!reviewer) { OPC.toastWarn('请先填审稿人账号（不能是你自己）'); return; }
+    if (!listingId) { OPC.toastWarn('先把这条存进商品库，再提交审稿'); return; }
+    OPC.lsSet('opc.reviewer', reviewer);
+    OPC.guard(OPC.apiPost('/api/listing/signoff/submit', { listingId: listingId, reviewer: reviewer })).then(function (res) {
+      if (!res) return;
+      if (card) card.signStatus = res.status;
+      if (target !== undefined) refreshCard(target, i);
+      loadSignoff();
+      OPC.toastOk('已提交给 ' + reviewer + ' 审稿；审稿人通过后，还要项目负责人签收');
+    });
+  }
+
+  // 导出统一走服务端：交付标签由双签记录决定，前端改不了。
+  function exportDelivery(kind) {
+    if (!S.factory.batch.length) { OPC.toastWarn('请先写好内容'); return; }
+    OPC.guard(OPC.apiPost('/api/listing/delivery/export', { kind: kind, items: S.factory.batch })).then(function (res) {
+      if (!res) return;
+      if (!hoDownload(res.filename, res.csv, 'text/csv;charset=utf-8')) return;
+      if (res.versionLabel === '已验收版') {
+        OPC.toastOk('已导出已验收版：审稿人和项目负责人双签齐全');
+      } else {
+        OPC.toastWarn('已导出' + res.versionLabel + '：还有 ' + (res.counts && res.counts.unsigned || 0) +
+          ' 条没有双签，不能当验收结果用');
+      }
+    });
+  }
+
+  /* ---------------------------------------------------------
+     生成
+     --------------------------------------------------------- */
+  function factoryFields() {
+    return {
+      type: OPC.value('s_type'), material: OPC.value('s_material'), craft: OPC.value('s_craft'),
+      size: OPC.value('s_size'), artisan: OPC.value('s_artisan'), story: OPC.value('s_story'),
+      use: OPC.value('s_use'), price: OPC.value('s_price')
+    };
+  }
+
+  function genSingle() {
+    var f = factoryFields();
+    if (!f.type) { OPC.toastWarn('请先填「这是什么」'); return; }
+    var out = document.getElementById('singleOut');
+    out.classList.remove('hidden');
+    out.innerHTML = '<div class="row"><span class="spin"></span> 正在检查能不能卖，并写成英文…</div>';
+
+    OPC.guard(OPC.apiPost('/api/listing/build', { items: [f] })).then(function (res) {
+      if (!res) { out.innerHTML = '<div class="alert danger">没有生成成功，原因见右下角提示。</div>'; return; }
+      var L = (res.listings || [])[0];
+      if (!L) { out.innerHTML = '<div class="alert danger">系统没有返回结果，请重试一次。</div>'; return; }
+      if (L.blocked) {
+        out.innerHTML = '<div class="alert danger">⛔ 不能生成：' + OPC.esc(L.reason || '含有不能卖的内容') + '</div>';
+        showRedline([L.reason || '含有不能卖的内容'], false);
+        return;
+      }
+      S.factory.lastSingle = { ...f, ...L };
+      S.factory.editing = null;
+      renderSingleOut();
+    });
+  }
+
+  function genBatch() {
+    var raw = OPC.value('batch');
+    if (!raw) { OPC.toastWarn('请先把要写的内容粘进来'); return; }
+    var items = raw.split(/\n+/).filter(Boolean).map(function (ln) {
+      var p = ln.split('|').map(function (s) { return s.trim(); });
+      return { type: p[0], material: p[1], craft: p[2], size: p[3], artisan: p[4], story: p[5], use: p[6], price: p[7] };
+    });
+    var out = document.getElementById('batchOut');
+    out.classList.remove('hidden');
+    out.innerHTML = '<div class="row"><span class="spin"></span> 正在处理 ' + items.length + ' 个…</div>';
+
+    OPC.guard(OPC.apiPost('/api/listing/build', { items: items })).then(function (res) {
+      if (!res) { out.innerHTML = '<div class="alert danger">没有生成成功，请重试一次。</div>'; return; }
+      var ls = res.listings || [];
+      var ok = [], blocked = [];
+      ls.forEach(function (L) { if (L.blocked) blocked.push(L); else ok.push({ ...items[L.index], ...L }); });
+      S.factory.batch = ok;
+      S.factory.editing = null;
+      var html = '';
+      if (blocked.length) {
+        html += '<div class="alert danger"><div><b>' + blocked.length + ' 个不能卖，已拦下</b><br>' +
+          blocked.map(function (L) { return '#' + (L.index + 1) + '：' + OPC.esc(L.reason || '含有不能卖的内容'); }).join('<br>') +
+          '</div></div>';
+      }
+      if (res.reviewSummary) {
+        html += '<div class="alert info">本批 ' + res.reviewSummary.total + ' 条：自动质检通过 ' +
+          res.reviewSummary.pass + ' 条，平均 ' + res.reviewSummary.avgScore +
+          ' 分。自动检查通过不等于最终签收。</div>';
+      }
+      html += ok.map(function (L, i) { return listingCard(L, i); }).join('');
+      if (ok.length) html += '<div class="row" style="margin-top:10px">' + btn('全部存进商品库（' + ok.length + '）', 'act.factory.saveAll', 'teal') + '</div>';
+      out.innerHTML = html || '<div class="alert warn">没有可以生成的内容，请检查上面填的信息。</div>';
+    });
+  }
+
+  function reviewBlock(R) {
+    if (!R) return '';
+    var hard = R.hardFailures || [];
+    var warn = (R.warnings || []).filter(function (w) { return w.id !== 'H17' && w.id !== 'H18'; });
+    var cls = R.ok ? 'ok' : 'danger';
+    var head = R.ok ? '自动质检通过' : '现在还不能交付';
+    var html = '<div class="alert ' + cls + '" style="margin-top:8px">' +
+      '<b>' + head + '</b>：' + R.score + ' 分（自动质检最高 95 分）。';
+    if (hard.length) {
+      html += '<br><b>必须改：</b>' + hard.map(function (f) {
+        return OPC.esc(f.name) + '：' + OPC.esc(f.detail);
+      }).join('；');
+    }
+    if (warn.length) {
+      html += '<br><b>提醒：</b>' + warn.map(function (f) {
+        return OPC.esc(f.name) + '：' + OPC.esc(f.detail);
+      }).join('；');
+    }
+    html += '<br><span class="hint">智能审稿：' +
+      (R.aiReview && R.aiReview.available ? '已接通' : '未接通，本次只做自动检查和人工复核') +
+      '。自动检查通过不等于最终签收，导出和签收时还会再查一次。</span></div>';
+    return html;
+  }
+
+  function bulletsFromDesc(desc) {
+    return String(desc || '').split('\n').filter(function (ln) { return /^\s*-\s+/.test(ln); })
+      .map(function (ln) { return ln.replace(/^\s*-\s+/, '').trim(); }).filter(Boolean);
+  }
+
+  function parseVariantLines(text) {
+    return String(text || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (line) {
+      var p = line.split('|');
+      var opts = String(p[3] || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) {
+        var i = x.indexOf('=');
+        if (i < 0) return null;
+        return { optionName: x.slice(0, i).trim(), name: x.slice(i + 1).trim() };
+      }).filter(function (x) { return x && x.optionName && x.name; });
+      var qty = String(p[2] || '').trim();
+      return { sku: String(p[0] || '').trim(), price: String(p[1] || '').trim(), inventoryQuantity: qty === '' ? null : Number(qty), optionValues: opts };
+    }).filter(function (x) { return x.sku; });
+  }
+  function parseImageLines(text) {
+    return String(text || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (line) {
+      var i = line.indexOf('|');
+      return { url: (i >= 0 ? line.slice(0, i) : line).trim(), alt: (i >= 0 ? line.slice(i + 1) : '').trim() };
+    }).filter(function (x) { return x.url; });
+  }
+
+  function editForm(L) {
+    var vtext = (L.shopifyVariants || []).map(function (v) {
+      return [v.sku, v.price, v.inventoryQuantity == null ? '' : v.inventoryQuantity,
+        (v.optionValues || []).map(function (o) { return o.optionName + '=' + o.name; }).join(';')].join('|');
+    }).join('\n');
+    var itext = (L.shopifyImages || []).map(function (x) { return x.url + '|' + (x.alt || ''); }).join('\n');
+    var shop = L.platform === 'Shopify'
+      ? ('<div class="field" style="grid-column:1/-1"><label>商品网址短名（可空，系统会自动生成）</label>' +
+        '<input id="ed_shop_handle" value="' + OPC.esc(L.shopifyHandle || '') + '" placeholder="d8-smart-glasses"></div>' +
+        '<div class="field" style="grid-column:1/-1"><label>Shopify 货号（可空，系统会自动生成）</label>' +
+        '<input id="ed_shop_sku" value="' + OPC.esc(L.shopifySku || '') + '" placeholder="D8-GLASSES"></div>' +
+        '<div class="field" style="grid-column:1/-1"><label>规格（每行：货号|价格|库存|选项=值;选项=值）</label>' +
+        '<textarea id="ed_shop_variants" rows="4" placeholder="D8-BLK|139.90|20|Color=Black\nD8-WHT|139.90|15|Color=White">' + OPC.esc(vtext) + '</textarea></div>' +
+        '<div class="field" style="grid-column:1/-1"><label>商品图片（每行：图片网址|图片说明）</label>' +
+        '<textarea id="ed_shop_images" rows="3" placeholder="https://…/front.jpg|正面图">' + OPC.esc(itext) + '</textarea></div>')
+      : '';
+    return '<div class="form-grid">' +
+      '<div class="field" style="grid-column:1/-1"><label>英文标题</label>' +
+      '<input id="ed_title" value="' + OPC.esc(L.title || '') + '"></div>' +
+      '<div class="field" style="grid-column:1/-1"><label>英文描述（5 条卖点用「- 」开头，每条一行）</label>' +
+      '<textarea id="ed_desc" rows="10">' + OPC.esc(L.desc || '') + '</textarea></div>' +
+      '<div class="field" style="grid-column:1/-1"><label>英文标签（用逗号隔开）</label>' +
+      '<input id="ed_tags" value="' + OPC.esc((L.tags || []).join(', ')) + '"></div>' +
+      shop +
+      '</div>' +
+      '<div class="row" style="margin-top:8px">' +
+      btn('保存并重新检查', 'act.factory.editSave', 'teal') +
+      btn('取消修改', 'act.factory.editCancel', 'ghost') + '</div>' +
+      '<div class="hint">改完会重新做一次自动检查和敏感词扫描。标题和描述里不要写中文，也不要写「最好」「第一」这类绝对化说法。</div>' +
+      '<div id="ed_msg" class="hidden" style="margin-top:8px"></div>';
+  }
+
+  function listingCard(L, i, target) {
+    target = target || 'batch';
+    var key = target + ':' + i;
+    var editing = S.factory.editing === key;
+    var body = editing ? editForm(L) :
+      ('<h3>' + (i ? '#' + (i + 1) + ' ' : '') + OPC.esc(L.title) + '</h3>' +
+        reviewBlock(L.review) +
+        '<div class="hint">英文描述</div><pre class="code">' + OPC.esc(L.desc) + '</pre>' +
+        '<div class="hint" style="margin-top:6px">英文标签</div>' +
+        (L.tags || []).map(function (t) { return '<span class="tag">' + OPC.esc(t) + '</span>'; }).join('') +
+        ((L.untranslated && L.untranslated.length)
+          ? '<div class="alert warn" style="margin-top:8px">这些中文没有放进英文页面：<b>' +
+            OPC.esc(L.untranslated.map(function (x) { return x.field + '「' + x.value + '」'; }).join('、')) +
+            '</b>。主体信息（材质、工艺、用途）缺英文时会拦住不交付；产地故事、工匠名属于可选内容，不补也能交付，补上会更完整。</div>'
+          : '') +
+        (L.id
+          ? '<div class="row" style="margin-top:8px">' +
+            (L.signStatus ? signoffPill(L.signStatus) + '<span class="hint">' + OPC.esc(L.signStatus.reasonText || '') + '</span>' : '') +
+            btn('提交这一条审稿', 'act.signoff.submit_item', 'ghost', key) + '</div>'
+          : '') +
+        '<div class="row" style="margin-top:8px">' + btn('编辑这条', 'act.factory.edit', 'ghost', key) + '</div>');
+    return '<div class="goods-box" id="card_' + target + '_' + i + '" style="margin-bottom:10px">' + body + '</div>';
+  }
+
+  function renderSingleOut() {
+    var out = document.getElementById('singleOut');
+    if (!out) return;
+    var L = S.factory.lastSingle;
+    if (!L) { out.innerHTML = ''; out.classList.add('hidden'); return; }
+    out.classList.remove('hidden');
+    out.innerHTML = listingCard(L, 0, 'single') +
+      '<div class="row" style="margin-top:10px">' + btn('存进商品库', 'act.factory.save1', 'teal') + '</div>';
+  }
+
+  function refreshCard(target, i) {
+    if (target === 'single') { renderSingleOut(); return; }
+    var L = S.factory.batch[i];
+    var host = document.getElementById('card_batch_' + i);
+    if (host && L) host.outerHTML = listingCard(L, i, 'batch');
+  }
+
+  function showRedline(hits, wood) {
+    var e = document.getElementById('redline');
+    if (!e) return;
+    if (hits && hits.length) {
+      e.className = 'alert danger';
+      e.innerHTML = '<span class="ico">⛔</span><div>含有不能卖的词：<b>' + OPC.esc(hits.join('、')) + '</b>。这一个不会生成。</div>';
+    } else if (wood) {
+      e.className = 'alert warn';
+      e.innerHTML = '<span class="ico">⚠</span><div>没有发现不能卖的内容。提醒：木制品出口要做 <b>熏蒸处理并加 IPPC 标识</b>，否则可能被扣。</div>';
+    } else {
+      e.className = 'alert ok';
+      e.innerHTML = '<span class="ico">✓</span><div>没有发现不能卖的内容，可以生成。</div>';
+    }
+  }
+
+  /* =========================================================
+     页面 4：收款与结汇
+     ========================================================= */
+  function viewSettlement(host) {
+    host.innerHTML = pageHead('收款与结汇',
+      '国外卖出去的钱，经过收款商换成人民币，最后到你的银行卡。金额全部由系统按你填的汇率算，不会在页面上悄悄改数。',
+      btn('刷新', 'act.settlement.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>汇总</h2></header><div class="body" id="se_summary"></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>① 记一笔回款</h2></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('在哪家店卖的（可以不选）', '<select id="se_store">' + storeOptions('') + '</select>') +
+      field('在哪个平台卖的', '<select id="se_plat">' + platformOptions('') + '</select>') +
+      field('收的是什么钱', input('se_cur', 'USD')) +
+      field('哪天到账', '<input id="se_date" type="date">') +
+      field('卖了多少（外币）', input('se_gross', '1000')) +
+      field('平台扣了多少', input('se_pf', '95')) +
+      field('通过谁收的', '<select id="se_prov"><option>PingPong</option><option>万里汇</option><option>PayPal</option></select>') +
+      field('收款商扣了多少', input('se_prf', '5')) +
+      field('换人民币的汇率', input('se_fx', '7.2')) +
+      field('换汇手续费（元）', input('se_fxf', '0')) +
+      field('打进哪张卡', input('se_acct', '工行***')) +
+      field('备注', input('se_note', '本月回款'), '', 2) +
+      field('操作', '<div class="row">' + btn('记下来', 'act.settlement.add', 'teal') + '</div>', '', 3) +
+      '</div><div id="se_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>② 对一下账（应该收到多少 vs 实际记了多少）</h2></header><div class="body">' +
+      '<div class="form-grid"><div class="field"><label>按理应该收到多少（外币）</label>' + input('se_exp', '900') + '</div>' +
+      '<div class="field"><label>&nbsp;</label><div class="row">' + btn('对一下', 'act.settlement.recon', 'teal') + '</div></div></div>' +
+      '<div id="se_recon" class="hidden" style="margin-top:10px"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>③ 回款记录</h2></header><div class="body tight" id="se_tbl"></div></div>'));
+
+    host.appendChild(el('div', '<div class="card" id="pp_card"><header><h2>批量导入回款（从收款商后台导出）</h2>' +
+      '<span class="desc">粘贴表格 → 先看一遍 → 确认再导入</span></header><div class="body">' +
+      '<div class="hint" style="margin-bottom:8px">从收款商后台把对账单导出来（存成表格文件），粘贴到下面。需要这几列：交易时间、交易类型、交易币种、交易金额、手续费、入账金额、备注。' +
+      '先点「先看一遍」只是检查格式、不会写进系统；确认没问题再点「确认导入」。<b>示例内容是演示流水，直接导入会被拒绝</b>，一定要换成你自己的账单。' +
+      '导入后记为人工录入的回款，系统没连收款商，也不会替你核对流水真假，请你自己跟后台账单对一遍。</div>' +
+      '<div class="form-grid c2">' +
+      field('换人民币的汇率', input('pp_fx', '7.2')) +
+      field('算到哪个平台', '<select id="pp_plat">' + platformOptions('Etsy') + '</select>') +
+      field('对账单内容', '<textarea id="pp_csv" rows="5" placeholder="从收款商后台复制粘贴到这里"></textarea>', '', 2) +
+      '</div>' +
+      '<div class="row" style="margin-top:10px">' + btn('填入示例（只看格式）', 'act.pp.template', 'ghost') +
+      btn('先看一遍（不写入）', 'act.pp.preview', 'ghost') + btn('确认导入', 'act.pp.import', 'teal') + '</div>' +
+      '<div id="pp_msg" class="hidden" style="margin-top:10px"></div><div id="pp_out" class="hidden" style="margin-top:10px"></div>' +
+      '</div></div>'));
+
+    showAdminCards();
+    loadSettlements();
+  }
+
+  function loadSettlements() {
+    OPC.guard(loadStoresCache()).then(function () {
+      var st = document.getElementById('se_store');
+      if (st) st.innerHTML = storeOptions(st.value || '');
+      var sp = document.getElementById('se_plat');
+      if (sp) sp.innerHTML = platformOptions(sp.value || '');
+      var pp = document.getElementById('pp_plat');
+      if (pp) pp.innerHTML = platformOptions(pp.value || 'Etsy');
+    });
+    OPC.guard(OPC.apiGet('/api/settlement/summarize')).then(function (res) {
+      if (!res) return;
+      var sum = document.getElementById('se_summary');
+      if (sum) {
+        var byc = res.byCurrency || {};
+        var lines = [];
+        for (var k in byc) lines.push(OPC.esc(k) + '：' + byc[k].count + ' 单 / 净额 ' + byc[k].netForeign + ' / 人民币 ¥' + Math.round(byc[k].cnyNet * 100) / 100);
+        sum.innerHTML = '<div class="grid g3">' +
+          kpi('回款笔数', res.total || 0, '你这个账号的全部记录') +
+          kpi('收过几种钱', Object.keys(byc).length, lines.join('；') || '还没有记录') +
+          kpi('到手人民币', '¥' + Math.round((res.cnyNetTotal || 0)).toLocaleString('zh-CN'), '扣完各种费用、换成人民币后的净额', 'money') +
+          '</div>';
+      }
+      var box = document.getElementById('se_tbl');
+      if (!box) return;
+      T.mountTable(box, {
+        id: 'settlements',
+        rows: res.settlements || [],
+        emptyText: '还没有回款记录',
+        searchPlaceholder: '搜平台、账户或备注…',
+        columns: [
+          { key: 'date', label: '日期' },
+          { key: 'platform', label: '平台' },
+          { key: 'grossAmount', label: '卖了多少', align: 'num' },
+          { key: 'netForeign', label: '扣完剩多少（外币）', align: 'num' },
+          { key: 'fxRate', label: '汇率', align: 'num' },
+          { key: 'cnyNet', label: '到手人民币', align: 'num', render: function (r) { return '¥' + OPC.esc(r.cnyNet); } },
+          { key: 'status', label: '状态', render: function (r) { return '<span class="pill ' + (r.status === 'reconciled' ? 'ok' : 'warn') + '">' + (r.status === 'reconciled' ? '已对账' : '待对账') + '</span>'; } },
+          { key: 'domesticAccount', label: '打进哪张卡' }
+        ]
+      }, loadSettlements);
+    });
+  }
+
+  /* =========================================================
+     页面 5：出口报关
+     ========================================================= */
+  function viewCustoms(host) {
+    host.innerHTML = pageHead('出口报关（跨境电商 9610）',
+      '把货合法送出中国需要的单据。具体怎么报、按什么税则，以报关行和海关的确认结果为准 —— 系统不替你做税务判断。',
+      btn('刷新', 'act.customs.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="alert warn" style="margin-bottom:12px"><span class="ico">!</span><div>' +
+      '<b>这里的「已申报 / 已放行」只是你自己做的记号，不是海关或报关行的结果。</b>' +
+      '系统没有连海关单一窗口，也生成不了官方回执。真正的申报和放行，要等报关行把回执给你，你再另外存档。</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>① 新建一票报关</h2></header><div class="body">' +
+      '<div class="form-grid">' +
+      '<div class="stack">' +
+      field('申报方式', select('cu_type', ['清单核放', '汇总申报'])) +
+      field('哪家物流', input('cu_carrier', '4PX')) +
+      field('运单号（多个用逗号隔开，可以不填）', input('cu_track', 'LZ123,LZ124')) +
+      '</div>' +
+      '<div class="stack">' +
+      field('这票里有什么（一行一个货，用竖线 | 隔开）',
+        '<textarea id="cu_items" rows="5" placeholder="E1|P1|4202.92|帆布托特包|Canvas Tote Bag|2|件|0.5|38|US|38×42cm|无品牌|19|0.6|中国|"></textarea>',
+        '订单号 | 货号 | HS编码 | 中文品名 | 英文品名 | 数量 | 单位 | 净重kg | 总价USD | 目的国；后面可选继续填：规格型号 | 品牌 | 单价USD | 毛重kg | 原产国 | 许可证/证书 | 运单号') +
+      '</div>' +
+      '</div>' +
+      '<div class="row" style="margin-top:12px">' + btn('建好这一票', 'act.customs.add', 'teal') + '</div>' +
+      '<div id="cu_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>② 报关资料（报关行会要）</h2>' +
+      '<span class="desc">缺了不会拦住草稿，但会在“资料完整度”里标出来；正式申报仍以报关行/单一窗口为准</span></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('境内收发货人', input('cu_consignor', '公司/个体户全称')) +
+      field('统一社会信用代码', input('cu_consignor_code', '营业执照上的代码')) +
+      field('境外收发货人', input('cu_consignee', '海外买家/公司')) +
+      field('境外地址', input('cu_overseas_addr', '街道、城市、国家、邮编'), '', 2) +
+      field('电商企业', input('cu_ecom', '店铺背后的企业')) +
+      field('电商平台', input('cu_platform', '如 Amazon / SHEIN / TikTok')) +
+      field('物流企业', input('cu_logistics', '承运/货代公司')) +
+      field('贸易国', input('cu_trade_country', '如 US')) +
+      field('原产国', input('cu_origin', '中国')) +
+      field('目的国', input('cu_dest', '如 US')) +
+      field('运输方式', select('cu_transport', ['空运', '海运', '铁路', '公路', '邮政'])) +
+      field('成交方式', select('cu_terms', ['FOB', 'CIF', 'CFR', 'EXW', 'DDP', 'DAP'])) +
+      field('币制', select('cu_currency', ['USD', 'EUR', 'GBP', 'JPY', 'CNY'])) +
+      field('毛重（kg）', input('cu_gross', '')) +
+      field('件数', input('cu_pkg_count', '')) +
+      field('包装种类', select('cu_pkg_type', ['纸箱', '编织袋', '木箱', '其他'])) +
+      field('发票号', input('cu_invoice', '')) +
+      field('合同号', input('cu_contract', '')) +
+      field('目的港', input('cu_port', '')) +
+      field('许可证/证书编号', input('cu_license', '没有就留空')) +
+      field('标记唛码', input('cu_marks', ''), '', 2) +
+      '</div>' +
+      '<div class="hint">这些是报关行常要的资料。系统只负责录入、检查缺项和生成清单，不做税则判断，也不冒充官方申报。</div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>③ 报关记录</h2></header><div class="body tight" id="cu_tbl"></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>④ 海关商品编码参考（HS 编码）</h2>' +
+      '<span class="desc">只是参考，最终以报关行和海关税则确认为准</span></header><div class="body tight" id="cu_hs_tbl"></div></div>'));
+
+    loadCustoms();
+    loadHs();
+  }
+
+  function loadCustoms() {
+    OPC.guard(OPC.apiGet('/api/customs/list')).then(function (res) {
+      if (!res) return;
+      var box = document.getElementById('cu_tbl');
+      if (!box) return;
+      T.mountTable(box, {
+        id: 'customs',
+        rows: res.batches || [],
+        emptyText: '还没有报关记录',
+        searchPlaceholder: '搜票号或物流公司…',
+        columns: [
+          { key: 'batchNo', label: '票号', render: function (r) { return '<span class="mono">' + OPC.esc(r.batchNo) + '</span>'; } },
+          { key: 'declareType', label: '申报方式' },
+          { key: 'totalQty', label: '件数', align: 'num' },
+          { key: 'totalWeightKg', label: '重量 kg', align: 'num' },
+          { key: 'totalAmountUsd', label: '金额 USD', align: 'num', render: function (r) { return '$' + OPC.esc(r.totalAmountUsd); } },
+          {
+            key: 'status', label: '状态', render: function (r) {
+              var m = { draft: ['warn', '还没报'], submitted: ['info', '我标记为已申报'], released: ['ok', '我标记为已放行'] };
+              var x = m[r.status] || ['', r.status];
+              return '<span class="pill ' + x[0] + '">' + OPC.esc(x[1]) + '</span>';
+            }
+          },
+          {
+            key: 'completeness', label: '资料完整度', sortable: false, render: function (r) {
+              var c = r.completeness || {};
+              var score = c.score === undefined ? '—' : c.score + '%';
+              var cls = c.ok ? 'ok' : 'warn';
+              return '<span class="pill ' + cls + '">' + OPC.esc(score) + '</span>' +
+                (c.missing && c.missing.length ? '<div class="hint">缺 ' + c.missing.length + ' 项</div>' : '');
+            }
+          },
+          {
+            key: '_act', label: '操作', sortable: false, align: 'right', render: function (r) {
+              var s = '';
+              if (r.status === 'draft') s += btn('标记已申报', 'act.customs.submit', 'teal sm', r.id);
+              if (r.status === 'submitted') s += btn('标记已放行', 'act.customs.release', 'teal sm', r.id);
+              s += btn('看清单', 'act.customs.manifest', 'ghost sm', r.batchNo);
+              return s;
+            }
+          }
+        ]
+      }, loadCustoms);
+    });
+  }
+  function loadHs() {
+    OPC.guard(OPC.apiGet('/api/customs/hsref')).then(function (res) {
+      if (!res) return;
+      var box = document.getElementById('cu_hs_tbl');
+      if (!box) return;
+      var list = res.hsRef || [];
+      box.innerHTML = list.length
+        ? '<div class="table-wrap"><table class="dt"><thead><tr><th>商品编码</th><th>中文品名</th><th>英文品名</th><th>说明</th></tr></thead><tbody>' +
+          list.map(function (h) {
+            return '<tr><td class="mono">' + OPC.esc(h.hs) + '</td><td>' + OPC.esc(h.nameCn) + '</td><td>' + OPC.esc(h.nameEn) + '</td><td class="muted">' + OPC.esc(h.note) + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<div class="alert info">当前这套规则没有附带商品编码参考。报关时请让报关行按你的货给出编码，系统不会自己编一个。</div>';
+    });
+  }
+
+  /* =========================================================
+     页面 6：发货与物流
+     ========================================================= */
+  function viewLogistics(host) {
+    host.innerHTML = pageHead('发货与物流',
+      '算运费、建运单、记下货到哪了。系统没有连货代的实时系统，取不到真实运费时它会直说，不会编一个数字给你。',
+      btn('刷新', 'act.logistics.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>① 算一下运费</h2><span id="rc_badge" class="pill">正在读取运价…</span></header><div class="body">' +
+      '<div class="form-grid c4">' +
+      field('走哪家', select('lo_carrier', ['4PX', '云途', '燕文'])) +
+      field('哪种服务', '<select id="lo_service"></select>') +
+      field('多重（kg）', input('lo_w', '0.5')) +
+      field('寄到哪个国家', input('lo_country', '美国')) +
+      field('操作', '<div class="row">' + btn('算运费', 'act.logistics.quote', 'teal') + '</div>', '', 4) +
+      '</div><div id="lo_quote" class="hidden" style="margin-top:10px"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>② 建一张运单</h2></header><div class="body">' +
+      '<div class="form-grid c4">' +
+      field('走哪家', select('lo_c2', ['4PX', '云途', '燕文'])) +
+      field('哪种服务', '<select id="lo_s2"></select>') +
+      field('多重（kg）', input('lo_w2', '0.5')) +
+      field('寄到哪个国家', input('lo_country2', '美国')) +
+      field('收件人', input('lo_name', 'John')) +
+      field('订单号', input('lo_order', 'E2026-001')) +
+      field('报关价值（美元）', input('lo_val', '60')) +
+      field('从哪个仓发', input('lo_wh', '义乌/国内集运仓')) +
+      field('操作', '<div class="row">' + btn('建运单', 'act.logistics.add', 'teal') + '</div>', '', 4) +
+      '</div><div id="lo_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>③ 记一下货到哪了</h2>' +
+      '<span class="desc">你自己记的进度，不是物流公司的实时轨迹</span></header><div class="body">' +
+      '<div class="hint" style="margin-bottom:8px">这里只是你自己做记录：改状态、写地点和备注。系统没有连物流公司的系统，不会自动拉轨迹，也不会把这里的改动传给物流公司。</div>' +
+      '<div class="form-grid c4">' +
+      field('哪张运单', input('lo_sid', 'SHP-...')) +
+      field('现在到哪一步了', '<select id="lo_status"><option value="created">刚建好，还没交寄</option><option value="in_transit">在路上</option><option value="delivered">已签收</option><option value="exception">出问题了</option></select>') +
+      field('现在在哪', input('lo_loc', '成都')) +
+      field('备注', input('lo_note', '已交寄')) +
+      field('操作', '<div class="row">' + btn('记下来', 'act.logistics.track', 'teal') + '</div>', '', 4) +
+      '</div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>④ 我的运单</h2></header><div class="body tight" id="lo_tbl"></div></div>'));
+
+    host.appendChild(el('div', '<div class="card" id="rc_card"><header><h2>把货代给你的报价录进来</h2>' +
+      '<span class="desc">你自己录的，系统不会替你核对报价真假</span></header><div class="body">' +
+      '<div class="hint" style="margin-bottom:8px">需要这七列：物流公司、服务名、首重基础费（元）、续重每公斤（元）、美国系数、欧洲系数、其它地区系数。' +
+      '示例里的数字只是让你看清格式，<b>不是报价</b>，直接导入会被拒绝。请照着货代给你的书面报价填，录完也请再跟报价单逐项核对一遍。</div>' +
+      '<textarea id="rc_csv" rows="4" placeholder="物流公司,服务名,首重基础费,续重每公斤,美国系数,欧洲系数,其它系数"></textarea>' +
+      '<div class="row" style="margin-top:10px">' + btn('看示例格式', 'act.rc.template', 'ghost') + btn('保存这份报价', 'act.rc.import', 'teal') + '</div>' +
+      '<div id="rc_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
+
+    showAdminCards();
+    loadRatecard();
+    loadLogistics();
+  }
+
+  function loadRatecard() {
+    OPC.guard(OPC.apiGet('/api/logistics/ratecard')).then(function (res) {
+      if (!res) return;
+      S.ratecard = res.rateCard;
+      S.rateMeta = res;
+      var b = document.getElementById('rc_badge');
+      if (b) {
+        b.className = 'pill ' + (res.placeholder || !res.verified ? 'warn' : 'ok');
+        b.textContent = res.placeholder ? '现在用的是示例数字（不是报价）'
+          : (res.verified ? '现在用的是已核对的报价' : '现在用的是你录入的报价（未核对）');
+        b.title = res.note || '';
+      }
+      fillServices('lo_service', 'lo_carrier');
+      fillServices('lo_s2', 'lo_c2');
+    });
+  }
+  function fillServices(selId, carrierId) {
+    var sel = document.getElementById(selId), car = document.getElementById(carrierId);
+    if (!sel || !car) return;
+    var c = car.value;
+    var svc = (S.ratecard && S.ratecard[c]) ? Object.keys(S.ratecard[c]) : ['联邮通挂号', '联邮通平邮', '标准专线', '航空小包'];
+    sel.innerHTML = svc.map(function (s) { return '<option value="' + OPC.esc(s) + '">' + OPC.esc(s) + '</option>'; }).join('');
+  }
+
+  function loadLogistics() {
+    OPC.guard(OPC.apiGet('/api/logistics/list')).then(function (res) {
+      if (!res) return;
+      var box = document.getElementById('lo_tbl');
+      if (!box) return;
+      T.mountTable(box, {
+        id: 'logistics',
+        rows: res.shipments || [],
+        emptyText: '还没有运单',
+        searchPlaceholder: '搜运单号、物流公司或订单…',
+        columns: [
+          { key: 'id', label: '运单编号', render: function (r) { return '<span class="mono">' + OPC.esc(r.id) + '</span>'; } },
+          { key: 'carrier', label: '物流 / 服务', render: function (r) { return OPC.esc(r.carrier) + ' / ' + OPC.esc(r.service || '—'); } },
+          { key: 'trackingNo', label: '运单号', render: function (r) { return '<span class="mono">' + OPC.esc(r.trackingNo || '—') + '</span>'; } },
+          { key: 'weightKg', label: '重量 kg', align: 'num' },
+          { key: 'toCountry', label: '寄到' },
+          { key: 'costCny', label: '运费（元）', align: 'num', render: function (r) { return '¥' + OPC.esc(r.costCny); } },
+          {
+            key: 'status', label: '状态', render: function (r) {
+              var m = { created: ['warn', '待交寄'], in_transit: ['info', '在路上'], delivered: ['ok', '已签收'], exception: ['no', '出问题'] };
+              var x = m[r.status] || ['', r.status];
+              return '<span class="pill ' + x[0] + '">' + OPC.esc(x[1]) + '</span>';
+            }
+          },
+          { key: 'orderNo', label: '订单号' }
+        ]
+      }, loadLogistics);
+    });
+  }
+
+  /* =========================================================
+     页面 7：平台管理
+     ========================================================= */
+  function viewAdmin(host) {
+    host.innerHTML = pageHead('平台管理',
+      '开通账号、设置收款方式、看已登记的收款金额。这些操作会自动留下记录，事后查得到。');
+
+    host.appendChild(el('div', '<div class="card"><header><h2>收款概览（你自己登记的）</h2>' +
+      '<span class="desc">不是银行流水，也没和收款账户核对过</span></header><div class="body" id="admin_rev"></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>找回密码请求</h2>' +
+      '<span class="desc">有人忘了密码时，把这里的 6 位码告诉他；他填进「找回密码」页就能设新密码</span></header>' +
+      '<div class="body tight" id="admin_resets"></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>商家账号</h2></header><div class="body tight" id="admin_users"></div></div>'));
+
+    // 平台名称与标语：存在 data/brand.json，改完刷新即生效，不用改代码
+    var bg = OPC.brand ? OPC.brand() : {};
+    var tg = OPC.tagline ? OPC.tagline() : {};
+    host.appendChild(el('div', '<div class="card"><header><h2>平台名称与一句话</h2>' +
+      '<span class="desc">改完点保存立刻生效：登录页标题、左上角名字、页面标签、页脚那句话会一起变</span></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('平台名称', '<input id="bg_title" value="' + OPC.esc(bg.title || '') + '" placeholder="外贸系统">') +
+      field('左上角那个字', '<input id="bg_mark" value="' + OPC.esc(bg.mark || '') + '" maxlength="2" placeholder="海">') +
+      field('副标题（名字下面一行小字）', '<input id="bg_sub" value="' + OPC.esc(bg.subtitle || '') + '" placeholder="把货卖到国外去">') +
+      field('一句话介绍（登录页大标题下面那句）', '<input id="bg_slogan" value="' + OPC.esc(tg.slogan || '') + '" placeholder="不懂电商，也能把货卖到国外">', '', 2) +
+      field('页脚那句话', '<input id="bg_bottom" value="' + OPC.esc(tg.bottomLine || '') + '" placeholder="一步一步来，先把第一单做出来">') +
+      field('完整标题（浏览器标签与搜索结果里显示）', '<input id="bg_full" value="' + OPC.esc(bg.fullTitle || '') + '" placeholder="外贸系统 · 国际贸易独立站">', '', 3) +
+      '</div>' +
+      '<div class="row" style="margin-top:12px">' + btn('保存名称与标语', 'act.admin.savebrand', 'teal') + '</div>' +
+      '<div class="hint" style="margin-top:10px">留空表示保持原来的。名称最多 24 个字，标语最多 60 个字。</div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>公网安全与二次验证</h2>' +
+      '<span class="desc">看现状、开管理员二次验证；应用内加固不替代专业防护服务</span></header>' +
+      '<div class="body" id="admin_sec">正在读取安全状态…</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>数据备份与监控</h2>' +
+      '<span class="desc">本机备份 + 健康检查；不是异地多机房备份</span></header><div class="body" id="admin_backup">正在读取备份状态…</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>帮他建一个账号</h2></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('账号', input('c_user', '给对方想一个')) +
+      field('密码', '<input id="c_pwd" type="password" placeholder="先给个临时密码">') +
+      field('店铺名', input('c_name', '他店里的名字')) +
+      field('操作', '<div class="row">' + btn('建好（先不开通）', 'act.admin.create', 'teal') + '</div>', '', 3) +
+      '</div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>备案信息（上线前填）</h2>' +
+      '<span class="desc">登录页底部会显示公司主体、备案号与联系邮箱</span></header><div class="body">' +
+      '<div class="form-grid c2">' +
+      field('公司主体全称（与营业执照一致）', input('cfg_company', '例如：西藏规芯科技有限公司')) +
+      field('ICP备案号（与工信部一致）', input('cfg_icp', '例如：藏ICP备2026xxxxxx号-1')) +
+      field('联系邮箱', input('cfg_legal_email', '例如：service@example.com', 'email')) +
+      field('正式域名（只填主域名）', input('cfg_domain', '例如：guixinkeji.cn')) +
+      '</div>' +
+      '<div class="row" style="margin-top:12px">' + btn('保存备案信息', 'act.admin.savelegal', 'teal') + '</div>' +
+      '<div id="legal_msg" class="hidden" style="margin-top:10px"></div>' +
+      '<div class="hint" style="margin-top:10px">备案号未下来前可以留空；正式上线必须填写并逐字核对。公司名称、备案号、域名三项不一致，备案审核会被退回。</div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>对公付款说明</h2></header><div class="body">' +
+      '<div class="hint" style="margin-bottom:10px">只允许公司对公账户收款。商家在规芯门户登录且管理员勾选「付款」后才能看到对公账户；这里不要再放个人收款码。</div>' +
+      '<div class="form-grid">' +
+      field('付款说明', '<textarea id="cfg_note" style="min-height:70px" placeholder="请只向公司对公账户转账，转账后把回单/流水号发给管理员。"></textarea>', '', 2) +
+      '</div>' +
+      '<label class="check" style="margin-top:12px"><input id="cfg_strict" type="checkbox"> 关键操作必须写清原因（开启后：开通账号、上架、导入报价、导入对账单都要先写清楚为什么做；不写就不让做）</label>' +
+      '<div class="row" style="margin-top:12px">' + btn('保存收款方式', 'act.admin.savecfg', 'teal') + '</div>' +
+      '<div id="admin_msg" class="hidden" style="margin-top:10px"></div>' +
+      '<div class="hint" style="margin-top:12px">管理员密码是第一次启动时系统自动生成的，只在你那台电脑上显示过一次。这里不会再显示，也不会写进任何记录。</div>' +
+      '</div></div>'));
+
+    loadAdmin();
+    loadAdminSecurity();
+  }
+
+  function loadAdminSecurity() {
+    OPC.guard(OPC.apiGet('/api/admin/security/status')).then(function (res) {
+      var box = document.getElementById('admin_sec');
+      if (!box || !res) return;
+      var sec = res.security || {};
+      var b = sec.backup || {};
+      var warn = (sec.warnings || []).length
+        ? '<div class="alert warn" style="margin-bottom:10px"><b>还要处理的：</b><ul style="margin:6px 0 0 18px">' +
+          sec.warnings.map(function (w) { return '<li>' + OPC.esc(w) + '</li>'; }).join('') + '</ul></div>'
+        : (sec.publicMode
+          ? '<div class="alert ok" style="margin-bottom:10px">公网关键安全项已开启。</div>'
+          : '<div class="alert info" style="margin-bottom:10px"><b>当前是本地模式</b>：验证码和邮箱验证不强制，方便单机使用；挂公网前请先看项目文档里的《公网安全清单》。</div>');
+      var badges = [
+        ['运行模式', sec.publicMode ? '公网模式' : '本地模式', sec.publicMode ? 'info' : ''],
+        ['加密访问', sec.httpsConfigured ? '已启用' : (sec.trustProxy ? '由入口加密' : '未启用'), (sec.httpsConfigured || sec.trustProxy) ? 'ok' : 'warn'],
+        ['人机验证', sec.captchaRequired ? '强制' : '本地免打扰', sec.captchaRequired ? 'ok' : 'warn'],
+        ['邮箱验证', sec.emailConfigured ? '能发验证码' : '还没配置发信', sec.emailConfigured ? 'ok' : 'warn'],
+        ['管理员二次验证', sec.admin2faRequired ? '要求开启' : '可选', sec.admin2faRequired ? 'ok' : 'warn'],
+        ['备份健康', b.healthy ? '正常' : '要处理', b.healthy ? 'ok' : 'warn'],
+        ['操作记录', sec.hashchain && sec.hashchain.ok ? '完好' : '有问题', sec.hashchain && sec.hashchain.ok ? 'ok' : 'no'],
+        ['在线会话', String(sec.sessions || 0), 'info']
+      ];
+      box.innerHTML = warn + '<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">' +
+        badges.map(function (x) { return '<span class="pill ' + x[2] + '">' + OPC.esc(x[0]) + '：' + OPC.esc(x[1]) + '</span>'; }).join('') +
+        '</div><div id="mfa_box">正在读取二次验证状态…</div>' +
+        '<div class="hint" style="margin-top:10px">挂公网请同时做：加密访问证书、系统防火墙、专业防护服务、异地备份。<b>应用内加固不能替代这些。</b></div>';
+      loadMfaBox();
+    });
+
+    OPC.guard(OPC.apiGet('/api/admin/backup/status')).then(function (b) {
+      var box = document.getElementById('admin_backup');
+      if (!box || !b) return;
+      var list = (b.backups || []).slice(0, 5);
+      box.innerHTML = '<div class="alert ' + (b.healthy ? 'ok' : 'warn') + '"><b>备份状态：' + (b.healthy ? '正常' : '要处理') + '</b>　' +
+        OPC.esc(b.reason || '') + '</div>' +
+        '<div class="grid g4" style="margin-top:10px">' +
+        kpi('最近备份', b.lastSuccessAt ? OPC.fmtDateTime(b.lastSuccessAt) : '还没有', b.ageHours === null ? '—' : ('约 ' + b.ageHours + ' 小时前')) +
+        kpi('备份份数', String((b.backups || []).length), '保留最近 ' + b.keep + ' 份') +
+        kpi('业务文件', String(b.dataFiles), '本次备份覆盖的文件数') +
+        kpi('备份间隔', b.intervalHours + ' 小时', '超过 1.5 倍会报警', b.healthy ? '' : 'risk') +
+        '</div>' +
+        '<div class="row" style="margin-top:10px">' + btn('立即备份一次', 'act.backup.run', 'teal') + btn('刷新状态', 'act.sec.reload', 'ghost') + '</div>' +
+        (list.length ? '<div class="hint" style="margin-top:10px"><b>最近的备份：</b>' +
+          list.map(function (x) { return OPC.esc(x.name) + '（' + (x.fileCount || 0) + ' 个文件）'; }).join('、') + '</div>' : '') +
+        '<div class="hint" style="margin-top:8px">' + OPC.esc(b.note || '') + '</div>';
+    });
+  }
+  function loadMfaBox() {
+    OPC.guard(OPC.apiGet('/api/admin/mfa')).then(function (m) {
+      var box = document.getElementById('mfa_box');
+      if (!box || !m) return;
+      if (m.enabled) {
+        box.innerHTML = '<div class="alert ok"><b>二次验证已开启</b>　剩余恢复码 ' + m.recoveryCodesLeft + ' 枚' +
+          (m.required ? ' · 平台要求开启' : '') + '</div>' +
+          '<div class="form-grid c3" style="margin-top:10px">' +
+          field('当前密码', '<input id="mfa_off_pwd" type="password" autocomplete="current-password">') +
+          field('动态码或恢复码', '<input id="mfa_off_code" autocomplete="one-time-code">') +
+          field('操作', '<div class="row">' + btn('关闭二次验证', 'act.mfa.disable', 'danger') + '</div>') +
+          '</div><div class="hint" style="margin-top:8px">关闭前必须同时验证密码与动态码/恢复码，防止别人拿到已登录的电脑就直接关掉。</div>';
+        return;
+      }
+      box.innerHTML = '<div class="alert warn"><b>二次验证还未开启</b>　' +
+        (m.required ? '公网模式已要求开启，请现在绑定。' : '建议开启，尤其是平台负责人账号。') + '</div>' +
+        '<div class="row" style="margin-top:10px">' + btn('生成绑定密钥', 'act.mfa.setup', 'teal') + '</div>' +
+        '<div id="mfa_setup_box" style="margin-top:10px"></div>';
+    });
+  }
+
+  function loadAdmin() {
+    OPC.guard(OPC.apiGet('/api/admin/users')).then(function (res) {
+      if (!res) return;
+      var box = document.getElementById('admin_users');
+      if (!box) return;
+      T.mountTable(box, {
+        id: 'admin-users',
+        rows: res.users || [],
+        emptyText: '还没有商家账号',
+        searchPlaceholder: '搜账号或店铺名…',
+        columns: [
+          { key: 'username', label: '账号', render: function (r) { return '<span class="mono">' + OPC.esc(r.username) + '</span>'; } },
+          { key: 'email', label: '邮箱', render: function (r) { return r.email ? OPC.esc(r.email) + (r.emailVerified ? ' <span class="pill ok">已验证</span>' : ' <span class="pill warn">未验证</span>') : '<span class="muted">未填</span>'; } },
+          { key: 'displayName', label: '店铺名' },
+          {
+            key: 'status', label: '状态', sortable: false, render: function (r) {
+              if (r.role === 'superadmin') return '<span class="pill info">平台负责人</span>';
+              var tmp = r.mustChangePassword ? '<span class="pill warn">临时密码</span>' : '';
+              if (r.authorized && r.expired) return '<span class="pill no">已到期</span>' + tmp;
+              if (r.authorized) return '<span class="pill ok">已开通</span>' + tmp;
+              return '<span class="pill warn">未开通</span>' + tmp;
+            }
+          },
+          { key: 'paymentMethod', label: '怎么付的' },
+          { key: 'paymentAmount', label: '付了多少（元）', align: 'num', render: function (r) { return r.paymentAmount === null || r.paymentAmount === undefined ? '—' : OPC.esc(r.paymentAmount); } },
+          {
+            key: 'expiresAt', label: '服务到期', render: function (r) {
+              if (!r.expiresAt) return '<span class="muted">长期</span>';
+              return OPC.esc(OPC.fmtDate(r.expiresAt)) + (r.daysLeft !== null && r.daysLeft !== undefined ? ' <span class="hint">剩' + r.daysLeft + '天</span>' : '');
+            }
+          },
+          {
+            key: '_act', label: '操作', sortable: false, align: 'right', render: function (r) {
+              if (r.role === 'superadmin') return '—';
+              var pay = '<input data-pay="' + OPC.esc(r.username) + '" placeholder="对公流水号/备注" style="width:96px;padding:3px 6px;font-size:11.5px">';
+              var amt = '<input data-amt="' + OPC.esc(r.username) + '" placeholder="实收金额" style="width:76px;padding:3px 6px;font-size:11.5px">';
+              var acts = (r.authorized
+                ? btn('停用', 'act.admin.authorize', 'danger sm', r.username + '|0') + btn('续期', 'act.admin.renew', 'teal sm', r.username)
+                : btn('开通', 'act.admin.authorize', 'teal sm', r.username + '|1')) +
+                btn('重置密码', 'act.admin.resetpwd', 'ghost sm', r.username);
+              return '<div class="row tight" style="justify-content:flex-end">' + pay + amt + acts + '</div>';
+            }
+          }
+        ]
+      }, loadAdmin);
+    });
+
+    OPC.guard(OPC.apiGet('/api/admin/password-resets')).then(function (res) {
+      var box = document.getElementById('admin_resets');
+      if (!box || !res) return;
+      var rows = res.resets || [];
+      if (!rows.length) {
+        box.innerHTML = '<div style="padding:14px 18px"><div class="alert info" style="margin:0">目前没有人申请找回密码。</div></div>';
+        return;
+      }
+      box.innerHTML = '<div class="table-wrap"><table class="dt"><thead><tr><th>邮箱</th><th>6 位码</th><th>还剩多久</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          return '<tr><td>' + OPC.esc(r.email || r.username) + '</td>' +
+            '<td><b style="font-size:15px;letter-spacing:2.5px">' + OPC.esc(r.code) + '</b></td>' +
+            '<td>' + OPC.esc(r.minutesLeft) + ' 分钟</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+
+    OPC.guard(OPC.apiGet('/api/admin/revenue')).then(function (res) {
+      var rv = document.getElementById('admin_rev');
+      if (!rv || !res) return;
+      rv.innerHTML = '<div class="hint" style="margin-bottom:10px">' +
+        '<b>这些数怎么来的：</b>' + OPC.esc(res.note || '按你手工登记的付款金额加总，不是银行流水，也不是收款平台的结算结果。') +
+        '（已核验：' + (res.verified ? '是' : '否') +
+        (res.unregisteredAmountUsers ? '；有 ' + OPC.esc(res.unregisteredAmountUsers) + ' 个商家没填金额，没有算进来' : '') + '）</div>' +
+        '<div class="grid g4">' +
+        kpi('累计登记收款', '¥' + OPC.esc(res.totalRevenueCny), '你自己登记的数，含已到期商家', 'money') +
+        kpi('服务期内的收款', '¥' + OPC.esc(res.activeRevenueCny), '还在服务期内的商家贡献的') +
+        kpi('商家总数', OPC.esc(res.totalUsers), '已开通 ' + res.authorizedUsers + ' · 已到期 ' + res.expiredUsers + ' · 等开通 ' + res.pendingUsers) +
+        kpi('等开通', OPC.esc(res.pendingUsers), '等你确认收款后开通') +
+        '</div>';
+    });
+
+    OPC.guard(OPC.apiGet('/api/admin/config')).then(function (res) {
+      if (!res || !res.config) return;
+      var c = res.config;
+      var set = function (id, v) { var e = document.getElementById(id); if (e) e.value = v; };
+      set('cfg_qr', c.paymentQrUrl || '');
+      set('cfg_note', c.paymentNote || '');
+      set('cfg_price', c.priceCny === undefined ? '' : c.priceCny);
+      set('cfg_months', c.periodMonths === undefined ? '' : c.periodMonths);
+      set('cfg_company', c.companyName || '');
+      set('cfg_icp', c.icpNo || '');
+      set('cfg_legal_email', c.contactEmail || '');
+      set('cfg_domain', c.domain || '');
+      var sc = document.getElementById('cfg_strict');
+      if (sc) sc.checked = !!c.strictChangeContext;
+    });
+  }
+
+  /* =========================================================
+     页面 8：经营数据体检
+     ========================================================= */
+  function viewEco(host) {
+    host.innerHTML = pageHead('经营数据体检',
+      '先看你的生意账缺什么、去哪里补；再看系统记录有没有断、规则有没有异常。',
+      btn('检查记录有没有问题', 'act.eco.verify', 'ghost') + btn('修复记录', 'act.eco.heal', 'ghost') + btn('刷新', 'act.eco.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>① 经营数据完整度</h2>' +
+      '<span class="desc">缺什么就补什么，补完这里会变成“齐了”</span></header>' +
+      '<div class="body" id="biz_health">正在检查生意账…</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>② 系统健康（记录 / 规则 / 功能）</h2>' +
+      '<span class="desc">这里看的是系统有没有断链、规则是否正常，不是生意数据本身</span></header>' +
+      '<div class="body"><div class="grid g4" id="eco_kpis"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>各类操作做了多少次</h2>' +
+      '<span class="desc">每次改动都会先检查、再记录，最后才生效</span></header>' +
+      '<div class="body tight" id="eco_writes_tbl"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>最近的操作记录</h2></header><div class="body tight" id="eco_chain_tbl"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>系统里有哪些功能，各自能碰哪些数据</h2></header><div class="body tight" id="eco_mods_tbl"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>每项操作对应哪条规则</h2></header><div class="body tight" id="eco_cts_tbl"></div></div>'));
+
+    loadEco();
+    loadBizHealth();
+  }
+
+  // 经营数据完整度：只做“缺什么、去哪补”的提示，不替用户编数据。
+  function loadBizHealth() {
+    var box = document.getElementById('biz_health');
+    if (!box) return;
+    var safe = function (p) { return OPC.apiGet(p).catch(function () { return null; }); };
+    Promise.all([
+      safe('/api/listing/list'),
+      safe('/api/settlement/list'),
+      safe('/api/customs/list'),
+      safe('/api/logistics/list'),
+      safe('/api/nodes/supply'),
+      safe('/api/stores/overview')
+    ]).then(function (arr) {
+      var listings = (arr[0] && arr[0].listings) || [];
+      var settlements = (arr[1] && (arr[1].settlements || arr[1].list)) || [];
+      var customs = (arr[2] && arr[2].batches) || [];
+      var shipments = (arr[3] && (arr[3].shipments || arr[3].list)) || [];
+      var supplies = (arr[4] && (arr[4].supply || arr[4].items)) || [];
+      var ov = arr[5] || {};
+      var stores = ov.stores || [];
+      var un = ov.unassigned || S.stores.unassigned || {};
+      var unProducts = un.products || 0;
+      var unOrders = un.orders || 0;
+
+      var noPrice = listings.filter(function (x) { return x.price === null || x.price === undefined || Number(x.price) <= 0; }).length;
+      var noSize = listings.filter(function (x) { return !String(x.size || '').trim(); }).length;
+      var fewTags = listings.filter(function (x) { return (x.tags || []).length < 10; }).length;
+      var rows = [
+        {
+          name: '店铺与归属', ok: stores.length > 0 && unProducts === 0 && unOrders === 0,
+          count: stores.length + ' 家店',
+          detail: stores.length
+            ? ('未归店商品 ' + unProducts + ' 个 · 未归店订单 ' + unOrders + ' 单；归店后销量才能按店算')
+            : '还没有店铺；先开一家店，再把商品和订单挂进去',
+          act: 'go.stores', label: stores.length ? '去处理归属' : '去开店铺'
+        },
+        {
+          name: '商品资料', ok: listings.length > 0 && noPrice === 0 && noSize === 0 && fewTags === 0 && unProducts === 0,
+          count: listings.length + ' 条',
+          detail: listings.length
+            ? ('缺价格 ' + noPrice + ' · 缺尺寸 ' + noSize + ' · 标签不足 ' + fewTags + ' · 未归店 ' + unProducts)
+            : '还没有商品；先写第一件商品',
+          act: 'go.factory', label: listings.length ? '去补商品' : '去写商品'
+        },
+        {
+          name: '回款 / 结算', ok: settlements.length > 0,
+          count: settlements.length + ' 笔',
+          detail: settlements.length ? '已有回款记录；对账差异用「收款与结汇」里的对账' : '还没有回款；卖出去后先记一笔真实回款',
+          act: 'go.settlement', label: '去记回款'
+        },
+        {
+          name: '报关', ok: customs.length > 0,
+          count: customs.length + ' 票',
+          detail: customs.length ? '已有报关草稿/批次；缺资料看「资料完整度」' : '还没有报关草稿；先建一票看要填什么',
+          act: 'go.customs', label: '去建报关'
+        },
+        {
+          name: '物流', ok: shipments.length > 0,
+          count: shipments.length + ' 单',
+          detail: shipments.length ? '已有运单；轨迹是人工录入，不是承运商实时轨迹' : '还没有运单；先建一单并记单号',
+          act: 'go.logistics', label: '去建运单'
+        },
+        {
+          name: '货源', ok: supplies.length > 0,
+          count: supplies.length + ' 条',
+          detail: supplies.length ? '已有货源记录；成交后会尝试扣库存' : '还没有货源；先记一条能供多少、几天交货',
+          act: 'go.nodes', label: '去记货源'
+        }
+      ];
+      var done = rows.filter(function (r) { return r.ok; }).length;
+      var score = Math.round(done / rows.length * 100);
+      var html = '<div class="alert ' + (score === 100 ? 'ok' : 'warn') + '"><b>当前完整度：' + score + '%</b>　' +
+        (score === 100 ? '六项都有数据了。' : '还差 ' + (rows.length - done) + ' 项：' + rows.filter(function (r) { return !r.ok; }).map(function (r) { return r.name; }).join('、')) +
+        '</div>' +
+        '<div class="table-wrap"><table class="dt"><thead><tr><th>要看什么</th><th>现在有多少</th><th>缺什么 / 怎么补</th><th>操作</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          return '<tr><td><b>' + OPC.esc(r.name) + '</b></td>' +
+            '<td>' + OPC.esc(r.count) + ' ' + (r.ok ? '<span class="pill ok">齐了</span>' : '<span class="pill warn">待补</span>') + '</td>' +
+            '<td class="muted">' + OPC.esc(r.detail) + '</td>' +
+            '<td>' + btn(r.label, r.act, 'ghost sm') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div class="hint" style="margin-top:8px"><b>修补顺序：</b>先开店铺并让商品/订单归店 → 再补商品价格、尺寸、标签 → 记真实回款 → 建报关草稿和运单 → 最后看上下游是否连上。' +
+        '成本/利润用「先免费诊断」里的单品成本试算，商品本身暂时不记成本。</div>';
+      box.innerHTML = html;
+    });
+  }
+  function loadEco() {
+    OPC.guard(OPC.apiGet('/api/system/health')).then(function (h) {
+      if (!h) return;
+      var chain = h.hashchain || {}, cs = h.contracts || {};
+      var kh = document.getElementById('eco_kpis');
+      if (kh) {
+        kh.innerHTML =
+          kpi('操作记录', chain.ok ? '完好' : '有问题', '共 ' + (chain.count || 0) + ' 条' + (chain.ok ? '' : '，第 ' + chain.brokenAt + ' 条对不上'), chain.ok ? '' : 'danger') +
+          kpi('操作规则', cs.ok ? '都正常' : '有异常', '已登记 ' + (cs.count || 0) + ' 条' + (cs.ok ? '' : '：' + (cs.problems || []).join('；')), cs.ok ? '' : 'danger') +
+          kpi('检查关卡', (h.governanceRules || []).length, '每笔改动都要过这些关卡') +
+          kpi('功能分区', Object.keys(h.boundaries || {}).length, '每个功能只碰自己该碰的数据');
+      }
+      var c = (h.observability && h.observability.counters) || {};
+      var writes = 0;
+      for (var k in c) if (k.indexOf('write.ok.') === 0) writes += c[k];
+      Shell.setStatus([
+        { k: '当前', v: '经营数据体检' },
+        { k: '改动次数', v: String(writes) },
+        { k: '操作记录', v: chain.ok ? '完好' : '有问题' },
+        { k: '操作规则', v: cs.ok ? '都正常' : '有异常' }
+      ]);
+      paintEcoCounters(c);
+    });
+    OPC.guard(OPC.apiGet('/api/system/modules')).then(function (mods) {
+      var box = document.getElementById('eco_mods_tbl');
+      if (!box || !mods) return;
+      box.innerHTML = '<div class="table-wrap"><table class="dt"><thead><tr><th>功能</th><th>系统里的名字</th><th>版本</th><th>能做什么</th><th>能碰哪些数据</th></tr></thead><tbody>' +
+        (mods.modules || []).map(function (m) {
+          return '<tr><td><b>' + OPC.esc(m.name) + '</b></td><td class="muted">' + OPC.esc(m.id) + '</td><td class="mono">' + OPC.esc(m.version) + '</td>' +
+            '<td class="muted">' + OPC.esc((m.capabilities || []).join(', ')) + '</td>' +
+            '<td class="muted">' + OPC.esc(((m.boundaries && m.boundaries.write) || []).join(', ')) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+    OPC.guard(OPC.apiGet('/api/system/hashchain?n=15')).then(function (cl) {
+      var box = document.getElementById('eco_chain_tbl');
+      if (!box || !cl) return;
+      box.innerHTML = '<div class="table-wrap"><table class="dt"><thead><tr><th>第几条</th><th>时间</th><th>做了什么</th><th>对应单号</th><th>核对码</th></tr></thead><tbody>' +
+        (cl.chain || []).slice().reverse().map(function (r) {
+          return '<tr><td class="num">' + OPC.esc(r.index) + '</td><td class="mono">' + OPC.esc(OPC.fmtDateTime(r.ts)) + '</td>' +
+            '<td>' + OPC.esc(r.type) + '</td><td class="mono">' + OPC.esc(String(r.ref || '')) + '</td>' +
+            '<td class="mono">' + OPC.esc(String(r.hash || '').slice(0, 16)) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+    OPC.guard(OPC.apiGet('/api/contracts')).then(function (cts) {
+      var box = document.getElementById('eco_cts_tbl');
+      if (!box || !cts) return;
+      box.innerHTML = '<div class="table-wrap"><table class="dt"><thead><tr><th>规则</th><th>方式</th><th>入口</th><th>归属功能</th><th>作用的数据</th><th>会改动</th><th>要写原因</th></tr></thead><tbody>' +
+        (cts.contracts || []).map(function (c) {
+          return '<tr><td class="mono">' + OPC.esc(c.id) + '</td><td>' + OPC.esc(c.method) + '</td><td class="mono">' + OPC.esc(c.path) + '</td>' +
+            '<td>' + OPC.esc(c.module || '—') + '</td><td class="mono">' + OPC.esc(c.target || '—') + '</td>' +
+            '<td>' + (c.write ? '是' : '否') + '</td><td>' + (c.requireContext ? '是' : '否') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+  }
+  function paintEcoCounters(c) {
+    var box = document.getElementById('eco_writes_tbl');
+    if (!box) return;
+    var keys = Object.keys(c).filter(function (k) {
+      return k.indexOf('write.') === 0 || k.indexOf('bus.') === 0 || k.indexOf('pipeline.') === 0 || k.indexOf('rpa.') === 0;
+    }).sort();
+    box.innerHTML = '<div class="table-wrap"><table class="dt"><thead><tr><th>做的事</th><th class="num">次数</th></tr></thead><tbody>' +
+      (keys.length ? keys.map(function (k) { return '<tr><td class="mono">' + OPC.esc(k) + '</td><td class="num">' + OPC.esc(c[k]) + '</td></tr>'; }).join('')
+        : '<tr><td class="empty-cell" colspan="2">还没有任何操作</td></tr>') + '</tbody></table></div>';
+  }
+
+  /* =========================================================
+     页面 9：自动跟单
+     ========================================================= */
+  function viewRpa(host) {
+    host.innerHTML = pageHead('自动跟单',
+      '一笔成交进来，系统在本机帮你走完记账、结算草稿、报关草稿、运单记录、扣库存。哪一步出错就停在哪一步，不会跳过。',
+      btn('刷新', 'act.rpa.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="alert info"><b>先把边界说清楚：</b>' +
+      '自动跟单只写<b>你自己的本机台账</b>，不会向平台拉订单、不会向海关申报、不会向货代下单、不会向收款商提现，也不承诺时效或通关。' +
+      '报关的「已申报 / 已放行」是人工标记，正式结果以报关行回执为准；运费若还是系统示例数字，也不能拿去对外报价。</div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>能自动做哪些事</h2>' +
+      '<span class="desc">下面每一步都是本机动作；对外发送/申报一律不做</span></header><div class="body tight" id="rpa_types"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>现在就跑一单</h2></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('要做哪件事', '<select id="rpa_type"></select>') +
+      field('哪个订单', input('rpa_order', '把订单号填这里')) +
+      '</div>' +
+      '<div class="field" style="margin-top:10px"><label>具体内容（不懂就保持原样，上面填了订单号就够）</label>' +
+      '<textarea id="rpa_input" rows="8">{}</textarea></div>' +
+      '<div class="row" style="margin-top:10px">' + btn('开始', 'act.rpa.run', 'teal') + '</div>' +
+      '<div id="rpa_msg" class="hidden" style="margin-top:10px"></div>' +
+      '<div class="hint" style="margin-top:8px">跑之前请确认上面填的是你自己真实的订单。' +
+      '下面框里预填的只是格式示例，不是你的业务数据；如果拿示例内容去跑，系统会拒绝写入 —— 因为它不会把假数据记进你的账。</div>' +
+      '</div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>跑过的记录</h2></header><div class="body tight" id="rpa_jobs"></div></div>'));
+
+    loadRpa();
+  }
+  function loadRpa() {
+    OPC.guard(OPC.apiGet('/api/rpa/types')).then(function (t) {
+      if (!t) return;
+      var sel = document.getElementById('rpa_type');
+      if (sel && !sel.options.length) {
+        Object.keys(t.types || {}).forEach(function (k) {
+          var o = document.createElement('option');
+          o.value = k; o.textContent = t.types[k].desc;
+          sel.appendChild(o);
+        });
+        var first = (t.types && t.types['statement.reconcile']) ? 'statement.reconcile' : (Object.keys(t.types || {})[0] || '');
+        sel.value = first;
+        var ta = document.getElementById('rpa_input');
+        if (ta) ta.value = JSON.stringify(sampleInput(first), null, 2);
+      }
+      var box = document.getElementById('rpa_types');
+      if (box) {
+        box.innerHTML = '<div class="table-wrap"><table class="dt"><thead><tr><th>要做的事</th><th>说明</th><th>会依次经过</th><th>会不会对外发送</th></tr></thead><tbody>' +
+          Object.keys(t.types || {}).map(function (k) {
+            return '<tr><td>' + OPC.esc(t.types[k].desc) + '</td><td class="muted">' + OPC.esc(k) + '</td><td class="muted">' + OPC.esc(t.types[k].pipeline) + '</td>' +
+              '<td><span class="pill ok">不会，只写本机</span></td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+    });
+    OPC.guard(OPC.apiGet('/api/rpa/jobs')).then(function (j) {
+      var box = document.getElementById('rpa_jobs');
+      if (!box || !j) return;
+      var jobs = j.jobs || [];
+      box.innerHTML = '<div class="table-wrap"><table class="dt"><thead><tr><th>做了什么</th><th>结果</th><th>每一步</th><th>账号 / 用时</th></tr></thead><tbody>' +
+        (jobs.length ? jobs.map(function (job) {
+          var steps = (job.steps || []).map(function (s) {
+            return '<span class="step-pill' + (s.ok ? '' : ' fail') + '">' + (s.ok ? '✔' : '✘') + ' ' + OPC.esc(s.step) +
+              (s.ms != null ? ' (' + s.ms + 'ms)' : '') + '</span>';
+          }).join(' ');
+          var err = job.error ? ('<div class="alert danger" style="margin:4px 0">停在这一步：' + OPC.esc(job.error.stoppedAt) + ' —— ' + OPC.esc(OPC.explain(null, job.error.msg)) + '</div>') : '';
+          return '<tr><td><b>' + OPC.esc(job.type) + '</b></td>' +
+            '<td><span class="pill ' + (job.status === 'succeeded' ? 'ok' : 'no') + '">' + (job.status === 'succeeded' ? '已完成' : '没做完') + '</span></td>' +
+            '<td><div class="steps">' + steps + '</div>' + err + '</td>' +
+            '<td class="muted">' + OPC.esc(job.owner) + '<div class="hint">' + (job.ms || 0) + 'ms · ' + OPC.esc(OPC.fmtAgo(job.createdAt)) + '</div></td></tr>';
+        }).join('') : '<tr><td class="empty-cell" colspan="4">还没有跑过</td></tr>') + '</tbody></table></div>';
+    });
+  }
+  function sampleInput(type) {
+    if (type === 'statement.reconcile') {
+      return { csv: '交易时间,交易类型,交易币种,交易金额(原币),手续费(原币),入账金额(原币),备注\n2026-10-01,收款,USD,120.00,1.20,118.80,Etsy订单A001', fxRate: 7.2, platform: 'Etsy' };
+    }
+    if (type === 'listing.publish') return { listingId: '', html: '', url: 'https://example.com/p/item' };
+    return { orderNo: 'ETSY-9001', listingId: '', supplyId: '', qty: 1, amountUsd: 90, currency: 'USD', platform: 'Etsy', destCountry: 'US', fxRate: 7.2, weightKg: 0.8 };
+  }
+
+  /* =========================================================
+     页面 10：生意上下游
+     ========================================================= */
+  function viewNodes(host) {
+    host.innerHTML = pageHead('生意上下游',
+      '货源 → 商品 → 成交 → 回款，一条线看清。哪一段断了，系统会直接指出来。',
+      btn('刷新', 'act.nodes.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="grid g4" id="nd_kpis"></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>你的生意链条</h2></header><div class="body" id="nd_graph"></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>① 我手上有什么货</h2></header><div class="body">' +
+      '<div class="form-grid c4">' +
+      field('什么东西', input('nd_sp_product', '棉麻收纳袋')) +
+      field('有多少件', input('nd_sp_qty', '10')) +
+      field('多久能做出来（天）', input('nd_sp_lead', '14')) +
+      field('一件成本多少元', input('nd_sp_cost', '120')) +
+      field('操作', '<div class="row">' + btn('记下来', 'act.nodes.supply', 'teal') + '</div>', '', 4) +
+      '</div><div id="nd_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>② 卖出去了一单（会自动帮你走完发货和结算）</h2></header><div class="body">' +
+      '<div class="form-grid c4">' +
+      field('订单号', input('nd_o_no', 'ETSY-9001')) +
+      field('卖了几件', input('nd_o_qty', '2')) +
+      field('卖了多少钱（美元）', input('nd_o_amt', '90')) +
+      field('汇率', input('nd_o_fx', '7.2')) +
+      field('寄到哪个国家', input('nd_o_country', 'US')) +
+      field('多重 kg', input('nd_o_weight', '0.8')) +
+      field('对应哪个商品（可以不填）', input('nd_o_listing', '')) +
+      field('用的是哪批货（可以不填）', input('nd_o_supply', '')) +
+      field('哪家店卖的（可以不填）', '<select id="nd_o_store">' + storeOptions('') + '</select>') +
+      field('操作', '<div class="row">' + btn('记下这单，自动走完下一步', 'act.nodes.order', 'teal') + '</div>', '', 3) +
+      '</div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>我的货</h2></header><div class="body tight" id="nd_supply_tbl"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>卖出的单</h2></header><div class="body tight" id="nd_orders_tbl"></div></div>'));
+
+    loadNodes();
+  }
+
+  function loadNodes() {
+    OPC.guard(loadStoresCache()).then(function () {
+      var sel = document.getElementById('nd_o_store');
+      if (sel) sel.innerHTML = storeOptions(sel.value || '');
+    });
+    OPC.guard(OPC.apiGet('/api/nodes/graph')).then(function (g) {
+      if (!g) return;
+      var N = {};
+      (g.nodes || []).forEach(function (n) { N[n.id] = n; });
+      var kh = document.getElementById('nd_kpis');
+      if (kh) {
+        kh.innerHTML =
+          kpi('我的货', N.upstream ? N.upstream.count : 0, N.upstream ? ('能卖 ' + ((N.upstream.metrics || {}).units || 0) + ' 件') : '—') +
+          kpi('我的商品', N.midstream ? N.midstream.count : 0, N.midstream ? ('已上架 ' + ((N.midstream.metrics || {}).listed || 0) + ' · 草稿 ' + ((N.midstream.metrics || {}).draft || 0)) : '—') +
+          kpi('卖出的单', N.downstream ? N.downstream.count : 0, N.downstream ? ('卖了 ' + moneyByCurrency((N.downstream.metrics || {}).gmvByCurrency, (N.downstream.metrics || {}).gmvUsd)) : '—') +
+          kpi('回款记录', N.settlement ? N.settlement.count : 0, N.settlement ? ('到手 ¥' + ((N.settlement.metrics || {}).cnyNet || 0)) : '—', 'money');
+      }
+      var box = document.getElementById('nd_graph');
+      if (box) {
+        var gap = (g.gaps && g.gaps.ordersWithoutSettlement) || [];
+        box.innerHTML = '<div class="tree">' +
+          (g.nodes || []).map(function (n, i) {
+            var edges = (g.edges || []).filter(function (e) { return e.from === n.id; });
+            return '<div class="tree-node"><div class="tn-head">' + OPC.esc(n.label) +
+              ' <span class="pill">' + OPC.esc(n.type) + '</span> <span class="pill info">' + n.count + ' 条</span></div>' +
+              '<div class="tn-body">情况：' + OPC.esc(noteMetrics(n.metrics || {})) +
+              (edges.length ? ('<br>流向：' + edges.map(function (e) { return OPC.esc(e.to) + '（' + e.count + ' 条）'; }).join('、')) : '') +
+              '</div></div>' + (i < (g.nodes || []).length - 1 ? '<div class="tree-arrow">↓</div>' : '');
+          }).join('') + '</div>' +
+          (gap.length
+            ? '<div class="alert warn" style="margin-top:12px"><span class="ico">⚠</span><div>有 ' + gap.length + ' 单卖了但还没记回款：' +
+              OPC.esc(gap.map(function (o) { return o.orderNo; }).join(', ')) + '</div></div>'
+            : '<div class="alert ok" style="margin-top:12px"><span class="ico">✓</span><div>每一单都记了回款，没有漏的</div></div>');
+      }
+    });
+    OPC.guard(OPC.apiGet('/api/nodes/supply')).then(function (s) {
+      var box = document.getElementById('nd_supply_tbl');
+      if (!box || !s) return;
+      T.mountTable(box, {
+        id: 'supply', rows: s.supply || [], emptyText: '还没登记货',
+        searchPlaceholder: '搜货名…',
+        columns: [
+          { key: 'product', label: '什么东西' },
+          { key: 'qtyAvailable', label: '能卖几件', align: 'num' },
+          { key: 'leadTimeDays', label: '多久能做（天）', align: 'num' },
+          { key: 'unitCostCny', label: '一件成本（元）', align: 'num' },
+          { key: 'status', label: '状态' },
+          { key: 'id', label: '编号', render: function (r) { return '<span class="mono">' + OPC.esc(r.id) + '</span>'; } }
+        ]
+      }, loadNodes);
+    });
+    OPC.guard(OPC.apiGet('/api/nodes/orders')).then(function (o) {
+      var box = document.getElementById('nd_orders_tbl');
+      if (!box || !o) return;
+      T.mountTable(box, {
+        id: 'orders', rows: o.orders || [], emptyText: '还没卖出去过',
+        searchPlaceholder: '搜订单号或平台…',
+        columns: [
+          { key: 'orderNo', label: '订单号' },
+          { key: 'qty', label: '数量', align: 'num' },
+          { key: 'amountUsd', label: '卖了多少（原币）', align: 'num', render: function (r) { return moneyText(r.amountUsd, r.currency); } },
+          { key: 'platform', label: '平台' },
+          { key: 'destCountry', label: '寄到' },
+          { key: 'status', label: '状态' },
+          { key: 'id', label: '编号', render: function (r) { return '<span class="mono">' + OPC.esc(r.id) + '</span>'; } }
+        ]
+      }, loadNodes);
+    });
+  }
+
+  /* =========================================================
+     页面 11：文案润色
+     ========================================================= */
+  function viewAi(host) {
+    host.innerHTML = pageHead('文案润色',
+      '让 AI 帮你把商品介绍写得更顺、更吸引人。用了哪个 AI、花了多少钱，全部写在下面；没接通就直接告诉你，不会假装用了。',
+      btn('刷新', 'act.ai.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>用的是哪个 AI</h2></header><div class="body" id="ai_status"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>润色我的商品介绍</h2></header><div class="body">' +
+      '<div class="form-grid c3">' +
+      field('润色哪个商品', '<select id="ai_listing"></select>') +
+      field('写成什么语言', '<select id="ai_locale">' +
+        '<option value="en-US">英语（美国人看的）</option>' +
+        '<option value="en-GB">英语（英国人看的）</option>' +
+        '<option value="fr-FR">法语</option>' +
+        '<option value="de-DE">德语</option>' +
+        '<option value="ja-JP">日语</option>' +
+        '<option value="es-ES">西班牙语</option>' +
+        '</select>') +
+      field('想要什么感觉', '<select id="ai_tone">' +
+        '<option value="warm, factual, artisan-focused">朴实、真实、讲手艺</option>' +
+        '<option value="concise, professional">简洁、专业</option>' +
+        '<option value="story-driven, emotional">讲故事、有感染力</option>' +
+        '<option value="luxury, elegant">高端、精致</option>' +
+        '</select>') +
+      field('操作', '<div class="row">' + btn('开始润色', 'act.ai.run', 'teal') + '</div>', '', 3) +
+      '</div><div id="ai_msg" class="hidden" style="margin-top:10px"></div><div id="ai_result" style="margin-top:12px"></div>' +
+      '</div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>润色记录</h2>' +
+      '<span class="desc">谁用的、哪个 AI、用掉多少、花了多少钱</span></header><div class="body tight" id="ai_runs"></div></div>'));
+
+    loadAi();
+  }
+  function loadAi() {
+    OPC.guard(OPC.apiGet('/api/ai/status')).then(function (s) {
+      if (!s) return;
+      var st = s.status;
+      var ready = !!(st && st.minimax && st.minimax.credentialed && st.activeProvider !== 'rules');
+      var box = document.getElementById('ai_status');
+      if (box) {
+        box.innerHTML = '<div class="alert ' + (ready ? 'ok' : 'warn') + '">' +
+          '<span class="ico">' + (ready ? '✓' : '!') + '</span><div><b>' +
+          (ready
+            ? ('已经接上你自己的模型 Key：' + OPC.esc(st.minimax.name || st.activeProvider) + '（' + OPC.esc(st.minimax.model || '') + '），可以真实润色')
+            : (s.key_required ? '还没有接入你自己的模型 Key' : '还没接上 AI。现在点润色，系统会用固定模板帮你改写，不会假装是 AI 写的')) +
+          '</b>' +
+          (ready ? '' : (s.key_required ? '。请先到规芯门户「模型接入」录入并测试你的模型 Key；没有 Key 不会使用平台共用 Key。' : '。要让 AI 真写，需要先接入你自己的模型 Key。')) +
+          (ready ? '' : (s.key_required ? ' <a href="https://guixinkeji.cn/portal.html" target="_blank" rel="noopener">去门户录入 →</a>' : '')) +
+          '</div></div>' +
+          '<div class="table-wrap"><table class="dt"><thead><tr><th>AI 服务商</th><th>有没有接通</th><th>用哪个模型</th><th>每百万字收费（元）</th><th>输出每百万字（元）</th></tr></thead><tbody><tr>' +
+          '<td>' + OPC.esc(st.minimax.name) + '</td>' +
+          '<td>' + (st.minimax.credentialed ? '<span class="pill ok">已接通</span>' : '<span class="pill warn">未接通</span>') + '</td>' +
+          '<td class="mono">' + OPC.esc(st.minimax.model) + '</td>' +
+          '<td>' + (st.minimax.inputPricePerMillionCny == null ? '没设置，不估算价钱' : OPC.esc(st.minimax.inputPricePerMillionCny)) + '</td>' +
+          '<td>' + (st.minimax.outputPricePerMillionCny == null ? '没设置，不估算价钱' : OPC.esc(st.minimax.outputPricePerMillionCny)) + '</td>' +
+          '</tr></tbody></table></div>';
+      }
+      var sel = document.getElementById('ai_listing');
+      if (sel) {
+        var cur = sel.value;
+        sel.innerHTML = '<option value="">（请先选一个商品）</option>';
+        OPC.guard(OPC.apiGet('/api/listing/list')).then(function (lr) {
+          if (!lr) return;
+          (lr.listings || []).forEach(function (x) {
+            var o = document.createElement('option');
+            o.value = x.id; o.textContent = x.title + '（' + statusPillText(x.status) + '）';
+            sel.appendChild(o);
+          });
+          if (cur) sel.value = cur;
+        });
+      }
+      var rb = document.getElementById('ai_runs');
+      if (rb) {
+        var runs = s.runs || [];
+        rb.innerHTML = '<div class="table-wrap"><table class="dt"><thead><tr><th>时间</th><th>商品</th><th>AI 服务商</th><th>模型</th><th>真的用了 AI</th><th>用掉字数</th><th>花了多少钱（元）</th><th>内容检查分</th></tr></thead><tbody>' +
+          (runs.length ? runs.map(function (r) {
+            return '<tr><td class="mono">' + OPC.esc(OPC.fmtDateTime(r.createdAt)) + '</td><td>' + OPC.esc(r.listingTitle || '—') + '</td>' +
+              '<td>' + OPC.esc(r.provider) + '</td><td class="mono">' + OPC.esc(r.model || '—') + '</td>' +
+              '<td>' + (r.aiVerified ? '<span class="pill ok">是</span>' : '<span class="pill warn">不是，用的模板</span>') + '</td>' +
+              '<td class="num">' + (r.usage && r.usage.totalTokens != null ? OPC.esc(r.usage.totalTokens) : '—') + '</td>' +
+              '<td class="num">' + (r.costCny == null ? '—' : OPC.esc(r.costCny)) + '</td>' +
+              '<td class="num">' + (r.seoScore == null ? '—' : OPC.esc(r.seoScore)) + '</td></tr>';
+          }).join('') : '<tr><td class="empty-cell" colspan="8">还没润色过</td></tr>') + '</tbody></table></div>';
+      }
+    });
+  }
+
+  /* =========================================================
+     页面 12：操作记录
+     ========================================================= */
+  function viewChanges(host) {
+    host.innerHTML = pageHead('操作记录',
+      '谁在什么时候改了什么、为什么改。重要的操作都会自动留下记录，事后查得到，也改不回去。');
+
+    host.appendChild(el('div', '<div class="card"><header><h2>补一条说明</h2></header><div class="body">' +
+      '<div class="form-grid">' +
+      field('这次做了什么', input('ch_title', '例如：开通 Lhamo 的账号')) +
+      field('为什么这么做', input('ch_why', '例如：对方已按服务订单付款，流水号已核对')) +
+      field('影响到谁', input('ch_impact', '例如：只开通了这个账号，别人的数据没动'), '', 2) +
+      field('操作', '<div class="row">' + btn('记下来', 'act.change.create', 'teal') + '</div>', '', 2) +
+      '</div><div id="ch_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>所有记录</h2></header><div class="body tight" id="ch_tbl"></div></div>'));
+
+    loadChanges();
+  }
+  function loadChanges() {
+    OPC.guard(OPC.apiGet('/api/changes')).then(function (r) {
+      if (!r) return;
+      var box = document.getElementById('ch_tbl');
+      if (!box) return;
+      T.mountTable(box, {
+        id: 'changes', rows: r.changes || [], emptyText: '还没有记录',
+        searchPlaceholder: '搜内容或操作人…',
+        columns: [
+          { key: 'id', label: '编号', render: function (x) { return '<span class="mono">' + OPC.esc(x.id) + '</span>'; } },
+          { key: 'title', label: '做了什么' },
+          { key: 'author', label: '谁做的' },
+          { key: 'auto', label: '怎么来的', render: function (x) { return x.auto ? '<span class="pill info">系统自动记的</span>' : '<span class="pill ok">人写的</span>'; } },
+          { key: 'records', label: '牵涉几条', align: 'num', render: function (x) { return String((x.records || []).length); } },
+          { key: 'createdAt', label: '时间', render: function (x) { return '<span class="mono">' + OPC.esc(OPC.fmtDateTime(x.createdAt)) + '</span>'; } },
+          { key: '_act', label: '', sortable: false, align: 'right', render: function (x) { return btn('看详情', 'act.change.trace', 'ghost sm', x.id); } }
+        ]
+      }, loadChanges);
+    });
+  }
+
+  /* =========================================================
+     页面 13：学习与问答
+     ========================================================= */
+  function viewSupport(host) {
+    host.innerHTML = pageHead('学习与问答',
+      '不会做就先来这里看。内容依据当前系统真实能力编写，是操作手册与客服话术，不是官方结论。');
+
+    host.appendChild(el('div', '<div class="alert warn"><b>这里的话能用到哪一步：</b>' +
+      '① 搜索是本机知识库，没有接外部 AI，不会把你的问题发给第三方；' +
+      '② 内容不是法律、税务、海关或平台的官方结论，搜不到不等于「可以卖」；' +
+      '③ 客服话术是模板，发之前按真实订单改金额/时间/订单号，不要承诺「一定通关」「百分百到货」；' +
+      '④ 禁限售、税则、平台规则的最终判断，以官方和持牌服务商书面意见为准。</div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>第一次用，先看零基础教程</h2></header><div class="body">' +
+      '<div style="font-size:13px;line-height:1.9;color:var(--text-2)">从登录、出海预评估、选品诊断，到商品、报关、物流、收款，' +
+      '每一步都写清“点哪里、看到什么算成功”。</div>' +
+      '<div class="row" style="margin-top:10px"><a class="btn teal" href="https://guixinkeji.cn/guides/global.html" target="_blank" rel="noopener">打开外贸系统零基础教程 →</a></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>我想学什么</h2></header><div class="body">' +
+      '<div class="row"><input id="sup_q" placeholder="比如：什么不能卖 / 报关怎么弄 / 汇率怎么算" style="flex:1">' +
+      btn('搜一下', 'act.support.search', 'teal') + '</div>' +
+      '<div id="sup_results" style="margin-top:12px"></div></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>内容</h2></header><div class="body" id="sup_article"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>客户问起来，可以这样回</h2></header><div class="body">' +
+      '<div class="row"><select id="sup_code" style="flex:1"></select>' + btn('看怎么回', 'act.support.script', 'teal') + '</div>' +
+      '<div id="sup_script" style="margin-top:12px"></div></div></div>'));
+
+    supSearch();
+    supCodes();
+  }
+  function supCodes() {
+    // 情况列表来自服务端真实枚举（54 种），不是前端写死的几个码。
+    OPC.guard(OPC.apiGet('/api/support/scripts')).then(function (r) {
+      var sel = document.getElementById('sup_code');
+      if (!sel || sel.options.length) return;
+      var items = (r && r.scripts) || [];
+      if (!items.length) {
+        sel.innerHTML = '<option value="">（暂时没有可用的情况）</option>';
+        return;
+      }
+      sel.innerHTML = items.map(function (x) {
+        return '<option value="' + OPC.esc(x.code) + '">' + OPC.esc(x.label) + '</option>';
+      }).join('');
+    });
+  }
+  function supSearch() {
+    var q = OPC.value('sup_q');
+    OPC.guard(OPC.apiGet('/api/support/search?q=' + encodeURIComponent(q))).then(function (r) {
+      var box = document.getElementById('sup_results');
+      if (!box || !r) return;
+      if (!r.results || !r.results.length) {
+        box.innerHTML = '<div class="alert warn">没找到相关内容。换个说法试试：不能卖 / 报关 / 对账 / 运费 / 开通</div>';
+        return;
+      }
+      box.innerHTML = '<div class="hint" style="margin-bottom:6px">找到 ' + r.total + ' 条</div>' +
+        '<div class="table-wrap"><table class="dt"><thead><tr><th>标题</th><th>分类</th><th>相关度</th><th>摘要</th><th></th></tr></thead><tbody>' +
+        r.results.map(function (x) {
+          return '<tr><td class="strong">' + OPC.esc(x.title) + '</td><td><span class="pill">' + OPC.esc(x.cat) + '</span></td>' +
+            '<td class="num">' + OPC.esc(x.score) + '</td><td class="muted">' + OPC.esc(x.excerpt) + '</td>' +
+            '<td class="actions">' + btn('查看', 'act.support.open', 'ghost sm', x.id) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+  }
+  function supOpen(id) {
+    OPC.guard(OPC.apiGet('/api/support/article?id=' + encodeURIComponent(id))).then(function (r) {
+      var box = document.getElementById('sup_article');
+      if (!box || !r || !r.article) return;
+      var a = r.article;
+      box.innerHTML = '<div style="font-size:14px;font-weight:700">' + OPC.esc(a.title) + '</div>' +
+        '<div class="hint" style="margin:6px 0 10px">' + (a.tags || []).map(function (t) { return '<span class="tag">' + OPC.esc(t) + '</span>'; }).join('') + '</div>' +
+        '<div style="white-space:pre-wrap;font-size:13px;line-height:1.8">' + OPC.esc(a.body) + '</div>';
+    });
+  }
+  function supScript() {
+    var code = OPC.value('sup_code');
+    if (!code) { OPC.toastWarn('请先选一个情况'); return; }
+    OPC.guard(OPC.apiGet('/api/support/script?code=' + encodeURIComponent(code))).then(function (r) {
+      var box = document.getElementById('sup_script');
+      if (!box || !r) return;
+      if (!r.ok) { box.innerHTML = '<div class="alert warn">这种情况暂时还没有对应的回复模板</div>'; return; }
+      box.innerHTML = '<div class="hint">什么时候用：' + OPC.esc(r.label || r.scene) + '</div>' +
+        '<div class="goods-box" style="margin:8px 0;white-space:pre-wrap"><b>可以直接这样回：</b>' + OPC.esc(r.reply) + '</div>' +
+        '<div class="hint">你要做的几步：</div><ol style="margin:4px 0 0 18px;font-size:12.5px">' +
+        (r.steps || []).map(function (s) { return '<li>' + OPC.esc(s) + '</li>'; }).join('') + '</ol>' +
+        (r.escalate ? '<div class="alert warn" style="margin-top:10px">这种情况要让平台负责人来处理</div>' : '');
+    });
+  }
+
+  /* =========================================================
+     动作注册（全部经事件委托）
+     ========================================================= */
+  function openStoreAssign(kind, key) {
+    var stores = (S.stores.rows || []).filter(function (x) { return x.status === 'active'; });
+    if (!stores.length) {
+      OPC.toastWarn('还没有营业中的店铺，请先到「我的店铺」开店');
+      Shell.navigate('stores');
+      return;
+    }
+    OPC.openModal({
+      title: kind === 'listing' ? '把这个商品归到哪家店' : '把这笔订单归到哪家店',
+      body: '<div class="hint" style="margin-bottom:10px">选择后，平台与销量都会按这家店计算；历史数据不会丢。</div>' +
+        '<div class="field"><label>选择店铺</label><select id="assign_store">' +
+        stores.map(function (x) { return '<option value="' + OPC.esc(x.id) + '">' + OPC.esc(x.name) + '（' + OPC.esc(x.platformLabel || x.platform) + '）</option>'; }).join('') +
+        '</select></div>',
+      actions: [
+        { label: '取消', kind: 'ghost' },
+        {
+          label: '保存归属', kind: 'primary', onClick: function (h) {
+            var sid = OPC.value('assign_store');
+            if (!sid) { OPC.toastWarn('请选择店铺'); return; }
+            var url = kind === 'listing' ? '/api/listing/update' : '/api/nodes/order/update';
+            var body = kind === 'listing' ? { id: key, storeId: sid } : { orderNo: key, storeId: sid };
+            OPC.guard(OPC.apiPost(url, body)).then(function (r) {
+              if (!r) return;
+              h.close();
+              OPC.toastOk('已归店');
+              if (kind === 'listing') loadListings(); else loadStores();
+            });
+          }
+        }
+      ]
+    });
+  }
+
+  function registerActions() {
+    var A = function (name, fn) { OPC.on(name, fn); };
+
+    /* 导航 */
+    ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash']
+      .forEach(function (id) { A('go.' + id, function () { Shell.navigate(id); }); });
+
+    /* 规则切换（按当前登录账号，服务端不信任请求体里的身份） */
+    A('act.pack.select', function () {
+      var id = OPC.value('pack_select');
+      if (!id) { OPC.toastWarn('请先选一套规则'); return; }
+      OPC.guard(OPC.apiPost('/api/system/rulepack/select', { packId: id })).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('已换成：' + (res.label || id) + '（只对你自己生效）');
+        if (OPC.loadRulepack) OPC.loadRulepack().then(function () { loadRulepackCard(); });
+        else loadRulepackCard();
+      });
+    });
+
+    /* 写商品介绍 */
+    A('act.factory.single', genSingle);
+    A('act.factory.batch', genBatch);
+    A('act.factory.clear', function () {
+      ['s_type', 's_material', 's_craft', 's_size', 's_artisan', 's_story', 's_use', 's_price'].forEach(function (id) {
+        var e = document.getElementById(id); if (e) e.value = '';
+      });
+      var o = document.getElementById('singleOut'); if (o) { o.classList.add('hidden'); o.innerHTML = ''; }
+    });
+    A('act.factory.save1', function () {
+      if (!S.factory.lastSingle) { OPC.toastWarn('没有可保存的内容'); return; }
+      saveListing(S.factory.lastSingle, 'factory');
+    });
+    A('act.factory.edit', function (arg) {
+      var p = String(arg || '').split(':');
+      var target = p[0], i = Number(p[1]);
+      var L = target === 'single' ? S.factory.lastSingle : S.factory.batch[i];
+      if (!L) { OPC.toastWarn('没有可编辑的内容'); return; }
+      S.factory.editing = arg;
+      refreshCard(target, i);
+    });
+    A('act.factory.editCancel', function () {
+      var p = String(S.factory.editing || '').split(':');
+      S.factory.editing = null;
+      if (p[0]) refreshCard(p[0], Number(p[1]));
+    });
+    A('act.factory.editSave', function () {
+      var p = String(S.factory.editing || '').split(':');
+      var target = p[0], i = Number(p[1]);
+      var L = target === 'single' ? S.factory.lastSingle : S.factory.batch[i];
+      var msg = document.getElementById('ed_msg');
+      if (!L) { OPC.toastWarn('没有可保存的内容'); return; }
+      var title = OPC.value('ed_title').trim();
+      var desc = OPC.value('ed_desc');
+      var tags = OPC.value('ed_tags').split(/[,，;；\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      if (!title || !desc) {
+        if (msg) { msg.className = 'alert danger'; msg.innerHTML = '标题和描述不能空着。'; }
+        return;
+      }
+      var shopifyFields = L.platform === 'Shopify' ? {
+        shopifyHandle: OPC.value('ed_shop_handle'),
+        shopifySku: OPC.value('ed_shop_sku'),
+        shopifyVariants: parseVariantLines(OPC.value('ed_shop_variants')),
+        shopifyImages: parseImageLines(OPC.value('ed_shop_images'))
+      } : {};
+      var edited = Object.assign({}, L, { title: title, desc: desc, tags: tags, bullets: bulletsFromDesc(desc) }, shopifyFields);
+      if (msg) { msg.className = 'alert info'; msg.innerHTML = '<span class="spin"></span> 正在重新检查…'; }
+      OPC.guard(OPC.apiPost('/api/listing/review', { listing: edited })).then(function (res) {
+        if (!res) return;
+        if (res.blocked) {
+          if (msg) {
+            msg.className = 'alert danger';
+            msg.innerHTML = '改完还是不能交付：含有不能卖的词 <b>' +
+              OPC.esc((res.redline && res.redline.hits || []).join('、')) + '</b>。请改掉再保存。';
+          }
+          return;
+        }
+        edited.review = res.review;
+        edited.contentHash = res.contentHash;
+        var commit = function (next) {
+          if (target === 'single') S.factory.lastSingle = next; else S.factory.batch[i] = next;
+          S.factory.editing = null;
+          refreshCard(target, i);
+        };
+        if (!edited.id) {
+          commit(edited);
+          OPC.toastOk('已保存修改，并重新检查过');
+          return;
+        }
+        // 已经存进商品库的，修改必须落回服务端；否则签收的是旧内容，导出会显示「内容已改」。
+        OPC.guard(OPC.apiPost('/api/listing/update', Object.assign({
+          id: edited.id, title: title, desc: desc, tags: tags,
+          size: edited.size || '', use: edited.use || '', region: edited.region || '',
+          bullets: edited.bullets || [], facts: edited.facts || null
+        }, shopifyFields))).then(function (up) {
+          if (!up || !up.listing) return;
+          var next = Object.assign({}, edited, up.listing);
+          next.review = res.review;
+          commit(next);
+          loadSignoff();
+          OPC.toastOk('已保存修改并重新检查；原来的签收已失效，需要重新提交审稿');
+        });
+      });
+    });
+    A('act.factory.saveAll', function () {
+      if (!S.factory.batch.length) { OPC.toastWarn('没有可保存的内容'); return; }
+      var ok = 0, bad = 0;
+      S.factory.batch.reduce(function (p, it) {
+        return p.then(function () {
+          return OPC.apiPost('/api/listing/save', {
+            title: it.title, desc: it.desc, tags: it.tags, type: it.type || '',
+            material: (it.facts && it.facts.material) || it.material || '',
+            craft: (it.facts && it.facts.craft) || it.craft || '',
+            size: it.size || '', use: (it.facts && it.facts.use) || it.use || '',
+            region: (it.facts && it.facts.region) || it.region || '',
+            bullets: it.bullets || [], facts: it.facts || null,
+            priceUsd: priceNumberOf(it), source: 'factory-batch',
+            storeId: OPC.value('s_store') || ''
+          }).then(function (res) {
+            ok++;
+            if (res && res.listing) { it.id = res.listing.id; it.contentHash = res.listing.contentHash; }
+          }).catch(function () { bad++; });
+        });
+      }, Promise.resolve()).then(function () {
+        S.factory.batch.forEach(function (_, i) { refreshCard('batch', i); });
+        loadSignoffListings();
+        OPC.toast(bad ? ('存好了 ' + ok + ' 个，有 ' + bad + ' 个没存上') : ('已存好 ' + ok + ' 个，可以提交审稿'), bad ? 'warn' : 'ok');
+      });
+    });
+    A('act.factory.export', function () { exportDelivery('catalog'); });
+    A('act.factory.qasheet', function () { exportDelivery('qa'); });
+
+    /* 审稿与签收 */
+    A('act.signoff.reload', loadSignoff);
+    A('act.signoff.submit', function () {
+      submitSignoff(OPC.value('sgn_listing'), null);
+    });
+    A('act.signoff.submit_item', function (arg) {
+      var p = String(arg || '').split(':');
+      var target = p[0], i = Number(p[1]);
+      var L = target === 'single' ? S.factory.lastSingle : S.factory.batch[i];
+      if (!L) { OPC.toastWarn('没有可提交的内容'); return; }
+      submitSignoff(L.id, L, target, i);
+    });
+    A('act.signoff.approve', function (arg) {
+      OPC.confirmDialog({
+        title: '确认审稿通过',
+        message: '你确认逐条核对过译文，没有漏译、错译、夸大？通过后还要项目负责人签收，自动检查不算签收。',
+        okText: '确认通过'
+      }).then(function (yes) {
+        if (!yes) return;
+        OPC.guard(OPC.apiPost('/api/listing/signoff/review', { id: arg, decision: 'approved', note: '' })).then(function (res) {
+          if (!res) return;
+          OPC.toastOk('已记录审稿通过，下一步等项目负责人签收');
+          loadSignoff();
+        });
+      });
+    });
+    A('act.signoff.reject', function (arg) {
+      OPC.openModal({
+        title: '退回给执行人', wide: true,
+        body: '<div class="hint">写清楚哪里要改，执行人照着改完要重新提交审稿。</div>' +
+          '<textarea id="sgn_note" rows="4" style="width:100%;margin-top:8px" placeholder="例如：第 3 条卖点漏译了材质"></textarea>',
+        actions: [{
+          label: '取消', kind: 'ghost'
+        }, {
+          label: '确认退回', kind: 'danger', onClick: function (h) {
+            var note = String(OPC.value('sgn_note') || '').trim();
+            if (!note) { OPC.toastWarn('退回要写清楚原因'); return; }
+            h.close();
+            OPC.guard(OPC.apiPost('/api/listing/signoff/review', { id: arg, decision: 'rejected', note: note })).then(function (res) {
+              if (!res) return;
+              OPC.toastWarn('已退回；执行人改完要重新提交审稿');
+              loadSignoff();
+            });
+          }
+        }]
+      });
+    });
+    A('act.signoff.owner_sign', function (arg) {
+      OPC.confirmDialog({
+        title: '项目负责人签收',
+        message: '你确认这一版可以对外交付？签收后如果内容再改，签字会自动失效，必须重新审、重新签。',
+        okText: '确认签收'
+      }).then(function (yes) {
+        if (!yes) return;
+        OPC.guard(OPC.apiPost('/api/listing/signoff/owner', { id: arg, confirm: true, note: '' })).then(function (res) {
+          if (!res) return;
+          var aq = res.autoQueue;
+          if (aq && aq.ok && !aq.skipped) {
+            OPC.toastOk(aq.unchanged ? '已签收；该商品之前已在上传队列，没有重复建任务' : '已签收，并已自动提交 Shopify 上传任务');
+          } else if (aq && !aq.skipped) {
+            OPC.toastWarn('已签收，但自动上传没有启动：' + OPC.explain(aq.code, aq.msg));
+          } else {
+            OPC.toastOk('已签收：这一版现在才是「已验收」，导出才会显示已验收版');
+          }
+          loadSignoff();
+        });
+      });
+    });
+    A('act.factory.copy', function () {
+      if (!S.factory.batch.length) { OPC.toastWarn('请先写好内容'); return; }
+      var txt = S.factory.batch.map(function (L, i) {
+        return '#' + (i + 1) + '\nTitle: ' + L.title + '\n\n' + L.desc + '\n\nTags: ' + (L.tags || []).join(', ');
+      }).join('\n\n---\n\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { OPC.toastOk('已全部复制，可以直接粘到平台上'); })
+          .catch(function () { OPC.toastErr('复制没成功：浏览器不允许访问剪贴板，请手动选中复制'); });
+      } else { OPC.toastErr('这个浏览器不支持一键复制，请手动选中复制'); }
+    });
+
+    /* 商品库 */
+    A('act.listings.reload', loadListings);
+    A('act.listings.filter', function () {
+      S.listings.filter = {
+        storeId: OPC.value('lf_store'), platform: OPC.value('lf_platform'), status: OPC.value('lf_status'),
+        from: OPC.value('lf_from'), to: OPC.value('lf_to'), sort: OPC.value('lf_sort') || 'date'
+      };
+      loadListings();
+    });
+    A('act.listings.reset', function () {
+      S.listings.filter = { storeId: '', platform: '', status: '', from: '', to: '', sort: 'date' };
+      Shell.navigate('listings');
+    });
+
+    A('act.listing.store', function (id) { openStoreAssign('listing', id); });
+    A('act.order.store', function (orderNo) { openStoreAssign('order', orderNo); });
+
+    /* 店铺 */
+    A('act.stores.reload', loadStores);
+    A('act.stores.filter', function () {
+      S.stores.filter = {
+        storeId: OPC.value('sf_store'), platform: OPC.value('sf_platform'), orderStatus: OPC.value('sf_status'),
+        from: OPC.value('sf_from'), to: OPC.value('sf_to'), sort: OPC.value('sf_sort') || 'date'
+      };
+      loadStores();
+    });
+    A('act.stores.reset', function () {
+      S.stores.filter = { storeId: '', platform: '', orderStatus: '', from: '', to: '', sort: 'date' };
+      Shell.navigate('stores');
+    });
+    A('act.store.add', function () {
+      var body = {
+        name: OPC.value('st_name'), platform: OPC.value('st_platform'), status: OPC.value('st_status'),
+        shopUrl: OPC.value('st_url'), country: OPC.value('st_country'),
+        shopifyDomain: OPC.value('st_shop_domain'), shopifyPublicationId: OPC.value('st_shop_pub'),
+        shopifyLocationId: OPC.value('st_shop_loc'),
+        openedAt: OPC.value('st_opened'), note: OPC.value('st_note')
+      };
+      OPC.guard(OPC.apiPost('/api/stores/add', body)).then(function (res) {
+        if (!res) return;
+        var box = document.getElementById('st_msg');
+        if (box) { box.classList.remove('hidden'); box.className = 'alert ok'; box.innerHTML = '店铺已建好：' + OPC.esc(res.store.name); }
+        OPC.toastOk('店铺已建好：' + res.store.name);
+        ['st_name', 'st_url', 'st_country', 'st_opened', 'st_note', 'st_shop_domain', 'st_shop_pub', 'st_shop_loc'].forEach(function (id) { var e = document.getElementById(id); if (e) e.value = ''; });
+        loadStores();
+      });
+    });
+    A('act.store.pubs_new', function () {
+      var domain = String(OPC.value('st_shop_domain') || '').trim();
+      if (!domain) { OPC.toastWarn('先填 Shopify 店铺域名'); return; }
+      OPC.apiGet('/api/shopify/publications?shop=' + encodeURIComponent(domain)).then(function (res) {
+        var box = document.getElementById('st_shop_channels'); if (!box) return;
+        var rows = (res && res.publications) || [];
+        box.innerHTML = rows.map(function (x) {
+          return '<button type="button" class="btn ghost sm" data-act="act.store.choose_pub_new" data-arg="' + OPC.esc(x.id) + '">' + OPC.esc(x.title) + '</button>';
+        }).join(' ') || '未读取到可发布渠道';
+      }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+    });
+    A('act.store.choose_pub_new', function (id) {
+      var el = document.getElementById('st_shop_pub'); if (el) el.value = id;
+    });
+    A('act.store.shopify', function (arg) {
+      var s = (S.stores.rows || []).find(function (x) { return x.id === arg; });
+      if (!s) { OPC.toastWarn('店铺不存在'); return; }
+      OPC.openModal({ title: 'Shopify 上架设置', wide: true,
+        body: '<p class="hint">店铺域名填 xxx.myshopify.com；销售渠道点“读取渠道”后选择。保存后，双签通过会自动上传。实时同步还需要先在门户 Shopify 凭证里保存 Webhook 签名密钥。</p>' +
+          '<div class="form-grid c2">' +
+          field('Shopify 店铺域名', '<input id="ss_domain" value="' + OPC.esc(s.shopifyDomain || '') + '" placeholder="xxx.myshopify.com">') +
+          field('销售渠道', '<input id="ss_pub" value="' + OPC.esc(s.shopifyPublicationId || '') + '" placeholder="gid://shopify/Publication/…">' + btn('读取渠道', 'act.store.pubs', 'ghost sm') + '<div id="ss_channels" class="hint"></div>') +
+          field('库存地点（可选）', '<input id="ss_loc" value="' + OPC.esc(s.shopifyLocationId || '') + '" placeholder="gid://shopify/Location/…">', '', 2) +
+          '</div>' +
+          '<div class="hint" style="margin-top:6px">税率和运费属于 Shopify 店铺设置，商品资料只同步“是否可税”和库存；请在 Shopify 后台设置税率与运费模板。</div>' +
+          '<div class="row" style="margin-top:8px">' + btn('启用订单/商品实时同步', 'act.store.webhook', 'ghost sm') + '</div>' +
+          '<div id="ss_wh" class="hint" style="margin-top:6px"></div>' +
+          '<div id="ss_msg" class="hint" style="margin-top:6px"></div>',
+        actions: [{ label: '取消', kind: 'ghost' }, { label: '保存', kind: 'primary', onClick: function (h) {
+          OPC.apiPost('/api/stores/update', {
+            id: s.id,
+            shopifyDomain: OPC.value('ss_domain'),
+            shopifyPublicationId: OPC.value('ss_pub'),
+            shopifyLocationId: OPC.value('ss_loc')
+          }).then(function (res) {
+            if (!res || !res.ok) return;
+            h.close(); OPC.toastOk('上架设置已保存'); loadStores();
+          }).catch(function (e) {
+            var msg = document.getElementById('ss_msg');
+            if (msg) { msg.className = 'alert danger'; msg.textContent = OPC.explain(e && e.code, e && e.msg); }
+          });
+        } }] });
+    });
+    A('act.store.pubs', function () {
+      var domain = String(OPC.value('ss_domain') || '').trim();
+      if (!domain) { OPC.toastWarn('先填 Shopify 店铺域名'); return; }
+      OPC.apiGet('/api/shopify/publications?shop=' + encodeURIComponent(domain)).then(function (res) {
+        var box = document.getElementById('ss_channels'); if (!box) return;
+        var rows = (res && res.publications) || [];
+        box.innerHTML = rows.map(function (x) {
+          return '<button type="button" class="btn ghost sm" data-act="act.store.choose_pub" data-arg="' + OPC.esc(x.id) + '">' + OPC.esc(x.title) + '</button>';
+        }).join(' ') || '未读取到可发布渠道';
+      }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+    });
+    A('act.store.choose_pub', function (id) {
+      var el = document.getElementById('ss_pub'); if (el) el.value = id;
+    });
+    A('act.store.webhook', function () {
+      var domain = String(OPC.value('ss_domain') || '').trim();
+      var box = document.getElementById('ss_wh');
+      if (!domain) { OPC.toastWarn('先填 Shopify 店铺域名'); return; }
+      if (location.protocol !== 'https:') {
+        if (box) { box.className = 'alert warn'; box.textContent = '实时同步需要公网可访问的加密地址；本地预览不能注册。'; }
+        return;
+      }
+      OPC.apiPost('/api/shopify/webhook/register', { shopDomain: domain, callbackUrl: location.origin + '/api/shopify/webhook' }).then(function (res) {
+        if (!box) return;
+        if (!res || !res.ok) { box.className = 'alert warn'; box.textContent = '部分订阅没有注册成功：' + ((res && res.failed) || '') + ' 条，请检查权限后重试。'; return; }
+        box.className = 'alert ok'; box.textContent = '已启用订单/商品实时同步。';
+      }).catch(function (e) {
+        if (box) { box.className = 'alert danger'; box.textContent = OPC.explain(e && e.code, e && e.msg); }
+      });
+    });
+    A('act.store.status', function (arg) {
+      var p = String(arg || '').split('|');
+      OPC.guard(OPC.apiPost('/api/stores/update', { id: p[0], status: p[1] })).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('店铺状态已改为：' + (res.store.statusLabel || res.store.status));
+        loadStores();
+      });
+    });
+    A('act.store.remove', function (arg) {
+      OPC.confirmDialog({
+        title: '删除店铺',
+        message: '只有没挂商品、没挂订单的店才能删。还挂着的店请先迁移或删除商品/订单，系统不会替你擅自改归属。',
+        okText: '确认删除'
+      }).then(function (yes) {
+        if (!yes) return;
+        OPC.guard(OPC.apiPost('/api/stores/remove', { id: arg })).then(function () {
+          OPC.toastOk('店铺已删除');
+          loadStores();
+        });
+      });
+    });
+    A('act.listing.remove', function (arg) {
+      OPC.confirmDialog({ title: '删除商品', message: '真的要删掉这个商品吗？删了就找不回来了。', okText: '确认删除', danger: true })
+        .then(function (yes) {
+          if (!yes) return;
+          OPC.guard(OPC.apiPost('/api/listing/remove', { id: arg })).then(function (res) {
+            if (!res) return;
+            OPC.toastOk('已删除');
+            loadListings();
+          });
+        });
+    });
+    A('act.listing.publish', function (arg) {
+      var item = (S.listings.rows || []).find(function (x) { return x.id === arg; });
+      if (item && item.platform === 'Shopify') {
+        OPC.openModal({ title: '上传并自动发布到 Shopify', wide: true,
+          body: '<p class="hint">先在门户保存 Shopify 店铺授权凭证，并完成该商品审稿人及负责人双签。勾选“上传前优化文案”后，系统会先用 AI（没有模型 Key 时用规则模板）改写标题/描述/标签，做红线与搜索优化门禁，通过后写回商品；内容变化会使已完成的签收失效，需要重新双签。</p>' +
+            '<div class="form-grid c2">' +
+            field('店铺域名', input('sh_domain', 'your-store.myshopify.com')) +
+            field('商品网址短名', input('sh_handle', 'sku-001')) +
+            field('SKU（商品货号）', input('sh_sku', 'SKU-001')) +
+            field('目标销售渠道', input('sh_publication', '先读取渠道，再选择') + btn('读取渠道', 'act.shopify.publications', 'ghost sm') + '<div id="sh_channels" class="hint"></div>') +
+            field('图片安全网址（每行一张）', '<textarea id="sh_images" rows="4" placeholder="https://.../product.jpg"></textarea>', '', 2) +
+            '</div>' +
+            '<label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;margin-top:10px"><input type="checkbox" id="sh_optimize" checked style="margin-top:2px"> <span>上传前先优化文案（AI/规则；会写入商品，已双签需重新签收）</span></label>' +
+            '<p class="hint">请核对商品标题、描述、价格、货号、图片和目标渠道。商品文案门禁只看标题（10–60 字）和描述（50–160 字），不通过不会入队；图片和店铺政策仍以 Shopify 实际处理结果为准。</p>',
+          actions: [{ label: '取消', kind: 'ghost' }, { label: '确认提交刊登任务', kind: 'primary', onClick: function (h) {
+            var images = String(OPC.value('sh_images') || '').split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (url) { return { url: url, alt: item.title }; });
+            var optEl = document.getElementById('sh_optimize');
+            var payload = { listingId: arg, shopDomain: OPC.value('sh_domain'), handle: OPC.value('sh_handle'), sku: OPC.value('sh_sku'), publicationId: OPC.value('sh_publication'), images: images, optimize: !!(optEl && optEl.checked) };
+            OPC.apiPost('/api/shopify/queue', payload).then(function (res) {
+              if (!res || !res.ok) return;
+              h.close(); OPC.toastOk(res.optimized ? '内容已优化并通过门禁，已提交上传任务' : (res.reused ? '沿用上次优化结果，已提交上传任务' : '已提交 Shopify 刊登任务；系统会自动检查凭证并上传')); loadListings();
+            }).catch(function (e) {
+              var d = (e && e.data) || {};
+              if (e && e.code === 'APPROVAL_REQUIRED') {
+                h.close();
+                OPC.openModal({ title: d.optimized ? '内容已优化，需要重新双签' : '还不能上传', wide: true,
+                  body: '<div class="alert info"><div>' + OPC.esc(e.msg || d.msg || '商品尚未完成双签') + '</div></div>' +
+                    (d.seo ? '<div style="margin-top:8px">商品文案门禁：<b>' + d.seo.score + '</b> 分（门槛 ' + d.seo.threshold + '）</div>' : '') +
+                    (d.ai ? '<div class="hint" style="margin-top:6px">' + (d.ai.aiVerified ? ('AI 模型：' + OPC.esc(d.ai.model || d.ai.provider)) : '本次使用规则模板，不是大模型') + '</div>' : '') +
+                    '<div class="hint" style="margin-top:8px">请回到商品签收流程，完成审稿人 + 负责人双签，再重新提交上传。</div>',
+                  actions: [{ label: '知道了', kind: 'primary' }] });
+                loadListings();
+                return;
+              }
+              if (e && e.code === 'SEO_BELOW_THRESHOLD') {
+                h.close();
+                var items = ((d.seo && d.seo.items) || []).filter(function (i) { return !i.pass; }).map(function (i) { return '<li>' + OPC.esc(i.title || i.id) + '</li>'; }).join('');
+                OPC.openModal({ title: '文案还没过搜索优化门禁', wide: true,
+                  body: '<div class="alert warn"><div>商品文案门禁只有 <b>' + ((d.seo && d.seo.score) || 0) + '</b> 分，低于门槛 ' + ((d.seo && d.seo.threshold) || 70) + '，没有提交上传。</div></div>' +
+                    (items ? '<div class="hint" style="margin-top:8px">还没通过的项：</div><ul style="font-size:12.5px;line-height:1.8">' + items + '</ul>' : '') +
+                    '<div class="hint" style="margin-top:8px">标题要 10–60 字，描述要 50–160 字；补齐后再提交，或勾选“上传前先优化文案”。</div>',
+                  actions: [{ label: '知道了', kind: 'primary' }] });
+                return;
+              }
+              OPC.toastErr(OPC.explain(e && e.code, e && e.msg));
+            });
+          } }] });
+        return;
+      }
+      OPC.guard(OPC.apiPostCtx('/api/listing/publish', { id: arg }, '商品上架')).then(function (res) {
+        if (!res) return;
+        if (res.code === 'GOVERNANCE_BLOCKED' || res.code === 'BLOCKED') {
+          OPC.openModal({
+            title: '现在还不能上架', wide: true,
+            body: '<div class="alert danger"><div>' + OPC.esc(OPC.explain(res.code, res.msg)) + '</div></div>' +
+              '<div class="hint">下面这几项还没过关，改好就能上架：</div><ul style="font-size:12.5px;line-height:1.8">' +
+              ((res.meta && res.meta.seo && res.meta.seo.items) || []).filter(function (i) { return !i.pass; })
+                .map(function (i) { return '<li>' + OPC.esc(i.title || i.id) + '</li>'; }).join('') +
+              '</ul>'
+          });
+          return;
+        }
+        OPC.toastOk('已上架');
+        loadListings();
+      });
+    });
+    A('act.shopify.publications', function () {
+      var domain = String(OPC.value('sh_domain') || '').trim();
+      if (!domain) { OPC.toastWarn('先填写店铺域名'); return; }
+      OPC.guard(OPC.apiGet('/api/shopify/publications?shop=' + encodeURIComponent(domain))).then(function (res) {
+        if (!res) return;
+        var box = document.getElementById('sh_channels');
+        if (!box) return;
+        var rows = res.publications || [];
+        box.innerHTML = rows.map(function (x) { return '<button type="button" class="btn ghost sm" data-act="act.shopify.choose_publication" data-arg="' + OPC.esc(x.id) + '">' + OPC.esc(x.title) + '</button>'; }).join(' ') || '未读取到可发布渠道';
+      });
+    });
+    A('act.shopify.choose_publication', function (id) {
+      var el = document.getElementById('sh_publication'); if (el) el.value = id;
+    });
+    A('act.shopify.pause', function (id) {
+      OPC.apiPost('/api/shopify/jobs/pause', { id: id }).then(function (r) {
+        if (!r || !r.ok) return;
+        OPC.toastOk('任务已暂停'); loadListings();
+      }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+    });
+    A('act.shopify.resume', function (id) {
+      OPC.apiPost('/api/shopify/jobs/resume', { id: id }).then(function (r) {
+        if (!r || !r.ok) return;
+        OPC.toastOk('任务已恢复'); loadListings();
+      }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+    });
+    A('act.shopify.retry', function (id) {
+      OPC.apiPost('/api/shopify/jobs/retry', { id: id }).then(function (r) {
+        if (!r || !r.ok) return;
+        OPC.toastOk('任务已重新排队'); loadListings();
+      }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+    });
+    A('act.shopify.drift', function () {
+      OPC.apiPost('/api/shopify/jobs/check-drift', {}).then(function (r) {
+        if (!r || !r.ok) return;
+        var changed = (r.items || []).filter(function (x) { return x.drift; });
+        if (!changed.length) OPC.toastOk('远端商品与本地一致');
+        else OPC.toastWarn('发现 ' + changed.length + ' 个远端变化，已在任务列表标出');
+        loadListings();
+      }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+    });
+
+    A('act.delivery.reload', loadDelivery);
+    A('act.delivery.create', function () {
+      var body = {
+        clientName: OPC.value('dlv_client'), market: OPC.value('dlv_market'),
+        category: OPC.value('dlv_category'), shopDomain: OPC.value('dlv_shop'),
+        supportEmail: OPC.value('dlv_email'), returnDays: OPC.value('dlv_days'),
+        notes: OPC.value('dlv_notes')
+      };
+      if (!body.clientName) { OPC.toastWarn('先填客户名称'); return; }
+      OPC.guard(OPC.apiPost('/api/shopify/delivery', body)).then(function (r) {
+        if (!r || !r.ok) return;
+        S.delivery.selected = r.project.id;
+        OPC.toastOk('交付项目已创建');
+        loadDelivery();
+      });
+    });
+    A('act.delivery.open', function (id) {
+      S.delivery.selected = id || '';
+      dlvRender();
+    });
+    A('act.delivery.revoke', function (id) {
+      if (!id) return;
+      OPC.confirmDialog({ title: '撤销真实店铺授权', html: '撤销后，读取检查、页面、导航和主题写入会立即锁定。', okText: '确认撤销', danger: true }).then(function (ok) {
+        if (!ok) return;
+        OPC.guard(OPC.apiPost('/api/shopify/delivery/' + encodeURIComponent(id) + '/revoke-real-store', { reason: '负责人手动撤销' })).then(function (r) {
+          if (!r || !r.ok) return;
+          OPC.toastOk('真实店铺授权已撤销');
+          loadDelivery();
+        });
+      });
+    });
+    A('act.delivery.check', function (id) {
+      if (!dlvRealStoreAllowed(id)) return;
+      OPC.toastOk('开始检查，读取真实店铺状态…');
+      OPC.guard(OPC.apiPost('/api/shopify/delivery/' + encodeURIComponent(id) + '/check', {})).then(function (r) {
+        if (!r || !r.ok) return;
+        S.delivery.selected = id;
+        OPC.toastOk('检查完成：' + (r.project && r.project.status === 'ready' ? '可交付' : (r.project && r.project.status === 'blocked' ? '有阻断项' : '还有待处理项')));
+        loadDelivery();
+      });
+    });
+    A('act.delivery.claim', function (id) {
+      if (!id) return;
+      OPC.guard(OPC.apiPost('/api/shopify/delivery/' + encodeURIComponent(id) + '/claim', {})).then(function (r) {
+        if (!r || !r.ok) return;
+        OPC.toastOk('已认领，项目进入你的交付列表');
+        S.delivery.selected = id;
+        loadDelivery();
+      });
+    });
+    A('act.delivery.mark', function (arg) {
+      var seg = String(arg || '').split('|');
+      var id = seg[0], key = seg[1];
+      if (!id || !key) return;
+      var rec = (S.delivery.list || []).filter(function (r) { return r.id === id; })[0];
+      var item = rec && (rec.checklist || []).filter(function (c) { return c.key === key; })[0];
+      var done = !(item && item.status === 'pass');
+      OPC.guard(OPC.apiPost('/api/shopify/delivery/' + encodeURIComponent(id) + '/manual', { key: key, done: done })).then(function (r) {
+        if (!r || !r.ok) return;
+        OPC.toastOk(done ? '已确认完成' : '已撤销确认');
+        S.delivery.selected = id;
+        loadDelivery();
+      });
+    });
+    A('act.delivery.pages', function (id) {
+      if (!dlvRealStoreAllowed(id)) return;
+      OPC.confirmDialog({
+        title: '生成/更新 6 个英文页面',
+        html: '将在 Shopify 创建或更新 About / FAQ / Shipping / Returns / Privacy / Terms，<b>默认保存为草稿，不会自动发布</b>。需要 write_content 权限；缺权限会明确报错，不会假装成功。',
+        okText: '开始生成'
+      }).then(function (ok) {
+        if (!ok) return;
+        OPC.guard(OPC.apiPost('/api/shopify/delivery/' + encodeURIComponent(id) + '/pages', { publish: false })).then(function (r) {
+          if (!r) return;
+          S.delivery.selected = id;
+          if (r.ok) OPC.toastOk('6 个页面已写入 Shopify（草稿）');
+          else OPC.toastWarn('部分页面未写入：' + ((r.msg || r.code) || '看清单结果'));
+          loadDelivery();
+        });
+      });
+    });
+
+    A('act.delivery.nav', function (id) {
+      if (!dlvRealStoreAllowed(id)) return;
+      OPC.confirmDialog({
+        title: '更新线上导航菜单',
+        html: '会把主菜单改为 Home / Shop / About / FAQ（有 Contact 页时再加 Contact）。<b>这会覆盖当前主菜单</b>，需要 write_online_store_navigation 权限。',
+        okText: '确认更新',
+        danger: true
+      }).then(function (ok) {
+        if (!ok) return;
+        OPC.guard(OPC.apiPost('/api/shopify/delivery/' + encodeURIComponent(id) + '/navigation', { replace: true })).then(function (r) {
+          if (!r) return;
+          S.delivery.selected = id;
+          if (r.ok) OPC.toastOk('导航菜单已更新');
+          else OPC.toastWarn('菜单未更新：' + ((r.msg || r.code) || '看权限'));
+          loadDelivery();
+        });
+      });
+    });
+
+    A('act.delivery.theme', function (id) {
+      if (!dlvRealStoreAllowed(id)) return;
+      OPC.confirmDialog({
+        title: '安装内容区块到线上主题',
+        html: '会向当前已发布主题写入一个「问答内容区块」，不会改现有模板。写入后仍需到「在线商店 → 模板 → 自定义」把区块加到页面。需要主题写入权限。',
+        okText: '写入主题'
+      }).then(function (ok) {
+        if (!ok) return;
+        OPC.guard(OPC.apiPost('/api/shopify/delivery/' + encodeURIComponent(id) + '/theme', {})).then(function (r) {
+          if (!r) return;
+          S.delivery.selected = id;
+          if (r.ok) OPC.toastOk('区块已写入主题，请到模板编辑器添加');
+          else OPC.toastWarn('主题未写入：' + ((r.msg || r.code) || '看权限'));
+          loadDelivery();
+        });
+      });
+    });
+
+    A('act.delivery.themePackage', function (id) {
+      if (!dlvRealStoreAllowed(id)) return;
+      OPC.confirmDialog({
+        title: '安装完整主题包',
+        html: '会复制当前已发布主题为未发布副本，再写入完整的 layout / templates / sections / snippets / assets / config / locales（约 60 个文件）。<b>不会发布，也不会覆盖线上主题。</b>需要 write_themes 权限。',
+        okText: '复制并写入'
+      }).then(function (ok) {
+        if (!ok) return;
+        OPC.guard(OPC.apiPost('/api/shopify/delivery/' + encodeURIComponent(id) + '/theme-package', {})).then(function (r) {
+          if (!r) return;
+          S.delivery.selected = id;
+          if (r.ok) OPC.toastOk('主题包已写入未发布副本，请先预览手机和商品页');
+          else OPC.toastWarn('主题包未完成：' + ((r.msg || r.code) || '看权限'));
+          loadDelivery();
+        });
+      });
+    });
+
+    A('act.delivery.seoPack', function (id) {
+      if (!id) return;
+      OPC.guard(OPC.apiPost('/api/shopify/delivery/' + encodeURIComponent(id) + '/seo-pack', {})).then(function (r) {
+        if (!r) return;
+        S.delivery.selected = id;
+        if (r.ok) OPC.toastOk('搜索与 AI 资料包已生成：' + ((r.pack && r.pack.pageCount) || 0) + ' 页');
+        else OPC.toastWarn('搜索资料包未生成：' + ((r.msg || r.code) || '看域名'));
+        loadDelivery();
+      });
+    });
+
+    /* 交付包 */
+    A('act.handoff.reload', loadHandoffPacks);
+    A('act.handoff.build', function () {
+      var id = OPC.value('ho_listing');
+      if (!id) { OPC.toastWarn('请先选一个商品'); return; }
+      var body = { listingId: id };
+      var order = OPC.value('ho_order');
+      if (order) body.orderNo = order;
+      var route = OPC.value('ho_route');
+      if (route) {
+        var seg = route.split('|');
+        if (seg[0] && seg[1]) { body.carrier = seg[0]; body.service = seg[1]; }
+      }
+      OPC.guard(OPC.apiPost('/api/handoff/export', body)).then(function (res) {
+        if (!res || !res.pack) return;
+        HO.pack = res.pack;
+        renderHandoffResult(res.pack);
+        OPC.toastOk('包打好了：' + res.pack.id + '（' + (res.pack.files || []).length + ' 份文件）');
+        loadHandoffPacks();
+      });
+    });
+    A('act.handoff.open', function (arg) {
+      if (!arg) return;
+      OPC.guard(OPC.apiGet('/api/handoff/pack?id=' + encodeURIComponent(arg))).then(function (res) {
+        if (!res || !res.pack) return;
+        HO.pack = res.pack;
+        renderHandoffResult(res.pack);
+        if (res.integrity && res.integrity.ok === false) {
+          OPC.toastErr('这个包被人动过，内容已经对不上，不能拿出去用');
+        }
+      });
+    });
+    A('act.handoff.download', function (arg) {
+      if (!arg) return;
+      if (!HO.pack) { OPC.toastWarn('请先打开一个包'); return; }
+      if (arg === '__all__') {
+        hoDownload(HO.pack.id + '.json', JSON.stringify(HO.pack, null, 2), 'application/json');
+        return;
+      }
+      var f = hoPick(arg);
+      if (!f) { OPC.toastWarn('这个包里没有这份文件'); return; }
+      hoDownload(f.name, f.content, f.mime);
+    });
+
+    /* 收款 */
+    A('act.settlement.reload', loadSettlements);
+    A('act.settlement.add', function () {
+      var body = {
+        storeId: OPC.value('se_store') || '',
+        platform: OPC.value('se_plat'), currency: OPC.value('se_cur') || 'USD', date: OPC.value('se_date'),
+        grossAmount: OPC.value('se_gross'), platformFee: OPC.value('se_pf'), paymentProvider: OPC.value('se_prov'),
+        providerFee: OPC.value('se_prf'), fxRate: OPC.value('se_fx'), fxFee: OPC.value('se_fxf'),
+        domesticAccount: OPC.value('se_acct'), note: OPC.value('se_note')
+      };
+      OPC.guard(OPC.apiPost('/api/settlement/add', body)).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('记好了：' + res.settlement.id + '，到手 ¥' + res.settlement.cnyNet);
+        loadSettlements();
+      });
+    });
+    A('act.settlement.recon', function () {
+      var exp = OPC.value('se_exp');
+      if (!exp) { OPC.toastWarn('请先填「按理应该收到多少」'); return; }
+      OPC.guard(OPC.apiPost('/api/settlement/reconcile', { expectedForeign: exp })).then(function (res) {
+        var box = document.getElementById('se_recon');
+        if (!box || !res) return;
+        box.classList.remove('hidden');
+        if (res.code === 'VARIANCE') {
+          box.innerHTML = '<div class="alert warn"><span class="ico">⚠</span><div>对不上：实际记了 ' + OPC.esc(res.actualNetForeign) +
+            '，你以为应该有 ' + OPC.esc(res.expectedForeign) + '，差了 ' + OPC.esc(res.variance) + '（共 ' + res.count + ' 笔）</div></div>';
+          return;
+        }
+        box.innerHTML = '<div class="alert ok"><span class="ico">✓</span><div>对得上：实际记了 ' + OPC.esc(res.actualNetForeign) +
+          '，跟预期一致（共 ' + res.count + ' 笔）</div></div>';
+      });
+    });
+
+    /* 批量导入回款 */
+    A('act.pp.template', function () {
+      OPC.guard(OPC.apiGet('/api/settlement/pingpong/template')).then(function (r) {
+        if (!r) return;
+        var t = document.getElementById('pp_csv'); if (t) t.value = r.template;
+        OPC.toastWarn('已填入示例内容：这只是给你看格式，不是真账单，直接导入会被拒绝');
+      });
+    });
+    A('act.pp.preview', function () {
+      var csv = OPC.value('pp_csv'), fx = OPC.value('pp_fx');
+      if (!csv || !fx) { OPC.toastWarn('请先粘贴对账单内容，并填上换人民币的汇率'); return; }
+      OPC.guard(OPC.apiPostCtx('/api/settlement/pingpong/import', {
+        csv: csv, fxRate: fx, platform: OPC.value('pp_plat'), dryRun: true
+      }, '导入对账单（先预览）')).then(function (res) {
+        var out = document.getElementById('pp_out');
+        if (!out || !res) return;
+        out.classList.remove('hidden');
+        if (res.dryRun) {
+          out.innerHTML = '<div class="alert info">检查完了：一共 ' + res.totalRows + ' 行，其中 ' + res.incomingCount + ' 笔是进账（这一步还没有写进系统）' +
+            (res.exampleTemplate ? '<br><b>这是示例内容，不是你的真账单，别拿它对账。</b>' : '<br>这是按你粘贴的表格算的，系统没有跟收款商核对过。') + '</div>' +
+            '<pre class="code">' + OPC.esc(prettyPreview(res.preview)) + '</pre>';
+        } else out.innerHTML = '<div class="alert warn">' + OPC.esc(OPC.explain(res.code, res.msg)) + '</div>';
+      });
+    });
+    A('act.pp.import', function () {
+      var csv = OPC.value('pp_csv'), fx = OPC.value('pp_fx');
+      if (!csv || !fx) { OPC.toastWarn('请先粘贴对账单内容，并填上换人民币的汇率'); return; }
+      OPC.guard(OPC.apiPostCtx('/api/settlement/pingpong/import', {
+        csv: csv, fxRate: fx, platform: OPC.value('pp_plat')
+      }, '导入对账单')).then(function (res) {
+        if (!res) return;
+        if (res.skipped) { OPC.toastWarn('这份对账单之前已经导入过了，没有重复记账'); return; }
+        OPC.toastOk('已记入 ' + res.imported + ' 笔回款（你自己导入的，系统没跟收款商核对）' + (res.errors && res.errors.length ? ('；有 ' + res.errors.length + ' 行没能读出来') : ''));
+        loadSettlements();
+      });
+    });
+
+    /* 报关 */
+    A('act.customs.reload', loadCustoms);
+    A('act.customs.add', function () {
+      var items = OPC.value('cu_items').split(/\n+/).filter(Boolean).map(function (ln) {
+        var p = ln.split('|').map(function (s) { return s.trim(); });
+        return {
+          orderNo: p[0], sku: p[1], hsCode: p[2], nameCn: p[3], nameEn: p[4],
+          qty: p[5], unit: p[6], weightKg: p[7], amountUsd: p[8], destCountry: p[9],
+          model: p[10] || '', brand: p[11] || '', unitPrice: p[12] || '',
+          grossWeightKg: p[13] || '', originCountry: p[14] || '',
+          licenseNo: p[15] || '', trackingNo: p[16] || ''
+        };
+      });
+      if (!items.length) { OPC.toastWarn('请先填这票里有什么'); return; }
+      OPC.guard(OPC.apiPost('/api/customs/add', {
+        declareType: OPC.value('cu_type'), carrier: OPC.value('cu_carrier'),
+        trackingNos: OPC.value('cu_track').split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean),
+        domesticConsignor: OPC.value('cu_consignor'), domesticConsignorCode: OPC.value('cu_consignor_code'),
+        overseasConsignee: OPC.value('cu_consignee'), overseasAddress: OPC.value('cu_overseas_addr'),
+        ecommerceEnterprise: OPC.value('cu_ecom'), ecommercePlatform: OPC.value('cu_platform'),
+        logisticsEnterprise: OPC.value('cu_logistics'),
+        tradeCountry: OPC.value('cu_trade_country'), originCountry: OPC.value('cu_origin'),
+        batchDestCountry: OPC.value('cu_dest'), transportMode: OPC.value('cu_transport'),
+        tradeTerms: OPC.value('cu_terms'), currency: OPC.value('cu_currency'),
+        grossWeightKg: OPC.value('cu_gross') === '' ? undefined : Number(OPC.value('cu_gross')),
+        packageCount: OPC.value('cu_pkg_count') === '' ? undefined : Number(OPC.value('cu_pkg_count')),
+        packageType: OPC.value('cu_pkg_type'), invoiceNo: OPC.value('cu_invoice'),
+        contractNo: OPC.value('cu_contract'), destinationPort: OPC.value('cu_port'),
+        licenseNo: OPC.value('cu_license'), marks: OPC.value('cu_marks'),
+        items: items
+      })).then(function (res) {
+        if (!res) return;
+        var c = res.completeness || {};
+        var msg = document.getElementById('cu_msg');
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.className = 'alert ' + (c.ok ? 'ok' : 'warn');
+          msg.innerHTML = '<b>资料完整度：' + OPC.esc(c.score === undefined ? '—' : c.score + '%') + '</b>　' +
+            OPC.esc(c.note || '') +
+            (c.missing && c.missing.length
+              ? '<br><b>还缺：</b>' + OPC.esc(c.missing.map(function (x) { return x.label; }).join('、'))
+              : '');
+        }
+        OPC.toastOk('建好了：' + res.batch.batchNo + '（' + res.batch.totalQty + ' 件 / ' + res.batch.totalWeightKg + 'kg / $' + res.batch.totalAmountUsd + '）');
+        loadCustoms();
+      });
+    });
+    A('act.customs.submit', function (arg) { customsState(arg, 'submit'); });
+    A('act.customs.release', function (arg) { customsState(arg, 'release'); });
+    A('act.customs.manifest', function (batchNo) {
+      OPC.guard(OPC.apiGet('/api/customs/manifest?id=' + encodeURIComponent(batchNo))).then(function (res) {
+        if (!res) return;
+        OPC.openModal({
+          title: '报关清单 ' + res.batchNo, wide: true,
+          body: '<div class="hint" style="margin-bottom:8px">这张清单是给你交给报关行用的，不是申报结果。</div>' +
+            '<pre class="code">' + OPC.esc(res.csv) + '</pre>'
+        });
+      });
+    });
+
+    /* 物流 */
+    A('act.logistics.reload', loadLogistics);
+    A('act.logistics.quote', function () {
+      OPC.guard(OPC.apiPost('/api/logistics/quote', {
+        carrier: OPC.value('lo_carrier'), service: OPC.value('lo_service'),
+        weightKg: OPC.value('lo_w'), toCountry: OPC.value('lo_country')
+      })).then(function (res) {
+        var box = document.getElementById('lo_quote');
+        if (!box) return;
+        box.classList.remove('hidden');
+        if (!res) { box.innerHTML = '<div class="alert danger">没算出来，原因见右下角提示。</div>'; return; }
+        var rateWarn = res.placeholder
+          ? '，<b>这里用的是系统自带示例数字，不是货代给你的报价</b>'
+          : (res.verified ? '' : '，<b>这是你自己录的报价，系统没核对过</b>，请跟货代书面报价对一遍');
+        box.innerHTML = '<div class="alert ' + (res.placeholder || !res.verified ? 'warn' : 'ok') + '"><span class="ico">' + (res.placeholder || !res.verified ? '!' : '✓') + '</span><div>' +
+          '运费大约 <b>¥' + OPC.esc(res.costCny) + '</b>（' + OPC.esc(res.carrier) + ' / ' + OPC.esc(res.service) +
+          '，' + OPC.esc(res.weightKg) + 'kg，按 ' + OPC.esc(res.zone) + ' 区算' + rateWarn + '）</div></div>';
+      });
+    });
+    A('act.logistics.add', function () {
+      OPC.guard(OPC.apiPost('/api/logistics/add', {
+        carrier: OPC.value('lo_c2'), service: OPC.value('lo_s2'), weightKg: OPC.value('lo_w2'),
+        toCountry: OPC.value('lo_country2'), toName: OPC.value('lo_name'), orderNo: OPC.value('lo_order'),
+        declaredValueUsd: OPC.value('lo_val'), fromWh: OPC.value('lo_wh')
+      })).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('运单建好了：' + res.shipment.id + '，运费 ¥' + res.shipment.costCny);
+        loadLogistics();
+      });
+    });
+    A('act.logistics.track', function () {
+      var id = OPC.value('lo_sid');
+      if (!id) { OPC.toastWarn('请先填是哪张运单'); return; }
+      OPC.guard(OPC.apiPost('/api/logistics/track', {
+        id: id, status: OPC.value('lo_status'), location: OPC.value('lo_loc'), note: OPC.value('lo_note')
+      })).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('记下了（只有你自己看得到，没有传给物流公司）');
+        loadLogistics();
+      });
+    });
+    A('act.rc.template', function () {
+      OPC.guard(OPC.apiGet('/api/logistics/ratecard/template')).then(function (r) {
+        if (!r) return;
+        var t = document.getElementById('rc_csv'); if (t) t.value = r.template;
+        OPC.toastWarn('已填入示例：只是让你看格式，直接导入会被拒绝，请换成货代给你的书面报价');
+      });
+    });
+    A('act.rc.import', function () {
+      var csv = OPC.value('rc_csv');
+      if (!csv) { OPC.toastWarn('请先粘贴货代报价，或点「看示例格式」'); return; }
+      OPC.guard(OPC.apiPostCtx('/api/logistics/ratecard/import', { csv: csv }, '导入物流报价')).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('已保存 ' + res.imported + ' 条报价（你自己录的，请跟货代报价单对一遍）' + (res.errors && res.errors.length ? ('；有 ' + res.errors.length + ' 行没读出来') : ''));
+        loadRatecard();
+      });
+    });
+
+    /* 平台管理 */
+    A('act.admin.create', function () {
+      var u = OPC.value('c_user'), p = document.getElementById('c_pwd') ? document.getElementById('c_pwd').value : '';
+      if (!u || !p) { OPC.toastWarn('账号与密码都要填'); return; }
+      OPC.guard(OPC.apiPost('/api/admin/users', { username: u, password: p, displayName: OPC.value('c_name') }))
+        .then(function (res) {
+          if (!res) return;
+          OPC.toastOk('建好了：' + u + '（还没开通，确认收款后再开通）');
+          loadAdmin();
+        });
+    });
+    A('act.admin.authorize', function (arg) {
+      var parts = String(arg).split('|');
+      var username = parts[0], authorized = parts[1] === '1';
+      var payEl = document.querySelector('[data-pay="' + username + '"]');
+      var amtEl = document.querySelector('[data-amt="' + username + '"]');
+      var body = {
+        username: username, authorized: authorized,
+        paymentMethod: payEl ? payEl.value.trim() : '',
+        paymentNote: authorized ? '已付费开通' : '已停用'
+      };
+      if (authorized && amtEl && amtEl.value.trim() !== '') body.paymentAmount = amtEl.value.trim();
+      if (authorized) {
+        var m = document.getElementById('cfg_months');
+        if (m && m.value.trim() !== '') body.months = m.value.trim();
+      }
+      OPC.guard(OPC.apiPostCtx('/api/admin/authorize', body, '开通 / 停用账号')).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('已' + (authorized ? '开通' : '停用') + '：' + username + (res.user && res.user.expiresAt ? ('，服务到 ' + OPC.fmtDate(res.user.expiresAt)) : ''));
+        loadAdmin();
+      });
+    });
+    A('act.admin.renew', function (username) {
+      var amtEl = document.querySelector('[data-amt="' + username + '"]');
+      var m = document.getElementById('cfg_months');
+      var body = { username: username, months: (m && m.value.trim()) || 12 };
+      if (amtEl && amtEl.value.trim() !== '') body.paymentAmount = amtEl.value.trim();
+      OPC.guard(OPC.apiPostCtx('/api/admin/renew', body, '账号续期')).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('已续期：' + username + '（服务到 ' + OPC.fmtDate(res.user.expiresAt) + '）');
+        loadAdmin();
+      });
+    });
+    A('act.admin.savebrand', function () {
+      var body = {
+        title: OPC.value('bg_title'), mark: OPC.value('bg_mark'),
+        subtitle: OPC.value('bg_sub'), fullTitle: OPC.value('bg_full'),
+        slogan: OPC.value('bg_slogan'), bottomLine: OPC.value('bg_bottom')
+      };
+      OPC.guard(OPC.apiPost('/api/admin/brand', body)).then(function (res) {
+        if (!res) return;
+        if (res.brand && OPC.applyBrand) OPC.applyBrand(res.brand);
+        if (res.tagline && OPC.applyTagline) OPC.applyTagline(res.tagline);
+        OPC.toastOk('已保存：新的名称与标语已经生效');
+      });
+    });
+
+    // 负责人直接重置某账号密码：本阶段不接邮件服务，临时口令当面/微信交给对方
+    A('act.admin.resetpwd', function (username) {
+      OPC.openModal({
+        title: '重置「' + username + '」的密码',
+        body: '<div class="alert warn"><div>重置之后：他所有设备会立刻下线，之前申请的找回码作废，下次登录必须自己改密码。</div></div>' +
+          '<div class="hint" style="margin-top:10px">系统会生成一个临时密码，只显示这一次。你把它发给对方，让他登录后改成自己的密码。</div>',
+        actions: [
+          { label: '取消', kind: 'ghost' },
+          {
+            label: '生成临时密码并重置', kind: 'danger', onClick: function (h) {
+              h.close();
+              OPC.guard(OPC.apiPostCtx('/api/admin/user/reset-password', { username: username }, '重置账号密码')).then(function (res) {
+                if (!res) return;
+                OPC.openModal({
+                  title: '临时密码（只显示这一次）',
+                  body: '<div class="alert warn">' +
+                    '<div><b>账号：</b>' + OPC.esc(res.username) + '</div>' +
+                    '<div style="margin-top:8px"><b>临时密码：</b></div>' +
+                    '<div style="margin-top:4px;font-size:17px;letter-spacing:1px;user-select:all;word-break:break-all">' + OPC.esc(res.temporaryPassword) + '</div>' +
+                    '</div>' +
+                    '<div class="hint" style="margin-top:10px">' + OPC.esc(res.note) + '</div>' +
+                    '<div class="hint">已让 ' + res.revokedSessions + ' 个已登录设备下线；作废旧找回码 ' + res.clearedResets + ' 条。关掉这个窗口后就看不到这串密码了。</div>'
+                });
+                loadAdmin();
+              });
+            }
+          }
+        ]
+      });
+    });
+    /* 安全与备份 */
+    A('act.sec.reload', loadAdminSecurity);
+    A('act.mfa.setup', function () {
+      OPC.guard(OPC.apiPost('/api/admin/mfa/setup', {})).then(function (r) {
+        if (!r) return;
+        var box = document.getElementById('mfa_setup_box');
+        if (!box) return;
+        box.innerHTML = '<div class="alert info"><b>第 1 步：把密钥加进手机验证器</b>' +
+          '<div class="hint" style="margin-top:6px">打开 Google Authenticator / Microsoft Authenticator / 1Password，选“手动输入密钥”，粘贴下面这串：</div>' +
+          '<div class="mono" style="font-size:16px;letter-spacing:2px;margin:8px 0;user-select:all;word-break:break-all">' + OPC.esc(r.secret) + '</div>' +
+          '<div class="hint">也可以复制这个链接导入：<span class="mono" style="word-break:break-all">' + OPC.esc(r.otpauth) + '</span></div></div>' +
+          '<div class="form-grid c2" style="margin-top:10px">' +
+          field('第 2 步：输入手机上的 6 位动态码', '<input id="mfa_enable_code" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字">') +
+          field('操作', '<div class="row">' + btn('确认开启', 'act.mfa.enable', 'teal') + '</div>') +
+          '</div>';
+      });
+    });
+    A('act.mfa.enable', function () {
+      var code = OPC.value('mfa_enable_code');
+      if (!code) { OPC.toastWarn('请输入手机上的 6 位动态码'); return; }
+      OPC.guard(OPC.apiPost('/api/admin/mfa/enable', { code: code })).then(function (r) {
+        if (!r) return;
+        OPC.openModal({
+          title: '二次验证已开启：恢复码只显示这一次',
+          body: '<div class="alert warn">手机丢了、换手机时，用下面任意一枚恢复码登录。请现在抄到离线的地方；关掉窗口后系统不再显示。</div>' +
+            '<div class="mono" style="font-size:16px;line-height:1.9;margin-top:10px">' +
+            (r.recoveryCodes || []).map(function (c) { return OPC.esc(c); }).join('<br>') + '</div>' +
+            '<div class="hint" style="margin-top:10px">' + OPC.esc(r.note || '') + '</div>'
+        });
+        loadMfaBox();
+      });
+    });
+    A('act.mfa.disable', function () {
+      var pwd = document.getElementById('mfa_off_pwd') ? document.getElementById('mfa_off_pwd').value : '';
+      var code = OPC.value('mfa_off_code');
+      if (!pwd || !code) { OPC.toastWarn('当前密码和动态码/恢复码都要填'); return; }
+      OPC.confirmDialog({ title: '关闭二次验证', message: '关闭后，仅凭密码就能登录平台负责人账号。确认关闭？', okText: '确认关闭' })
+        .then(function (yes) {
+          if (!yes) return;
+          OPC.guard(OPC.apiPostCtx('/api/admin/mfa/disable', { password: pwd, code: code }, '关闭管理员二次验证')).then(function (r) {
+            if (!r) return;
+            OPC.toastOk('二次验证已关闭');
+            loadMfaBox();
+          });
+        });
+    });
+    A('act.backup.run', function () {
+      OPC.guard(OPC.apiPostCtx('/api/admin/backup/run', { reason: 'manual' }, '立即创建数据备份')).then(function (r) {
+        if (!r) return;
+        OPC.toastOk('备份好了：' + r.backup.dir + '（' + r.backup.fileCount + ' 个文件）');
+        loadAdminSecurity();
+      });
+    });
+
+    A('act.admin.savelegal', function () {
+      var body = {
+        companyName: OPC.value('cfg_company'), icpNo: OPC.value('cfg_icp'),
+        contactEmail: OPC.value('cfg_legal_email'), domain: OPC.value('cfg_domain')
+      };
+      OPC.guard(OPC.apiPost('/api/admin/config', body)).then(function (res) {
+        if (!res) return;
+        var msg = document.getElementById('legal_msg');
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.className = 'alert ok';
+          msg.innerHTML = '备案信息已保存。登录页底部会显示公司主体、备案号与联系邮箱。';
+        }
+        if (res.config && OPC.applyLegal) OPC.applyLegal(res.config);
+        if (typeof loadDashCompany === 'function' && document.getElementById('dash_company')) loadDashCompany();
+        OPC.toastOk('备案信息已保存');
+      });
+    });
+
+    A('act.admin.savecfg', function () {
+      var sc = document.getElementById('cfg_strict');
+      var body = {
+        paymentQrUrl: OPC.value('cfg_qr'), paymentNote: OPC.value('cfg_note'),
+        priceCny: OPC.value('cfg_price'), periodMonths: OPC.value('cfg_months')
+      };
+      if (sc) body.strictChangeContext = !!sc.checked;
+      OPC.guard(OPC.apiPost('/api/admin/config', body)).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('已保存（商家只会在门户看到对公付款说明）');
+      });
+    });
+
+    /* 经营数据体检 */
+    A('act.eco.reload', function () { loadEco(); loadBizHealth(); });
+    A('act.eco.verify', function () {
+      OPC.guard(OPC.apiPost('/api/system/hashchain/verify', {})).then(function (r) {
+        if (!r) return;
+        OPC.toast(r.ok ? ('记录完好，' + r.count + ' 条全部对得上') : ('记录有问题：第 ' + r.brokenAt + ' 条对不上（已查 ' + r.checked + ' 条），请点「修复记录」'), r.ok ? 'ok' : 'err');
+        loadEco();
+      });
+    });
+    A('act.eco.heal', function () {
+      OPC.confirmDialog({ title: '修复操作记录', message: '会把记录的核对码重新连起来。原来的内容不会丢，只是让记录重新变得一致。要继续吗？', okText: '开始修复' })
+        .then(function (yes) {
+          if (!yes) return;
+          OPC.guard(OPC.apiPost('/api/system/hashchain/heal', {})).then(function (r) {
+            if (!r) return;
+            OPC.toastOk('修好了 ' + r.healed + ' 条记录，请再点「检查记录有没有问题」确认');
+            loadEco();
+          });
+        });
+    });
+
+    /* 自动跟单 */
+    A('act.rpa.reload', loadRpa);
+    A('act.rpa.run', function () {
+      var input;
+      try { input = JSON.parse(document.getElementById('rpa_input').value || '{}'); }
+      catch (e) { OPC.toastWarn('下面的内容格式不对，请点刷新恢复成默认再试'); return; }
+      // 用户在上方填的订单号优先写入，避免让他去改下面那段内容
+      var orderNo = OPC.value('rpa_order');
+      if (orderNo) input.orderNo = orderNo;
+      OPC.guard(OPC.apiPost('/api/rpa/run', { type: OPC.value('rpa_type'), input: input })).then(function (res) {
+        if (!res) return;
+        var job = res.job || {};
+        OPC.toast(res.ok ? ('做完了：' + job.id + '（' + ((job.steps || []).length) + ' 步）') : ('没做完：' + OPC.explain(res.code, res.msg)), res.ok ? 'ok' : 'err');
+        loadRpa();
+      });
+    });
+
+    /* 生意上下游 */
+    A('act.nodes.reload', loadNodes);
+    A('act.nodes.supply', function () {
+      OPC.guard(OPC.apiPost('/api/nodes/supply/add', {
+        product: OPC.value('nd_sp_product'), qtyAvailable: Number(OPC.value('nd_sp_qty') || 0),
+        leadTimeDays: Number(OPC.value('nd_sp_lead') || 0), unitCostCny: Number(OPC.value('nd_sp_cost') || 0)
+      })).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('记好了：' + res.supply.id);
+        loadNodes();
+      });
+    });
+    A('act.nodes.order', function () {
+      OPC.guard(OPC.apiPost('/api/nodes/order', {
+        orderNo: OPC.value('nd_o_no'), qty: Number(OPC.value('nd_o_qty') || 0),
+        amountUsd: Number(OPC.value('nd_o_amt') || 0), fxRate: Number(OPC.value('nd_o_fx') || 0),
+        destCountry: OPC.value('nd_o_country'), weightKg: Number(OPC.value('nd_o_weight') || 0),
+        listingId: OPC.value('nd_o_listing'), supplyId: OPC.value('nd_o_supply'),
+        storeId: OPC.value('nd_o_store') || ''
+      })).then(function (res) {
+        if (!res) return;
+        var rpa = res.rpa || {};
+        if (rpa.ok) OPC.toastOk('这单记好了，后面的回款、报关、发货、扣库存都自动走完了');
+        else OPC.toastWarn('这单记下了，但后面的自动步骤没走完：' + OPC.explain(null, rpa.msg) + '（可以到「自动跟单」看停在哪一步）');
+        loadNodes();
+      });
+    });
+
+    /* 文案润色 */
+    A('act.ai.reload', loadAi);
+    A('act.ai.run', function () {
+      var id = OPC.value('ai_listing');
+      if (!id) { OPC.toastWarn('请先选一个要润色的商品'); return; }
+      OPC.guard(OPC.apiPost('/api/ai/enhance', {
+        listingId: id, locale: OPC.value('ai_locale'), tone: OPC.value('ai_tone')
+      })).then(function (res) {
+        if (!res) return;
+        var msg = document.getElementById('ai_msg');
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.className = 'alert ' + (res.aiVerified ? 'ok' : 'info');
+          msg.innerHTML = '<span class="ico">' + (res.aiVerified ? '✓' : 'i') + '</span><div>' +
+            (res.aiVerified
+              ? ('这次是真用了 AI（' + OPC.esc(res.model || '') + '），用掉 ' + ((res.usage && res.usage.totalTokens != null) ? res.usage.totalTokens : '?') +
+                ' 字，花了 ' + ((res.costCny == null) ? '（没设置单价，算不出钱）' : res.costCny + ' 元'))
+              : '还没接上 AI，这次是用固定模板改写的，改完也检查过能不能卖、够不够吸引人') +
+            (res.aiRejected ? ('；⚠️ ' + OPC.esc(OPC.explain(null, res.aiRejected.reason))) : '') + '</div>';
+        }
+        var v = res.verification || {};
+        var box = document.getElementById('ai_result');
+        if (box) {
+          box.innerHTML = '<div class="grid g2">' +
+            '<div class="goods-box"><h3>改好的介绍</h3><pre class="code">' + OPC.esc(res.listing.title) + '</pre>' +
+            '<pre class="code">' + OPC.esc(res.listing.desc) + '</pre>' +
+            '<div>' + (res.listing.tags || []).map(function (t) { return '<span class="tag">' + OPC.esc(t) + '</span>'; }).join('') + '</div></div>' +
+            '<div class="goods-box"><h3>检查结果</h3>' +
+            '<div>能不能卖：' + (v.redline && v.redline.passed ? '<span class="pill ok">没问题</span>' : '<span class="pill no">有问题</span>') + '</div>' +
+            '<div style="margin-top:6px">能不能被搜到：<b>' + ((v.seo && v.seo.score) || '-') + ' 分</b>（合格 ' + ((v.seo && v.seo.passed) || '-') + ' 项 / 不合格 ' + ((v.seo && v.seo.failed) || '-') + ' 项）</div>' +
+            '<div class="hint" style="margin-top:8px">' + (v.seo ? OPC.esc((v.seo.items || []).filter(function (i) { return !i.pass; }).map(function (i) { return i.title || i.id; }).join('；')) : '—') + '</div>' +
+            '</div></div>';
+        }
+        loadAi();
+      });
+    });
+
+    /* 操作记录 */
+    A('act.change.create', function () {
+      var body = {
+        title: OPC.value('ch_title'), why: OPC.value('ch_why'), impact: OPC.value('ch_impact'),
+        author: (OPC.session.user() || {}).username || 'unknown'
+      };
+      if (!body.title || !body.why || !body.impact) { OPC.toastWarn('做了什么、为什么、影响到谁，三项都要填'); return; }
+      OPC.guard(OPC.apiPost('/api/changes', body)).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('已记下 ' + res.change.id);
+        ['ch_title', 'ch_why', 'ch_impact'].forEach(function (id) { var e = document.getElementById(id); if (e) e.value = ''; });
+        loadChanges();
+      });
+    });
+    A('act.change.trace', function (id) {
+      OPC.guard(OPC.apiGet('/api/changes/trace?id=' + encodeURIComponent(id))).then(function (r) {
+        if (!r || !r.change) { OPC.toastWarn('没找到这条记录'); return; }
+        var c = r.change;
+        OPC.openModal({
+          title: '这条记录 ' + c.id, wide: true,
+          body: '<div style="font-size:14px;font-weight:700">' + OPC.esc(c.title) + '</div>' +
+            '<div class="hint" style="margin:6px 0">为什么：' + OPC.esc(c.why) + '</div>' +
+            '<div class="hint">影响到：' + OPC.esc(c.impact) + '</div>' +
+            '<div class="hint">谁做的：' + OPC.esc(c.author) + ' · ' + (c.auto ? '系统自动记的' : '人写的') + ' · ' + OPC.esc(c.createdAt) + '</div>' +
+            '<div class="table-wrap" style="margin-top:10px"><table class="dt"><thead><tr><th>记录编号</th><th>做了什么</th><th>时间</th></tr></thead><tbody>' +
+            ((r.records || []).map(function (x) {
+              return '<tr><td class="mono">' + OPC.esc(x.ref) + '</td><td>' + OPC.esc(x.writeId) + '</td><td class="mono">' + OPC.esc(x.at) + '</td></tr>';
+            }).join('') || '<tr><td class="empty-cell" colspan="3">这条还没有牵扯到具体记录</td></tr>') + '</tbody></table></div>'
+        });
+      });
+    });
+
+    /* 学习与问答 */
+    A('act.support.search', supSearch);
+    A('act.support.open', supOpen);
+    A('act.support.script', supScript);
+
+    A('logout', function () { Shell.logout(); });
+    A('cmd.open', function () { Shell.openCommand(); });
+  }
+
+  function customsState(id, kind) {
+    OPC.guard(OPC.apiPost('/api/customs/' + (kind === 'submit' ? 'submit' : 'release'), { id: id })).then(function (res) {
+      if (!res) return;
+      OPC.toastOk('已记下（这只是你自己的标记，不是官方结果）');
+      loadCustoms();
+    });
+  }
+
+  function priceNumberOf(L) {
+    var raw = (L.input && L.input.price) || L.priceUsd || L.price;
+    var n = Number(String(raw == null ? '' : raw).replace(/[^0-9.]/g, ''));
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  }
+
+  function saveListing(L, src) {
+    if (!L || !L.title) { OPC.toastWarn('没有可保存的内容'); return; }
+    return OPC.apiPost('/api/listing/save', {
+      title: L.title, desc: L.desc, tags: L.tags || [], type: L.type || '',
+      material: (L.facts && L.facts.material) || L.material || '',
+      craft: (L.facts && L.facts.craft) || L.craft || '',
+      size: L.size || '', use: (L.facts && L.facts.use) || L.use || '',
+      region: (L.facts && L.facts.region) || L.region || '',
+      bullets: L.bullets || [], facts: L.facts || null,
+      priceUsd: priceNumberOf(L), source: src || 'factory',
+      storeId: OPC.value('s_store') || '',
+      shopifyHandle: L.shopifyHandle || '', shopifySku: L.shopifySku || '',
+      shopifyVariants: L.shopifyVariants || [], shopifyImages: L.shopifyImages || []
+    }).then(function (res) {
+      if (res && res.listing) {
+        L.id = res.listing.id;
+        L.contentHash = res.listing.contentHash;
+        L.priceUsd = res.listing.priceUsd;
+      }
+      OPC.toastOk('已存进商品库，只有你自己看得到');
+      return res;
+    }).catch(function (e) {
+      OPC.toastErr('没存上：' + OPC.explain(e.code, e.msg));
+      throw e;
+    });
+  }
+
+  function showAdminCards() {
+    var sa = (OPC.session.user() || {}).role === 'superadmin';
+    ['rc_card', 'pp_card'].forEach(function (id) {
+      var e = document.getElementById(id);
+      if (e) e.style.display = sa ? '' : 'none';
+    });
+  }
+
+  /* ---------------------------------------------------------
+     选品诊断：只算账，不接平台数据
+     --------------------------------------------------------- */
+  function viewSelect(host) {
+    host.innerHTML = pageHead('选品诊断',
+      '把成本、售价和目标平台填进去，先算清楚这个品值不值得做。报告只基于你填的信息，不冒充平台数据。',
+      '<button type="button" class="btn ghost" id="sel_print">打印 / 另存 PDF</button>');
+
+    host.appendChild(el('div',
+      '<div class="card"><header><h2>① 先填这几个数</h2>' +
+      '<span class="desc">费率请照平台账单填。系统不内置固定费率，也不替你编销量或竞争数据。</span></header>' +
+      '<div class="body">' +
+      '<div class="grid g3">' +
+      field('产品 / 品类', input('sel_product', '例如：牦牛绒围巾'), '', '') +
+      field('目标市场', select('sel_market', [['us','美国'],['eu','欧盟'],['sea','东南亚'],['me','中东'],['jp','日本'],['other','其他市场']]), '', '') +
+      field('平台', select('sel_platform', [['amazon','亚马逊'],['shopify','独立站'],['shopee','Shopee'],['tiktok','TikTok Shop'],['etsy','Etsy'],['other','其他平台']]), '佣金各品类不同，按账单填', '') +
+      '</div>' +
+      '<div class="hint" style="margin:2px 0 10px">亚马逊官方口径：佣金按品类，多数 8%–15%，最低 $0.30；Etsy / Shopee / TikTok 各国差异大，必须按卖家中心账单填。官方链接见报告底部。</div>' +
+      '<div class="grid g3">' +
+      field('售价（美元/件）', input('sel_price', '例如：39', 'number'), '', '') +
+      field('采购成本（人民币/件）', input('sel_cost', '例如：45', 'number'), '', '') +
+      field('头程 + 物流（人民币/件）', input('sel_logistics', '例如：38', 'number'), '不确定就先按现在的快递价填', '') +
+      field('汇率（人民币兑美元）', input('sel_fx', '例如：7.2', 'number'), '按你实际结汇价填，不是系统预设', '') +
+      field('平台佣金 %', input('sel_commission', '例如：15', 'number'), '必填；填 15 表示 15%', '') +
+      field('支付手续费 %', input('sel_payment', '例如：3', 'number'), '信用卡/收款通道费，没有就填 0', '') +
+      field('支付固定费（美元/单）', input('sel_payment_fixed', '例如：0.25', 'number'), '没有就填 0', '') +
+      field('广告费占售价 %', input('sel_ad', '例如：8', 'number'), '按你的投放计划填，没有就填 0', '') +
+      field('退货/售后预留 %', input('sel_return', '例如：3', 'number'), '按历史或计划填，没有就填 0', '') +
+      field('目标毛利率 %', input('sel_target', '30', 'number'), '你的经营红线，可改；不是平台标准', '') +
+      '</div>' +
+      '<div class="grid g3" style="margin-top:10px">' +
+      field('你判断的竞争程度', select('sel_competition', [['low','低'],['medium','中'],['high','高'],['unknown','不清楚']]), '这是你的判断，不是平台数据', '') +
+      field('合规风险', select('sel_compliance', [['none','没有特殊要求'],['battery','含电池 / 带电'],['food','食品 / 食品接触'],['cosmetic','化妆品 / 护肤'],['children','儿童 / 婴幼儿'],['religious','宗教 / 文化敏感'],['other','其他（我再核实）']]), '', '') +
+      '</div>' +
+      '<div style="margin-top:14px"><button type="button" class="btn primary" id="sel_run">生成诊断报告</button>' +
+      '<span class="hint" style="margin-left:10px">报告会列出每个数字的来源和“没有算进去的东西”。</span></div></div></div>'));
+
+    host.appendChild(el('div',
+      '<div class="card"><header><h2>② 诊断结果</h2>' +
+      '<span class="desc">先看结论，再看每一项为什么。</span></header>' +
+      '<div class="body" id="sel_report"><div class="empty">还没有报告。填完上面的数，点“生成诊断报告”。</div></div></div>'));
+
+    var printBtn = document.getElementById('sel_print');
+    if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+    var run = document.getElementById('sel_run');
+    if (run) run.addEventListener('click', function () {
+      function rate(id) {
+        var v = OPC.value(id);
+        return v === '' ? undefined : Number(v) / 100;
+      }
+      var body = {
+        product: OPC.value('sel_product'),
+        market: OPC.value('sel_market'),
+        platform: OPC.value('sel_platform'),
+        priceUsd: OPC.value('sel_price'),
+        costCny: OPC.value('sel_cost'),
+        logisticsCny: OPC.value('sel_logistics') || 0,
+        fx: OPC.value('sel_fx'),
+        commissionRate: rate('sel_commission'),
+        paymentRate: rate('sel_payment') || 0,
+        paymentFixedUsd: OPC.value('sel_payment_fixed') || 0,
+        adRate: rate('sel_ad') || 0,
+        returnRate: rate('sel_return') || 0,
+        targetMargin: rate('sel_target') === undefined ? 0.3 : rate('sel_target'),
+        competition: OPC.value('sel_competition') || 'unknown',
+        compliance: OPC.value('sel_compliance') || 'none'
+      };
+      if (!String(body.product || '').trim()) { OPC.toastWarn('先填产品/品类'); return; }
+      if (!String(body.fx || '').trim()) { OPC.toastWarn('先填汇率'); return; }
+      if (body.commissionRate === undefined) { OPC.toastWarn('先按平台账单填佣金比例'); return; }
+      run.disabled = true;
+      run.textContent = '正在算…';
+      OPC.apiPost('/api/select/diagnose', body).then(function (r) {
+        renderSelectReport(r);
+      }).catch(function (e) {
+        OPC.toastErr('没算成：' + OPC.explain(e.code, e.msg));
+      }).then(function () {
+        run.disabled = false;
+        run.textContent = '生成诊断报告';
+      });
+    });
+  }
+
+  function pctText(n) { return Math.round(Number(n || 0) * 1000) / 10 + '%'; }
+  function usd(n) { return n == null ? '—' : '$' + Number(n).toFixed(2); }
+
+  function renderSelectReport(r) {
+    var box = document.getElementById('sel_report');
+    if (!box) return;
+    if (!r || !r.ok) { box.innerHTML = '<div class="empty">' + OPC.esc((r && r.msg) || '没有拿到报告') + '</div>'; return; }
+    var c = r.calc, v = r.verdict || {}, inp = r.input || {};
+    var color = v.level === 'go' ? '#1d7a46' : (v.level === 'cautious' ? '#b45309' : '#b91c1c');
+    var bg = v.level === 'go' ? '#eef8f1' : (v.level === 'cautious' ? '#fdf6ea' : '#fdeeee');
+    var html = '';
+    html += '<div style="border-left:4px solid ' + color + ';background:' + bg + ';padding:12px 14px;border-radius:8px;margin-bottom:14px">' +
+      '<b style="color:' + color + '">' + OPC.esc(v.label || '') + '</b>' +
+      '<div style="margin-top:4px;font-size:13px">' + OPC.esc(v.summary || '') + '</div></div>';
+
+    html += '<div class="grid g4">' +
+      kpi('单件毛利', usd(c.gross_profit_usd), '扣完货、运费、佣金、支付、广告和退货预留') +
+      kpi('毛利率', pctText(c.gross_margin), '目标红线 ' + pctText(inp.target_margin)) +
+      kpi('保本售价', usd(c.break_even_price_usd), '低于这个价就亏') +
+      kpi('达到目标毛利所需售价', usd(c.target_price_usd), '按你填的费率和目标毛利') +
+      '</div>';
+
+    html += '<div style="margin-top:16px"><b>这笔账怎么算的</b>' +
+      '<div class="hint" style="margin-top:6px">售价 ' + usd(c.revenue_usd) +
+      ' − 货款 ' + usd(c.product_cost_usd) +
+      ' − 运费 ' + usd(c.logistics_usd) +
+      ' − 平台佣金 ' + usd(c.commission_usd) +
+      ' − 支付手续费 ' + usd(c.payment_usd) +
+      ' − 广告 ' + usd(c.ad_usd) +
+      ' − 退货预留 ' + usd(c.returns_usd) +
+      ' = ' + usd(c.gross_profit_usd) + '</div>' +
+      '<div class="hint" style="margin-top:4px">要同时达到 ' + pctText(inp.target_margin) + ' 毛利：售价至少 ' + usd(c.target_price_usd) +
+      '，或把“货款+运费”压到 ' + usd(c.max_product_cost_usd) + ' 以内。</div></div>';
+
+    html += '<div style="margin-top:16px"><b>敏感度：哪个数变一点会怎样</b>' +
+      '<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:13px">' +
+      '<thead><tr style="text-align:left;color:#7a6a58"><th style="padding:6px 8px">情形</th><th style="padding:6px 8px">单件毛利</th><th style="padding:6px 8px">毛利率</th></tr></thead><tbody>' +
+      (r.sensitivity || []).map(function (s) {
+        var isWorst = s.key === 'worst';
+        return '<tr style="border-top:1px solid #eee' + (isWorst ? ';background:#fdf6ea' : '') + '">' +
+          '<td style="padding:6px 8px">' + OPC.esc(s.label) + '</td>' +
+          '<td style="padding:6px 8px">' + usd(s.gross_profit) + '</td>' +
+          '<td style="padding:6px 8px">' + pctText(s.margin) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+
+    html += '<div style="margin-top:16px"><b>逐项检查</b>';
+    (r.checks || []).forEach(function (x) {
+      var col = x.level === 'ok' ? '#1d7a46' : (x.level === 'warn' ? '#b45309' : '#b91c1c');
+      var mark = x.level === 'ok' ? '✓' : (x.level === 'warn' ? '!' : '×');
+      html += '<div style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #eee">' +
+        '<span style="color:' + col + ';font-weight:700;width:16px">' + mark + '</span>' +
+        '<div><b>' + OPC.esc(x.title) + '</b><div class="hint" style="margin-top:2px">' + OPC.esc(x.detail) + '</div></div></div>';
+    });
+    html += '</div>';
+
+    html += '<div style="margin-top:16px"><b>下一步</b><div style="margin-top:8px">' +
+      (r.next_steps || []).map(function (s) {
+        return '<button type="button" class="btn" data-select-view="' + OPC.esc(s.view) + '" style="margin:0 8px 8px 0">' + OPC.esc(s.label) + '</button>';
+      }).join('') + '</div></div>';
+
+    html += '<div style="margin-top:16px;font-size:12px;color:#7a6a58"><b>依据与口径</b>' +
+      '<div style="margin-top:4px">' + OPC.esc(r.method || '') + '</div>' +
+      '<div style="margin-top:8px"><b>官方参考</b></div>' +
+      (r.references || []).map(function (x) {
+        var link = x.url ? ' <a href="' + OPC.esc(x.url) + '" target="_blank" rel="noopener">查看官方页</a>' : '';
+        return '<div style="margin-top:4px">· ' + OPC.esc(x.label) + '：' + OPC.esc(x.note) + link + '</div>';
+      }).join('') +
+      '<div style="margin-top:8px"><b>这份报告没有算进去</b></div>' +
+      (r.data_gaps || []).map(function (g) { return '<div style="margin-top:4px">· ' + OPC.esc(g) + '</div>'; }).join('') +
+      '</div>';
+
+    box.innerHTML = html;
+    box.querySelectorAll('[data-select-view]').forEach(function (b) {
+      b.addEventListener('click', function () { Shell.navigate(b.getAttribute('data-select-view')); });
+    });
+  }
+
+  /* ---------------------------------------------------------
+     装配
+     --------------------------------------------------------- */
+  /* ---------------------------------------------------------
+     经营流程：商品档案 → 询价 → 报价 → 确认 / 变更
+     --------------------------------------------------------- */
+  function flowLines(text) {
+    return String(text || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function flowSkus(text) {
+    return flowLines(text).map(function (line) {
+      var parts = line.split('|');
+      var head = parts[0].split('=');
+      return { id: (head[0] || '').trim(), name: (head[1] || head[0] || '').trim(), attributes: { color: (parts[1] || '').trim() } };
+    }).filter(function (x) { return x.id && x.name; });
+  }
+  function flowFacts(text) {
+    return flowLines(text).map(function (line) {
+      var p = line.split('|');
+      var kv = p[0].split('=');
+      return {
+        skuId: '*', key: (kv[0] || '').trim(), value: (kv[1] || '').trim(),
+        source: (p[1] || '').trim(), evidenceId: (p[2] || '').trim(), validTo: (p[3] || '').trim() || null,
+      };
+    }).filter(function (x) { return x.key && x.value; });
+  }
+  function flowCreateCard(prefix, title, skuHint, factHint) {
+    return card(title, '资料不完整不会被系统自动补；缺来源/证据会标人工确认。',
+      '<div class="form-grid c2">' +
+      field('商品名称', input(prefix + '_name', '如：收纳盒')) +
+      field('规格（每行：编号=名称|颜色）', '<textarea id="' + prefix + '_skus" rows="3">' + OPC.esc(skuHint || '') + '</textarea>') +
+      field('商品资料（每行：项目=内容|来源|证据编号|有效期）', '<textarea id="' + prefix + '_facts" rows="4">' + OPC.esc(factHint || '') + '</textarea>', '', 2) +
+      '</div><div class="row" style="margin-top:10px"><button type="button" class="btn primary" data-flow="create" data-prefix="' + prefix + '">保存商品档案</button></div>' +
+      '<div id="' + prefix + '_create_out" class="hint" style="margin-top:8px"></div>');
+  }
+  function flowProductSelect(prefix) {
+    return '<label>选择商品<select id="' + prefix + '_product"></select></label>';
+  }
+  function flowLoadProducts(prefix, cb) {
+    OPC.apiGet('/api/flow/products').then(function (r) {
+      var sel = document.getElementById(prefix + '_product');
+      if (!sel) return;
+      var list = (r && r.products) || [];
+      sel.innerHTML = list.length ? list.map(function (p) {
+        return '<option value="' + OPC.esc(p.id) + '">' + OPC.esc(p.name) + '（' + OPC.esc(p.version || 1) + ' 版）</option>';
+      }).join('') : '<option value="">还没有商品档案</option>';
+      if (cb) cb(list);
+    }).catch(function (e) { OPC.toastErr('读取商品失败：' + (e && e.message || e)); });
+  }
+  function flowBindCreate(prefix) {
+    var b = document.querySelector('[data-flow="create"][data-prefix="' + prefix + '"]');
+    if (!b) return;
+    b.onclick = function () {
+      var name = (document.getElementById(prefix + '_name').value || '').trim();
+      var skus = flowSkus(document.getElementById(prefix + '_skus').value);
+      var facts = flowFacts(document.getElementById(prefix + '_facts').value);
+      if (!name || !skus.length) { OPC.toastWarn('商品名称和至少一个规格必须填'); return; }
+      OPC.apiPost('/api/flow/products', { name: name, skus: skus, facts: facts }).then(function (r) {
+        var out = document.getElementById(prefix + '_create_out');
+        if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">未保存：' + OPC.esc((r && (r.code || r.msg)) || '') + '</span>'; return; }
+        out.innerHTML = '<span style="color:#15803d">已保存商品档案：' + OPC.esc(r.product.name) + '（' + OPC.esc(r.product.id) + '）</span>';
+        flowLoadProducts(prefix);
+      }).catch(function (e) { OPC.toastErr('保存失败：' + (e && e.message || e)); });
+    };
+  }
+  function flowCreateProductHtml(prefix, skuHint, factHint) {
+    return flowCreateCard(prefix, '先建商品档案', skuHint, factHint);
+  }
+  function flowPrintQuote(q) {
+    var w = window.open('', '_blank');
+    if (!w) { OPC.toastWarn('浏览器拦截了新窗口，请允许弹窗后重试'); return; }
+    var rows = (q.lines || []).map(function (x) {
+      return '<tr><td>' + OPC.esc(x.name) + '</td><td>' + OPC.esc(x.color || '') + '</td><td>' + OPC.esc(x.qty) + '</td><td>' + OPC.esc(x.unitPrice) + '</td><td>' + OPC.esc(x.lineTotal) + '</td></tr>';
+    }).join('');
+    w.document.write('<!doctype html><title>报价单</title><body style="font-family:Arial,sans-serif;padding:32px"><h1>报价单</h1><p>编号：' + OPC.esc(q.quoteId) + ' · 版本：' + OPC.esc(q.version) + ' · 状态：' + OPC.esc(q.status) + '</p><table border="1" cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%"><thead><tr><th>商品</th><th>颜色</th><th>数量</th><th>单价</th><th>小计</th></tr></thead><tbody>' + rows + '</tbody></table><p>合计数量：' + OPC.esc(q.totals.qty) + ' · 箱数：' + OPC.esc(q.totals.cartons) + ' · 金额：' + OPC.esc(q.totals.subtotal) + ' ' + OPC.esc(q.totals.currency || '') + '</p><p style="color:#666">未确认的兼容条件不写入正式报价；本页可打印或另存为 PDF。</p></body>');
+    w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 300);
+  }
+  function flowDownloadJson(name, obj) {
+    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
+  function viewFlowYiwu(host) {
+    host.innerHTML = pageHead('义乌：报价流程', '适合多颜色、混装、反复改数量/包装的小商品报价。所有资料先确认，再出报价。', '') +
+      flowCreateProductHtml('fy', 'red=红色收纳盒|红\nblue=蓝色收纳盒|蓝', '材质=PP|供应商资料表|EV-001|2027-12-31\n起订量=300|供应商确认|EV-002|2027-12-31\n箱规=60|供应商确认|EV-003|2027-12-31') +
+      card('1. 询价拆解', '先看买方条件缺什么、和商品资料冲突什么。', '<div class="form-grid c3">' + flowProductSelect('fy') +
+        field('红色数量', input('fy_qty_red', '200', 'number')) + field('蓝色数量', input('fy_qty_blue', '200', 'number')) +
+        field('允许混装', '<label><input id="fy_mix" type="checkbox" checked> 允许混装</label>') +
+        field('箱规', input('fy_carton', '60', 'number')) + field('起订量', input('fy_moq', '300', 'number')) +
+        field('贸易条件', input('fy_incoterm', 'FOB')) + field('目的地', input('fy_dest', 'US')) + field('币种', input('fy_currency', 'USD')) +
+        '</div><div class="row" style="margin-top:10px"><button type="button" class="btn primary" id="fy_inq">拆解询价</button></div><div id="fy_inq_out" class="hint" style="margin-top:8px"></div>') +
+      card('2. 配置报价', '混装、包装、箱规、起订量都确认后再出报价。', '<div class="form-grid c3">' +
+        field('单价', input('fy_price', '12', 'number')) + field('包装费/件', input('fy_pack', '0.5', 'number')) +
+        field('有效期（天）', input('fy_days', '7', 'number')) + '</div>' +
+        '<div class="row" style="margin-top:10px"><button type="button" class="btn primary" id="fy_quote">生成报价</button></div><div id="fy_quote_out" class="hint" style="margin-top:8px"></div>') +
+      card('3. 买方确认', '记录买方接受、修改或拒绝；修改不覆盖旧版。', '<div class="form-grid c3">' +
+        field('买方', input('fy_buyer', '义乌客户')) + field('确认结果', '<select id="fy_decision"><option value="accept">接受</option><option value="revise">要修改</option><option value="partial">部分接受</option><option value="reject">拒绝</option></select>') +
+        field('说明', input('fy_note', '如：蓝色改 300')) + '</div>' +
+        '<div class="row" style="margin-top:10px"><button type="button" class="btn primary" id="fy_ack">记录确认</button></div><div id="fy_ack_out" class="hint" style="margin-top:8px"></div>');
+    flowBindCreate('fy'); flowLoadProducts('fy');
+    var st = { inquiryId: '', quoteId: '' };
+    document.getElementById('fy_inq').onclick = function () {
+      var productId = document.getElementById('fy_product').value;
+      if (!productId) { OPC.toastWarn('先建商品档案'); return; }
+      var items = [];
+      var rq = OPC.num(document.getElementById('fy_qty_red').value); if (rq > 0) items.push({ skuId: 'red', color: '红', qty: rq });
+      var bq = OPC.num(document.getElementById('fy_qty_blue').value); if (bq > 0) items.push({ skuId: 'blue', color: '蓝', qty: bq });
+      OPC.apiPost('/api/flow/inquiries', {
+        productId: productId, items: items, mix: document.getElementById('fy_mix').checked,
+        cartonQty: OPC.num(document.getElementById('fy_carton').value), moq: OPC.num(document.getElementById('fy_moq').value),
+        incoterm: document.getElementById('fy_incoterm').value, destination: document.getElementById('fy_dest').value, currency: document.getElementById('fy_currency').value,
+      }).then(function (r) {
+        var out = document.getElementById('fy_inq_out');
+        if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">拆解失败：' + OPC.esc((r && (r.code || r.msg)) || '') + '</span>'; return; }
+        st.inquiryId = r.inquiry.id;
+        out.innerHTML = '<b>' + OPC.esc(r.inquiry.status) + '</b> · 缺 ' + (r.inquiry.missing || []).length + ' 项 · 冲突 ' + (r.inquiry.conflicts || []).length + ' 项<br>' +
+          (r.inquiry.conflicts || []).map(function (x) { return '冲突：' + OPC.esc(x); }).join('<br>') +
+          (r.inquiry.questions || []).map(function (x) { return '<br>待确认：' + OPC.esc(x); }).join('');
+      }).catch(function (e) { OPC.toastErr('询价失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('fy_quote').onclick = function () {
+      var productId = document.getElementById('fy_product').value;
+      if (!productId || !st.inquiryId) { OPC.toastWarn('先拆解询价'); return; }
+      OPC.apiPost('/api/flow/quotes', {
+        productId: productId, inquiryId: st.inquiryId,
+        pricing: { unitPrice: OPC.num(document.getElementById('fy_price').value), packagingFeePerUnit: OPC.num(document.getElementById('fy_pack').value), cartonQty: OPC.num(document.getElementById('fy_carton').value), moq: OPC.num(document.getElementById('fy_moq').value), currency: document.getElementById('fy_currency').value, validDays: OPC.num(document.getElementById('fy_days').value) },
+        compatibility: [{ key: '颜色', confirmed: true }],
+      }).then(function (r) {
+        var out = document.getElementById('fy_quote_out');
+        if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">报价未生成：' + OPC.esc((r && (r.code || r.msg)) || '') + '</span>'; return; }
+        st.quoteId = r.quote.quoteId;
+        out.innerHTML = '<b>' + OPC.esc(r.quote.status) + '</b> · ' + OPC.esc(r.quote.totals.qty) + ' 件 · ' + OPC.esc(r.quote.totals.cartons) + ' 箱 · 合计 ' + OPC.esc(r.quote.totals.subtotal) + ' ' + OPC.esc(r.quote.totals.currency || '') + '<br>' +
+          (r.quote.conflicts || []).map(function (x) { return '冲突：' + OPC.esc(x); }).join('<br>') +
+          '<div style="margin-top:8px"><button type="button" class="btn" id="fy_pdf">打印 / 另存 PDF</button>' + (r.quote.confirmUrl ? ' <button type="button" class="btn" id="fy_link">复制买方确认链接</button>' : '') + '</div>';
+        var pb = document.getElementById('fy_pdf'); if (pb) pb.onclick = function () { flowPrintQuote(r.quote); };
+        var lb = document.getElementById('fy_link'); if (lb) lb.onclick = function () { var u = location.origin + (r.quote.confirmUrl || ''); if (!u) { OPC.toastWarn('未生成确认链接'); return; } if (navigator.clipboard) navigator.clipboard.writeText(u).then(function(){OPC.toastOk('确认链接已复制');}).catch(function(){window.prompt('复制这个链接给买方：',u);}); else window.prompt('复制这个链接给买方：',u); };
+      }).catch(function (e) { OPC.toastErr('报价失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('fy_ack').onclick = function () {
+      if (!st.quoteId) { OPC.toastWarn('先生成报价'); return; }
+      OPC.apiPost('/api/flow/acceptances', { quoteId: st.quoteId, quoteVersion: 1, buyer: document.getElementById('fy_buyer').value, decision: document.getElementById('fy_decision').value, note: document.getElementById('fy_note').value })
+        .then(function (r) {
+          var out = document.getElementById('fy_ack_out');
+          out.innerHTML = r && r.ok ? '<span style="color:#15803d">已记录：' + OPC.esc(r.record.decision) + ' · ' + OPC.esc(r.next || '') + '</span><div style="margin-top:8px"><button type="button" class="btn" id="fy_evidence">下载交付证据包</button></div>' : '<span style="color:#b3261e">记录失败</span>';
+          var eb = document.getElementById('fy_evidence'); if (eb) eb.onclick = function () { flowDownloadJson('交付证据包-' + r.record.quoteId + '.json', { quoteId: r.record.quoteId, quoteVersion: r.record.quoteVersion, buyer: r.record.buyer, decision: r.record.decision, acceptedAt: r.record.acceptedAt, evidence: r.record.evidence, pack: r.record.evidencePack }); };
+        }).catch(function (e) { OPC.toastErr('确认失败：' + (e && e.message || e)); });
+    };
+  }
+
+  function viewFlowShenzhen(host) {
+    host.innerHTML = pageHead('深圳：规格确认', '适合接线口、电压、公差等规格复杂的产品。先拆条件和缺口，再确认兼容性。', '') +
+      flowCreateProductHtml('fs', 'm1=电源适配器 M1|', '输入电压=220V|规格书|EV-10|2027-12-31\n输出电压=12V|规格书|EV-11|2027-12-31\n起订量=50|供应商确认|EV-12|2027-12-31') +
+      card('1. 询价拆解', '买方要什么、缺什么、和现有规格冲突什么。', '<div class="form-grid c3">' + flowProductSelect('fs') +
+        field('数量', input('fs_qty', '100', 'number')) + field('箱规', input('fs_carton', '20', 'number')) + field('起订量', input('fs_moq', '50', 'number')) +
+        field('贸易条件', input('fs_incoterm', 'EXW')) + field('目的地', input('fs_dest', 'DE')) + field('币种', input('fs_currency', 'EUR')) +
+        '</div><div class="row" style="margin-top:10px"><button type="button" class="btn primary" id="fs_inq">拆解询价</button></div><div id="fs_inq_out" class="hint" style="margin-top:8px"></div>') +
+      card('2. 兼容条件与报价', '未确认的兼容条件不会变成正式报价。', '<div class="form-grid c3">' +
+        field('单价', input('fs_price', '80', 'number')) + field('包装费/件', input('fs_pack', '0', 'number')) + field('有效期（天）', input('fs_days', '7', 'number')) +
+        field('兼容条件', '<label><input id="fs_compat" type="checkbox"> 输出电压 220V 已确认</label>', '', 2) + '</div>' +
+        '<div class="row" style="margin-top:10px"><button type="button" class="btn primary" id="fs_quote">生成报价</button></div><div id="fs_quote_out" class="hint" style="margin-top:8px"></div>') +
+      card('3. 规格变更影响', '改一个规格，看看哪些图片、文案、报价、订单要重做。', '<div class="form-grid c3">' + flowProductSelect('fs') +
+        field('改哪个规格', input('fs_key', '输出电压')) + field('原值', input('fs_from', '12V')) + field('新值', input('fs_to', '24V')) +
+        '</div><div class="row" style="margin-top:10px"><button type="button" class="btn primary" id="fs_impact">列出受影响对象</button></div><div id="fs_impact_out" class="hint" style="margin-top:8px"></div>');
+    flowBindCreate('fs'); flowLoadProducts('fs');
+    var st = { inquiryId: '', quoteId: '' };
+    document.getElementById('fs_inq').onclick = function () {
+      var productId = document.getElementById('fs_product').value;
+      if (!productId) { OPC.toastWarn('先建商品档案'); return; }
+      OPC.apiPost('/api/flow/inquiries', {
+        productId: productId, items: [{ skuId: 'm1', qty: OPC.num(document.getElementById('fs_qty').value) }],
+        cartonQty: OPC.num(document.getElementById('fs_carton').value), moq: OPC.num(document.getElementById('fs_moq').value),
+        incoterm: document.getElementById('fs_incoterm').value, destination: document.getElementById('fs_dest').value, currency: document.getElementById('fs_currency').value,
+      }).then(function (r) {
+        var out = document.getElementById('fs_inq_out');
+        if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">拆解失败</span>'; return; }
+        st.inquiryId = r.inquiry.id;
+        out.innerHTML = '<b>' + OPC.esc(r.inquiry.status) + '</b> · 缺 ' + (r.inquiry.missing || []).length + ' 项 · 冲突 ' + (r.inquiry.conflicts || []).length + ' 项<br>' +
+          (r.inquiry.questions || []).map(function (x) { return '待确认：' + OPC.esc(x); }).join('<br>');
+      }).catch(function (e) { OPC.toastErr('询价失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('fs_quote').onclick = function () {
+      var productId = document.getElementById('fs_product').value;
+      if (!productId || !st.inquiryId) { OPC.toastWarn('先拆解询价'); return; }
+      OPC.apiPost('/api/flow/quotes', {
+        productId: productId, inquiryId: st.inquiryId,
+        pricing: { unitPrice: OPC.num(document.getElementById('fs_price').value), packagingFeePerUnit: OPC.num(document.getElementById('fs_pack').value), cartonQty: OPC.num(document.getElementById('fs_carton').value), moq: OPC.num(document.getElementById('fs_moq').value), currency: document.getElementById('fs_currency').value, validDays: OPC.num(document.getElementById('fs_days').value) },
+        compatibility: [{ key: '输出电压 220V', confirmed: document.getElementById('fs_compat').checked }],
+      }).then(function (r) {
+        var out = document.getElementById('fs_quote_out');
+        if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">报价未生成</span>'; return; }
+        st.quoteId = r.quote.quoteId;
+        out.innerHTML = '<b>' + OPC.esc(r.quote.status) + '</b> · 未确认兼容条件：' + OPC.esc((r.quote.unconfirmed_compatibility || []).join('、') || '无') + '<div style="margin-top:8px"><button type="button" class="btn" id="fs_pdf">打印 / 另存 PDF</button></div>';
+        var pb = document.getElementById('fs_pdf'); if (pb) pb.onclick = function () { flowPrintQuote(r.quote); };
+      }).catch(function (e) { OPC.toastErr('报价失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('fs_impact').onclick = function () {
+      var productId = document.getElementById('fs_product').value;
+      if (!productId) { OPC.toastWarn('先建商品档案'); return; }
+      OPC.apiPost('/api/flow/impact', { change: { productId: productId, key: document.getElementById('fs_key').value, from: document.getElementById('fs_from').value, to: document.getElementById('fs_to').value } })
+        .then(function (r) {
+          var out = document.getElementById('fs_impact_out');
+          if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">变更影响读取失败</span>'; return; }
+          out.innerHTML = '受影响 ' + OPC.esc(r.impact.affected.length) + ' 项：<br>' +
+            (r.impact.affected || []).map(function (x) { return OPC.esc(x.type + ' ' + x.id + ' → ' + x.action); }).join('<br>');
+        }).catch(function (e) { OPC.toastErr('变更影响失败：' + (e && e.message || e)); });
+    };
+  }
+
+  /* ---------------------------------------------------------
+     增长工作台：今天做什么、需求信号、内容、发布、效果、咨询
+     --------------------------------------------------------- */
+  function viewGrowth(host) {
+    host.innerHTML = pageHead('增长工作台', '每天先看：哪条咨询要回、哪份报价要跟、哪个商品有真实需求。没有数据的项不编造。', '') +
+      card('今日待办', '来自本系统已导入的询价、报价和咨询。', '<div id="gr_today" class="hint">读取中…</div>') +
+      card('需求信号', '只分析你导入的询价、搜索词和客服问题，不是全网数据。', '<textarea id="gr_inq_text" rows="3" placeholder="每行一条真实询盘，如：红色收纳盒 300 件 FOB US"></textarea><div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="gr_analyze">分析需求</button></div><div id="gr_sig" class="hint" style="margin-top:8px"></div>') +
+      card('内容配方与发布', '同一商品事实生成可编辑图文；标记已发布必须有链接/凭证。', '<div class="form-grid c3">' +
+        '<label>商品<select id="gr_product"></select></label>' +
+        field('渠道', input('gr_channel', 'wechat')) + field('主题', input('gr_topic', '如：红色收纳盒批发')) +
+        '</div><div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="gr_recipe">生成内容配方</button></div><div id="gr_recipe_out" class="hint" style="margin-top:8px"></div>' +
+        '<div class="form-grid c2" style="margin-top:12px"><label>已生成内容<select id="gr_recipe_sel"></select></label>' + field('发布链接/凭证', input('gr_pub_url', 'https://…')) + '</div>' +
+        '<div class="row" style="margin-top:8px"><button type="button" class="btn" id="gr_publish">标记已发布</button></div><div id="gr_pub_out" class="hint" style="margin-top:8px"></div>') +
+      card('效果链', '只看本系统或你导入的事件；缺数据的段显示为空。', '<button type="button" class="btn" id="gr_funnel">刷新效果链</button><div id="gr_funnel_out" class="hint" style="margin-top:8px"></div>') +
+      card('内容实验 / 回访 / 经营账', '样本不足不下结论；经营账没有来源和期间只能算估算。', '<div class="form-grid c3">' +
+        field('实验名称', input('gr_exp_name', '如：首图 A/B')) + field('版本 A', '<select id="gr_exp_a"></select>') + field('版本 B', '<select id="gr_exp_b"></select>') +
+        '</div><div class="row" style="margin-top:8px"><button type="button" class="btn" id="gr_exp">创建实验</button></div><div id="gr_exp_out" class="hint" style="margin-top:6px"></div>' +
+        '<div class="form-grid c3" style="margin-top:12px">' + field('回访哪条咨询', '<select id="gr_fu_inq"></select>') + field('原因', input('gr_fu_reason', '如：报价后 7 天未回复')) + field('回访日期', input('gr_fu_due', '2026-11-26', 'date')) +
+        '</div><div class="row" style="margin-top:8px"><button type="button" class="btn" id="gr_fu">创建回访</button></div><div id="gr_fu_out" class="hint" style="margin-top:6px"></div>' +
+        '<div class="form-grid c3" style="margin-top:12px">' + field('收入', input('gr_eco_rev', '1000', 'number')) + field('货本', input('gr_eco_cogs', '600', 'number')) + field('广告/素材', input('gr_eco_ad', '100', 'number')) +
+        field('来源', input('gr_eco_src', '平台结算表')) + field('开始', input('gr_eco_from', '2026-11-01', 'date')) + field('结束', input('gr_eco_to', '2026-11-30', 'date')) +
+        '</div><div class="row" style="margin-top:8px"><button type="button" class="btn" id="gr_eco">记一笔经营账</button></div><div id="gr_eco_out" class="hint" style="margin-top:6px"></div>') +
+      card('咨询接力箱', '去重、归属负责人、超时提醒；每条都有下一步。', '<div class="form-grid c3">' +
+        field('客户称呼', input('gr_buyer', '如：义乌客户')) + field('超时小时', input('gr_due', '4', 'number')) +
+        field('咨询内容', '<textarea id="gr_text" rows="2" placeholder="买方原话"></textarea>', '', 2) +
+        '</div><div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="gr_add_inq">加入接力箱</button></div><div id="gr_inq_list" class="hint" style="margin-top:8px"></div>');
+    flowLoadProducts('gr');
+    function refreshToday() {
+      OPC.apiGet('/api/growth/today').then(function (r) {
+        var out = document.getElementById('gr_today'); if (!out || !r || !r.ok) return;
+        var parts = [];
+        if ((r.overdue_inquiries || []).length) parts.push('<b style="color:#b3261e">超时咨询 ' + r.overdue_inquiries.length + ' 条</b>');
+        if ((r.open_inquiries || []).length) parts.push('待回复 ' + r.open_inquiries.length + ' 条');
+        if ((r.expiring_quotes || []).length) parts.push('3 天内到期报价 ' + r.expiring_quotes.length + ' 份');
+        if ((r.top_signals || []).length) parts.push('需求信号 ' + r.top_signals.length + ' 条');
+        out.innerHTML = parts.length ? parts.join(' · ') : '今天没有已导入的待办；先导入一条询盘或咨询。';
+      }).catch(function () {});
+    }
+    function refreshRecipes() {
+      OPC.apiGet('/api/growth/recipes').then(function (r) {
+        var sel = document.getElementById('gr_recipe_sel'); if (!sel) return;
+        var list = (r && r.recipes) || [];
+        sel.innerHTML = list.length ? list.map(function (x) { return '<option value="' + OPC.esc(x.id) + '">' + OPC.esc(x.title) + '</option>'; }).join('') : '<option value="">还没有内容</option>';
+        ['gr_exp_a','gr_exp_b'].forEach(function(id){ var e=document.getElementById(id); if(e) e.innerHTML=sel.innerHTML; });
+      }).catch(function () {});
+    }
+    function refreshInquiries() {
+      OPC.apiGet('/api/growth/inquiries').then(function (r) {
+        var out = document.getElementById('gr_inq_list'); if (!out || !r || !r.ok) return;
+        var list = r.inquiries || [];
+        var fuSel = document.getElementById('gr_fu_inq'); if (fuSel) fuSel.innerHTML = list.length ? list.map(function(q){ return '<option value="' + OPC.esc(q.id) + '">' + OPC.esc(q.buyer || '未填') + ' · ' + OPC.esc(q.text).slice(0,30) + '</option>'; }).join('') : '<option value="">还没有咨询</option>';
+        out.innerHTML = list.length ? list.slice(0, 20).map(function (q) {
+          return '<div style="padding:5px 0;border-bottom:1px solid var(--line)">' + OPC.esc(q.buyer || '未填称呼') + ' · ' + OPC.esc(q.text).slice(0, 60) + ' · <b>' + OPC.esc(q.next || q.status) + '</b>' + (q.overdue ? ' · <span style="color:#b3261e">已超时</span>' : '') + '</div>';
+        }).join('') : '还没有咨询。';
+      }).catch(function () {});
+    }
+    document.getElementById('gr_analyze').onclick = function () {
+      var lines = (document.getElementById('gr_inq_text').value || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+      OPC.apiPost('/api/growth/signals/analyze', { inquiries: lines.map(function (t) { return { text: t, source: 'manual', missing: [] }; }) }).then(function (r) {
+        var out = document.getElementById('gr_sig');
+        if (!r || !r.ok) { out.textContent = '分析失败'; return; }
+        out.innerHTML = (r.signals || []).length ? r.signals.map(function (s) { return '· ' + OPC.esc(s.topic) + '：' + s.count + ' 次' + (s.missing.length ? '；缺：' + OPC.esc(s.missing.join('、')) : ''); }).join('<br>') : OPC.esc(r.note || '样本不足');
+        refreshToday();
+      }).catch(function (e) { OPC.toastErr('分析失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('gr_recipe').onclick = function () {
+      var productId = document.getElementById('gr_product').value;
+      if (!productId) { OPC.toastWarn('先建商品档案'); return; }
+      OPC.apiPost('/api/growth/recipes', { productId: productId, channel: document.getElementById('gr_channel').value, topic: document.getElementById('gr_topic').value }).then(function (r) {
+        var out = document.getElementById('gr_recipe_out');
+        if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">生成失败：' + OPC.esc((r && (r.code || r.msg)) || '') + '</span>'; return; }
+        out.innerHTML = '<b>' + OPC.esc(r.recipe.title) + '</b><br>' + OPC.esc(r.recipe.body).replace(/\n/g, '<br>') + (r.recipe.missing.length ? '<br><span style="color:#8A5A00">缺：' + OPC.esc(r.recipe.missing.join('、')) + '</span>' : '');
+        refreshRecipes();
+      }).catch(function (e) { OPC.toastErr('生成失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('gr_publish').onclick = function () {
+      var recipeId = document.getElementById('gr_recipe_sel').value;
+      if (!recipeId) { OPC.toastWarn('先生成内容配方'); return; }
+      OPC.apiPost('/api/growth/publish', { recipeId: recipeId, status: 'published', url: document.getElementById('gr_pub_url').value }).then(function (r) {
+        var out = document.getElementById('gr_pub_out');
+        out.innerHTML = r && r.ok ? '<span style="color:#15803d">已记录发布：' + OPC.esc(r.task.publishedAt || '') + '</span>' : '<span style="color:#b3261e">' + OPC.esc((r && (r.code || r.msg)) || '记录失败') + '</span>';
+        refreshToday();
+      }).catch(function (e) { OPC.toastErr('发布记录失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('gr_funnel').onclick = function () {
+      var productId = document.getElementById('gr_product').value;
+      OPC.apiGet('/api/growth/funnel' + (productId ? '?productId=' + encodeURIComponent(productId) : '')).then(function (r) {
+        var out = document.getElementById('gr_funnel_out'); if (!r || !r.ok) { out.textContent = '读取失败'; return; }
+        var c = r.counts || {};
+        out.innerHTML = '曝光 ' + (c.impression || 0) + ' · 点击 ' + (c.click || 0) + ' · 咨询 ' + (c.inquiry || 0) + ' · 报价 ' + (c.quote || 0) + ' · 接受 ' + (c.accepted || 0) + ' · 订单 ' + (c.order || 0) + '<br>' + OPC.esc(r.note || '');
+      }).catch(function (e) { OPC.toastErr('效果链读取失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('gr_add_inq').onclick = function () {
+      var text = (document.getElementById('gr_text').value || '').trim();
+      if (!text) { OPC.toastWarn('先填咨询内容'); return; }
+      OPC.apiPost('/api/growth/inquiries', { productId: document.getElementById('gr_product').value || null, buyer: document.getElementById('gr_buyer').value, text: text, source: 'manual', dueHours: OPC.num(document.getElementById('gr_due').value) }).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.code || r.msg)) || '加入失败'); return; }
+        document.getElementById('gr_text').value = '';
+        refreshInquiries(); refreshToday();
+        if (r.deduped) OPC.toastWarn('已有相同询盘，未重复创建');
+      }).catch(function (e) { OPC.toastErr('加入失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('gr_exp').onclick = function () {
+      var a = document.getElementById('gr_exp_a').value, b2 = document.getElementById('gr_exp_b').value;
+      if (!a || !b2) { OPC.toastWarn('先准备两个内容版本'); return; }
+      OPC.apiPost('/api/growth/experiments', { name: document.getElementById('gr_exp_name').value, variants: [{ label: 'A', recipeId: a }, { label: 'B', recipeId: b2 }] }).then(function (r) {
+        var out = document.getElementById('gr_exp_out');
+        out.innerHTML = r && r.ok ? '<span style="color:#15803d">实验已创建；样本不足时不下结论</span>' : '<span style="color:#b3261e">创建失败</span>';
+      }).catch(function (e) { OPC.toastErr('实验创建失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('gr_fu').onclick = function () {
+      var q = document.getElementById('gr_fu_inq').value;
+      if (!q) { OPC.toastWarn('先加入一条咨询'); return; }
+      OPC.apiPost('/api/growth/followups', { inquiryId: q, reason: document.getElementById('gr_fu_reason').value, dueAt: document.getElementById('gr_fu_due').value }).then(function (r) {
+        var out = document.getElementById('gr_fu_out');
+        out.innerHTML = r && r.ok ? '<span style="color:#15803d">回访已创建：' + OPC.esc(r.followup.dueAt || '') + '</span>' : '<span style="color:#b3261e">创建失败</span>';
+      }).catch(function (e) { OPC.toastErr('回访创建失败：' + (e && e.message || e)); });
+    };
+    document.getElementById('gr_eco').onclick = function () {
+      OPC.apiPost('/api/growth/economics', {
+        productId: document.getElementById('gr_product').value || null, channel: document.getElementById('gr_channel').value,
+        revenueCny: OPC.num(document.getElementById('gr_eco_rev').value), cogsCny: OPC.num(document.getElementById('gr_eco_cogs').value),
+        adCny: OPC.num(document.getElementById('gr_eco_ad').value), source: document.getElementById('gr_eco_src').value,
+        periodStart: document.getElementById('gr_eco_from').value, periodEnd: document.getElementById('gr_eco_to').value,
+      }).then(function (r) {
+        var out = document.getElementById('gr_eco_out');
+        out.innerHTML = r && r.ok ? '<span style="color:#15803d">已记录：' + OPC.esc(r.economics.kind) + '，利润 ¥' + OPC.esc(r.economics.profitCny) + '</span>' : '<span style="color:#b3261e">记录失败</span>';
+      }).catch(function (e) { OPC.toastErr('经营账记录失败：' + (e && e.message || e)); });
+    };
+    refreshToday(); refreshRecipes(); refreshInquiries();
+  }
+
+  function viewPreflight(host) {
+    host.innerHTML = pageHead('出海可行性预评估', '先判断这个产品值不值得做出海项目：货源、主体、预算、时间、成本、合规一起看。报告只基于你填的信息。', '') +
+      card('填写产品与条件', '不确定的项不要硬填；缺口会在报告里列出来。', '<div class="form-grid c3">' +
+        field('产品/品类', input('pf_category', '如：手工编织篮')) + field('目的国', input('pf_dest', 'US')) + field('平台', input('pf_platform', 'Etsy')) +
+        field('可投入资金（元）', input('pf_budget', '30000', 'number')) + field('每周可投入小时', input('pf_hours', '25', 'number')) +
+        field('有稳定货源', '<label><input id="pf_supply" type="checkbox" checked> 有</label>') +
+        field('有营业执照/个体户', '<label><input id="pf_entity" type="checkbox" checked> 有</label>') +
+        field('售价（美元）', input('pf_price', '20', 'number')) + field('出厂价（元）', input('pf_factory', '30', 'number')) +
+        field('头程+物流（元/件）', input('pf_freight', '8', 'number')) + field('包装（元/件）', input('pf_pack', '2', 'number')) +
+        field('汇率', input('pf_fx', '7.2', 'number')) + field('平台佣金 %', input('pf_pf', '10', 'number')) +
+        field('收款手续费 %', input('pf_prf', '1', 'number')) + field('广告费/单（元）', input('pf_ad', '5', 'number')) +
+        field('退货率 %', input('pf_return', '5', 'number')) + field('目标毛利率 %', input('pf_target', '30', 'number')) +
+        field('已有认证（每行一条）', '<textarea id="pf_certs" rows="2" placeholder="如：UN38.3"></textarea>', '', 2) +
+        '</div><div class="row" style="margin-top:10px"><button type="button" class="btn primary" id="pf_run">生成预评估</button></div>') +
+      card('评估结果', '先看能不能做，再看缺什么。', '<div id="pf_report" class="hint">还没有报告。</div>');
+    document.getElementById('pf_run').onclick = function () {
+      var certs = (document.getElementById('pf_certs').value || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+      var body = {
+        productName: document.getElementById('pf_category').value,
+        category: document.getElementById('pf_category').value,
+        destCountry: document.getElementById('pf_dest').value,
+        platform: document.getElementById('pf_platform').value,
+        budgetCny: OPC.num(document.getElementById('pf_budget').value),
+        hoursPerWeek: OPC.num(document.getElementById('pf_hours').value),
+        hasSupply: document.getElementById('pf_supply').checked,
+        hasEntity: document.getElementById('pf_entity').checked,
+        priceUsd: OPC.num(document.getElementById('pf_price').value),
+        factoryPriceCny: OPC.num(document.getElementById('pf_factory').value),
+        freightCny: OPC.num(document.getElementById('pf_freight').value),
+        packagingCny: OPC.num(document.getElementById('pf_pack').value),
+        fxRate: OPC.num(document.getElementById('pf_fx').value),
+        platformFeeRate: OPC.num(document.getElementById('pf_pf').value),
+        paymentFeeRate: OPC.num(document.getElementById('pf_prf').value),
+        adCnyPerOrder: OPC.num(document.getElementById('pf_ad').value),
+        returnRate: OPC.num(document.getElementById('pf_return').value),
+        targetMarginRate: OPC.num(document.getElementById('pf_target').value),
+        certifications: certs,
+      };
+      if (!body.category) { OPC.toastWarn('先填产品/品类'); return; }
+      OPC.apiPost('/api/explore/preflight', body).then(function (r) {
+        var out = document.getElementById('pf_report');
+        if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">评估失败：' + OPC.esc((r && (r.code || r.msg)) || '') + '</span>'; return; }
+        var color = r.verdict === 'go' ? '#15803d' : (r.verdict === 'caution' ? '#8A5A00' : '#b3261e');
+        var h = '<div style="font-size:18px;font-weight:700;color:' + color + '">' + OPC.esc(r.label) + '</div>';
+        if ((r.blockers || []).length) h += '<div style="margin-top:8px;color:#b3261e"><b>阻断项：</b><br>' + r.blockers.map(function (x) { return '· ' + OPC.esc(x); }).join('<br>') + '</div>';
+        if ((r.cautions || []).length) h += '<div style="margin-top:8px;color:#8A5A00"><b>待确认：</b><br>' + r.cautions.map(function (x) { return '· ' + OPC.esc(x); }).join('<br>') + '</div>';
+        h += '<div style="margin-top:8px">' + OPC.esc(r.financialConclusion || '') + '</div>';
+        if ((r.tasks || []).length) h += '<div style="margin-top:8px"><b>任务单：</b><br>' + r.tasks.map(function (x) { return '· ' + OPC.esc(x.action) + '（' + OPC.esc(x.owner) + '，凭证：' + OPC.esc(x.evidence) + '）'; }).join('<br>') + '</div>';
+        h += '<div style="margin-top:8px"><b>下一步：</b><br>' + (r.nextSteps || []).map(function (x) { return '· ' + OPC.esc(x); }).join('<br>') + '</div>';
+        h += '<div class="hint" style="margin-top:8px">' + OPC.esc((r.limits || []).join('；')) + '</div>';
+        out.innerHTML = h;
+      }).catch(function (e) { OPC.toastErr('评估失败：' + (e && e.message || e)); });
+    };
+  }
+
+  /* =========================================================
+     独立站建店交付（服务商模式）
+     ---------------------------------------------------------
+     客户只填需求；系统自动检查店铺、生成页面、留证；支付/域名/
+     主题设计/上线确认仍由人完成。所有状态来自后端，不在前端编造。
+     ========================================================= */
+  function dlvPill(status) {
+    var map = {
+      pass: ['ok', '通过'], fail: ['no', '阻断'], warn: ['warn', '待处理'],
+      manual: ['info', '人工'], skip: ['warn', '未检查']
+    };
+    var m = map[status] || map.skip;
+    return '<span class="pill ' + m[0] + '">' + m[1] + '</span>';
+  }
+  function dlvMode(mode) {
+    return mode === 'auto' ? '自动' : (mode === 'partial' ? '部分自动' : '人工');
+  }
+  function dlvProjectStatus(status) {
+    if (status === 'ready') return '<span class="pill ok">可交付</span>';
+    if (status === 'blocked') return '<span class="pill no">有阻断</span>';
+    if (status === 'draft') return '<span class="pill info">待开始</span>';
+    return '<span class="pill warn">进行中</span>';
+  }
+  function dlvAuthorizationView(rec, at) {
+    var auth = rec && rec.realStoreAuthorization || {};
+    if (auth.status !== 'active') return { status: auth.status || 'unconfigured', allowed: false, expiresAt: auth.expiresAt || null };
+    var expires = Date.parse(auth.expiresAt);
+    var expired = !Number.isFinite(expires) || expires <= (at || Date.now());
+    return { status: expired ? 'expired' : 'active', allowed: !expired, expiresAt: auth.expiresAt || null };
+  }
+  function dlvRealStoreAllowed(id) {
+    var rec = (S.delivery.list || []).filter(function (r) { return r.id === id; })[0];
+    var allowed = dlvAuthorizationView(rec).allowed;
+    if (!allowed) OPC.toastWarn('G1–G4 验收报告和平台负责人授权完成后，才能读取或写入真实 Shopify 店铺');
+    return allowed;
+  }
+  function dlvRealStoreButton(label, action, id, kind) {
+    var rec = (S.delivery.list || []).filter(function (r) { return r.id === id; })[0];
+    var allowed = dlvAuthorizationView(rec).allowed;
+    return '<button type="button" class="btn ' + (kind || 'sm') + '" data-act="' + action + '" data-arg="' + OPC.esc(id) + '"' +
+      (allowed ? '' : ' disabled title="G1–G4 验收并授权后解锁"') + '>' + OPC.esc(label) + '</button>';
+  }
+  function dlvRender() {
+    var box = document.getElementById('dlv_body');
+    if (!box) return;
+    var rows = S.delivery.list || [];
+    var selected = rows.filter(function (r) { return r.id === S.delivery.selected; })[0];
+    var autoTotal = 0, autoPass = 0, blocked = 0, ready = 0;
+    rows.forEach(function (r) {
+      (r.checklist || []).forEach(function (c) { if (c.mode !== 'manual') { autoTotal++; if (c.status === 'pass') autoPass++; } });
+      if (r.status === 'blocked') blocked++;
+      if (r.status === 'ready') ready++;
+    });
+    var h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px">' +
+      kpi('交付项目', String(rows.length), '客户数') +
+      kpi('可交付', String(ready), '全部检查通过') +
+      kpi('有阻断', String(blocked), '先处理红色项') +
+      kpi('自动项通过', autoPass + '/' + autoTotal, '人工项不计入') +
+      '</div>';
+
+    h += card('新建交付项目', '客户只填需求；域名/支付/主题仍由人确认',
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">' +
+      field('客户名称', input('dlv_client', '例如：DORJEA')) +
+      field('目标市场', input('dlv_market', '例如：台湾 / 美国')) +
+      field('品类', input('dlv_category', '例如：3C 配件')) +
+      field('Shopify 域名', input('dlv_shop', 'xxx.myshopify.com')) +
+      field('客服邮箱', input('dlv_email', 'support@example.com')) +
+      field('退货天数', input('dlv_days', '例如：7（没有就留空）', 'number')) +
+      field('备注', input('dlv_notes', '发货方式、支付主体、特殊要求')) +
+      '</div>' +
+      '<div style="margin-top:10px">' + btn('创建交付项目', 'act.delivery.create', 'primary') + '</div>');
+
+    h += card('交付项目（' + rows.length + '）', '点开看清单与下一步',
+      rows.length ? rows.map(function (r) {
+        var auto = (r.checklist || []).filter(function (c) { return c.mode !== 'manual'; });
+        var passed = auto.filter(function (c) { return c.status === 'pass'; }).length;
+        return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
+          '<div><b>' + OPC.esc(r.clientName) + '</b> ' + (r.owner === S.delivery.intakeOwner ? '<span class="pill info">公开需求 · 待认领</span> ' : '') + dlvProjectStatus(r.status) +
+          '<div class="hint">' + OPC.esc(r.shopDomain || '未填 Shopify 域名') + ' · ' + OPC.esc(r.market || '未填市场') + ' · 自动项 ' + passed + '/' + auto.length + (r.contactEmail ? ' · ' + OPC.esc(r.contactEmail) : '') + '</div></div>' +
+          '<div>' + (r.owner === S.delivery.intakeOwner ? btn('认领', 'act.delivery.claim', 'primary sm', r.id) : '') + btn('查看', 'act.delivery.open', 'ghost sm', r.id) +
+          dlvRealStoreButton('自动检查', 'act.delivery.check', r.id) +
+          dlvRealStoreButton('生成页面', 'act.delivery.pages', r.id) +
+          dlvRealStoreButton('生成导航', 'act.delivery.nav', r.id) +
+          btn('生成搜索与 AI 资料包', 'act.delivery.seoPack', 'sm', r.id) +
+          dlvRealStoreButton('安装完整主题包', 'act.delivery.themePackage', r.id, 'primary sm') +
+          dlvRealStoreButton('安装问答区块', 'act.delivery.theme', r.id) + '</div></div></div>';
+      }).join('') : '<p class="hint">还没有交付项目。先在上方建一个。</p>');
+
+    if (selected) {
+      var checks = selected.checklist || [];
+      var next = checks.filter(function (c) { return c.status === 'fail'; })[0] ||
+        checks.filter(function (c) { return c.status === 'warn'; })[0] ||
+        checks.filter(function (c) { return c.status === 'manual'; })[0];
+      var th = selected.theme || {};
+      var auth = dlvAuthorizationView(selected);
+      var authInfo = '<div class="alert ' + (auth.status === 'active' ? 'ok' : 'warn') + '" style="margin-bottom:10px"><b>真实店铺闸门：</b>' +
+        OPC.esc(auth.status === 'active' ? '已授权' : (auth.status === 'expired' ? '已过期' : (auth.status === 'revoked' ? '已撤销' : '未授权'))) +
+        (auth.expiresAt ? ' · 有效期至 ' + OPC.esc(auth.expiresAt) : '') +
+        '<div class="hint">只有 G1–G4 全部通过、报告防伪编号（64 位）已固定并由平台负责人明确授权后，真实店铺读取和写入按钮才会解锁。此授权不是发布许可，页面发布与 MAIN 主题发布仍禁止。</div>' +
+        (auth.status === 'active' ? btn('撤销真实店铺授权', 'act.delivery.revoke', 'ghost sm', selected.id) : '') + '</div>';
+      var themeInfo = '';
+      if (th.themeId) {
+        var partial = th.fileCount && th.written < th.fileCount;
+        themeInfo = '<div class="alert ' + (partial ? 'warn' : 'ok') + '" style="margin-bottom:10px"><b>主题包：</b>' +
+          OPC.esc(th.themeName || '未命名') + ' · 已写 ' + OPC.esc(String(th.written || 0)) + '/' + OPC.esc(String(th.fileCount || 0)) + ' 个文件 · ' +
+          (th.requiresPublish ? '未发布' : '已处理') +
+          (th.previewUrl ? ' · <a href="' + OPC.esc(th.previewUrl) + '" target="_blank" rel="noopener">预览</a>' : '') +
+          (th.editorUrl ? ' · <a href="' + OPC.esc(th.editorUrl) + '" target="_blank" rel="noopener">编辑器</a>' : '') +
+          '<div class="hint">先看手机首页、商品页、集合页、购物车和政策页；确认后再到 Shopify 发布这个主题。</div></div>';
+      }
+      var seoInfo = '';
+      if (selected.seoPack) {
+        seoInfo = '<div class="alert ok" style="margin-bottom:10px"><b>搜索与 AI 资料包：</b>' +
+          OPC.esc(selected.seoPack.domain || '') + ' · ' + OPC.esc(String(selected.seoPack.pageCount || 0)) + ' 页 · ' +
+          (selected.seoPack.hasFaq ? '含 FAQPage' : 'FAQ 未生成') +
+          '<div class="hint">已生成页面标题与描述、站点结构、面包屑、常见问题、爬虫规则、站点地图和 AI 说明文件；生成时间 ' + OPC.esc(selected.seoPack.generatedAt || '') + '。</div></div>';
+      }
+      h += card('交付清单 · ' + selected.clientName, '每项都有真实状态与下一步',
+        authInfo + themeInfo + seoInfo +
+        (next ? '<div class="alert info" style="margin-bottom:10px"><b>下一步：</b>' + OPC.esc(next.label) + ' — ' + OPC.esc(next.detail) + '<br><span class="hint">' + OPC.esc(next.guide) + '</span></div>' : '') +
+        '<div class="table-wrap"><table class="dt"><thead><tr><th>环节</th><th>方式</th><th>状态</th><th>真实结果</th><th>怎么做</th></tr></thead><tbody>' +
+        checks.map(function (c) {
+          return '<tr><td><b>' + OPC.esc(c.label) + '</b><div class="hint">' + OPC.esc(c.group) + '</div></td>' +
+            '<td>' + OPC.esc(dlvMode(c.mode)) + '</td>' +
+            '<td>' + dlvPill(c.status) + (c.mode === 'manual' ? '<div style="margin-top:4px">' + btn(c.status === 'pass' ? '撤销确认' : '标记完成', 'act.delivery.mark', 'ghost sm', selected.id + '|' + c.key) + '</div>' : '') + '</td>' +
+            '<td>' + OPC.esc(c.detail || '—') + (c.code ? '<div class="hint">' + OPC.esc(c.code) + '</div>' : '') + '</td>' +
+            '<td class="hint">' + OPC.esc(c.guide) + (c.admin ? '<br><span style="color:var(--text-3)">操作位置：' + OPC.esc(c.admin) + '</span>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div class="hint" style="margin-top:8px">检查时间：' + OPC.esc(selected.lastCheckAt || '尚未检查') + '。系统能读到的都读；读不到的明确标“人工”，不写成已通过。</div>');
+    }
+    box.innerHTML = h;
+  }
+  function loadDelivery() {
+    OPC.guard(OPC.apiGet('/api/shopify/delivery'), function (e) {
+      var box = document.getElementById('dlv_body');
+      if (box) box.innerHTML = '<div class="alert danger"><b>交付列表没有读出来</b>' +
+        '<div class="hint">' + OPC.esc((e && (e.msg || e.message)) || '网络异常，请稍后刷新') + '</div></div>';
+    }).then(function (r) {
+      if (!r) return;
+      S.delivery.list = r.list || [];
+      S.delivery.intakeOwner = r.intakeOwner || '';
+      if (!S.delivery.selected && S.delivery.list.length) S.delivery.selected = S.delivery.list[0].id;
+      dlvRender();
+    });
+  }
+  function viewDelivery(c) {
+    c.innerHTML = pageHead('独立站建店交付',
+      '客户只填需求；系统自动检查店铺、生成页面、留证，支付/域名/主题设计由人确认。',
+      btn('刷新', 'act.delivery.reload', 'ghost')) +
+      '<div id="dlv_body"><p class="hint">正在读取…</p></div>';
+    loadDelivery();
+  }
+
+  function install() {
+    Shell.register('delivery', viewDelivery);
+    Shell.register('select', viewSelect);
+    Shell.register('preflight', viewPreflight);
+    Shell.register('flowYiwu', viewFlowYiwu);
+    Shell.register('growth', viewGrowth);
+    Shell.register('flowShenzhen', viewFlowShenzhen);
+    Shell.register('dash', viewDash);
+    Shell.register('stores', viewStores);
+    Shell.register('listings', viewListings);
+    Shell.register('factory', viewFactory);
+    Shell.register('settlement', viewSettlement);
+    Shell.register('customs', viewCustoms);
+    Shell.register('logistics', viewLogistics);
+    Shell.register('admin', viewAdmin);
+    Shell.register('eco', viewEco);
+    Shell.register('rpa', viewRpa);
+    Shell.register('nodes', viewNodes);
+    Shell.register('ai', viewAi);
+    Shell.register('changes', viewChanges);
+    Shell.register('support', viewSupport);
+    registerActions();
+  }
+
+  global.OPCViews = {
+    install: install,
+    onLogout: function () { S.factory.batch = []; S.factory.lastSingle = null; },
+    state: S
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

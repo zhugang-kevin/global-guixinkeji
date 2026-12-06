@@ -1,0 +1,47 @@
+<section class="dorjea-collection" aria-labelledby="dorjea-collection-title">
+  <style>
+    .dorjea-collection { max-width: 1120px; margin: 0 auto; padding: 0 20px; color: #1b1714; }
+    .dorjea-collection__intro { padding: 28px 0 30px; border-bottom: 1px solid rgba(27,23,20,.14); }
+    .dorjea-collection__eyebrow { margin: 0 0 10px; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #6e2318; }
+    .dorjea-collection h1 { margin: 0; max-width: 820px; font-size: clamp(28px, 4vw, 46px); line-height: 1.08; letter-spacing: -.03em; }
+    .dorjea-collection__lede { max-width: 760px; margin: 16px 0 0; line-height: 1.65; color: #3d352e; }
+    .dorjea-collection__links { margin: 18px 0 0; line-height: 1.6; }
+    .dorjea-collection__links a { color: #1b1714; text-decoration: underline; text-underline-offset: .2em; }
+    .dorjea-collection__notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 26px 0 36px; }
+    .dorjea-collection details { border: 1px solid rgba(27,23,20,.14); border-radius: 10px; background: #fcfaf4; padding: 0 16px; }
+    .dorjea-collection summary { cursor: pointer; padding: 14px 0; font-weight: 600; line-height: 1.4; }
+    .dorjea-collection details p { margin: 0 0 14px; line-height: 1.65; color: #3d352e; }
+    @media (max-width: 700px) { .dorjea-collection__notes { grid-template-columns: 1fr; } }
+  </style>
+  <div class="dorjea-collection__intro">
+    <p class="dorjea-collection__eyebrow">DORJEA collection</p>
+    <h1 id="dorjea-collection-title">
+      {%- if collection != blank -%}{{ collection.title }}{%- else -%}Tibetan incense{%- endif -%}
+    </h1>
+    <p class="dorjea-collection__lede">
+      {%- if collection.description != blank -%}
+        {{ collection.description | strip_html }}
+      {%- else -%}
+        Tibetan incense, with origin, material and method stated before sale. Details are published only once they are confirmed.
+      {%- endif -%}
+    </p>
+    <p class="dorjea-collection__links"><a href="{{ routes.all_products_collection_url }}">All products</a>{% if pages['wholesale'] != blank %} · <a href="{{ pages['wholesale'].url }}">Wholesale and trade</a>{% endif %}{% if pages['contact'] != blank %} · <a href="{{ pages['contact'].url }}">Contact</a>{% endif %}</p>
+  </div>
+  <div class="dorjea-collection__notes">
+    <details>
+      <summary>What is listed in this collection?</summary>
+      <p>Only items that are ready to describe are listed. Each product page states its material, origin and method; anything unconfirmed is marked as pending.</p>
+    </details>
+    <details>
+      <summary>Is the incense handmade?</summary>
+      <p>The workshop confirms hand-blended, semi-handmade production. We do not claim pure hand-rolling; the method is stated for each product.</p>
+    </details>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "dorjea-collection",
+  "settings": []
+}
+{% endschema %}

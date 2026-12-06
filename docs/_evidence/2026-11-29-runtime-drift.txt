@@ -1,0 +1,9 @@
+ZERO_DRIFT
+scope=app+server+dorjea-theme
+entries=208
+diff_entries=0
+local_manifest_sha256=2fd64779d69f7e3a04449e96ccbcdcc119545ac8d4984feac8573f97ed98067e
+prod_manifest_sha256=2fd64779d69f7e3a04449e96ccbcdcc119545ac8d4984feac8573f97ed98067e
+store_md5_local=18225d027b09ccd500074107a4ab2b3d
+store_md5_prod=18225d027b09ccd500074107a4ab2b3d
+checked_at=2026-11-29T00:40:00+08:00

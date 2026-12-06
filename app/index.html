@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>外贸系统 · 国际贸易独立站</title>
+<link rel="icon" type="image/png" href="assets/logo-300.png">
+<link rel="apple-touch-icon" href="assets/logo-300.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- ============================================================
+     登录 / 注册 / 待激活（独立全屏；登录后隐藏）
+     ============================================================ -->
+<div id="auth" class="hidden"></div>
+
+<!-- ============================================================
+     工作台外壳：左导航 / 顶栏 / 内容区 / 状态栏
+     ============================================================ -->
+<div id="app" class="hidden">
+
+  <!-- 左侧持久导航 -->
+  <aside class="nav" id="nav" aria-label="主导航"></aside>
+
+  <!-- 主区域 -->
+  <div class="main">
+
+    <!-- 顶栏 -->
+    <header class="topbar">
+      <div>
+        <div class="title" id="page_title">外贸系统</div>
+      </div>
+      <div class="sub" id="page_subtitle"></div>
+      <div class="spacer"></div>
+
+      <div class="omni" id="omni" role="button" tabindex="0" title="想做什么？输入就能找到（Ctrl+K）">
+        <span class="ico">⌕</span>
+        <span class="txt">想做什么？输入就能找到</span>
+        <span class="kbd">Ctrl+K</span>
+      </div>
+
+      <div class="conn" id="conn" role="button" tabindex="0" title="检查系统是否正常">
+        <span class="dot off"></span>检查中…
+      </div>
+
+      <button class="userchip" id="user_chip" type="button" title="当前登录">
+        <span class="av" id="user_avatar">·</span>
+        <span id="user_name">未登录</span>
+      </button>
+      <button class="btn ghost sm" id="btn_logout_top" type="button" title="退出登录">退出</button>
+    </header>
+
+    <!-- 内容区（各视图在此渲染） -->
+    <main class="content" id="content" tabindex="-1"></main>
+
+    <!-- 状态栏：真实运行指标 -->
+    <footer class="statusbar">
+      <span id="statusbar_items"></span>
+      <nav style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;opacity:.8"><a href="https://guixinkeji.cn/terms.html" target="_blank" rel="noopener">用户协议</a><a href="https://guixinkeji.cn/privacy.html" target="_blank" rel="noopener">隐私政策</a><a href="https://guixinkeji.cn/refund.html" target="_blank" rel="noopener">退款政策</a><a href="https://guixinkeji.cn/ai-content.html" target="_blank" rel="noopener">AI 说明</a><a href="https://guixinkeji.cn/contact.html" target="_blank" rel="noopener">联系与投诉</a></nav>
+    </footer>
+
+  </div>
+</div>
+
+<!-- ============================================================
+     脚本：core（内核）→ table（数据表）→ shell（外壳）
+          → views（业务视图）→ auth（登录）→ app（启动）
+     顺序不可调换：后一个依赖前一个注册的能力。
+     ============================================================ -->
+<script src="js/core.js"></script>
+<script src="js/table.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/views.js"></script>
+<script src="js/explore.js"></script>
+<script src="js/auth.js?v=20261201a"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

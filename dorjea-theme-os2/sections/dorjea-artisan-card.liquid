@@ -1,0 +1,100 @@
+{%- liquid
+  assign artisan_product = section.settings.product | default: product
+  assign mf = artisan_product.metafields.dorjea
+  assign artisan_name = mf.artisan_name.value | default: section.settings.name
+  assign artisan_tibetan = mf.artisan_name_tibetan.value | default: section.settings.name_tibetan
+  assign artisan_region = mf.artisan_region.value | default: mf.origin_region.value | default: section.settings.region
+  assign artisan_years = mf.artisan_years.value | default: section.settings.years
+  assign artisan_specialty = mf.artisan_specialty.value | default: section.settings.specialty
+  assign artisan_bio = mf.artisan_bio.value | default: section.settings.bio
+  assign artisan_image = mf.artisan_image.value | default: section.settings.image
+  assign consent = mf.artisan_consent.value
+  if consent == nil
+    assign consent = section.settings.consent
+  endif
+  assign source_note = section.settings.source_note
+-%}
+
+<section class="dj-artisan dj-section" {% if section.settings.anchor_id != blank %}id="{{ section.settings.anchor_id }}"{% endif %} aria-labelledby="ArtisanTitle-{{ section.id }}">
+  <div class="dj-page dj-artisan__inner">
+    <figure class="dj-artisan__media">
+      {%- if artisan_image != blank and consent -%}
+        {{ artisan_image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 38vw, 100vw', alt: artisan_name }}
+      {%- else -%}
+        <div class="dj-artisan__placeholder">
+          <span>Portrait</span>
+          <span>not supplied</span>
+        </div>
+      {%- endif -%}
+      {%- if source_note != blank -%}
+        <figcaption>{{ source_note | escape }}</figcaption>
+      {%- endif -%}
+    </figure>
+
+    <div class="dj-artisan__copy">
+      <p class="dj-eyebrow">{{ section.settings.eyebrow | escape }}</p>
+      <h2 class="dj-display dj-display--light" id="ArtisanTitle-{{ section.id }}">
+        {{ artisan_name | default: section.settings.pending_heading | escape }}
+      </h2>
+      {%- if artisan_tibetan != blank -%}
+        <p class="dj-artisan__tibetan" lang="bo">{{ artisan_tibetan | escape }}</p>
+      {%- endif -%}
+
+      <dl>
+        <div>
+          <dt>Region</dt>
+          <dd>{{ artisan_region | default: 'Pending' | escape }}</dd>
+        </div>
+        <div>
+          <dt>Experience</dt>
+          <dd>{% if artisan_years != blank %}{{ artisan_years }} years{% else %}Pending{% endif %}</dd>
+        </div>
+        <div>
+          <dt>Craft</dt>
+          <dd>{{ artisan_specialty | default: 'Pending' | escape }}</dd>
+        </div>
+      </dl>
+
+      {%- if artisan_bio != blank -%}
+        <div class="dj-artisan__bio rte">{{ artisan_bio }}</div>
+      {%- endif -%}
+
+      <p class="dj-artisan__state">
+        {%- if consent -%}
+          <span class="dj-state dj-state--documented">Consent documented</span>
+        {%- else -%}
+          <span class="dj-state dj-state--pending">Consent pending</span>
+        {%- endif -%}
+      </p>
+      {%- if section.settings.link_label != blank and section.settings.link_url != blank -%}
+        <a class="dj-link dj-link--light" href="{{ section.settings.link_url }}">{{ section.settings.link_label | escape }}</a>
+      {%- endif -%}
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Artisan card",
+  "settings": [
+    { "type": "product", "id": "product", "label": "Product (metafield source)" },
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "People, not a motif" },
+    { "type": "text", "id": "pending_heading", "label": "Heading when no maker", "default": "Maker profile pending." },
+    { "type": "text", "id": "anchor_id", "label": "Anchor ID" },
+    { "type": "text", "id": "name", "label": "Fallback name" },
+    { "type": "text", "id": "name_tibetan", "label": "Fallback Tibetan name" },
+    { "type": "text", "id": "region", "label": "Fallback region" },
+    { "type": "number", "id": "years", "label": "Fallback years in craft" },
+    { "type": "text", "id": "specialty", "label": "Fallback craft" },
+    { "type": "richtext", "id": "bio", "label": "Fallback bio" },
+    { "type": "image_picker", "id": "image", "label": "Fallback portrait" },
+    { "type": "checkbox", "id": "consent", "label": "Maker consent documented", "default": false },
+    { "type": "text", "id": "source_note", "label": "Image/source note", "default": "Maker profiles are published only with consent. No borrowed biography." },
+    { "type": "text", "id": "link_label", "label": "Link label" },
+    { "type": "url", "id": "link_url", "label": "Link" }
+  ],
+  "presets": [
+    { "name": "Artisan card" }
+  ]
+}
+{% endschema %}

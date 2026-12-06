@@ -1,0 +1,22 @@
+{
+  "version": "2026-11-unstable",
+  "source": "Shopify/product-taxonomy dist/en/categories.txt",
+  "categories": [
+    {
+      "id": "gid://shopify/TaxonomyCategory/hg-3-40-4",
+      "name": "Home & Garden > Decor > Home Fragrances > Incense"
+    },
+    {
+      "id": "gid://shopify/TaxonomyCategory/hg-3-39-4",
+      "name": "Home & Garden > Decor > Home Fragrance Accessories > Incense Holders"
+    },
+    {
+      "id": "gid://shopify/TaxonomyCategory/hg-3-4-2-2",
+      "name": "Home & Garden > Decor > Artwork > Posters, Prints, & Visual Artwork > Prints"
+    },
+    {
+      "id": "gid://shopify/TaxonomyCategory/hg-3-4-2-4",
+      "name": "Home & Garden > Decor > Artwork > Posters, Prints, & Visual Artwork > Paintings"
+    }
+  ]
+}

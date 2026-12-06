@@ -1,0 +1,14 @@
+{
+  "generatedAt": "2026-12-02",
+  "note": "Practical drafts, not legal advice. Review before publishing. Only blank policies are filled unless --overwrite is passed.",
+  "policies": [
+    {
+      "type": "SHIPPING_POLICY",
+      "bodyHtml": "<p>Orders are prepared at the dispatch point stated on the product page or at checkout. The delivery estimate and any duties or taxes are confirmed at checkout before payment.</p><p>Where an item is made to order or not yet in stock, the product page says so before purchase.</p><p>Tracking is sent to the email used at checkout once the parcel is dispatched.</p><p>If a parcel arrives damaged, contact us through the contact page with your order number and photos before returning anything.</p><p>This policy is updated when shipping arrangements change.</p>"
+    },
+    {
+      "type": "TERMS_OF_SERVICE",
+      "bodyHtml": "<p>This store is operated by DORJEA. By placing an order you agree to these terms.</p><p>Prices, currency, dispatch point and delivery terms are shown at checkout before payment. We may refuse or cancel an order where an item is unavailable, a listing contains a clear error, or fraud is suspected; any payment taken for a cancelled order is refunded.</p><p>Product descriptions state material, origin and method where confirmed. Where a detail is not yet confirmed, the page says so instead of presenting it as fact. Incense is described as scent, material and craft; we make no health, luck or spiritual claims.</p><p>Nothing in these terms limits rights that applicable consumer law gives you. These terms are governed by the laws applicable at the seller's place of business, without affecting mandatory consumer protections.</p><p>Questions about these terms go through the contact page.</p>"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema": "dorjea.shopify-locations.v1",
+  "generatedAt": "2026-12-01T16:08:13.737Z",
+  "localDate": "2026-12-02",
+  "shop": "n6x12s-7p.myshopify.com",
+  "locationCount": 1,
+  "origins": [
+    {
+      "locationId": "gid://shopify/Location/121884606836",
+      "facility": "商店地点",
+      "countryCode": "TW",
+      "region": "",
+      "city": "",
+      "active": true
+    }
+  ],
+  "note": "Origin candidates are Shopify location names and country/region only; they are not supplier provenance evidence."
+}

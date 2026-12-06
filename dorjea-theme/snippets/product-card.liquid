@@ -1,0 +1,60 @@
+{%- liquid
+  assign card_media = card_product.featured_media | default: card_product.media.first
+  assign card_variant = card_product.selected_or_first_available_variant
+  assign on_sale = false
+  if card_product.compare_at_price > card_product.price
+    assign on_sale = true
+  endif
+-%}
+
+<article class="product-card" data-product-card>
+  <a class="product-card__media" href="{{ card_product.url }}" aria-label="{{ card_product.title | escape }}">
+    {%- if card_media != blank -%}
+      {{ card_media | image_url: width: 900 | image_tag:
+        class: 'product-card__image',
+        loading: 'lazy',
+        widths: '240,360,480,640,900',
+        sizes: '(min-width: 990px) 25vw, (min-width: 750px) 33vw, 50vw',
+        alt: card_media.alt | default: card_product.title
+      }}
+    {%- else -%}
+      {{ 'product-1' | placeholder_svg_tag: 'product-card__placeholder' }}
+    {%- endif -%}
+
+    <div class="product-card__badges">
+      {%- unless card_product.available -%}
+        <span class="badge badge--dark">{{ 'products.product.sold_out' | t }}</span>
+      {%- endunless -%}
+      {%- if on_sale and card_product.available -%}
+        <span class="badge badge--gold">{{ 'products.product.on_sale' | t }}</span>
+      {%- endif -%}
+    </div>
+  </a>
+
+  <div class="product-card__body">
+    {%- if card_product.vendor != blank -%}
+      <p class="product-card__vendor">{{ card_product.vendor }}</p>
+    {%- endif -%}
+    <h3 class="product-card__title">
+      <a href="{{ card_product.url }}">{{ card_product.title }}</a>
+    </h3>
+    {% render 'price', product: card_product %}
+
+    {%- if card_product.available and card_product.has_only_default_variant -%}
+      {%- form 'product', card_product, class: 'product-card__form' -%}
+        <input type="hidden" name="id" value="{{ card_variant.id }}">
+        <button type="submit" name="add" class="product-card__quick-add">
+          {{ 'products.product.add_to_cart' | t }}
+        </button>
+      {%- endform -%}
+    {%- else -%}
+      <a class="product-card__quick-add" href="{{ card_product.url }}">
+        {%- if card_product.available -%}
+          {{ 'products.product.choose_options' | t }}
+        {%- else -%}
+          {{ 'products.product.view_details' | t }}
+        {%- endif -%}
+      </a>
+    {%- endif -%}
+  </div>
+</article>

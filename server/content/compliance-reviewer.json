@@ -1,0 +1,9 @@
+{
+  "name": "公司负责人（平台规则维护人）",
+  "role": "平台规则维护人",
+  "accountRef": "zhugang.kevin@outlook.com",
+  "qualification": null,
+  "assignedAt": "2026-11-20",
+  "status": "assigned",
+  "note": "平台只维护规则来源、官方链接和复核日期，不对商家产品做法律合规背书。商家必须提供自己的营业执照、检测报告、授权文件和标签材料，并指定本企业合规签署人。"
+}

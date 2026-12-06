@@ -1,0 +1,39 @@
+{% render 'breadcrumbs' %}
+{% render 'structured-data-breadcrumb' %}
+{% render 'structured-data-page' %}
+
+<section class="section section--page">
+  <div class="page-width page-content">
+    <header class="page-header">
+      {%- if section.settings.eyebrow != blank -%}
+        <p class="eyebrow">{{ section.settings.eyebrow | escape }}</p>
+      {%- endif -%}
+      <h1>{{ page.title }}</h1>
+      {%- if section.settings.intro != blank -%}
+        <p class="page-header__intro">{{ section.settings.intro | escape }}</p>
+      {%- endif -%}
+    </header>
+
+    <div class="rte page-content__body">
+      {{ page.content }}
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Page content",
+  "settings": [
+    {
+      "type": "text",
+      "id": "eyebrow",
+      "label": "Eyebrow"
+    },
+    {
+      "type": "textarea",
+      "id": "intro",
+      "label": "Intro"
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,107 @@
+{%- liquid
+  assign og_title = page_title | default: shop.name
+  assign og_description = page_description | default: shop.description | default: shop.name
+  assign og_type = 'website'
+  assign og_image = page_image
+
+  if request.page_type == 'index'
+    assign og_title = shop.name | append: ' — Tibetan incense and craft'
+    assign og_description = 'Tibetan incense and craft, with materials, origin and process stated plainly. Evidence before sale.'
+  endif
+
+  if request.page_type == 'product'
+    assign og_type = 'product'
+    if product.featured_media != blank
+      assign og_image = product.featured_media
+    endif
+  elsif request.page_type == 'article'
+    assign og_type = 'article'
+    if article.image != blank
+      assign og_image = article.image
+    endif
+  elsif request.page_type == 'collection' and collection.image != blank
+    assign og_image = collection.image
+  endif
+-%}
+
+<meta property="og:site_name" content="{{ shop.name | escape }}">
+<meta property="og:url" content="{{ canonical_url }}">
+<meta property="og:title" content="{{ og_title | escape }}">
+<meta property="og:type" content="{{ og_type }}">
+<meta property="og:description" content="{{ og_description | strip_html | truncate: 200 | escape }}">
+{%- if og_image != blank -%}
+  <meta property="og:image" content="https:{{ og_image | image_url: width: 1200 }}">
+  <meta property="og:image:secure_url" content="https:{{ og_image | image_url: width: 1200 }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="{{ 1200 | divided_by: og_image.aspect_ratio | round }}">
+{%- elsif request.page_type == 'index' -%}
+  <meta property="og:image" content="https:{{ 'dorjea-og-1200x630.jpg' | asset_url }}">
+  <meta property="og:image:secure_url" content="https:{{ 'dorjea-og-1200x630.jpg' | asset_url }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Incense burning in a low ceramic holder — illustrative image">
+{%- endif -%}
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ og_title | escape }}">
+<meta name="twitter:description" content="{{ og_description | strip_html | truncate: 200 | escape }}">
+{%- if og_image != blank -%}
+  <meta name="twitter:image" content="https:{{ og_image | image_url: width: 1200 }}">
+{%- elsif request.page_type == 'index' -%}
+  <meta name="twitter:image" content="https:{{ 'dorjea-og-1200x630.jpg' | asset_url }}">
+{%- endif -%}
+<meta name="twitter:image:alt" content="Incense burning in a low ceramic holder — illustrative image">
+
+<script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": {{ shop.url | append: '/#organization' | json }},
+    "name": {{ shop.name | json }},
+    "legalName": "Jiangxi Guixin Intelligent Technology Co., Ltd.",
+    "alternateName": ["Dorjéa"],
+    "url": {{ shop.url | json }},
+    "description": {{ shop.description | default: 'Tibetan incense and craft, with materials, origin and process stated plainly.' | strip_html | json }},
+    "address": {
+      "@type": "PostalAddress",
+      "addressRegion": "Jiangxi",
+      "addressCountry": "CN"
+    },
+    {%- if settings.logo != blank -%}
+      "logo": {{ settings.logo | image_url: width: 512 | prepend: 'https:' | json }},
+    {%- else -%}
+      "logo": {{ 'dorjea-logo-512.png' | asset_url | prepend: 'https:' | json }},
+    {%- endif -%}
+    {%- if shop.email != blank -%}
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "customer support",
+        "email": {{ shop.email | json }}
+      },
+    {%- endif -%}
+    "knowsAbout": ["Tibetan incense", "Tibetan craft", "Incense materials", "Tibetan ritual"],
+    "sameAs": [
+      "https://guixinkeji.cn"{%- assign sameas_sep = ',' -%}
+      {%- if settings.social_instagram_link != blank -%}{{ sameas_sep }}{{ settings.social_instagram_link | json }}{%- assign sameas_sep = ',' -%}{%- endif -%}
+      {%- if settings.social_facebook_link != blank -%}{{ sameas_sep }}{{ settings.social_facebook_link | json }}{%- assign sameas_sep = ',' -%}{%- endif -%}
+      {%- if settings.social_tiktok_link != blank -%}{{ sameas_sep }}{{ settings.social_tiktok_link | json }}{%- assign sameas_sep = ',' -%}{%- endif -%}
+      {%- if settings.social_youtube_link != blank -%}{{ sameas_sep }}{{ settings.social_youtube_link | json }}{%- assign sameas_sep = ',' -%}{%- endif -%}
+    ]
+  }
+</script>
+<script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": {{ shop.url | append: '/#website' | json }},
+    "name": {{ shop.name | json }},
+    "url": {{ shop.url | json }},
+    "publisher": { "@id": {{ shop.url | append: '/#organization' | json }} },
+    "inLanguage": {{ request.locale.iso_code | json }},
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": "{{ routes.search_url }}?q={search_term_string}",
+      "query-input": "required name=search_term_string"
+    }
+  }
+</script>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>报价确认 · 规芯科技</title>
+<style>
+:root{--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--brand:#0e6f66;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:var(--ink);font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:28px 18px 56px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+h1{font-size:22px;margin:0}.muted{color:var(--muted);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500}.total{font-size:16px;font-weight:700;margin-top:12px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 16px;font-size:14px;cursor:pointer;margin-right:8px}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.warn{color:var(--warn);border-color:#f3d4a8}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;margin-top:6px}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.msg{margin-top:10px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div><h1>报价确认</h1><div class="muted">请核对版本和数量后再确认；确认记录会保留，修改会生成新版本。</div></div>
+    <div class="muted" id="expires"></div>
+  </div>
+  <div id="loading" class="card muted">正在读取报价…</div>
+  <div id="error" class="card" style="display:none;color:#b91c1c"></div>
+  <div id="quote" style="display:none">
+    <div class="card">
+      <div class="muted" id="meta"></div>
+      <table><thead><tr><th>商品</th><th>颜色</th><th>数量</th><th>单价</th><th>小计</th></tr></thead><tbody id="lines"></tbody></table>
+      <div class="total" id="total"></div>
+    </div>
+    <div class="card">
+      <label>你的称呼<input id="buyer" placeholder="如：王先生 / 公司名"></label>
+      <label style="display:block;margin-top:10px">意见（修改时请写清哪一项）<textarea id="note" rows="3" placeholder="如：蓝色数量改成 300"></textarea></label>
+      <div class="note">接受后当前版本作为确认版本；修改不会覆盖旧版。</div>
+      <div style="margin-top:14px">
+        <button class="btn primary" id="accept">接受这份报价</button>
+        <button class="btn warn" id="revise">我要修改</button>
+      </div>
+      <div class="msg" id="result"></div>
+    </div>
+  </div>
+</div>
+<script src="/js/flow-confirm.js"></script>
+</body>
+</html>

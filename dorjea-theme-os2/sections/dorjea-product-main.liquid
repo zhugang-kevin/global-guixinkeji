@@ -1,0 +1,141 @@
+{%- liquid
+  assign media_count = product.media.size
+  assign verification_status = product.metafields.dorjea.verification_status.value
+  assign material_origin = product.metafields.dorjea.material_origin.value | default: product.metafields.dorjea.material_source.value
+  assign badge_label = section.settings.badge_label
+  if badge_label == blank
+    if verification_status == 'documented' or verification_status == 'verified'
+      assign badge_label = 'Record documented'
+    elsif material_origin != blank
+      assign badge_label = 'Record pending'
+    else
+      assign badge_label = 'Evidence pending'
+    endif
+  endif
+-%}
+
+{% render 'structured-data-product' %}
+{% render 'breadcrumbs' %}
+{% render 'structured-data-breadcrumb' %}
+
+<section
+  class="dj-product"
+  data-product
+  data-section-id="{{ section.id }}"
+  data-unavailable-label="{{ 'products.product.unavailable' | t }}"
+  data-sold-out-label="{{ 'products.product.sold_out' | t }}"
+  data-add-label="{{ 'products.product.add_to_cart' | t }}"
+  data-in-stock-label="{{ 'products.product.in_stock' | t }}"
+  data-out-of-stock-label="{{ 'products.product.out_of_stock' | t }}"
+>
+  <div class="dj-page dj-product__grid">
+    <div class="dj-product__media" data-product-media>
+      {%- if media_count > 0 -%}
+        <div class="dj-product__stage">
+          {%- if badge_label != blank -%}<span class="dj-product__badge">{{ badge_label | escape }}</span>{%- endif -%}
+          {%- for media in product.media -%}
+            {%- liquid
+              assign media_loading = 'lazy'
+              if forloop.first
+                assign media_loading = 'eager'
+              endif
+            -%}
+            <div class="dj-product__media-item{% if forloop.first %} is-active{% endif %}" data-media-id="{{ media.id }}">
+              {%- case media.media_type -%}
+                {%- when 'image' -%}
+                  {{ media | image_url: width: 1800 | image_tag:
+                    class: 'dj-product__image',
+                    loading: media_loading,
+                    widths: '480,720,960,1200,1500,1800',
+                    sizes: '(min-width: 990px) 54vw, 100vw',
+                    alt: media.alt | default: product.title
+                  }}
+                {%- when 'video' -%}
+                  {{ media | video_tag: class: 'dj-product__image', controls: true, playsinline: true, preload: 'metadata' }}
+                {%- when 'external_video' -%}
+                  <div class="dj-product__image">{{ media | external_video_tag }}</div>
+                {%- when 'model' -%}
+                  {{ media | model_viewer_tag: class: 'dj-product__image', image_size: '1024x', reveal: 'interaction', toggleable: true }}
+              {%- endcase -%}
+            </div>
+          {%- endfor -%}
+        </div>
+
+        {%- if media_count > 1 -%}
+          <div class="dj-product__thumbs" role="list" aria-label="{{ 'products.product.media' | t }}">
+            {%- for media in product.media -%}
+              <button
+                class="dj-product__thumb{% if forloop.first %} is-active{% endif %}"
+                type="button"
+                data-media-thumb="{{ media.id }}"
+                aria-label="{{ 'products.product.show_media' | t: index: forloop.index }}"
+              >
+                {%- if media.preview_image != blank -%}
+                  {{ media.preview_image | image_url: width: 240 | image_tag: loading: 'lazy', widths: '120,240', sizes: '90px', alt: media.alt | default: product.title }}
+                {%- else -%}
+                  {{ 'product-1' | placeholder_svg_tag: 'product-page__thumb-placeholder' }}
+                {%- endif -%}
+              </button>
+            {%- endfor -%}
+          </div>
+        {%- endif -%}
+      {%- else -%}
+        <div class="dj-product__stage">
+          {{ 'product-1' | placeholder_svg_tag: 'product-page__placeholder' }}
+        </div>
+      {%- endif -%}
+      {%- if section.settings.caption != blank -%}
+        <p class="dj-product__caption">{{ section.settings.caption | escape }}</p>
+      {%- endif -%}
+    </div>
+
+    {% render 'dorjea-commerce-buy-box', product: product, section: section %}
+  </div>
+
+  {%- if section.settings.show_description and product.description != blank -%}
+    <div class="dj-page dj-product__story">
+      {%- if section.settings.description_heading != blank -%}<h2 class="dj-display">{{ section.settings.description_heading | escape }}</h2>{%- endif -%}
+      <div class="rte dj-product__story-body">{{ product.description }}</div>
+    </div>
+  {%- endif -%}
+
+  <script type="application/json" data-product-variants>
+    [
+      {%- for variant in product.variants -%}
+        {
+          "id": {{ variant.id }},
+          "options": {{ variant.options | json }},
+          "available": {{ variant.available | json }},
+          "price": {{ variant.price | money | json }},
+          "compare_at_price": {% if variant.compare_at_price > variant.price %}{{ variant.compare_at_price | money | json }}{% else %}null{% endif %},
+          "sku": {{ variant.sku | json }},
+          "featured_media_id": {% if variant.featured_media %}{{ variant.featured_media.id }}{% else %}null{% endif %},
+          "url": {{ variant.url | json }}
+        }{% unless forloop.last %},{% endunless %}
+      {%- endfor -%}
+    ]
+  </script>
+</section>
+
+{% schema %}
+{
+  "name": "Product main",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Incense · Collection 01" },
+    { "type": "textarea", "id": "description", "label": "Short description override" },
+    { "type": "checkbox", "id": "show_description", "label": "Show full product description", "default": true },
+    { "type": "text", "id": "description_heading", "label": "Description heading", "default": "Product story" },
+    { "type": "text", "id": "badge_label", "label": "Badge label override" },
+    { "type": "text", "id": "caption", "label": "Media caption" },
+    { "type": "text", "id": "fixture_note", "label": "Fixture note" },
+    { "type": "text", "id": "trust_note", "label": "Trust note", "default": "The trust summary reads metafields. A missing record is shown as Missing or Pending." },
+    { "type": "text", "id": "payment_note", "label": "Payment note", "default": "Payment is taken by Shopify checkout only." },
+    { "type": "checkbox", "id": "show_quantity", "label": "Show quantity selector", "default": true },
+    { "type": "checkbox", "id": "show_sku", "label": "Show SKU", "default": true },
+    { "type": "checkbox", "id": "show_dynamic_checkout", "label": "Show dynamic checkout", "default": true }
+  ],
+  "presets": [
+    { "name": "Product main" }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,94 @@
+/* 1.5.1 conversion fixes: hero waitlist + coming-soon cards */
+.dih-hero-v3__waitlist { width: min(560px, 100%); margin: 24px 0 0; }
+.dih-hero-waitlist { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 1px solid rgba(252, 250, 244, 0.55); }
+.dih-hero-waitlist .dih-form-note { flex: 0 0 100%; }
+.dih-hero-waitlist input[type="email"] {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 0;
+  border: 0;
+  background: transparent;
+  color: #fcfaf4;
+  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  outline: 0;
+}
+.dih-hero-waitlist input[type="email"]::placeholder { color: rgba(252, 250, 244, 0.62); }
+.dih-hero-waitlist button {
+  border: 0;
+  background: #e2aa2c;
+  color: #151210;
+  padding: 0 20px;
+  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.dih-hero-waitlist button:hover { background: #fcfaf4; }
+.dih-hero-waitlist-note { margin-top: 10px; color: rgba(252, 250, 244, 0.76); font-size: 12px; line-height: 1.6; }
+.dih-hero-v3 .dih-form-note { margin-top: 10px; color: #f0c66b; font-size: 12px; line-height: 1.6; }
+.dih-hero-v3 .dih-actions { margin-top: 18px; }
+
+.dih-coming-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.dih-coming-card { display: flex; flex-direction: column; min-width: 0; padding: 18px; border: 1px solid rgba(27, 23, 20, 0.16); background: #fffdf7; }
+.dih-coming-card__media { margin: 0 0 16px; overflow: hidden; border: 1px solid rgba(27, 23, 20, 0.12); background: #f6f2ea; }
+.dih-coming-card__media img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.dih-coming-card__kicker { margin: 0 0 8px; color: #6e2318; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.dih-coming-card h3 { margin: 0; color: #1b1714; font-family: "Cormorant", Georgia, serif; font-size: 34px; font-weight: 500; line-height: 1; }
+.dih-coming-card > p { margin: 8px 0 0; color: #5a5048; font-size: 13px; line-height: 1.7; }
+.dih-coming-card__caption { margin-top: 10px !important; color: #7a6f63 !important; font-size: 10px !important; line-height: 1.5 !important; }
+.dih-coming-card__form-wrap { margin-top: auto; padding-top: 16px; border-top: 1px solid rgba(27, 23, 20, 0.12); }
+.dih-coming-form { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 1px solid rgba(27, 23, 20, 0.3); }
+.dih-coming-form .dih-form-note { flex: 0 0 100%; }
+.dih-coming-form input[type="email"] {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: #1b1714;
+  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+  font-size: 12px;
+  outline: 0;
+}
+.dih-coming-form input[type="email"]::placeholder { color: rgba(27, 23, 20, 0.55); }
+.dih-coming-form button {
+  border: 0;
+  background: #6e2318;
+  color: #fcfaf4;
+  padding: 0 13px;
+  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.dih-coming-form button:hover { background: #4a1416; }
+.dih-coming-card .dih-form-note { margin-top: 9px; color: #5a5048; font-size: 11px; line-height: 1.5; }
+.dih-coming-card .dih-form-note.success { color: #146a70; font-weight: 600; }
+
+.dih-coming-page { padding-block: clamp(48px, 7vw, 88px); background: #f5f1e8; color: #151210; }
+.dih-coming-page__head { max-width: 760px; margin: 0 auto 34px; text-align: center; }
+.dih-coming-page__head h1 { margin: 0; color: #151210; font-family: "Cormorant", Georgia, serif; font-size: clamp(42px, 6vw, 76px); font-weight: 500; line-height: 0.98; letter-spacing: -0.045em; }
+.dih-coming-page__head p { max-width: 620px; margin: 16px auto 0; color: #5a5048; font-size: 14px; line-height: 1.8; }
+.dih-coming-page .dih-coming-grid { max-width: 1200px; margin: 0 auto; }
+
+@media (max-width: 900px) {
+  .dih-coming-grid { grid-template-columns: 1fr; }
+  .dih-coming-card { max-width: 560px; }
+}
+@media (max-width: 680px) {
+  .dih-hero-waitlist { flex-direction: column; border-bottom: 0; gap: 8px; }
+  .dih-hero-waitlist input[type="email"] { border-bottom: 1px solid rgba(252, 250, 244, 0.55); }
+  .dih-hero-waitlist button { min-height: 48px; }
+  .dih-coming-card { padding: 14px; }
+  .dih-coming-page { padding-inline: 20px; }
+}
+
+/* Shared primitives for the standalone coming-soon collection page */
+.dih-wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding-inline: 24px; }
+.dih-eyebrow { margin: 0 0 12px; color: #6e2318; font-size: 11px; font-weight: 600; letter-spacing: 0.18em; line-height: 1.4; text-transform: uppercase; }
+.dih-fineprint { max-width: 760px; margin: 22px auto 0; color: #5a5048; font-size: 12px; line-height: 1.7; text-align: center; }

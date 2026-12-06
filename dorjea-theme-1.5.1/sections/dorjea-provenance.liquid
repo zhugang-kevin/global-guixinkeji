@@ -1,0 +1,239 @@
+{%- liquid
+  assign mf = product.metafields.dorjea
+  assign artisan = mf.artisan_name.value
+  assign artisan_tibetan = mf.artisan_name_tibetan.value
+  assign artisan_bio = mf.artisan_bio.value
+  assign artisan_years = mf.artisan_years.value
+  assign artisan_specialty = mf.artisan_specialty.value
+  assign artisan_region = mf.artisan_region.value | default: mf.origin_region.value | default: mf.origin_country.value
+  assign workshop = mf.workshop_name.value | default: mf.workshop.value
+  assign region = mf.origin_region.value | default: mf.origin_country.value
+  assign county = mf.origin_county.value
+  assign town = mf.origin_town.value
+  assign materials = mf.material_origin.value | default: mf.material_source.value | default: mf.materials.value
+  assign method = mf.craft_method.value | default: mf.method.value
+  assign batch = mf.batch.value
+  assign prod_date = mf.production_date.value
+  assign verification = mf.verification_method.value
+  assign status = mf.verification_status.value | default: 'Declared'
+  assign verification_level = mf.verification_level.value
+  assign artisan_img = mf.artisan_image.value
+  assign workshop_img = mf.workshop_image.value
+  assign process_img = mf.process_image.value
+  assign material_img = mf.material_image.value
+  assign packaging_img = mf.packaging_image.value
+  assign shipping_img = mf.shipping_image.value
+
+  assign check_artisan = false
+  assign check_workshop = false
+  assign check_material = false
+  assign check_method = false
+  assign check_photo = false
+  if artisan != blank
+    assign check_artisan = true
+  endif
+  if workshop != blank and region != blank
+    assign check_workshop = true
+  endif
+  if materials != blank
+    assign check_material = true
+  endif
+  if method != blank
+    assign check_method = true
+  endif
+  if product.media.size > 0
+    assign check_photo = true
+  endif
+
+  assign score = 0
+  if check_artisan
+    assign score = score | plus: 1
+  endif
+  if check_workshop
+    assign score = score | plus: 1
+  endif
+  if check_material
+    assign score = score | plus: 1
+  endif
+  if check_method
+    assign score = score | plus: 1
+  endif
+  if check_photo
+    assign score = score | plus: 1
+  endif
+
+  assign evidence_count = 0
+  if workshop_img != blank
+    assign evidence_count = evidence_count | plus: 1
+  endif
+  if process_img != blank
+    assign evidence_count = evidence_count | plus: 1
+  endif
+  if material_img != blank
+    assign evidence_count = evidence_count | plus: 1
+  endif
+  if packaging_img != blank
+    assign evidence_count = evidence_count | plus: 1
+  endif
+  if shipping_img != blank
+    assign evidence_count = evidence_count | plus: 1
+  endif
+-%}
+
+<section class="dj-prov" aria-labelledby="dj-prov-title">
+  <style>
+    .dj-prov {
+      padding: clamp(48px, 7vw, 88px) 0;
+      border-top: 1px solid rgba(21, 18, 16, 0.14);
+      background: #F5F1E8;
+      color: #151210;
+    }
+    .dj-prov__wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 30px; }
+    .dj-prov__head { display: flex; justify-content: space-between; gap: 24px; align-items: end; flex-wrap: wrap; margin-bottom: 30px; }
+    .dj-prov__eyebrow { margin: 0 0 12px; color: #1F4E8C; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; }
+    .dj-prov h2 { margin: 0; font-family: "Cormorant", Georgia, serif; font-size: clamp(30px, 4vw, 48px); font-weight: 500; line-height: 1.06; }
+    .dj-prov__index { margin: 0; border: 1px solid rgba(21, 18, 16, 0.18); padding: 12px 16px; background: #FFFDF7; }
+    .dj-prov__index b { display: block; font-family: "Cormorant", Georgia, serif; font-size: 30px; line-height: 1; color: #6B1F1F; }
+    .dj-prov__index span { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #5A5048; }
+
+    .dj-prov__artisan { display: grid; grid-template-columns: 220px 1fr; gap: 26px; align-items: start; padding: 22px; border: 1px solid rgba(21, 18, 16, 0.16); background: #FFFDF7; margin-bottom: 28px; }
+    .dj-prov__artisan img, .dj-prov__artisan-placeholder { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: grid; place-items: center; background: rgba(31, 78, 140, 0.08); color: #5A5048; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
+    .dj-prov__artisan h3 { margin: 4px 0 2px; font-family: "Cormorant", Georgia, serif; font-size: 34px; font-weight: 500; line-height: 1.05; }
+    .dj-prov__tibetan { margin: 0 0 12px; color: #6B1F1F; font-size: 17px; }
+    .dj-prov__artisan dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 16px 0 0; }
+    .dj-prov__artisan dt { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B1F1F; }
+    .dj-prov__artisan dd { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: #3D352E; }
+    .dj-prov__artisan p { margin: 14px 0 0; font-size: 12.5px; line-height: 1.7; color: #3D352E; }
+
+    .dj-prov__grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 28px; align-items: start; }
+    .dj-prov__facts { border-top: 1px solid rgba(21, 18, 16, 0.2); }
+    .dj-prov__fact { display: grid; grid-template-columns: 130px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid rgba(21, 18, 16, 0.12); }
+    .dj-prov__fact b { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B1F1F; }
+    .dj-prov__fact span { font-size: 13px; line-height: 1.7; color: #3D352E; }
+    .dj-prov__pending { color: #8A7F73; font-style: italic; }
+    .dj-prov__timeline { margin: 0; padding: 0; list-style: none; border-left: 1px solid rgba(21, 18, 16, 0.2); }
+    .dj-prov__timeline li { position: relative; padding: 0 0 18px 22px; font-size: 12px; line-height: 1.6; color: #3D352E; }
+    .dj-prov__timeline li::before { content: ""; position: absolute; left: -4px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: #D7A441; }
+    .dj-prov__timeline b { display: block; color: #151210; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+    .dj-prov__timeline em { color: #1B7F86; font-style: normal; }
+
+    .dj-prov__checks { margin: 26px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .dj-prov__checks li { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid rgba(21, 18, 16, 0.14); background: #FFFDF7; font-size: 11px; line-height: 1.5; }
+    .dj-prov__checks li span { font-size: 16px; line-height: 1; }
+    .dj-prov__checks li em { color: #5A5048; font-style: normal; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; }
+    .dj-prov__checks li.is-ok { border-color: rgba(27, 127, 134, 0.45); }
+    .dj-prov__checks li.is-ok span { color: #1B7F86; }
+    .dj-prov__checks li.is-missing span { color: #A63A2B; }
+    .dj-prov__level { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin: 18px 0 0; padding: 14px 16px; border: 1px solid rgba(21, 18, 16, 0.16); background: #FFFDF7; }
+    .dj-prov__level b { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B1F1F; }
+    .dj-prov__level span { font-family: "Cormorant", Georgia, serif; font-size: 24px; color: #151210; }
+    .dj-prov__level p { width: 100%; margin: 0; font-size: 10px; color: #5A5048; }
+
+    .dj-prov__evidence { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 28px; }
+    .dj-prov__evidence figure { margin: 0; border: 1px solid rgba(21, 18, 16, 0.14); background: #FFFDF7; }
+    .dj-prov__evidence img { display: block; width: 100%; height: 180px; object-fit: cover; }
+    .dj-prov__evidence figcaption { padding: 8px 10px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: #5A5048; }
+    .dj-prov__note { margin: 22px 0 0; max-width: 820px; font-size: 12px; line-height: 1.75; color: #5A5048; }
+    .dj-prov__link { display: inline-block; margin-top: 18px; color: #1F4E8C; font-size: 12px; letter-spacing: 0.08em; text-decoration: underline; text-underline-offset: 3px; }
+    @media (max-width: 900px) {
+      .dj-prov__artisan { grid-template-columns: 1fr; }
+      .dj-prov__artisan img, .dj-prov__artisan-placeholder { max-width: 240px; }
+      .dj-prov__grid { grid-template-columns: 1fr; }
+      .dj-prov__checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dj-prov__evidence { grid-template-columns: 1fr; }
+    }
+  </style>
+
+  <div class="dj-prov__wrap">
+    <div class="dj-prov__head">
+      <div>
+        <p class="dj-prov__eyebrow">MEET THE MAKER &amp; PROVENANCE</p>
+        <h2 id="dj-prov-title">Who made it, where, and how.</h2>
+      </div>
+      <p class="dj-prov__index">
+        <b>{{ score }} / 5</b>
+        <span>{% if score == 5 and status == 'verified' %}Verified{% elsif score > 0 %}Documented{% else %}Not yet documented{% endif %}</span>
+      </p>
+    </div>
+
+    <div class="dj-prov__artisan">
+      {%- if artisan_img != blank -%}
+        {{ artisan_img | image_url: width: 700 | image_tag: alt: artisan, loading: 'lazy', widths: '350,700' }}
+      {%- else -%}
+        <div class="dj-prov__artisan-placeholder">Portrait pending</div>
+      {%- endif -%}
+      <div>
+        <p class="dj-prov__eyebrow">ARTISAN</p>
+        <h3>{{ artisan | default: 'Named only with consent' }}</h3>
+        {%- if artisan_tibetan != blank -%}<p class="dj-prov__tibetan" lang="bo">{{ artisan_tibetan }}</p>{%- endif -%}
+        <dl>
+          <div><dt>Region</dt><dd>{{ artisan_region | default: 'Pending' }}</dd></div>
+          <div><dt>Experience</dt><dd>{% if artisan_years != blank %}{{ artisan_years }} years{% else %}Pending{% endif %}</dd></div>
+          <div><dt>Craft</dt><dd>{{ artisan_specialty | default: method | default: 'Pending' }}</dd></div>
+        </dl>
+        {%- if artisan_bio != blank -%}<p>{{ artisan_bio }}</p>{%- endif -%}
+      </div>
+    </div>
+
+    <div class="dj-prov__grid">
+      <div class="dj-prov__facts">
+        <div class="dj-prov__fact"><b>Origin</b><span>{% if region != blank %}{{ region }}{% if county != blank %} · {{ county }}{% endif %}{% if town != blank %} · {{ town }}{% endif %}{% else %}<span class="dj-prov__pending">Pending — published with the first documented batch.</span>{% endif %}</span></div>
+        <div class="dj-prov__fact"><b>Workshop</b><span>{% if workshop != blank %}{{ workshop }}{% else %}<span class="dj-prov__pending">Pending</span>{% endif %}</span></div>
+        <div class="dj-prov__fact"><b>Materials</b><span>{% if materials != blank %}{{ materials }}{% else %}<span class="dj-prov__pending">Pending</span>{% endif %}</span></div>
+        <div class="dj-prov__fact"><b>Method</b><span>{% if method != blank %}{{ method }}{% else %}<span class="dj-prov__pending">Pending</span>{% endif %}</span></div>
+        <div class="dj-prov__fact"><b>Batch</b><span>{% if batch != blank %}{{ batch }}{% else %}<span class="dj-prov__pending">Pending</span>{% endif %}</span></div>
+        <div class="dj-prov__fact"><b>Produced</b><span>{% if prod_date != blank %}{{ prod_date }}{% else %}<span class="dj-prov__pending">Pending</span>{% endif %}</span></div>
+        <div class="dj-prov__fact"><b>Verification</b><span>{% if verification != blank %}{{ verification }}{% else %}<span class="dj-prov__pending">Method stated when the batch is reviewed</span>{% endif %}</span></div>
+      </div>
+
+      <ol class="dj-prov__timeline">
+        <li><b>Material source</b>{% if materials != blank %}<em>Documented</em>{% else %}Pending{% endif %}</li>
+        <li><b>Workshop</b>{% if workshop != blank %}<em>Documented</em>{% else %}Pending{% endif %}</li>
+        <li><b>Crafting</b>{% if prod_date != blank %}<em>Documented</em>{% else %}Pending{% endif %}</li>
+        <li><b>Verification</b>{% if verification != blank %}<em>Documented</em>{% else %}Pending{% endif %}</li>
+        <li><b>Distribution</b>{% if product.available %}<em>Live</em>{% else %}Pending{% endif %}</li>
+      </ol>
+    </div>
+
+    <ul class="dj-prov__checks" aria-label="Verification index">
+      <li class="{% if check_artisan %}is-ok{% else %}is-missing{% endif %}"><span>{% if check_artisan %}✓{% else %}⚠{% endif %}</span>Artisan identity<em>{% if check_artisan %}Documented{% else %}Missing{% endif %}</em></li>
+      <li class="{% if check_workshop %}is-ok{% else %}is-missing{% endif %}"><span>{% if check_workshop %}✓{% else %}⚠{% endif %}</span>Workshop<em>{% if check_workshop %}Documented{% else %}Missing{% endif %}</em></li>
+      <li class="{% if check_material %}is-ok{% else %}is-missing{% endif %}"><span>{% if check_material %}✓{% else %}⚠{% endif %}</span>Material source<em>{% if check_material %}Documented{% else %}Missing{% endif %}</em></li>
+      <li class="{% if check_method %}is-ok{% else %}is-missing{% endif %}"><span>{% if check_method %}✓{% else %}⚠{% endif %}</span>Production method<em>{% if check_method %}Documented{% else %}Missing{% endif %}</em></li>
+      <li class="{% if check_photo %}is-ok{% else %}is-missing{% endif %}"><span>{% if check_photo %}✓{% else %}⚠{% endif %}</span>Product photography<em>{% if check_photo %}Documented{% else %}Missing{% endif %}</em></li>
+    </ul>
+
+    <div class="dj-prov__level">
+      <b>Verification Level</b>
+      <span>{% if verification_level != blank %}{{ verification_level }} / 5{% else %}Not yet assigned{% endif %}</span>
+      <p>Level 1 Origin · Level 2 Artisan · Level 3 Workshop · Level 4 Process · Level 5 Fully Verified. A level is assigned only after the evidence is reviewed.</p>
+    </div>
+
+    {%- if evidence_count > 0 or mf.workshop_images.value != blank -%}
+      <div class="dj-prov__evidence">
+        {%- if workshop_img != blank -%}<figure>{{ workshop_img | image_url: width: 900 | image_tag: alt: product.title, loading: 'lazy', widths: '450,900' }}<figcaption>Workshop</figcaption></figure>{%- endif -%}
+        {%- if mf.workshop_images.value != blank -%}
+          {%- for img in mf.workshop_images.value limit: 6 -%}
+            <figure>{{ img | image_url: width: 900 | image_tag: alt: product.title, loading: 'lazy', widths: '450,900' }}<figcaption>Workshop</figcaption></figure>
+          {%- endfor -%}
+        {%- endif -%}
+        {%- if material_img != blank -%}<figure>{{ material_img | image_url: width: 900 | image_tag: alt: product.title, loading: 'lazy', widths: '450,900' }}<figcaption>Materials</figcaption></figure>{%- endif -%}
+        {%- if process_img != blank -%}<figure>{{ process_img | image_url: width: 900 | image_tag: alt: product.title, loading: 'lazy', widths: '450,900' }}<figcaption>Process</figcaption></figure>{%- endif -%}
+        {%- if packaging_img != blank -%}<figure>{{ packaging_img | image_url: width: 900 | image_tag: alt: product.title, loading: 'lazy', widths: '450,900' }}<figcaption>Packaging</figcaption></figure>{%- endif -%}
+        {%- if shipping_img != blank -%}<figure>{{ shipping_img | image_url: width: 900 | image_tag: alt: product.title, loading: 'lazy', widths: '450,900' }}<figcaption>Dispatch</figcaption></figure>{%- endif -%}
+      </div>
+    {%- else -%}
+      <p class="dj-prov__note">Evidence gallery opens with the first documented batch. No AI image, stock photograph, monastery image or thangka image is used as proof of origin or maker.</p>
+    {%- endif -%}
+
+    <p class="dj-prov__note">A workshop is not marked verified until at least six real images, the workshop address and the maker’s consent are on file. Hand-painted, machine-printed, cinnabar and mixed thangka methods are labelled per product; no work is described as hand-painted unless documented.</p>
+    <a class="dj-prov__link" href="/pages/provenance-center">How Dorjéa verifies Tibetan products →</a>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Maker & Provenance",
+  "settings": []
+}
+{% endschema %}

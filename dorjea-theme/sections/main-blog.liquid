@@ -1,0 +1,49 @@
+{% render 'breadcrumbs' %}
+{% render 'structured-data-blog' %}
+
+<section class="section section--blog">
+  <div class="page-width">
+    <header class="page-header">
+      <p class="eyebrow">{{ 'blog.title' | t }}</p>
+      <h1>{{ blog.title }}</h1>
+      {%- if blog.description != blank -%}
+        <div class="rte page-header__intro">{{ blog.description }}</div>
+      {%- endif -%}
+    </header>
+
+    {%- paginate blog.articles by 6 -%}
+      <div class="blog-grid">
+        {%- for article in blog.articles -%}
+          <article class="article-card">
+            <a class="article-card__media" href="{{ article.url }}">
+              {%- if article.image != blank -%}
+                {{ article.image | image_url: width: 900 | image_tag:
+                  loading: 'lazy',
+                  widths: '300,450,600,900',
+                  sizes: '(min-width: 990px) 33vw, 100vw',
+                  alt: article.title
+                }}
+              {%- else -%}
+                {{ 'blog-apparel-1' | placeholder_svg_tag: 'article-card__placeholder' }}
+              {%- endif -%}
+            </a>
+            <div class="article-card__body">
+              <p class="eyebrow">{{ article.published_at | date: '%b %d, %Y' }}</p>
+              <h2><a href="{{ article.url }}">{{ article.title }}</a></h2>
+              <p>{{ article.excerpt_or_content | strip_html | truncate: 160 }}</p>
+              <a class="text-link" href="{{ article.url }}">{{ 'blog.read_more' | t }} {% render 'icon', name: 'arrow-right' %}</a>
+            </div>
+          </article>
+        {%- endfor -%}
+      </div>
+      {% render 'pagination', paginate: paginate %}
+    {%- endpaginate -%}
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Blog page",
+  "settings": []
+}
+{% endschema %}

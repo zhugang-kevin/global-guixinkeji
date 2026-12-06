@@ -1,0 +1,56 @@
+<section class="section section--search">
+  <div class="page-width">
+    <header class="page-header">
+      <p class="eyebrow">{{ 'general.search.eyebrow' | t }}</p>
+      <h1>{{ 'general.search.title' | t }}</h1>
+    </header>
+
+    <form class="search-form" action="{{ routes.search_url }}" method="get" role="search">
+      <label class="visually-hidden" for="SearchInput">{{ 'general.search.title' | t }}</label>
+      <input id="SearchInput" type="search" name="q" value="{{ search.terms | escape }}" placeholder="{{ 'general.search.placeholder' | t }}">
+      <input type="hidden" name="options[prefix]" value="last">
+      <button type="submit" class="button">{{ 'general.search.submit' | t }}</button>
+    </form>
+
+    {%- if search.performed -%}
+      <p class="search-count">{{ 'general.search.results_with_count' | t: count: search.results_count }}</p>
+
+      {%- paginate search.results by 12 -%}
+        {%- if search.results_count > 0 -%}
+          <div class="search-results">
+            {%- for item in search.results -%}
+              {%- if item.object_type == 'product' -%}
+                {% render 'product-card', card_product: item %}
+              {%- else -%}
+                <article class="search-result">
+                  <h2><a href="{{ item.url }}">{{ item.title }}</a></h2>
+                  <p>
+                    {%- if item.object_type == 'article' -%}
+                      {{ item.excerpt_or_content | strip_html | truncate: 180 }}
+                    {%- else -%}
+                      {{ item.content | strip_html | truncate: 180 }}
+                    {%- endif -%}
+                  </p>
+                  <a class="text-link" href="{{ item.url }}">{{ 'general.search.read_more' | t }}</a>
+                </article>
+              {%- endif -%}
+            {%- endfor -%}
+          </div>
+          {% render 'pagination', paginate: paginate %}
+        {%- else -%}
+          <div class="empty-state">
+            <h2>{{ 'general.search.no_results' | t }}</h2>
+            <p>{{ 'general.search.no_results_text' | t }}</p>
+          </div>
+        {%- endif -%}
+      {%- endpaginate -%}
+    {%- endif -%}
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Search page",
+  "settings": []
+}
+{% endschema %}

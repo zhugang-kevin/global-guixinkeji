@@ -1,0 +1,35 @@
+{
+  "sections": {
+    "journal-hero": {
+      "type": "dorjea-blog-hero",
+      "settings": {
+        "eyebrow": "Journal · Field notes",
+        "title_override": "Journal",
+        "title_accent": "from the craft.",
+        "deck": "Plain-language notes on Tibetan incense, materials, process and safety. No mysticism, no medical claims.",
+        "note_eyebrow": "Reading note",
+        "note": "Articles are published with a source state. If a source list is not ready, the article says so."
+      }
+    },
+    "journal-grid": {
+      "type": "dorjea-blog-grid",
+      "settings": {
+        "eyebrow": "All notes",
+        "heading": "Understand it before you burn it.",
+        "body": "Material guides, process notes and practical safety. Written for people who want to understand what they burn."
+      }
+    },
+    "journal-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "Read the record, not the mood.",
+        "body": "<p>Five checks, four provenance states and the records required before a product claim moves forward.</p>",
+        "scheme": "saffron",
+        "primary_label": "Read our standard",
+        "primary_url": "/pages/provenance-center"
+      }
+    }
+  },
+  "order": ["journal-hero", "journal-grid", "journal-cta"]
+}

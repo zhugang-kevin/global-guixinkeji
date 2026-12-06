@@ -1,0 +1,111 @@
+'use strict';
+/* Shopify connector framework test: mock Shopify API + HMAC + owner isolation + idempotency.
+   No real Shopify network calls, no real merchant credentials. */
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const crypto = require('crypto');
+const os = require('os');
+
+const TMP = path.join(__dirname, '.test-shopify-data');
+fs.rmSync(TMP, { recursive: true, force: true });
+fs.mkdirSync(TMP, { recursive: true });
+process.env.OPC_DATA_DIR = TMP;
+
+const core = require('./shopify-core');
+const { createClient } = require('./shopify-client');
+const svc = require('./shopify-service');
+
+let pass = 0, fail = 0;
+function ok(cond, name, detail) {
+  if (cond) { pass++; console.log('  ✅ ' + name); }
+  else { fail++; console.log('  ❌ ' + name + (detail === undefined ? '' : ' → ' + JSON.stringify(detail))); }
+}
+
+function json(res, code, body, headers) {
+  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json' }, headers || {}));
+  res.end(JSON.stringify(body));
+}
+
+(async () => {
+  let rateHits = 0;
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://127.0.0.1');
+    if (u.pathname === '/admin/api/2026-10/orders.json' && !u.searchParams.get('page_info')) {
+      return json(res, 200, { orders: [
+        { id: 1001, name: '#1001', created_at: '2026-11-20T01:02:03Z', currency: 'USD', total_price: '19.90', financial_status: 'paid', fulfillment_status: null, email: 'a@example.com', line_items: [{ id: 1, sku: 'SKU-A', title: 'A', quantity: 2, price: '9.95' }] },
+        { id: 1002, name: '#1002', created_at: '2026-11-20T02:02:03Z', currency: 'USD', total_price: '5.00', financial_status: 'pending', line_items: [] }
+      ] }, { Link: '<http://127.0.0.1:' + server.address().port + '/admin/api/2026-10/orders.json?page_info=next>; rel="next"' });
+    }
+    if (u.pathname === '/admin/api/2026-10/orders.json' && u.searchParams.get('page_info') === 'next') {
+      return json(res, 200, { orders: [{ id: 1003, name: '#1003', total_price: '1.00', line_items: [] }] });
+    }
+    if (u.pathname === '/admin/api/2026-10/products.json') {
+      return json(res, 200, { products: [
+        { id: 2001, title: 'Product A', handle: 'product-a', status: 'active', updated_at: '2026-11-20T00:00:00Z', variants: [{ id: 21, sku: 'SKU-A', price: '9.95', inventory_quantity: 5 }] },
+        { id: 2002, title: 'Product B', handle: 'product-b', status: 'draft', updated_at: '2026-11-20T00:00:00Z', variants: [] }
+      ] });
+    }
+    if (u.pathname === '/admin/api/2026-10/rate') {
+      rateHits++;
+      if (rateHits === 1) return json(res, 429, { errors: 'rate limited' }, { 'Retry-After': '0' });
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { errors: 'not found' });
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  const baseUrl = 'http://127.0.0.1:' + port;
+  const owner = 'merchant@example.com';
+
+  console.log('\n[1] HMAC 验签');
+  const secret = 'whsec_test';
+  const body = JSON.stringify({ id: 1001 });
+  const good = crypto.createHmac('sha256', secret).update(body).digest('base64');
+  ok(core.verifyWebhook(body, good, secret).ok === true, '正确 HMAC 通过');
+  ok(core.verifyWebhook(body, good.slice(0, -1) + 'x', secret).ok === false, '错误 HMAC 被拒');
+  ok(core.verifyWebhook(body, '', secret).code === 'SHOPIFY_HMAC_MISSING', '缺 HMAC 被拒');
+
+  console.log('\n[2] 未配置拒绝');
+  let code = '';
+  try { createClient({ shopDomain: 'test.myshopify.com' }); } catch (e) { code = e.code; }
+  ok(code === 'SHOPIFY_NOT_CONFIGURED', '缺商家 Token 直接拒绝', code);
+
+  console.log('\n[3] 分页 + 同步 + owner 隔离');
+  const client = createClient({ shopDomain: 'test.myshopify.com', accessToken: 'tok_test', baseUrl, maxRetries: 1, sleep: () => Promise.resolve() });
+  const c = svc.connect(owner, { shopDomain: 'test.myshopify.com', credentialRef: 'vault:shopify:test', scopes: ['read_orders', 'read_products'] });
+  ok(c.ok && c.connection.status === 'framework-ready', '登记 connection，不落明文 Token');
+  ok(!JSON.stringify(svc.load()).includes('tok_test'), '存储中没有明文 Access Token');
+  const r = await svc.sync(owner, { client });
+  ok(r.ok && r.orders === 3 && r.products === 2, '分页同步 3 单 2 品', r);
+  const s1 = svc.status(owner);
+  const s2 = svc.status('other@example.com');
+  ok(s1.orders === 3 && s1.products === 2, '本商家数据可见');
+  ok(s2.orders === 0 && s2.products === 0, '其他商家看不到');
+
+  console.log('\n[4] Webhook 去重与幂等');
+  const ev = { shopDomain: 'test.myshopify.com', topic: 'orders/create', eventId: 'evt-1', payload: { id: 9001, name: '#9001', total_price: '7.00', line_items: [] } };
+  const a = svc.ingestWebhook(owner, ev);
+  const b = svc.ingestWebhook(owner, ev);
+  ok(a.ok && a.duplicate === false && a.action === 'created', '首次事件创建订单');
+  ok(b.ok && b.duplicate === true, '重复 eventId 不重复写');
+  const s3 = svc.status(owner);
+  ok(s3.orders === 4, '重复事件后订单仍只加 1', s3.orders);
+
+  console.log('\n[5] 429 重试');
+  const rr = await client.request('/rate');
+  ok(rr.status === 200 && rateHits >= 2, '429 后按 Retry-After 重试成功', { rateHits });
+
+  console.log('\n[6] 金额与字段归一化');
+  const o = core.normalizeOrder({ id: 1, total_price: '19.90', line_items: [{ price: '9.95', quantity: 2 }] });
+  ok(o.totalPrice === '19.90' && o.items[0].price === '9.95' && o.items[0].quantity === 2, '金额保留字符串，不被浮点污染');
+  const bad = core.normalizeOrder({ id: 2, total_price: 'abc' });
+  ok(bad.totalPrice === null, '非法金额不静默转 0');
+
+  console.log('\n结果：PASS ' + pass + ' / FAIL ' + fail);
+  if (server.closeAllConnections) server.closeAllConnections();
+  await new Promise(r => server.close(r));
+  await new Promise(r => setTimeout(r, 50));
+  fs.rmSync(TMP, { recursive: true, force: true });
+  process.exitCode = fail ? 1 : 0;
+})().catch(e => { console.error(e); process.exit(1); });

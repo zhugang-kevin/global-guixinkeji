@@ -1,0 +1,231 @@
+{
+  "namespace": "dorjea",
+  "product": [
+    {
+      "key": "artisan_name",
+      "name": "Artisan name",
+      "type": "single_line_text_field",
+      "description": "Maker name, published only with consent."
+    },
+    {
+      "key": "artisan_name_tibetan",
+      "name": "Artisan name (Tibetan)",
+      "type": "single_line_text_field",
+      "description": "Tibetan-script name, only when supplied by the maker."
+    },
+    {
+      "key": "artisan_region",
+      "name": "Artisan region",
+      "type": "single_line_text_field",
+      "description": "Region where the maker works."
+    },
+    {
+      "key": "artisan_years",
+      "name": "Artisan years in craft",
+      "type": "number_integer",
+      "description": "Years of experience stated by the maker."
+    },
+    {
+      "key": "artisan_specialty",
+      "name": "Artisan specialty",
+      "type": "single_line_text_field",
+      "description": "The specific craft or task the maker performs."
+    },
+    {
+      "key": "artisan_bio",
+      "name": "Artisan biography",
+      "type": "multi_line_text_field",
+      "description": "Short consented biography. No invented detail."
+    },
+    {
+      "key": "artisan_image",
+      "name": "Artisan portrait",
+      "type": "file_reference",
+      "description": "Consented maker portrait. Hidden without consent."
+    },
+    {
+      "key": "artisan_consent",
+      "name": "Artisan consent",
+      "type": "boolean",
+      "description": "True only when the maker has consented to publication."
+    },
+    {
+      "key": "workshop_name",
+      "name": "Workshop name",
+      "type": "single_line_text_field",
+      "description": "Named workshop or production site."
+    },
+    {
+      "key": "workshop_image",
+      "name": "Workshop image",
+      "type": "file_reference",
+      "description": "Dated workshop image. Stock photography is not accepted."
+    },
+    {
+      "key": "workshop_images",
+      "name": "Workshop images",
+      "type": "list.file_reference",
+      "description": "Dated workshop images, address and consent required before documented."
+    },
+    {
+      "key": "workshop_address",
+      "name": "Workshop address",
+      "type": "multi_line_text_field",
+      "description": "Workshop address or documented production site."
+    },
+    {
+      "key": "material_origin",
+      "name": "Material origin",
+      "type": "single_line_text_field",
+      "description": "Species, plant part, supplier and region."
+    },
+    {
+      "key": "material_source",
+      "name": "Material source (legacy alias)",
+      "type": "single_line_text_field",
+      "description": "Dual-read alias for material_origin during migration."
+    },
+    {
+      "key": "materials",
+      "name": "Materials (legacy alias)",
+      "type": "multi_line_text_field",
+      "description": "Legacy material list. Prefer material_origin."
+    },
+    {
+      "key": "material_image",
+      "name": "Material record image",
+      "type": "file_reference",
+      "description": "Image or document supporting material origin."
+    },
+    {
+      "key": "craft_method",
+      "name": "Craft method",
+      "type": "single_line_text_field",
+      "description": "Method claimed for the batch."
+    },
+    {
+      "key": "method",
+      "name": "Method (legacy alias)",
+      "type": "single_line_text_field",
+      "description": "Dual-read alias for craft_method during migration."
+    },
+    {
+      "key": "process_image",
+      "name": "Process record image",
+      "type": "file_reference",
+      "description": "Image or document supporting the method."
+    },
+    {
+      "key": "packaging_image",
+      "name": "Packaging record image",
+      "type": "file_reference",
+      "description": "Dated packaging image."
+    },
+    {
+      "key": "shipping_image",
+      "name": "Dispatch record image",
+      "type": "file_reference",
+      "description": "Dated dispatch image or document."
+    },
+    {
+      "key": "batch",
+      "name": "Batch ID",
+      "type": "single_line_text_field",
+      "description": "Batch identifier connected to the finished pack."
+    },
+    {
+      "key": "production_date",
+      "name": "Production date",
+      "type": "date",
+      "description": "Documented production date."
+    },
+    {
+      "key": "verification_method",
+      "name": "Verification method",
+      "type": "single_line_text_field",
+      "description": "Method used by the named reviewer."
+    },
+    {
+      "key": "verification_status",
+      "name": "Verification status",
+      "type": "single_line_text_field",
+      "description": "One of: pending, documented, verified. Missing is represented by an empty field."
+    },
+    {
+      "key": "verification_level",
+      "name": "Verification level",
+      "type": "number_integer",
+      "description": "1-5, assigned only after evidence review."
+    },
+    {
+      "key": "origin_region",
+      "name": "Origin region",
+      "type": "single_line_text_field",
+      "description": "Region of production."
+    },
+    {
+      "key": "origin_county",
+      "name": "Origin county",
+      "type": "single_line_text_field",
+      "description": "County or district of production."
+    },
+    {
+      "key": "origin_town",
+      "name": "Origin town",
+      "type": "single_line_text_field",
+      "description": "Town or village of production."
+    },
+    {
+      "key": "origin_country",
+      "name": "Origin country",
+      "type": "single_line_text_field",
+      "description": "Country of origin, only when documented."
+    },
+    {
+      "key": "photography_documented",
+      "name": "Product photography documented",
+      "type": "boolean",
+      "description": "True only when dated photographs of the actual batch are on file."
+    }
+  ],
+  "collection": [
+    {
+      "key": "collection_story",
+      "name": "Collection story",
+      "type": "multi_line_text_field",
+      "description": "Collection context, not invented provenance."
+    },
+    {
+      "key": "collection_verification",
+      "name": "Collection verification note",
+      "type": "multi_line_text_field",
+      "description": "What the collection can and cannot document."
+    },
+    {
+      "key": "featured_artisan",
+      "name": "Featured artisan",
+      "type": "single_line_text_field",
+      "description": "Maker handle or name, only with consent."
+    }
+  ],
+  "article": [
+    {
+      "key": "author_role",
+      "name": "Author role",
+      "type": "single_line_text_field",
+      "description": "Editorial or named author role."
+    },
+    {
+      "key": "source_location",
+      "name": "Source location",
+      "type": "single_line_text_field",
+      "description": "Place associated with the article source."
+    },
+    {
+      "key": "heritage_category",
+      "name": "Heritage category",
+      "type": "single_line_text_field",
+      "description": "Controlled heritage category."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schema": "dorjea.finance-weekly.v1",
+  "generatedAt": "2026-12-02T01:49:30.415Z",
+  "shop": "n6x12s-7p.myshopify.com",
+  "shopCurrency": "TWD",
+  "localDate": "2026-12-02",
+  "currencySource": "shopMoney",
+  "cogsStatus": "NOT_AVAILABLE",
+  "expensesStatus": "NOT_AVAILABLE",
+  "grossMarginStatus": "NOT_AVAILABLE",
+  "netProfitStatus": "NOT_AVAILABLE",
+  "period": {
+    "start": "2026-11-25T01:49:30.415Z",
+    "end": "2026-12-02T01:49:30.415Z"
+  },
+  "dataStatus": "NO_ORDERS",
+  "orderCount": 0,
+  "currencies": [],
+  "dataQualityIssues": [],
+  "markdown": "# DORJEA finance weekly\n\n- Generated: `2026-12-02T01:49:30.415Z`\n- Shop: `n6x12s-7p.myshopify.com`\n- Shop currency: `TWD`\n- Local report date: `2026-12-02`\n- Period: `2026-11-25T01:49:30.415Z` → `2026-12-02T01:49:30.415Z`\n- Data status: `NO_ORDERS`\n- COGS: `NOT_AVAILABLE`\n- Expenses: `NOT_AVAILABLE`\n- Gross margin / net profit: `NOT_AVAILABLE`\n\nNo orders were created in this period. No revenue or profit is reported.\n",
+  "source": {
+    "ordersScanned": 0,
+    "pageLimit": 5,
+    "pageSize": 250
+  }
+}

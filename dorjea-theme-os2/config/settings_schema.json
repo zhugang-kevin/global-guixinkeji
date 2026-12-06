@@ -1,0 +1,336 @@
+[
+  {
+    "name": "theme_info",
+    "theme_name": "DORJEA OS2",
+    "theme_version": "2.0.3",
+    "theme_author": "Guixin",
+    "theme_documentation_url": "https://guixinkeji.cn",
+    "theme_support_url": "https://guixinkeji.cn"
+  },
+  {
+    "name": "Brand",
+    "settings": [
+      {
+        "type": "text",
+        "id": "brand_wordmark",
+        "label": "Wordmark",
+        "default": "DORJEA"
+      },
+      {
+        "type": "text",
+        "id": "brand_tagline",
+        "label": "Tagline",
+        "default": "Tibetan incense · Tibetan handicraft"
+      },
+      {
+        "type": "textarea",
+        "id": "brand_origin_note",
+        "label": "Origin note",
+        "default": "Origin, material and method are stated on each product page. Fields without a record remain Pending."
+      }
+    ]
+  },
+  {
+    "name": "Colors",
+    "settings": [
+      {
+        "type": "color",
+        "id": "color_background",
+        "label": "Background",
+        "default": "#F5F1E8"
+      },
+      {
+        "type": "color",
+        "id": "color_surface",
+        "label": "Surface",
+        "default": "#FFFDF7"
+      },
+      {
+        "type": "color",
+        "id": "color_text",
+        "label": "Text",
+        "default": "#151210"
+      },
+      {
+        "type": "color",
+        "id": "color_muted",
+        "label": "Muted text",
+        "default": "#5A5048"
+      },
+      {
+        "type": "color",
+        "id": "color_border",
+        "label": "Border",
+        "default": "#D9D0BF"
+      },
+      {
+        "type": "color",
+        "id": "color_accent",
+        "label": "Accent",
+        "default": "#6B1F1F"
+      },
+      {
+        "type": "color",
+        "id": "color_accent_text",
+        "label": "Accent text",
+        "default": "#FFFDF7"
+      },
+      {
+        "type": "color",
+        "id": "color_gold",
+        "label": "Gold",
+        "default": "#D7A441"
+      },
+      {
+        "type": "color",
+        "id": "color_lapis",
+        "label": "Lapis",
+        "default": "#1F4E8C"
+      },
+      {
+        "type": "color",
+        "id": "color_turquoise",
+        "label": "Turquoise",
+        "default": "#146A70"
+      },
+      {
+        "type": "color",
+        "id": "color_maroon",
+        "label": "Maroon",
+        "default": "#6B1F1F"
+      },
+      {
+        "type": "color",
+        "id": "color_ritual",
+        "label": "Ritual maroon",
+        "default": "#4A1416"
+      },
+      {
+        "type": "color",
+        "id": "color_saffron",
+        "label": "Saffron",
+        "default": "#E2AA2C"
+      },
+      {
+        "type": "color",
+        "id": "color_ochre",
+        "label": "Ochre",
+        "default": "#D88B20"
+      }
+    ]
+  },
+  {
+    "name": "Typography",
+    "settings": [
+      {
+        "type": "font_picker",
+        "id": "type_body_font",
+        "label": "Body font",
+        "default": "inter_n4"
+      },
+      {
+        "type": "font_picker",
+        "id": "type_header_font",
+        "label": "Heading font",
+        "default": "cormorant_n4"
+      }
+    ]
+  },
+  {
+    "name": "Layout",
+    "settings": [
+      {
+        "type": "range",
+        "id": "page_width",
+        "min": 1100,
+        "max": 1600,
+        "step": 20,
+        "unit": "px",
+        "label": "Page width",
+        "default": 1360
+      },
+      {
+        "type": "range",
+        "id": "corner_radius",
+        "min": 0,
+        "max": 16,
+        "step": 2,
+        "unit": "px",
+        "label": "Corner radius",
+        "default": 0
+      },
+      {
+        "type": "checkbox",
+        "id": "show_grain",
+        "label": "Show subtle background grain",
+        "default": false
+      }
+    ]
+  },
+  {
+    "name": "Season / campaign",
+    "settings": [
+      {
+        "type": "checkbox",
+        "id": "campaign_enabled",
+        "label": "Show campaign strip",
+        "default": false
+      },
+      {
+        "type": "text",
+        "id": "campaign_name",
+        "label": "Campaign name",
+        "default": "First collection"
+      },
+      {
+        "type": "text",
+        "id": "campaign_text",
+        "label": "Campaign text",
+        "default": "First collection in development. Evidence is published before sale."
+      },
+      {
+        "type": "text",
+        "id": "campaign_link_label",
+        "label": "Campaign link label",
+        "default": "Read the standard"
+      },
+      {
+        "type": "url",
+        "id": "campaign_link_url",
+        "label": "Campaign link"
+      }
+    ]
+  },
+  {
+    "name": "Feature registry",
+    "settings": [
+      {
+        "type": "checkbox",
+        "id": "enable_verification",
+        "label": "Verification index and provenance",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "enable_evidence_gallery",
+        "label": "Evidence gallery",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "enable_waitlist",
+        "label": "Waitlist",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "enable_newsletter",
+        "label": "Footer newsletter",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "enable_wholesale",
+        "label": "Wholesale links",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "enable_journal",
+        "label": "Journal links",
+        "default": true
+      },
+      {
+        "type": "checkbox",
+        "id": "enable_prayer_wall",
+        "label": "Prayer wall hooks (Phase 3)",
+        "default": false
+      },
+      {
+        "type": "checkbox",
+        "id": "enable_origin_map",
+        "label": "Origin map hooks (future)",
+        "default": false
+      }
+    ]
+  },
+  {
+    "name": "Trust defaults",
+    "settings": [
+      {
+        "type": "text",
+        "id": "trust_missing_label",
+        "label": "Missing label",
+        "default": "Missing"
+      },
+      {
+        "type": "text",
+        "id": "trust_pending_label",
+        "label": "Pending label",
+        "default": "Pending"
+      },
+      {
+        "type": "text",
+        "id": "trust_documented_label",
+        "label": "Documented label",
+        "default": "Documented"
+      },
+      {
+        "type": "text",
+        "id": "trust_verified_label",
+        "label": "Verified label",
+        "default": "Verified"
+      },
+      {
+        "type": "checkbox",
+        "id": "trust_show_level",
+        "label": "Show verification level when assigned",
+        "default": true
+      },
+      {
+        "type": "range",
+        "id": "trust_evidence_minimum",
+        "min": 1,
+        "max": 6,
+        "step": 1,
+        "label": "Minimum workshop files before documented",
+        "default": 6
+      }
+    ]
+  },
+  {
+    "name": "Social",
+    "settings": [
+      {
+        "type": "url",
+        "id": "social_instagram_link",
+        "label": "Instagram"
+      },
+      {
+        "type": "url",
+        "id": "social_facebook_link",
+        "label": "Facebook"
+      },
+      {
+        "type": "url",
+        "id": "social_tiktok_link",
+        "label": "TikTok"
+      },
+      {
+        "type": "url",
+        "id": "social_youtube_link",
+        "label": "YouTube"
+      }
+    ]
+  },
+  {
+    "name": "Favicon",
+    "settings": [
+      {
+        "type": "image_picker",
+        "id": "favicon",
+        "label": "Favicon"
+      }
+    ]
+  }
+]

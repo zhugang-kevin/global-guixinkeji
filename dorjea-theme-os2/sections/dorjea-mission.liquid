@@ -1,0 +1,37 @@
+{%- if section.settings.heading != blank -%}
+  <section class="dj-mission dj-mission--{{ section.settings.scheme }} dj-section" aria-labelledby="MissionTitle-{{ section.id }}">
+    <div class="dj-page dj-mission__inner">
+      {%- if section.settings.eyebrow != blank -%}
+        <p class="dj-eyebrow {% if section.settings.scheme == 'lapis' or section.settings.scheme == 'maroon' %}dj-eyebrow--lapis{% endif %}">{{ section.settings.eyebrow | escape }}</p>
+      {%- endif -%}
+      <h2 id="MissionTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+      {%- if section.settings.body != blank -%}
+        <div class="dj-lede {% if section.settings.scheme == 'lapis' or section.settings.scheme == 'maroon' %}dj-lede--light{% endif %} rte">{{ section.settings.body }}</div>
+      {%- endif -%}
+      {%- if section.settings.link_label != blank and section.settings.link_url != blank -%}
+        <a class="dj-link {% if section.settings.scheme == 'cream' %}dj-link--dark{% else %}dj-link--light{% endif %}" href="{{ section.settings.link_url }}">{{ section.settings.link_label | escape }}</a>
+      {%- endif -%}
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Mission",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Why DORJEA exists" },
+    { "type": "textarea", "id": "heading", "label": "Heading", "default": "Some traditions do not disappear because they lose value. They disappear because they lose visibility." },
+    { "type": "richtext", "id": "body", "label": "Body", "default": "<p>Tibetan craft is often described with atmosphere and very little evidence. DORJEA exists to make the opposite normal: a Tibetan house that can show where a product is made, what is in it and who did the work — without turning a living culture into a prop.</p>" },
+    { "type": "select", "id": "scheme", "label": "Surface", "options": [
+      { "value": "cream", "label": "Cream" },
+      { "value": "lapis", "label": "Lapis" },
+      { "value": "maroon", "label": "Maroon" }
+    ], "default": "lapis" },
+    { "type": "text", "id": "link_label", "label": "Link label" },
+    { "type": "url", "id": "link_url", "label": "Link" }
+  ],
+  "presets": [
+    { "name": "Mission" }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,18 @@
+{
+  "id": "MDT-3e6a4d31c517",
+  "status": "active",
+  "grantedBy": "dorjea.design@gmail.com",
+  "grantedAt": "2026-12-01T08:10:43.803Z",
+  "expiresAt": "2026-12-31T23:59:59.000Z",
+  "taskTypes": [
+    "product"
+  ],
+  "collections": [
+    "incense"
+  ],
+  "maxPriceCny": 1000,
+  "allowPublish": false,
+  "allowPriceChange": false,
+  "allowRefund": false,
+  "confirmation": "I_AUTHORIZE_AGENT_TEAM"
+}

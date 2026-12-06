@@ -1,0 +1,110 @@
+{%- if section.blocks.size > 0 -%}
+  <section class="section section--values" aria-labelledby="ValuesTitle-{{ section.id }}">
+    <div class="page-width">
+      {%- if section.settings.heading != blank -%}
+        <div class="section__head section__head--center">
+          <div>
+            {%- if section.settings.eyebrow != blank -%}
+              <p class="eyebrow">{{ section.settings.eyebrow | escape }}</p>
+            {%- endif -%}
+            <h2 class="section__title" id="ValuesTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+          </div>
+        </div>
+      {%- endif -%}
+
+      <div class="values-grid" style="--columns: {{ section.settings.columns }};">
+        {%- for block in section.blocks -%}
+          <article class="value-card" {{ block.shopify_attributes }}>
+            <span class="value-card__index">{{ forloop.index | prepend: '0' | slice: -2, 2 }}</span>
+            <h3 class="value-card__title">{{ block.settings.title | escape }}</h3>
+            <p class="value-card__text">{{ block.settings.text | escape }}</p>
+          </article>
+        {%- endfor -%}
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Product values",
+  "max_blocks": 4,
+  "settings": [
+    {
+      "type": "text",
+      "id": "eyebrow",
+      "label": "Eyebrow"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Why DORJEA"
+    },
+    {
+      "type": "range",
+      "id": "columns",
+      "min": 2,
+      "max": 4,
+      "step": 1,
+      "label": "Columns",
+      "default": 4
+    }
+  ],
+  "blocks": [
+    {
+      "type": "value",
+      "name": "Value",
+      "settings": [
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Title",
+          "default": "From Tibet"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Text",
+          "default": "We name only origins and workshops we can verify; anything unverified is marked as such."
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Product values",
+      "blocks": [
+        {
+          "type": "value",
+          "settings": {
+            "title": "From Tibet",
+            "text": "We name only origins and workshops we can verify; anything unverified is marked as such."
+          }
+        },
+        {
+          "type": "value",
+          "settings": {
+            "title": "Materials first",
+            "text": "We lead with materials and scent, never with 'benefits' or 'luck' talk."
+          }
+        },
+        {
+          "type": "value",
+          "settings": {
+            "title": "Hand process",
+            "text": "Selection, grinding, blending and slow drying, following the real workshop process."
+          }
+        },
+        {
+          "type": "value",
+          "settings": {
+            "title": "Stated clearly",
+            "text": "Blend, origin, batch, shipping and duties are listed once they are confirmed."
+          }
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

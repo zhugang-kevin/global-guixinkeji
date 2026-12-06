@@ -1,0 +1,14 @@
+{
+  "sections": {
+    "coming-soon": {
+      "type": "dorjea-coming-soon",
+      "settings": {
+        "eyebrow": "Collection · In development",
+        "heading": "The first collection is in development.",
+        "body": "Morning, Stillness and Evening are directions, not live products. Join the list for the direction you want to follow. No price or purchase button goes live until the batch and evidence exist.",
+        "note": "Images are illustrative. They are not batch photographs, workshop evidence or customer reviews."
+      }
+    }
+  },
+  "order": ["coming-soon"]
+}

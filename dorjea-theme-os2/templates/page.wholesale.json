@@ -1,0 +1,82 @@
+{
+  "sections": {
+    "page-content": {
+      "type": "dorjea-page-content",
+      "settings": {}
+    },
+    "page-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "Trade opens after the record.",
+        "body": "<p>Wholesale terms, volumes and private-label options are published with the first documented batch.</p>",
+        "scheme": "saffron",
+        "primary_label": "See the collection",
+        "primary_url": "/pages/provenance-center"
+      }
+    },
+    "page-faq": {
+      "type": "dorjea-content-faq",
+      "settings": {
+        "eyebrow": "Trade questions",
+        "heading": "Before you apply.",
+        "body": "Samples, minimums and territory come before any order.",
+        "enable_schema": false
+      },
+      "blocks": {
+        "trade-faq-1": {
+          "type": "question",
+          "settings": {
+            "question": "Can I order now?",
+            "answer": "<p>No. The first batch is in development. Trade terms are published after the batch and evidence exist.</p>"
+          }
+        },
+        "trade-faq-2": {
+          "type": "question",
+          "settings": {
+            "question": "Do you charge a franchise fee?",
+            "answer": "<p>No agency or franchise fee is charged before a written agreement. Minimums, prices and territory follow the written quote or contract.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "trade-faq-1",
+        "trade-faq-2"
+      ]
+    },
+    "trade-hero": {
+      "type": "dorjea-hero",
+      "settings": {
+        "eyebrow": "Wholesale & trade",
+        "use_collection_context": false,
+        "title": "Trade,",
+        "title_accent": "with the record.",
+        "subtitle": "Concept stores, cultural spaces, hotels and regional partners. Samples first; terms in writing; no franchise promises.",
+        "height": "medium",
+        "overlay_strength": 90,
+        "primary_cta_label": "Contact us",
+        "primary_cta_url": "/pages/contact",
+        "secondary_cta_label": "",
+        "secondary_cta_url": "",
+        "note": "Trade terms are published with the first documented batch. No fee is charged before a written agreement."
+      }
+    },
+    "related-articles": {
+      "type": "dorjea-content-related-articles",
+      "settings": {
+        "eyebrow": "Related reading",
+        "heading": "Understand the material before the object.",
+        "body": "Notes on materials, process and care. No mysticism, no medical claims.",
+        "blog": "field-notes",
+        "articles_to_show": 3
+      }
+    }
+  },
+  "order": [
+    "trade-hero",
+    "page-content",
+    "page-faq",
+    "related-articles",
+    "page-cta"
+  ]
+}

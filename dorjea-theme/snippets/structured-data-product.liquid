@@ -1,0 +1,54 @@
+{%- liquid
+  assign schema_variant = product.selected_or_first_available_variant
+  assign schema_image = product.featured_media | default: product.media.first
+-%}
+<script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "@id": {{ shop.url | append: '/#product-' | append: product.handle | json }},
+    "name": {{ product.title | json }},
+    "url": {{ shop.url | append: product.url | json }},
+    "description": {{ product.description | strip_html | truncate: 5000 | json }},
+    {%- if product.vendor != blank -%}
+      "brand": { "@type": "Brand", "name": {{ product.vendor | json }} },
+    {%- endif -%}
+    {%- if product.category != blank -%}
+      "category": {{ product.category.name | json }},
+    {%- endif -%}
+    {%- if product.metafields.dorjea.origin_country.value != blank -%}
+      "countryOfOrigin": {{ product.metafields.dorjea.origin_country.value | json }},
+    {%- endif -%}
+    {%- if product.metafields.dorjea.materials.value != blank -%}
+      "material": {{ product.metafields.dorjea.materials.value | json }},
+    {%- endif -%}
+    {%- if schema_variant.sku != blank -%}
+      "sku": {{ schema_variant.sku | json }},
+    {%- endif -%}
+    {%- if schema_image != blank -%}
+      "image": [{{ schema_image | image_url: width: 1200 | prepend: 'https:' | json }}],
+    {%- endif -%}
+    {%- capture prov_props -%}
+      {%- if product.metafields.dorjea.artisan_name.value != blank -%}{ "@type": "PropertyValue", "name": "Artisan", "value": {{ product.metafields.dorjea.artisan_name.value | json }} },{%- endif -%}
+      {%- if product.metafields.dorjea.origin_region.value != blank -%}{ "@type": "PropertyValue", "name": "Place of origin", "value": {{ product.metafields.dorjea.origin_region.value | json }} },{%- elsif product.metafields.dorjea.origin_country.value != blank -%}{ "@type": "PropertyValue", "name": "Place of origin", "value": {{ product.metafields.dorjea.origin_country.value | json }} },{%- endif -%}
+      {%- if product.metafields.dorjea.material_origin.value | default: product.metafields.dorjea.material_source.value != blank -%}{ "@type": "PropertyValue", "name": "Material source", "value": {{ product.metafields.dorjea.material_origin.value | default: product.metafields.dorjea.material_source.value | json }} },{%- elsif product.metafields.dorjea.materials.value != blank -%}{ "@type": "PropertyValue", "name": "Material", "value": {{ product.metafields.dorjea.materials.value | json }} },{%- endif -%}
+      {%- if product.metafields.dorjea.craft_method.value != blank -%}{ "@type": "PropertyValue", "name": "Process", "value": {{ product.metafields.dorjea.craft_method.value | json }} },{%- elsif product.metafields.dorjea.method.value != blank -%}{ "@type": "PropertyValue", "name": "Method", "value": {{ product.metafields.dorjea.method.value | json }} },{%- endif -%}
+      {%- if product.type != blank -%}{ "@type": "PropertyValue", "name": "Craft type", "value": {{ product.type | json }} },{%- endif -%}
+      {%- if product.metafields.dorjea.batch.value != blank -%}{ "@type": "PropertyValue", "name": "Batch", "value": {{ product.metafields.dorjea.batch.value | json }} },{%- endif -%}
+      {%- if product.metafields.dorjea.verification_method.value != blank -%}{ "@type": "PropertyValue", "name": "Verification", "value": {{ product.metafields.dorjea.verification_method.value | json }} },{%- endif -%}
+    {%- endcapture -%}
+    {%- assign prov_props = prov_props | strip | remove_last: ',' -%}
+    {%- if prov_props != blank -%}
+      "additionalProperty": [{{ prov_props }}],
+    {%- endif -%}
+    "offers": {
+      "@type": "Offer",
+      "url": {{ shop.url | append: product.url | append: '?variant=' | append: schema_variant.id | json }},
+      "priceCurrency": {{ cart.currency.iso_code | json }},
+      "price": {{ schema_variant.price | divided_by: 100.0 | json }},
+      "availability": "{% if schema_variant.available %}https://schema.org/InStock{% else %}https://schema.org/OutOfStock{% endif %}",
+      "itemCondition": "https://schema.org/NewCondition",
+      "seller": { "@id": {{ shop.url | append: '/#organization' | json }} }
+    }
+  }
+</script>

@@ -1,0 +1,78 @@
+{%- assign order_date = order.created_at | date: '%b %d, %Y' -%}
+<section class="customer-page">
+  <div class="page-width">
+    <div class="customer-page__inner customer-page__inner--wide">
+      <p><a class="text-link" href="{{ routes.account_url }}">{{ 'customer.general.back' | t }}</a></p>
+
+      <header class="page-header">
+        <p class="eyebrow">{{ 'customer.order.date' | t: date: order_date }}</p>
+        <h1>{{ 'customer.order.title' | t: name: order.name }}</h1>
+      </header>
+
+      <div class="customer-card">
+        <h2>{{ 'customer.order.line_items' | t }}</h2>
+        <table class="order-table">
+          <thead>
+            <tr>
+              <th>{{ 'customer.order.product' | t }}</th>
+              <th>{{ 'customer.order.quantity' | t }}</th>
+              <th>{{ 'customer.order.price' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {%- for line_item in order.line_items -%}
+              <tr>
+                <td>
+                  <a href="{{ line_item.url }}">{{ line_item.title }}</a>
+                  {%- if line_item.selling_plan_allocation -%}
+                    <br><small>{{ line_item.selling_plan_allocation.selling_plan.name }}</small>
+                  {%- endif -%}
+                </td>
+                <td>{{ line_item.quantity }}</td>
+                <td>{{ line_item.final_line_price | money }}</td>
+              </tr>
+            {%- endfor -%}
+          </tbody>
+        </table>
+
+        <div class="cart-summary__row">
+          <span>{{ 'customer.order.subtotal' | t }}</span>
+          <strong>{{ order.subtotal_price | money }}</strong>
+        </div>
+        {%- if order.total_discounts > 0 -%}
+          <div class="cart-summary__row">
+            <span>{{ 'customer.order.discount' | t }}</span>
+            <strong>-{{ order.total_discounts | money }}</strong>
+          </div>
+        {%- endif -%}
+        <div class="cart-summary__row">
+          <span>{{ 'customer.order.shipping' | t }}</span>
+          <strong>{{ order.shipping_price | money }}</strong>
+        </div>
+        <div class="cart-summary__row">
+          <span>{{ 'customer.order.tax' | t }}</span>
+          <strong>{{ order.tax_price | money }}</strong>
+        </div>
+        <div class="cart-summary__row">
+          <span>{{ 'customer.order.total' | t }}</span>
+          <strong>{{ order.total_price | money }}</strong>
+        </div>
+      </div>
+
+      <div class="account-grid">
+        {%- if order.shipping_address -%}
+          <div class="customer-card">
+            <h2>{{ 'customer.order.shipping_address' | t }}</h2>
+            <div class="rte">{{ order.shipping_address | format_address }}</div>
+          </div>
+        {%- endif -%}
+        {%- if order.billing_address -%}
+          <div class="customer-card">
+            <h2>{{ 'customer.order.billing_address' | t }}</h2>
+            <div class="rte">{{ order.billing_address | format_address }}</div>
+          </div>
+        {%- endif -%}
+      </div>
+    </div>
+  </div>
+</section>

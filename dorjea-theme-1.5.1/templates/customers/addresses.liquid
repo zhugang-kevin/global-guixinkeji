@@ -1,0 +1,62 @@
+<section class="customer-page">
+  <div class="page-width">
+    <div class="customer-page__inner customer-page__inner--wide">
+      <p><a class="text-link" href="{{ routes.account_url }}">{{ 'customer.general.back' | t }}</a></p>
+
+      <header class="page-header">
+        <h1>{{ 'customer.addresses.title' | t }}</h1>
+        <button type="button" class="button" data-address-toggle="#AddAddress">{{ 'customer.addresses.add' | t }}</button>
+      </header>
+
+      <div class="address-form" id="AddAddress">
+        <div class="customer-card">
+          <h2>{{ 'customer.addresses.new_address' | t }}</h2>
+          {%- form 'customer_address', customer.new_address -%}
+            {%- if form.errors -%}
+              <div class="form__message form__message--error">{{ form.errors | default_errors }}</div>
+            {%- endif -%}
+            {% render 'address-fields', form: form, address: customer.new_address, prefix: 'New' %}
+            <div class="customer-links">
+              <button type="submit" class="button">{{ 'customer.addresses.save' | t }}</button>
+              <button type="button" class="button button--outline" data-address-cancel="#AddAddress">{{ 'customer.addresses.cancel' | t }}</button>
+            </div>
+          {%- endform -%}
+        </div>
+      </div>
+
+      <div class="address-grid">
+        {%- for address in customer.addresses -%}
+          <div class="address-card">
+            <div class="rte">{{ address | format_address }}</div>
+            {%- if address == customer.default_address -%}
+              <p class="eyebrow">{{ 'customer.addresses.default' | t }}</p>
+            {%- endif -%}
+
+            <div class="address-card__actions">
+              <button type="button" class="text-link" data-address-toggle="#EditAddress-{{ address.id }}">{{ 'customer.addresses.edit' | t }}</button>
+              <form method="post" action="{{ routes.account_addresses_url }}/{{ address.id }}">
+                <input type="hidden" name="_method" value="delete">
+                <button type="submit" class="text-link" onclick="return confirm('{{ 'customer.addresses.delete_confirm' | t | escape }}');">{{ 'customer.addresses.delete' | t }}</button>
+              </form>
+            </div>
+
+            <div class="address-form" id="EditAddress-{{ address.id }}">
+              <div class="customer-card">
+                {%- form 'customer_address', address -%}
+                  {%- if form.errors -%}
+                    <div class="form__message form__message--error">{{ form.errors | default_errors }}</div>
+                  {%- endif -%}
+                  {% render 'address-fields', form: form, address: address, prefix: address.id %}
+                  <div class="customer-links">
+                    <button type="submit" class="button">{{ 'customer.addresses.save' | t }}</button>
+                    <button type="button" class="button button--outline" data-address-cancel="#EditAddress-{{ address.id }}">{{ 'customer.addresses.cancel' | t }}</button>
+                  </div>
+                {%- endform -%}
+              </div>
+            </div>
+          </div>
+        {%- endfor -%}
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,56 @@
+<section class="customer-page">
+  <div class="page-width">
+    <div class="customer-page__inner customer-page__inner--wide">
+      <header class="page-header">
+        <p class="eyebrow">{{ 'customer.account.welcome' | t }}</p>
+        <h1>{{ 'customer.account.title' | t }}</h1>
+        <p>{{ customer.name }}{% if customer.name != blank %} &middot; {% endif %}{{ customer.email }}</p>
+      </header>
+
+      <div class="account-grid">
+        <div class="customer-card">
+          <h2>{{ 'customer.account.orders' | t }}</h2>
+
+          {%- paginate customer.orders by 5 -%}
+            {%- if customer.orders.size > 0 -%}
+              <table class="order-table">
+                <thead>
+                  <tr>
+                    <th>{{ 'customer.account.order_number' | t }}</th>
+                    <th>{{ 'customer.account.date' | t }}</th>
+                    <th>{{ 'customer.account.total' | t }}</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {%- for order in customer.orders -%}
+                    <tr>
+                      <td>{{ order.name }}</td>
+                      <td>{{ order.created_at | date: '%b %d, %Y' }}</td>
+                      <td>{{ order.total_price | money }}</td>
+                      <td><a class="text-link" href="{{ order.customer_url }}">{{ 'customer.account.view_order' | t }}</a></td>
+                    </tr>
+                  {%- endfor -%}
+                </tbody>
+              </table>
+              {% render 'pagination', paginate: paginate %}
+            {%- else -%}
+              <p>{{ 'customer.account.no_orders' | t }}</p>
+            {%- endif -%}
+          {%- endpaginate -%}
+        </div>
+
+        <aside class="customer-card">
+          <h2>{{ 'customer.account.addresses' | t }}</h2>
+          {%- if customer.default_address -%}
+            <div class="rte">{{ customer.default_address | format_address }}</div>
+          {%- endif -%}
+          <div class="customer-links">
+            <a href="{{ routes.account_addresses_url }}">{{ 'customer.account.addresses' | t }}</a>
+            <a href="{{ routes.account_logout_url }}">{{ 'customer.account.logout' | t }}</a>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>

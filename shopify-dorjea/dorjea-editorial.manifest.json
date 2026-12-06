@@ -1,0 +1,1376 @@
+{
+  "schemaVersion": 1,
+  "theme": {
+    "name": "DORJEA Editorial",
+    "version": "1.5.0",
+    "zip": "dorjea-editorial-1.5.0.zip",
+    "zipSha256": "2b98a0a0bf63a5e3004935909e19415ecc2db2ff56950e4216932ef885517858",
+    "fileCount": 84,
+    "fingerprint": "bc0d223a04040c1dee7fae52b6ee4b04ebe595406046f0050e501c7f27f0e2b9",
+    "files": [
+      {
+        "filename": "assets/base.css",
+        "bytes": 42167,
+        "sha256": "8517dd3a2c0f29f0a3b2100a270e1e2dfe59a92222d178d991d1cf46767bb67a"
+      },
+      {
+        "filename": "assets/dorjea-detail.jpg",
+        "bytes": 43501,
+        "sha256": "dcea8e672ff5def84aa8e8b35d42f92fce9e6a3fe3559dbcf862737174e03536"
+      },
+      {
+        "filename": "assets/dorjea-footer.css",
+        "bytes": 6903,
+        "sha256": "de080e2e4146079608d9a61ffc1d4d409644d9ec8fd6f026c380c18f4780b3a4"
+      },
+      {
+        "filename": "assets/dorjea-hero-1200.jpg",
+        "bytes": 147175,
+        "sha256": "62a00565c4c288dfea97c4c5c0241c76e87e70db1f69a7b673e8537477f7d958"
+      },
+      {
+        "filename": "assets/dorjea-hero-1280.jpg",
+        "bytes": 165315,
+        "sha256": "48cf616839f23eeed8c46461da5e4799791935df60fe1d089f59fb9fd4c5fe53"
+      },
+      {
+        "filename": "assets/dorjea-hero-480.jpg",
+        "bytes": 26831,
+        "sha256": "f79e5d46a65710f4357a5abf7d404f56d7ebf833d91aa50aed01cae2c7c994cf"
+      },
+      {
+        "filename": "assets/dorjea-hero-720.jpg",
+        "bytes": 55277,
+        "sha256": "be6a6c0be9a0c2dcdf203368acc8f41efbf08716214ed5ef75e31d4f59879c23"
+      },
+      {
+        "filename": "assets/dorjea-hero-960.jpg",
+        "bytes": 97338,
+        "sha256": "f720ae7ba22297ec978bad98beac5c245d7718763311d8032e86766b3f0d64c5"
+      },
+      {
+        "filename": "assets/dorjea-hero.jpg",
+        "bytes": 147175,
+        "sha256": "62a00565c4c288dfea97c4c5c0241c76e87e70db1f69a7b673e8537477f7d958"
+      },
+      {
+        "filename": "assets/dorjea-juniper.jpg",
+        "bytes": 105704,
+        "sha256": "51b89f47c8b33d0467450ba03e78ba8736108a62f856aef961d642bc553fab8c"
+      },
+      {
+        "filename": "assets/dorjea-potala-1280.jpg",
+        "bytes": 199236,
+        "sha256": "6cf6c9f3853cc928e272f8e3ac8cdf801767604c1a1b642041afd094dfabb10c"
+      },
+      {
+        "filename": "assets/dorjea-potala-960.jpg",
+        "bytes": 127477,
+        "sha256": "43a8512e4e2079391c6788aaf4a34e4d3eae2aa38d5a23cd739a5fcfd397ba64"
+      },
+      {
+        "filename": "assets/dorjea-potala.jpg",
+        "bytes": 276091,
+        "sha256": "5c86ec947780bb6b4efd729c1c3220d66b13260fc66131662d3c61600b16d5b9"
+      },
+      {
+        "filename": "assets/dorjea-smoke.jpg",
+        "bytes": 43501,
+        "sha256": "dcea8e672ff5def84aa8e8b35d42f92fce9e6a3fe3559dbcf862737174e03536"
+      },
+      {
+        "filename": "assets/dorjea-tibet.jpg",
+        "bytes": 211088,
+        "sha256": "9b7438bd8a0759991887cf617087b0d02f32b6ef11d70a6e9b9c5256b13ea3a6"
+      },
+      {
+        "filename": "assets/theme.js",
+        "bytes": 9275,
+        "sha256": "71eece0de8d0eb02990c4180b61e9a575fd56ce58450b82be1cb444a74ff45e4"
+      },
+      {
+        "filename": "config/settings_data.json",
+        "bytes": 602,
+        "sha256": "d275cea0f533604dac3598e1e84174d00ee5b3ae0e39a9fb610ceaaa00a56dfe"
+      },
+      {
+        "filename": "config/settings_schema.json",
+        "bytes": 3084,
+        "sha256": "cec0db63e29b27ab681bffa59545c866f1a11af709a82861a72110a1f132bdfb"
+      },
+      {
+        "filename": "layout/password.liquid",
+        "bytes": 1926,
+        "sha256": "87f24dc9d0dc7f2f11e036c27b748f9f5d2d156f27a9734cb9f71c3a2145b8fa"
+      },
+      {
+        "filename": "layout/theme.liquid",
+        "bytes": 4892,
+        "sha256": "2c2726a8c6aa595a4b4123a643f726b2e0d856a4df037bdec03eff8335829ba2"
+      },
+      {
+        "filename": "locales/en.default.json",
+        "bytes": 6937,
+        "sha256": "77d32e05ad21ea0d826ce1521698df890cb9a0132c2141af6414ea2fb3d2460c"
+      },
+      {
+        "filename": "sections/announcement-bar.liquid",
+        "bytes": 1234,
+        "sha256": "6395f59860a9d05270a1f8a53a741b8df1ea94c73ac6e891112435919096f3f4"
+      },
+      {
+        "filename": "sections/collection-list.liquid",
+        "bytes": 2610,
+        "sha256": "aab699daba544dca6a18d2f980ef81abfbe48cf7fe7458cf9e1366d4d55f9257"
+      },
+      {
+        "filename": "sections/contact-form.liquid",
+        "bytes": 2801,
+        "sha256": "bc848aa68f4d233118715ba15d4bc5f9119de4eacd2d51617cec2f70d76299c8"
+      },
+      {
+        "filename": "sections/dorjea-aieo.liquid",
+        "bytes": 3942,
+        "sha256": "2cc5582fc242e961256176edf6081dda00cb0e84af7c680be8973318d07ec743"
+      },
+      {
+        "filename": "sections/dorjea-collection.liquid",
+        "bytes": 2988,
+        "sha256": "86b6c3540f7abbc1be7765bab4ae4e9c7ff6ad6e1cb7979257bfe8f5789733ab"
+      },
+      {
+        "filename": "sections/dorjea-footer.liquid",
+        "bytes": 6450,
+        "sha256": "5a85a138ced35f862d2b0a5f066aac243622620a74a30bd87675771b0d3ee95e"
+      },
+      {
+        "filename": "sections/dorjea-home.liquid",
+        "bytes": 2833,
+        "sha256": "c386e17fbe26b686d77990fe3e75d2590477f7d542e92920d04162c7dc0579ea"
+      },
+      {
+        "filename": "sections/dorjea-incense-home.liquid",
+        "bytes": 69254,
+        "sha256": "d2af3c5f4d858f797904dcb558fcbd24e43b8b43ff9d92a8851413ae8e5ec483"
+      },
+      {
+        "filename": "sections/dorjea-provenance.liquid",
+        "bytes": 16211,
+        "sha256": "d424ce6e61aba8f1e7792cb566a7c247bb15a84540e025147cbe1f7d6517a192"
+      },
+      {
+        "filename": "sections/faq.liquid",
+        "bytes": 3657,
+        "sha256": "69e758e07967c3cf17e292b7958193f526737f03e9938c74b79756c19b15e01e"
+      },
+      {
+        "filename": "sections/featured-collection.liquid",
+        "bytes": 3033,
+        "sha256": "12b666466693591b50481393bd3730b51c7534f4e1a7ee5395f124dafa71fd40"
+      },
+      {
+        "filename": "sections/footer.liquid",
+        "bytes": 6312,
+        "sha256": "2b6512a486af9a8906d6112cf7c64b132e93519410f42e9bec56400c4243034b"
+      },
+      {
+        "filename": "sections/header.liquid",
+        "bytes": 5565,
+        "sha256": "890da06d1f7ebf77699d228dea772bec0fe6605be98af9e91e6d415c0a6ae800"
+      },
+      {
+        "filename": "sections/hero.liquid",
+        "bytes": 4407,
+        "sha256": "bb8e0d3a148038d471c6a952be9a3c00287b7c648ad5b4d140cc4f8ad3da2a6c"
+      },
+      {
+        "filename": "sections/image-with-text.liquid",
+        "bytes": 3099,
+        "sha256": "977106d20319726d5f5856f991a151af097eeb98ce71aaaf3424bc0083ccd00f"
+      },
+      {
+        "filename": "sections/main-404.liquid",
+        "bytes": 423,
+        "sha256": "57b5ce04607f0fa7e28e416b87fadff7c48f74127e961fd67373f0cfba83b980"
+      },
+      {
+        "filename": "sections/main-article.liquid",
+        "bytes": 2908,
+        "sha256": "a62809661b941b2cd2c354b9ee558da358921aac5a8f371a82537a60618a977f"
+      },
+      {
+        "filename": "sections/main-blog.liquid",
+        "bytes": 1813,
+        "sha256": "02f25db130052e56943c4e6acb89a54c332fc2baaec17f37ea7beb13e53893c3"
+      },
+      {
+        "filename": "sections/main-cart.liquid",
+        "bytes": 4973,
+        "sha256": "359cef02a31e72e225a66965167ca099ae995c2a873a1b6cb13e58e786c06b83"
+      },
+      {
+        "filename": "sections/main-collection.liquid",
+        "bytes": 8137,
+        "sha256": "ce15a39e22da1a16648a553bfe81fb3b86bc98e456fc0477e54daf23890d412e"
+      },
+      {
+        "filename": "sections/main-list-collections.liquid",
+        "bytes": 1557,
+        "sha256": "c056a62900b70c1387741f0279eddc1085352025cd299457b366e40ba3818aa0"
+      },
+      {
+        "filename": "sections/main-page.liquid",
+        "bytes": 899,
+        "sha256": "1d526841c226aa66aa672e182673e25b458c0852104ef3a9d9172e82c4eba867"
+      },
+      {
+        "filename": "sections/main-product.liquid",
+        "bytes": 11403,
+        "sha256": "5102f8ebfbe3d86428f9b42e41186eceb0f9521c3653fdecb69f2b1370d7c376"
+      },
+      {
+        "filename": "sections/main-search.liquid",
+        "bytes": 2299,
+        "sha256": "b101a42db3e5a1b07a128ae32eeaad93f47ca43bb7d149f118ac8b6b8a0fa820"
+      },
+      {
+        "filename": "sections/multicolumn.liquid",
+        "bytes": 3055,
+        "sha256": "b0082c86ce3118c822da6ba24a8a2f3801edc72797e77f8cb4113a90cd8b531b"
+      },
+      {
+        "filename": "sections/newsletter.liquid",
+        "bytes": 2383,
+        "sha256": "83fba7f9bcd310bff644c3ea77ba72b07500d68745c2fbf48fab3d551cb80aed"
+      },
+      {
+        "filename": "sections/rich-text.liquid",
+        "bytes": 1888,
+        "sha256": "9198827bd4f648e505660dcec10e4235ebbd536f664df281c8cf43ebae7422ea"
+      },
+      {
+        "filename": "snippets/address-fields.liquid",
+        "bytes": 3205,
+        "sha256": "ae7d85ef2fcbb7d21bf96fe2cf02eb8e09dce58fdb730869cec9f653b0d0a276"
+      },
+      {
+        "filename": "snippets/breadcrumbs.liquid",
+        "bytes": 1270,
+        "sha256": "ebfca6d130fc948c698cfaee3e5e7ca74c6b0f0728879a46e9ec9ed1e5e17b7a"
+      },
+      {
+        "filename": "snippets/dorjea-faq-schema.liquid",
+        "bytes": 2295,
+        "sha256": "01c4613bc3f81f69866077a13fba047794cf946a3c9b24c6ec4db388c128adf6"
+      },
+      {
+        "filename": "snippets/icon.liquid",
+        "bytes": 4638,
+        "sha256": "038a94f23ad9ffde111b52317302cc040fa9a4624208ad1b3071b36a0db86d07"
+      },
+      {
+        "filename": "snippets/meta-tags.liquid",
+        "bytes": 4538,
+        "sha256": "df2ce724edefab24f0b3eb5734160d3a543e4d9c74f3cfe77a4bc0fba33f527e"
+      },
+      {
+        "filename": "snippets/pagination.liquid",
+        "bytes": 1216,
+        "sha256": "85c9f31ccc046969d10c3776d515f899552ff254559a869082545e6a246f0c4e"
+      },
+      {
+        "filename": "snippets/price.liquid",
+        "bytes": 1236,
+        "sha256": "b86d5899eee6fed8a54027e76f853cf025b60dcd881ae7a16325f0ca79e83be9"
+      },
+      {
+        "filename": "snippets/product-card.liquid",
+        "bytes": 2307,
+        "sha256": "e074b3d979c104658972c1f0938b09f378a37f27ffa9f975689ae9636a3e735d"
+      },
+      {
+        "filename": "snippets/structured-data-article.liquid",
+        "bytes": 1241,
+        "sha256": "74217e3573e9435b4bc7579ec5fe18159c1251a16f5b6b14405267f603a3f532"
+      },
+      {
+        "filename": "snippets/structured-data-blog.liquid",
+        "bytes": 562,
+        "sha256": "196c450823712650487ced0e4dfe88f39922f3cd00d54fd21a623a3e4ba6ec7f"
+      },
+      {
+        "filename": "snippets/structured-data-breadcrumb.liquid",
+        "bytes": 1998,
+        "sha256": "290cdc3d867b5e3be0fb42e23312790b16a487e4b39535fb4f5486b83f40083f"
+      },
+      {
+        "filename": "snippets/structured-data-collection.liquid",
+        "bytes": 1096,
+        "sha256": "87d4025981e30f5edbcff969df38bbcb04e5465e636cc9b62b4ca63cd2ad4166"
+      },
+      {
+        "filename": "snippets/structured-data-page.liquid",
+        "bytes": 4256,
+        "sha256": "0adf769fcaa152dd7d87642a1348b7c6d8fb3b109367983bbb9cdbabbaf6bc12"
+      },
+      {
+        "filename": "snippets/structured-data-product.liquid",
+        "bytes": 4227,
+        "sha256": "53d39f5d3841ed85621a4713a999ee9ad8ea3aa86c30c99d900cecc27aded0a7"
+      },
+      {
+        "filename": "templates/404.json",
+        "bytes": 112,
+        "sha256": "a8a6801178c25343694f28def1a42d7dbfa3446023b084fcf1d965608e773a2e"
+      },
+      {
+        "filename": "templates/article.json",
+        "bytes": 116,
+        "sha256": "ef590d7f1c225174e93db6a31040c9f4e624d6092643dc81381272e4c617fd75"
+      },
+      {
+        "filename": "templates/blog.json",
+        "bytes": 113,
+        "sha256": "1059cd70fdd9669a503afda44cda8374177b489d0b6f2ea2e5f4a49019c6ab94"
+      },
+      {
+        "filename": "templates/cart.json",
+        "bytes": 113,
+        "sha256": "6d4e191244a675ef43af993ad56a3b81690a97e638409247a5dcc396f85c7a5b"
+      },
+      {
+        "filename": "templates/collection.json",
+        "bytes": 450,
+        "sha256": "98927e7c29c6c2c665d2ccd87b4795e4e5c4b8e1609086b31f8b1fb762426d81"
+      },
+      {
+        "filename": "templates/customers/account.liquid",
+        "bytes": 2292,
+        "sha256": "b6394b02e3883a1ec0519cf6ff5c2b04d2d795c172045f145e3cd0c79bbb9398"
+      },
+      {
+        "filename": "templates/customers/activate_account.liquid",
+        "bytes": 1256,
+        "sha256": "1bc9a6d64d27d4ad80aece3ca495644becbe7aad296a201a27a1fb39178e9eb0"
+      },
+      {
+        "filename": "templates/customers/addresses.liquid",
+        "bytes": 3187,
+        "sha256": "c9860c3189782227e413745491b6a0d83c6aefa0a63411500850341e61335750"
+      },
+      {
+        "filename": "templates/customers/login.liquid",
+        "bytes": 1457,
+        "sha256": "e66738ce3ab7759f60edb6ff37648fa0f891a19338743bdf80c029a5a6d96bf4"
+      },
+      {
+        "filename": "templates/customers/order.liquid",
+        "bytes": 3025,
+        "sha256": "812cc45fb5d47b7b6b90b2ea30c82a36512c0506edc73db9558150949ff14e6c"
+      },
+      {
+        "filename": "templates/customers/recover_customer_password.liquid",
+        "bytes": 1283,
+        "sha256": "36163da3cd2fd4c2fef401ea3bcb9c714b524ab1ca38aa07c011ca8068627849"
+      },
+      {
+        "filename": "templates/customers/register.liquid",
+        "bytes": 2043,
+        "sha256": "e91a72db97752833de0fc23a8ba51eb028a6752dc5a43a48d1449e6e85c83f45"
+      },
+      {
+        "filename": "templates/customers/reset_password.liquid",
+        "bytes": 1233,
+        "sha256": "0fb5bfce476103cb87763225f85f8088b849aab1805c286dc767f02dd1acf203"
+      },
+      {
+        "filename": "templates/gift_card.liquid",
+        "bytes": 784,
+        "sha256": "25dadcc4df63339c6c273cb95fd6b07b006c227f009b26fdfa5967c6bad2c322"
+      },
+      {
+        "filename": "templates/index.json",
+        "bytes": 139,
+        "sha256": "045f92a1e7afa0a3b5c9984b195e59341ebd4ef7a24eb4bcb16b4c3c9feff086"
+      },
+      {
+        "filename": "templates/list-collections.json",
+        "bytes": 125,
+        "sha256": "fad55bdc22c2e90f7a2736e0db9d3e7e17ed8c4cd0f65282d9c9ce58f512f96b"
+      },
+      {
+        "filename": "templates/page.contact.json",
+        "bytes": 433,
+        "sha256": "00f44bc3e7122df3fd70fb0e268fc14813607af899300e409854b234935997a0"
+      },
+      {
+        "filename": "templates/page.json",
+        "bytes": 148,
+        "sha256": "1b3cae5f24448f433f9bbfd0b0f95e261891e601a6fc27617f5c339dba8663a6"
+      },
+      {
+        "filename": "templates/password.liquid",
+        "bytes": 874,
+        "sha256": "f4fb52a916b8095ecdfda1405ca99cc7d139c9e5d8afeaf1e7c8437968815c53"
+      },
+      {
+        "filename": "templates/product.json",
+        "bytes": 1721,
+        "sha256": "ef87424b3fd34df9e35ab2cee5b3a94d69df622e9bf51c845ddd10ee178c672e"
+      },
+      {
+        "filename": "templates/robots.txt.liquid",
+        "bytes": 384,
+        "sha256": "0a3e2f29e206733efaed3d889f0ae3df709825240fc3e7d190f01a0a3feb9736"
+      },
+      {
+        "filename": "templates/search.json",
+        "bytes": 115,
+        "sha256": "928f047af2d006a9e3e9d872461673483c1bdb720a702c3117ad016cc8d31196"
+      }
+    ]
+  },
+  "deployment": {
+    "archive": "global-theme-package-20261204.tar.gz",
+    "archiveSha256": "adba84d12cfeda027516d8d2197ee7aed3379d97a6d9523ced8d02dbada08844",
+    "fileCount": 187,
+    "fingerprint": "ce0363ffe54a09ade012d4d7f95cc8360a98db8d78969beed7b74145ca320222",
+    "files": [
+      {
+        "filename": "agents/contracts/roles.json",
+        "bytes": 5046,
+        "sha256": "d0bf863fef7cf72d13fc5b3610ff3492e1f8faa9aa96dabbac6a981eb241405b"
+      },
+      {
+        "filename": "agents/lib/canonical.js",
+        "bytes": 544,
+        "sha256": "92a200b2c630d50616ae9343d9bfaad55cd04af0034b5222866c2fc21f19d08f"
+      },
+      {
+        "filename": "agents/lib/continuous-monitor.js",
+        "bytes": 8670,
+        "sha256": "b66855115680fcc7a5ea813be64fbfbd5cc04954191d199da4c2a2d144b8a1d3"
+      },
+      {
+        "filename": "agents/lib/contracts.js",
+        "bytes": 2281,
+        "sha256": "74aefa318c2fba21afe290548c04d473b44cae218744832dd93253af55d7ed23"
+      },
+      {
+        "filename": "agents/lib/finance-weekly.js",
+        "bytes": 7804,
+        "sha256": "7861fa7e3ed26e42971358e97165916607eabe1255db0a8f0c82254400acbdd1"
+      },
+      {
+        "filename": "agents/lib/ledger.js",
+        "bytes": 1972,
+        "sha256": "fc219d0c37254feef2760810add5b6c0e64f0c65c0bc0c902a5c16ebc1e67857"
+      },
+      {
+        "filename": "agents/lib/monitor.js",
+        "bytes": 1746,
+        "sha256": "ac12cc958437ba87837b9e4c1661e58f989ccd2cec127f1a91e1c0826fc41079"
+      },
+      {
+        "filename": "agents/lib/report-jobs.js",
+        "bytes": 911,
+        "sha256": "9c62750afe14e08d9f65e086f3a64976a42f0429812c2c7a38b66a2daa45121c"
+      },
+      {
+        "filename": "agents/lib/report-scheduler.js",
+        "bytes": 6950,
+        "sha256": "dfad54063ed91524e463d269af3f1064db7c204cb98ddedefd13fcfbc64601bc"
+      },
+      {
+        "filename": "agents/lib/shopify-token-refresh.js",
+        "bytes": 2925,
+        "sha256": "28909ac35ea07b58c6831222bc9ec42248834da82c3db13c79f9f3c6f771451d"
+      },
+      {
+        "filename": "app/about.html",
+        "bytes": 4661,
+        "sha256": "0291e63d2b70acb5bfcb870adead355a5cc9362571b8a716e04a29c48f870d35"
+      },
+      {
+        "filename": "app/assets/logo-300.png",
+        "bytes": 16692,
+        "sha256": "512a176472123dca167a0f76fdc403d21c7e98a7ee6e9f85e7ec559e42ab2ac7"
+      },
+      {
+        "filename": "app/css/app.css",
+        "bytes": 48055,
+        "sha256": "8813e7e6d6903746919350b5bba1004ded816f0e018684b1875a525888369a06"
+      },
+      {
+        "filename": "app/favicon.ico",
+        "bytes": 4818,
+        "sha256": "9950b23addebc2f5c0cd4ab7395bcae9592973bd8803e52055260d994af316f3"
+      },
+      {
+        "filename": "app/favicon.svg",
+        "bytes": 587,
+        "sha256": "17b0fddc50178cf1fef4b600a83e88461aa7f10779a7786877755da87362c605"
+      },
+      {
+        "filename": "app/flow-confirm.html",
+        "bytes": 2873,
+        "sha256": "7191785c27cd57c5a0d8b86782de65b6d6d5960a921ebfd4a2a5d09893fcab9e"
+      },
+      {
+        "filename": "app/index.html",
+        "bytes": 3397,
+        "sha256": "9dee16f0ad2d5821c6c76ad18a96db0010980f1883a075bf37bdb891302d672d"
+      },
+      {
+        "filename": "app/intake.html",
+        "bytes": 4664,
+        "sha256": "9946e9bb4a88e8ce7b5ad286feeb96710730bc4dbb4be6e2f417282d31b544a7"
+      },
+      {
+        "filename": "app/js/app.js",
+        "bytes": 5234,
+        "sha256": "2398d0ec8f05e4de854c98e3cce16e4fce95b11fac74d8188fd4e5c8aa7a9db2"
+      },
+      {
+        "filename": "app/js/auth.js",
+        "bytes": 28866,
+        "sha256": "804b631dde5ed3802dfe02171500e101e19fd337c9d6bd589057528a95f4d0de"
+      },
+      {
+        "filename": "app/js/core.js",
+        "bytes": 33913,
+        "sha256": "ac5a26b1d1e7faf100c68dd0cc4e8875d66871b23fe6547eaf401a50c96a67c0"
+      },
+      {
+        "filename": "app/js/explore.js",
+        "bytes": 30359,
+        "sha256": "2eb31b3c32fb0d025db0250a75283232eaa197ce9e0ddc8710e34a98fd3fcf7c"
+      },
+      {
+        "filename": "app/js/flow-confirm.js",
+        "bytes": 2739,
+        "sha256": "9155c25c89f323489fa46f01f7eec71deea917d4c4467449e07c33d12a20f729"
+      },
+      {
+        "filename": "app/js/intake.js",
+        "bytes": 1440,
+        "sha256": "b8fe4304ddc4bb99e254aa0fa26a5a2180f1724aef76730b1d011cec154a48ca"
+      },
+      {
+        "filename": "app/js/legal.js",
+        "bytes": 1526,
+        "sha256": "482fc7c98354e245774bcae3df55f855e198478f5af48625d8bcc65da5161931"
+      },
+      {
+        "filename": "app/js/mfa-setup.js",
+        "bytes": 2764,
+        "sha256": "237b0ccf6c8a33a142313143a9be29913a5f62477888798016f3767fcc82ca95"
+      },
+      {
+        "filename": "app/js/shell.js",
+        "bytes": 22326,
+        "sha256": "c08de827ad99c71a67947ac63b7a4761956f859a89ca6b6d114d511f7ee51b6a"
+      },
+      {
+        "filename": "app/js/table.js",
+        "bytes": 10630,
+        "sha256": "e557395adedba8c8f791d03694ed91c91ccd37e46493eaec4cb087217c65f40b"
+      },
+      {
+        "filename": "app/js/views.js",
+        "bytes": 282366,
+        "sha256": "8248b6192c3f605903155cb5923cfa88dc4c5a45f9ac84c1b313baa7b06cd903"
+      },
+      {
+        "filename": "app/mfa-setup.html",
+        "bytes": 2351,
+        "sha256": "cd2a8e47061b83fe3f36ffb36d33185dbaf6d47252de16ac25113533dde5d482"
+      },
+      {
+        "filename": "app/privacy.html",
+        "bytes": 5369,
+        "sha256": "e4b920390ab9beb12a828f090ff5e3619ecaddb67df1517557073dff90e5cf7d"
+      },
+      {
+        "filename": "app/terms.html",
+        "bytes": 5586,
+        "sha256": "650f2adae7543712be80cb945690529e83fbb78c817ab8db45ed2119bf50c4e8"
+      },
+      {
+        "filename": "dorjea-theme/assets/base.css",
+        "bytes": 42167,
+        "sha256": "8517dd3a2c0f29f0a3b2100a270e1e2dfe59a92222d178d991d1cf46767bb67a"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-detail.jpg",
+        "bytes": 43501,
+        "sha256": "dcea8e672ff5def84aa8e8b35d42f92fce9e6a3fe3559dbcf862737174e03536"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-footer.css",
+        "bytes": 6903,
+        "sha256": "de080e2e4146079608d9a61ffc1d4d409644d9ec8fd6f026c380c18f4780b3a4"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-hero-1200.jpg",
+        "bytes": 147175,
+        "sha256": "62a00565c4c288dfea97c4c5c0241c76e87e70db1f69a7b673e8537477f7d958"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-hero-1280.jpg",
+        "bytes": 165315,
+        "sha256": "48cf616839f23eeed8c46461da5e4799791935df60fe1d089f59fb9fd4c5fe53"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-hero-480.jpg",
+        "bytes": 26831,
+        "sha256": "f79e5d46a65710f4357a5abf7d404f56d7ebf833d91aa50aed01cae2c7c994cf"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-hero-720.jpg",
+        "bytes": 55277,
+        "sha256": "be6a6c0be9a0c2dcdf203368acc8f41efbf08716214ed5ef75e31d4f59879c23"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-hero-960.jpg",
+        "bytes": 97338,
+        "sha256": "f720ae7ba22297ec978bad98beac5c245d7718763311d8032e86766b3f0d64c5"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-hero.jpg",
+        "bytes": 147175,
+        "sha256": "62a00565c4c288dfea97c4c5c0241c76e87e70db1f69a7b673e8537477f7d958"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-juniper.jpg",
+        "bytes": 105704,
+        "sha256": "51b89f47c8b33d0467450ba03e78ba8736108a62f856aef961d642bc553fab8c"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-potala-1280.jpg",
+        "bytes": 199236,
+        "sha256": "6cf6c9f3853cc928e272f8e3ac8cdf801767604c1a1b642041afd094dfabb10c"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-potala-960.jpg",
+        "bytes": 127477,
+        "sha256": "43a8512e4e2079391c6788aaf4a34e4d3eae2aa38d5a23cd739a5fcfd397ba64"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-potala.jpg",
+        "bytes": 276091,
+        "sha256": "5c86ec947780bb6b4efd729c1c3220d66b13260fc66131662d3c61600b16d5b9"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-smoke.jpg",
+        "bytes": 43501,
+        "sha256": "dcea8e672ff5def84aa8e8b35d42f92fce9e6a3fe3559dbcf862737174e03536"
+      },
+      {
+        "filename": "dorjea-theme/assets/dorjea-tibet.jpg",
+        "bytes": 211088,
+        "sha256": "9b7438bd8a0759991887cf617087b0d02f32b6ef11d70a6e9b9c5256b13ea3a6"
+      },
+      {
+        "filename": "dorjea-theme/assets/theme.js",
+        "bytes": 9275,
+        "sha256": "71eece0de8d0eb02990c4180b61e9a575fd56ce58450b82be1cb444a74ff45e4"
+      },
+      {
+        "filename": "dorjea-theme/config/settings_data.json",
+        "bytes": 602,
+        "sha256": "d275cea0f533604dac3598e1e84174d00ee5b3ae0e39a9fb610ceaaa00a56dfe"
+      },
+      {
+        "filename": "dorjea-theme/config/settings_schema.json",
+        "bytes": 3084,
+        "sha256": "cec0db63e29b27ab681bffa59545c866f1a11af709a82861a72110a1f132bdfb"
+      },
+      {
+        "filename": "dorjea-theme/layout/password.liquid",
+        "bytes": 1926,
+        "sha256": "87f24dc9d0dc7f2f11e036c27b748f9f5d2d156f27a9734cb9f71c3a2145b8fa"
+      },
+      {
+        "filename": "dorjea-theme/layout/theme.liquid",
+        "bytes": 4892,
+        "sha256": "2c2726a8c6aa595a4b4123a643f726b2e0d856a4df037bdec03eff8335829ba2"
+      },
+      {
+        "filename": "dorjea-theme/locales/en.default.json",
+        "bytes": 6937,
+        "sha256": "77d32e05ad21ea0d826ce1521698df890cb9a0132c2141af6414ea2fb3d2460c"
+      },
+      {
+        "filename": "dorjea-theme/sections/announcement-bar.liquid",
+        "bytes": 1234,
+        "sha256": "6395f59860a9d05270a1f8a53a741b8df1ea94c73ac6e891112435919096f3f4"
+      },
+      {
+        "filename": "dorjea-theme/sections/collection-list.liquid",
+        "bytes": 2610,
+        "sha256": "aab699daba544dca6a18d2f980ef81abfbe48cf7fe7458cf9e1366d4d55f9257"
+      },
+      {
+        "filename": "dorjea-theme/sections/contact-form.liquid",
+        "bytes": 2801,
+        "sha256": "bc848aa68f4d233118715ba15d4bc5f9119de4eacd2d51617cec2f70d76299c8"
+      },
+      {
+        "filename": "dorjea-theme/sections/dorjea-aieo.liquid",
+        "bytes": 3942,
+        "sha256": "2cc5582fc242e961256176edf6081dda00cb0e84af7c680be8973318d07ec743"
+      },
+      {
+        "filename": "dorjea-theme/sections/dorjea-collection.liquid",
+        "bytes": 2988,
+        "sha256": "86b6c3540f7abbc1be7765bab4ae4e9c7ff6ad6e1cb7979257bfe8f5789733ab"
+      },
+      {
+        "filename": "dorjea-theme/sections/dorjea-footer.liquid",
+        "bytes": 6450,
+        "sha256": "5a85a138ced35f862d2b0a5f066aac243622620a74a30bd87675771b0d3ee95e"
+      },
+      {
+        "filename": "dorjea-theme/sections/dorjea-home.liquid",
+        "bytes": 2833,
+        "sha256": "c386e17fbe26b686d77990fe3e75d2590477f7d542e92920d04162c7dc0579ea"
+      },
+      {
+        "filename": "dorjea-theme/sections/dorjea-incense-home.liquid",
+        "bytes": 69254,
+        "sha256": "d2af3c5f4d858f797904dcb558fcbd24e43b8b43ff9d92a8851413ae8e5ec483"
+      },
+      {
+        "filename": "dorjea-theme/sections/dorjea-provenance.liquid",
+        "bytes": 16211,
+        "sha256": "d424ce6e61aba8f1e7792cb566a7c247bb15a84540e025147cbe1f7d6517a192"
+      },
+      {
+        "filename": "dorjea-theme/sections/faq.liquid",
+        "bytes": 3657,
+        "sha256": "69e758e07967c3cf17e292b7958193f526737f03e9938c74b79756c19b15e01e"
+      },
+      {
+        "filename": "dorjea-theme/sections/featured-collection.liquid",
+        "bytes": 3033,
+        "sha256": "12b666466693591b50481393bd3730b51c7534f4e1a7ee5395f124dafa71fd40"
+      },
+      {
+        "filename": "dorjea-theme/sections/footer.liquid",
+        "bytes": 6312,
+        "sha256": "2b6512a486af9a8906d6112cf7c64b132e93519410f42e9bec56400c4243034b"
+      },
+      {
+        "filename": "dorjea-theme/sections/header.liquid",
+        "bytes": 5565,
+        "sha256": "890da06d1f7ebf77699d228dea772bec0fe6605be98af9e91e6d415c0a6ae800"
+      },
+      {
+        "filename": "dorjea-theme/sections/hero.liquid",
+        "bytes": 4407,
+        "sha256": "bb8e0d3a148038d471c6a952be9a3c00287b7c648ad5b4d140cc4f8ad3da2a6c"
+      },
+      {
+        "filename": "dorjea-theme/sections/image-with-text.liquid",
+        "bytes": 3099,
+        "sha256": "977106d20319726d5f5856f991a151af097eeb98ce71aaaf3424bc0083ccd00f"
+      },
+      {
+        "filename": "dorjea-theme/sections/main-404.liquid",
+        "bytes": 423,
+        "sha256": "57b5ce04607f0fa7e28e416b87fadff7c48f74127e961fd67373f0cfba83b980"
+      },
+      {
+        "filename": "dorjea-theme/sections/main-article.liquid",
+        "bytes": 2908,
+        "sha256": "a62809661b941b2cd2c354b9ee558da358921aac5a8f371a82537a60618a977f"
+      },
+      {
+        "filename": "dorjea-theme/sections/main-blog.liquid",
+        "bytes": 1813,
+        "sha256": "02f25db130052e56943c4e6acb89a54c332fc2baaec17f37ea7beb13e53893c3"
+      },
+      {
+        "filename": "dorjea-theme/sections/main-cart.liquid",
+        "bytes": 4973,
+        "sha256": "359cef02a31e72e225a66965167ca099ae995c2a873a1b6cb13e58e786c06b83"
+      },
+      {
+        "filename": "dorjea-theme/sections/main-collection.liquid",
+        "bytes": 8137,
+        "sha256": "ce15a39e22da1a16648a553bfe81fb3b86bc98e456fc0477e54daf23890d412e"
+      },
+      {
+        "filename": "dorjea-theme/sections/main-list-collections.liquid",
+        "bytes": 1557,
+        "sha256": "c056a62900b70c1387741f0279eddc1085352025cd299457b366e40ba3818aa0"
+      },
+      {
+        "filename": "dorjea-theme/sections/main-page.liquid",
+        "bytes": 899,
+        "sha256": "1d526841c226aa66aa672e182673e25b458c0852104ef3a9d9172e82c4eba867"
+      },
+      {
+        "filename": "dorjea-theme/sections/main-product.liquid",
+        "bytes": 11403,
+        "sha256": "5102f8ebfbe3d86428f9b42e41186eceb0f9521c3653fdecb69f2b1370d7c376"
+      },
+      {
+        "filename": "dorjea-theme/sections/main-search.liquid",
+        "bytes": 2299,
+        "sha256": "b101a42db3e5a1b07a128ae32eeaad93f47ca43bb7d149f118ac8b6b8a0fa820"
+      },
+      {
+        "filename": "dorjea-theme/sections/multicolumn.liquid",
+        "bytes": 3055,
+        "sha256": "b0082c86ce3118c822da6ba24a8a2f3801edc72797e77f8cb4113a90cd8b531b"
+      },
+      {
+        "filename": "dorjea-theme/sections/newsletter.liquid",
+        "bytes": 2383,
+        "sha256": "83fba7f9bcd310bff644c3ea77ba72b07500d68745c2fbf48fab3d551cb80aed"
+      },
+      {
+        "filename": "dorjea-theme/sections/rich-text.liquid",
+        "bytes": 1888,
+        "sha256": "9198827bd4f648e505660dcec10e4235ebbd536f664df281c8cf43ebae7422ea"
+      },
+      {
+        "filename": "dorjea-theme/snippets/address-fields.liquid",
+        "bytes": 3205,
+        "sha256": "ae7d85ef2fcbb7d21bf96fe2cf02eb8e09dce58fdb730869cec9f653b0d0a276"
+      },
+      {
+        "filename": "dorjea-theme/snippets/breadcrumbs.liquid",
+        "bytes": 1270,
+        "sha256": "ebfca6d130fc948c698cfaee3e5e7ca74c6b0f0728879a46e9ec9ed1e5e17b7a"
+      },
+      {
+        "filename": "dorjea-theme/snippets/dorjea-faq-schema.liquid",
+        "bytes": 2295,
+        "sha256": "01c4613bc3f81f69866077a13fba047794cf946a3c9b24c6ec4db388c128adf6"
+      },
+      {
+        "filename": "dorjea-theme/snippets/icon.liquid",
+        "bytes": 4638,
+        "sha256": "038a94f23ad9ffde111b52317302cc040fa9a4624208ad1b3071b36a0db86d07"
+      },
+      {
+        "filename": "dorjea-theme/snippets/meta-tags.liquid",
+        "bytes": 4538,
+        "sha256": "df2ce724edefab24f0b3eb5734160d3a543e4d9c74f3cfe77a4bc0fba33f527e"
+      },
+      {
+        "filename": "dorjea-theme/snippets/pagination.liquid",
+        "bytes": 1216,
+        "sha256": "85c9f31ccc046969d10c3776d515f899552ff254559a869082545e6a246f0c4e"
+      },
+      {
+        "filename": "dorjea-theme/snippets/price.liquid",
+        "bytes": 1236,
+        "sha256": "b86d5899eee6fed8a54027e76f853cf025b60dcd881ae7a16325f0ca79e83be9"
+      },
+      {
+        "filename": "dorjea-theme/snippets/product-card.liquid",
+        "bytes": 2307,
+        "sha256": "e074b3d979c104658972c1f0938b09f378a37f27ffa9f975689ae9636a3e735d"
+      },
+      {
+        "filename": "dorjea-theme/snippets/structured-data-article.liquid",
+        "bytes": 1241,
+        "sha256": "74217e3573e9435b4bc7579ec5fe18159c1251a16f5b6b14405267f603a3f532"
+      },
+      {
+        "filename": "dorjea-theme/snippets/structured-data-blog.liquid",
+        "bytes": 562,
+        "sha256": "196c450823712650487ced0e4dfe88f39922f3cd00d54fd21a623a3e4ba6ec7f"
+      },
+      {
+        "filename": "dorjea-theme/snippets/structured-data-breadcrumb.liquid",
+        "bytes": 1998,
+        "sha256": "290cdc3d867b5e3be0fb42e23312790b16a487e4b39535fb4f5486b83f40083f"
+      },
+      {
+        "filename": "dorjea-theme/snippets/structured-data-collection.liquid",
+        "bytes": 1096,
+        "sha256": "87d4025981e30f5edbcff969df38bbcb04e5465e636cc9b62b4ca63cd2ad4166"
+      },
+      {
+        "filename": "dorjea-theme/snippets/structured-data-page.liquid",
+        "bytes": 4256,
+        "sha256": "0adf769fcaa152dd7d87642a1348b7c6d8fb3b109367983bbb9cdbabbaf6bc12"
+      },
+      {
+        "filename": "dorjea-theme/snippets/structured-data-product.liquid",
+        "bytes": 4227,
+        "sha256": "53d39f5d3841ed85621a4713a999ee9ad8ea3aa86c30c99d900cecc27aded0a7"
+      },
+      {
+        "filename": "dorjea-theme/templates/404.json",
+        "bytes": 112,
+        "sha256": "a8a6801178c25343694f28def1a42d7dbfa3446023b084fcf1d965608e773a2e"
+      },
+      {
+        "filename": "dorjea-theme/templates/article.json",
+        "bytes": 116,
+        "sha256": "ef590d7f1c225174e93db6a31040c9f4e624d6092643dc81381272e4c617fd75"
+      },
+      {
+        "filename": "dorjea-theme/templates/blog.json",
+        "bytes": 113,
+        "sha256": "1059cd70fdd9669a503afda44cda8374177b489d0b6f2ea2e5f4a49019c6ab94"
+      },
+      {
+        "filename": "dorjea-theme/templates/cart.json",
+        "bytes": 113,
+        "sha256": "6d4e191244a675ef43af993ad56a3b81690a97e638409247a5dcc396f85c7a5b"
+      },
+      {
+        "filename": "dorjea-theme/templates/collection.json",
+        "bytes": 450,
+        "sha256": "98927e7c29c6c2c665d2ccd87b4795e4e5c4b8e1609086b31f8b1fb762426d81"
+      },
+      {
+        "filename": "dorjea-theme/templates/customers/account.liquid",
+        "bytes": 2292,
+        "sha256": "b6394b02e3883a1ec0519cf6ff5c2b04d2d795c172045f145e3cd0c79bbb9398"
+      },
+      {
+        "filename": "dorjea-theme/templates/customers/activate_account.liquid",
+        "bytes": 1256,
+        "sha256": "1bc9a6d64d27d4ad80aece3ca495644becbe7aad296a201a27a1fb39178e9eb0"
+      },
+      {
+        "filename": "dorjea-theme/templates/customers/addresses.liquid",
+        "bytes": 3187,
+        "sha256": "c9860c3189782227e413745491b6a0d83c6aefa0a63411500850341e61335750"
+      },
+      {
+        "filename": "dorjea-theme/templates/customers/login.liquid",
+        "bytes": 1457,
+        "sha256": "e66738ce3ab7759f60edb6ff37648fa0f891a19338743bdf80c029a5a6d96bf4"
+      },
+      {
+        "filename": "dorjea-theme/templates/customers/order.liquid",
+        "bytes": 3025,
+        "sha256": "812cc45fb5d47b7b6b90b2ea30c82a36512c0506edc73db9558150949ff14e6c"
+      },
+      {
+        "filename": "dorjea-theme/templates/customers/recover_customer_password.liquid",
+        "bytes": 1283,
+        "sha256": "36163da3cd2fd4c2fef401ea3bcb9c714b524ab1ca38aa07c011ca8068627849"
+      },
+      {
+        "filename": "dorjea-theme/templates/customers/register.liquid",
+        "bytes": 2043,
+        "sha256": "e91a72db97752833de0fc23a8ba51eb028a6752dc5a43a48d1449e6e85c83f45"
+      },
+      {
+        "filename": "dorjea-theme/templates/customers/reset_password.liquid",
+        "bytes": 1233,
+        "sha256": "0fb5bfce476103cb87763225f85f8088b849aab1805c286dc767f02dd1acf203"
+      },
+      {
+        "filename": "dorjea-theme/templates/gift_card.liquid",
+        "bytes": 784,
+        "sha256": "25dadcc4df63339c6c273cb95fd6b07b006c227f009b26fdfa5967c6bad2c322"
+      },
+      {
+        "filename": "dorjea-theme/templates/index.json",
+        "bytes": 139,
+        "sha256": "045f92a1e7afa0a3b5c9984b195e59341ebd4ef7a24eb4bcb16b4c3c9feff086"
+      },
+      {
+        "filename": "dorjea-theme/templates/list-collections.json",
+        "bytes": 125,
+        "sha256": "fad55bdc22c2e90f7a2736e0db9d3e7e17ed8c4cd0f65282d9c9ce58f512f96b"
+      },
+      {
+        "filename": "dorjea-theme/templates/page.contact.json",
+        "bytes": 433,
+        "sha256": "00f44bc3e7122df3fd70fb0e268fc14813607af899300e409854b234935997a0"
+      },
+      {
+        "filename": "dorjea-theme/templates/page.json",
+        "bytes": 148,
+        "sha256": "1b3cae5f24448f433f9bbfd0b0f95e261891e601a6fc27617f5c339dba8663a6"
+      },
+      {
+        "filename": "dorjea-theme/templates/password.liquid",
+        "bytes": 874,
+        "sha256": "f4fb52a916b8095ecdfda1405ca99cc7d139c9e5d8afeaf1e7c8437968815c53"
+      },
+      {
+        "filename": "dorjea-theme/templates/product.json",
+        "bytes": 1721,
+        "sha256": "ef87424b3fd34df9e35ab2cee5b3a94d69df622e9bf51c845ddd10ee178c672e"
+      },
+      {
+        "filename": "dorjea-theme/templates/robots.txt.liquid",
+        "bytes": 384,
+        "sha256": "0a3e2f29e206733efaed3d889f0ae3df709825240fc3e7d190f01a0a3feb9736"
+      },
+      {
+        "filename": "dorjea-theme/templates/search.json",
+        "bytes": 115,
+        "sha256": "928f047af2d006a9e3e9d872461673483c1bdb720a702c3117ad016cc8d31196"
+      },
+      {
+        "filename": "server/account-client.js",
+        "bytes": 1199,
+        "sha256": "42cbac8d42a6c0bb8fdf8edfcb707673c89ef35337b26dc0f55fb51fdfc87122"
+      },
+      {
+        "filename": "server/ai-core.js",
+        "bytes": 19244,
+        "sha256": "cb52d1957fcb84e88eab85ecacc4427bfaf1743ede29156e98f6b2ebce7576ce"
+      },
+      {
+        "filename": "server/ai-key.js",
+        "bytes": 1050,
+        "sha256": "8dc9cf498607735d4cda75c34e786885ead1f2f9916e575dfd18d0715e0fb63c"
+      },
+      {
+        "filename": "server/auth-core.js",
+        "bytes": 62393,
+        "sha256": "d8cd997a26b8f2afff57eb63a9f44275e3604eaa5f25ff6f5f439ca032c71ff7"
+      },
+      {
+        "filename": "server/backup-core.js",
+        "bytes": 7266,
+        "sha256": "a94aaf095b29cad1cbfed452791e46edf9af78471142ee9e4e7142914342ac88"
+      },
+      {
+        "filename": "server/boundary.js",
+        "bytes": 1942,
+        "sha256": "578b117360e9ec446f8259303b9dd1d90728a06792495434cdf60ddded284a6e"
+      },
+      {
+        "filename": "server/business-flow-core.js",
+        "bytes": 15700,
+        "sha256": "e33106fdec4da5216d53aa93b15bbb28efe896c5441e15f8699c4668e7fc8c2e"
+      },
+      {
+        "filename": "server/change-context.js",
+        "bytes": 7328,
+        "sha256": "d6e8b3ff2c2f410e1f2dee5e7694f1508db26d23b1f8b3c697d8858e44517596"
+      },
+      {
+        "filename": "server/channel-diagnosis.js",
+        "bytes": 4489,
+        "sha256": "cb71be9ff1f1796410cdd9df003777c63fe45ebd4c26e369d755c47db529f5db"
+      },
+      {
+        "filename": "server/content/compliance-reviewer.json",
+        "bytes": 457,
+        "sha256": "4bae48850188d52724cac2a27b1e01e4339f83fd7899a308c77037c26beb7c8e"
+      },
+      {
+        "filename": "server/contracts.js",
+        "bytes": 35807,
+        "sha256": "6f9dcdfc39d88df89bdf8ce250623e1099fa8e37476a0899900dfd3dda9e4b33"
+      },
+      {
+        "filename": "server/csv-core.js",
+        "bytes": 1252,
+        "sha256": "65d607a81cf1bf07438d420231795375bdab6773479c354cf2d62360f5442362"
+      },
+      {
+        "filename": "server/customs-core.js",
+        "bytes": 18362,
+        "sha256": "bfa6948f30f62f801ff3f0fa8808a3e1f271ca6329a0a74887ed88beafd24296"
+      },
+      {
+        "filename": "server/ecosystem-bootstrap.js",
+        "bytes": 17972,
+        "sha256": "5435b1e58fd9278c8558369c3900b856b4a445ec407d0bb7031463dc43b30a87"
+      },
+      {
+        "filename": "server/ecosystem-bus.js",
+        "bytes": 5197,
+        "sha256": "851a5783f298dbb2bb33a1f3acc080497b437f7d6c281813ac108c789b4b59dc"
+      },
+      {
+        "filename": "server/ecosystem-nodes.js",
+        "bytes": 13778,
+        "sha256": "c167b9bf76c3763fa7a896024f19821cc8bc0a7c995460a282d1c0394ae83544"
+      },
+      {
+        "filename": "server/exec.js",
+        "bytes": 13853,
+        "sha256": "87d4fce6b41b019808a65ec508d71abbec884e45a932463d0565ca8ea6b2a4ad"
+      },
+      {
+        "filename": "server/explore-core.js",
+        "bytes": 40916,
+        "sha256": "d2f2ff9b415e74a71c8692152372550c291382fe7c2b18164235539eec479c06"
+      },
+      {
+        "filename": "server/flow-service.js",
+        "bytes": 7713,
+        "sha256": "9a0e0a37fbdd6a9efcda282dddf80ced96ef067b6bdf719c8f3ba535579e6f63"
+      },
+      {
+        "filename": "server/flow-store.js",
+        "bytes": 490,
+        "sha256": "dbe23c8bf818af7914c8217708658251d08ba4ed745c2fecd1f953fd5e935203"
+      },
+      {
+        "filename": "server/freight-api.js",
+        "bytes": 2696,
+        "sha256": "99129b6718600ed09e40d8b0df0df8f2cd858bf4d8b55ceaa39d434ec60ab706"
+      },
+      {
+        "filename": "server/governance.js",
+        "bytes": 4772,
+        "sha256": "8a8d2b7af8f632df56f415dd8f3724591c9fa1d434165e2db122101b14563bf1"
+      },
+      {
+        "filename": "server/growth-core.js",
+        "bytes": 9280,
+        "sha256": "d8a72f3f1508c50ddd944b44f04240598de98bdf7be40c312cb340bc833cc5c3"
+      },
+      {
+        "filename": "server/growth-service.js",
+        "bytes": 11528,
+        "sha256": "88a6abdc0cd699f91d08af437371160bc49bd54ef5778831562f8581aa49bb60"
+      },
+      {
+        "filename": "server/handoff-core.js",
+        "bytes": 18632,
+        "sha256": "b28afeb5e2fc63155771f54312b5218b74ddb34fa636a336ef9857b5d84f0292"
+      },
+      {
+        "filename": "server/hashchain.js",
+        "bytes": 19106,
+        "sha256": "bc5ee95809594c58fdc7f757231f91ef4852d265d41c867c556eef73dcdc939d"
+      },
+      {
+        "filename": "server/listing-core.js",
+        "bytes": 10072,
+        "sha256": "59a5d222828f53cad0331356b58454f6b2e1740fe14924bd0977c0b3a3f8a5dd"
+      },
+      {
+        "filename": "server/logistics-core.js",
+        "bytes": 16500,
+        "sha256": "a93b81a18dd544df28ff2e7ace11be964c1a93150bb7028a1ee9835cddf91bcf"
+      },
+      {
+        "filename": "server/observability.js",
+        "bytes": 4811,
+        "sha256": "2d3f6539309a355eda691c67ec1a36eb80d5a0ded271fb506fccc33ac021dc2c"
+      },
+      {
+        "filename": "server/package.json",
+        "bytes": 4378,
+        "sha256": "b1d55b1aecd17734f76fe280d90c533009d56e02e8adc3ca3fac0a96993cd39c"
+      },
+      {
+        "filename": "server/pingpong-api.js",
+        "bytes": 2570,
+        "sha256": "66c49ecb1f73597ed77c6e8763d62e87d6f929d42a9f0a9f226304f89754a653"
+      },
+      {
+        "filename": "server/pingpong-sync.js",
+        "bytes": 12594,
+        "sha256": "ad7c1a723933adcfdd756aa97dda6132e21fbba58ea91681c7b3a5f5140dfa52"
+      },
+      {
+        "filename": "server/pipeline.js",
+        "bytes": 4572,
+        "sha256": "4f36964b9a2fefde70c041168c3569e12cf9ee6c744008dfad0da6ab5c501cd7"
+      },
+      {
+        "filename": "server/plan-limits.js",
+        "bytes": 1263,
+        "sha256": "08116df1b026ff1df718a9d83076cef88601592bf0e9549558c97d4bfc4f5fd3"
+      },
+      {
+        "filename": "server/platform-api.js",
+        "bytes": 144845,
+        "sha256": "8df178ee3b9be82e70651a949cd25e645c5729c487513ec69e75dbee0cd4bf49"
+      },
+      {
+        "filename": "server/platforms.js",
+        "bytes": 2680,
+        "sha256": "3e4a96d15b08d7895a0bdf623a4189abfbff35e993371099ba7d6ec029c209b6"
+      },
+      {
+        "filename": "server/redline-core.js",
+        "bytes": 7767,
+        "sha256": "90e592fd169a5bda01a458a0b973275bf66bc6b3ae2220ae7d0f5513f1bf81c2"
+      },
+      {
+        "filename": "server/review-core.js",
+        "bytes": 15545,
+        "sha256": "98ab25e4c34fd2afd97d90f0f6fef3b73d28b3c0624107ff5e9286ce6160fbab"
+      },
+      {
+        "filename": "server/rpa-core.js",
+        "bytes": 8913,
+        "sha256": "a15789338a886bf870549a41e7c5dcca415b4b87e05e79f6850a8c18a38b7a38"
+      },
+      {
+        "filename": "server/rulepack-core.js",
+        "bytes": 36644,
+        "sha256": "d03f0d8a63b6c0889e20ebdda90286b1e2ad6b765201636e699eb5aee3b0eddc"
+      },
+      {
+        "filename": "server/security-core.js",
+        "bytes": 19480,
+        "sha256": "b7943a1bebea181af560015adeaa4e3ac1174cafabdb5d22db3b18f3ca55a597"
+      },
+      {
+        "filename": "server/select-core.js",
+        "bytes": 14252,
+        "sha256": "17fb1461c823ad96db7d89fa31739b9097df7275a386920b6de234071f8e2ab8"
+      },
+      {
+        "filename": "server/semantic.js",
+        "bytes": 14736,
+        "sha256": "0405225c2d64eb94b0231387ef308438cf1b1f942ab5bf1f5fd96d25604b092f"
+      },
+      {
+        "filename": "server/seo-auditor.js",
+        "bytes": 21416,
+        "sha256": "8cf01c362e7ffbf93d46cfb9a41b72d95e89b96d14e8c62c67cda2c93db0f013"
+      },
+      {
+        "filename": "server/seo-catalog.js",
+        "bytes": 28331,
+        "sha256": "293fa2a2257bb4c13b7e42b834bfe0b5c7535f4dac51f48b8b21606207b53513"
+      },
+      {
+        "filename": "server/settlement-core.js",
+        "bytes": 9420,
+        "sha256": "deaf5a95489eeff349470b0b3d2b5ff8b96523cdcd89cfb804b29387bf0a031d"
+      },
+      {
+        "filename": "server/shopify-auto.js",
+        "bytes": 6356,
+        "sha256": "4786e4ce49143741ac9f5f9f32f2fc634c8eb706dbb00b8507c29038b45bb597"
+      },
+      {
+        "filename": "server/shopify-client.js",
+        "bytes": 3864,
+        "sha256": "bb21cc2cc6e2a6b92d2fe132409e80e872e008b7d835f050164365a28f54c5ec"
+      },
+      {
+        "filename": "server/shopify-core.js",
+        "bytes": 6150,
+        "sha256": "a258b0bba7e638bf41f99561f426cd493e36a83e9e299c10448ca240fb3d78dc"
+      },
+      {
+        "filename": "server/shopify-delivery-core.js",
+        "bytes": 80243,
+        "sha256": "6b72874db8877901ec18fbec48ec6bea029d6434432eea25cb364d78edbd16a6"
+      },
+      {
+        "filename": "server/shopify-jobs.js",
+        "bytes": 12680,
+        "sha256": "6d677e5e1cab1debcf782c1fb96155e1caea9f43ab8540bc2454acbe6d1564c8"
+      },
+      {
+        "filename": "server/shopify-optimize.js",
+        "bytes": 8621,
+        "sha256": "64833cfcc6e970abe5722badbfe16f358d5b8d6942cbefe1c6fd0ec2bc691592"
+      },
+      {
+        "filename": "server/shopify-reconcile.js",
+        "bytes": 4024,
+        "sha256": "778108c6b166200a0cbd7be09c2606fff2ab2161ce74f8df2bb206e3a9b4a220"
+      },
+      {
+        "filename": "server/shopify-service.js",
+        "bytes": 9328,
+        "sha256": "b5065dfeae2fbed2de05612c6ae94b44edbb1cd3aa9ed1fcfab6d80704ce0062"
+      },
+      {
+        "filename": "server/shopify-sync.js",
+        "bytes": 14916,
+        "sha256": "2b093daabe02f0d1b61cf3bc70c99dd364869950e29379f1570cf6aad00f997d"
+      },
+      {
+        "filename": "server/shopify-upload.js",
+        "bytes": 12706,
+        "sha256": "93c66792e6b6f02ac39ddaee4ad7b9bd192768a2d85011fc458227bf80795162"
+      },
+      {
+        "filename": "server/shopify-vault.js",
+        "bytes": 1654,
+        "sha256": "12ead9ecb2f0f0e25d5616f211c294baf3fe225a321d95615195b3aa3ea91beb"
+      },
+      {
+        "filename": "server/shopify-webhook.js",
+        "bytes": 5876,
+        "sha256": "c6d982b4373cb8bb0ba4cea1e2ddbd2f5e8d1c49f3312327091e19c5ef04547f"
+      },
+      {
+        "filename": "server/signoff-core.js",
+        "bytes": 10037,
+        "sha256": "d3c020ba3cdb23961a3c157906b15fe325f31d04a55044533e0b2c3a82882e54"
+      },
+      {
+        "filename": "server/store-core.js",
+        "bytes": 17845,
+        "sha256": "91da32849fa4d0ac50755e3b8e32b656d975f36d2d9561f979ed931ea549489c"
+      },
+      {
+        "filename": "server/store.js",
+        "bytes": 14994,
+        "sha256": "482980e5bb79ec3feb351e672fc8ca13cfbb6acf01405a18577dc0ff7d6fb383"
+      },
+      {
+        "filename": "server/support-core.js",
+        "bytes": 117228,
+        "sha256": "e711df9963e942c709d1bf47d33b7bbdf2c6645d4ac6cfffadcdfe7873704304"
+      },
+      {
+        "filename": "server/usage-client.js",
+        "bytes": 1822,
+        "sha256": "7eb179e3f3c6fdad67cd1de335db6ea21dd849afc975cad5010481880764c8bf"
+      },
+      {
+        "filename": "tools/dorjea-audit-agent.js",
+        "bytes": 24626,
+        "sha256": "ece7714cdfe6ca7d55d96af58b038378a1cef3232c75f6c98b9d0c1ebe7341f4"
+      },
+      {
+        "filename": "tools/dorjea-continuous-monitor.js",
+        "bytes": 2732,
+        "sha256": "b2e0e4b18f4faa6de93dd8c2349ce8d7f3052b642542b070292aaa8d08fa2b00"
+      },
+      {
+        "filename": "tools/dorjea-finance-weekly.js",
+        "bytes": 4424,
+        "sha256": "a822269fe366973905eb77fc819440a693b0c3afc6424cb99ed3682490dd872d"
+      },
+      {
+        "filename": "tools/dorjea-monitor.js",
+        "bytes": 1229,
+        "sha256": "75892dff5b2c341cf8a51e1964eb8fede7c5abeee2c9eca6490ee3bd97655041"
+      },
+      {
+        "filename": "tools/dorjea-report-scheduler.js",
+        "bytes": 7738,
+        "sha256": "2b45111dafc2ec2d090ec157a1cf334ea651bbd6c92f500b14e4795bfd1c5eb4"
+      },
+      {
+        "filename": "tools/dorjea-seo-audit.js",
+        "bytes": 11812,
+        "sha256": "3da021d8d7fe47b2ac7035d262333eb418efe8299925178a2792b67aa2d19fb3"
+      },
+      {
+        "filename": "tools/validate-dorjea-theme.js",
+        "bytes": 11203,
+        "sha256": "87b6c7057631dc57eece1a9475ad87eb24c9d370241da3faec5c556b4dc5a66a"
+      },
+      {
+        "filename": "tools/verify-dorjea-package.js",
+        "bytes": 16652,
+        "sha256": "0adada6e1704d66c0fa43389196fe84bdb11374e12ec180be35df9f146c6267b"
+      }
+    ]
+  }
+}

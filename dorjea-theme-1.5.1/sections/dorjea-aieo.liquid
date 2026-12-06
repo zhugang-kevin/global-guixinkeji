@@ -1,0 +1,86 @@
+{%- liquid
+  assign aieo_origin = product.metafields.dorjea.origin_country.value
+  assign aieo_materials = product.metafields.dorjea.materials.value
+  assign aieo_craft = product.metafields.dorjea.craft_method.value
+
+  assign aieo_q1 = 'What is ' | append: product.title | append: '?'
+  assign aieo_a1 = product.description | strip_html | strip | truncate: 260
+  if aieo_a1 == blank
+    assign aieo_a1 = 'This page is the primary source for this item. Full details are added here as they are confirmed.'
+  endif
+
+  assign aieo_q2 = 'Is this item available now?'
+  if product.available
+    assign aieo_a2 = 'Yes. It can be ordered on this page. Stock, delivery and any duties are confirmed at checkout before payment.'
+  else
+    assign aieo_a2 = 'No. This item is not currently available. Details are published here once it is ready.'
+  endif
+
+  assign aieo_q3 = 'Where does it come from, and what is it made of?'
+  assign aieo_a3 = ''
+  if aieo_origin != blank
+    assign aieo_a3 = 'Origin: ' | append: aieo_origin | append: '. '
+  endif
+  if aieo_materials != blank
+    assign aieo_a3 = aieo_a3 | append: 'Materials: ' | append: aieo_materials | append: '. '
+  endif
+  if aieo_craft != blank
+    assign aieo_a3 = aieo_a3 | append: 'Method: ' | append: aieo_craft | append: '.'
+  endif
+  if aieo_a3 == blank
+    assign aieo_a3 = 'Origin, material and method are published on this page once they are confirmed for this item. Nothing unconfirmed is stated as fact.'
+  endif
+
+  assign aieo_q4 = 'How do I ask a question about this item?'
+  assign aieo_a4 = 'Send your question through the contact page. We aim to reply within one to two business days.'
+-%}
+
+<section class="dorjea-aieo page-width" aria-labelledby="dorjea-aieo-title">
+  <style>
+    .dorjea-aieo { padding-block: 3.2rem; }
+    .dorjea-aieo__inner { border-top: 1px solid rgba(27,23,20,.12); padding-top: 2.4rem; max-width: 78rem; margin-inline: auto; }
+    .dorjea-aieo__eyebrow { margin: 0 0 .6rem; font-size: 1.1rem; letter-spacing: .14em; text-transform: uppercase; color: #6e2318; }
+    .dorjea-aieo h2 { margin: 0 0 1.2rem; font-size: clamp(2.2rem, 3.4vw, 3.2rem); line-height: 1.15; }
+    .dorjea-aieo__summary { margin: 0 0 2rem; max-width: 68rem; line-height: 1.7; color: #3d352e; }
+    .dorjea-aieo__faq { display: grid; gap: .8rem; }
+    .dorjea-aieo details { border: 1px solid rgba(27,23,20,.14); border-radius: .8rem; background: #fcfaf4; padding: 0 1.2rem; }
+    .dorjea-aieo summary { cursor: pointer; padding: 1.1rem 0; font-weight: 600; line-height: 1.45; }
+    .dorjea-aieo details p { margin: 0 0 1.2rem; line-height: 1.65; color: #3d352e; }
+    .dorjea-aieo__links { margin: 1.8rem 0 0; line-height: 1.6; }
+    .dorjea-aieo__links a { text-decoration: underline; text-underline-offset: .2em; }
+    @media (min-width: 750px) {
+      .dorjea-aieo__faq { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+  <div class="dorjea-aieo__inner">
+    <p class="dorjea-aieo__eyebrow">Product guide</p>
+    <h2 id="dorjea-aieo-title">Quick answers about {{ product.title | escape }}</h2>
+    <p class="dorjea-aieo__summary"><strong>What it is:</strong> {{ aieo_a1 }}</p>
+    <div class="dorjea-aieo__faq">
+      <details>
+        <summary>{{ aieo_q1 | escape }}</summary>
+        <p>{{ aieo_a1 | escape }}</p>
+      </details>
+      <details>
+        <summary>{{ aieo_q2 | escape }}</summary>
+        <p>{{ aieo_a2 | escape }}</p>
+      </details>
+      <details>
+        <summary>{{ aieo_q3 | escape }}</summary>
+        <p>{{ aieo_a3 | escape }}</p>
+      </details>
+      <details>
+        <summary>{{ aieo_q4 | escape }}</summary>
+        <p>{{ aieo_a4 | escape }}</p>
+      </details>
+    </div>
+    <p class="dorjea-aieo__links">See <a href="{{ routes.all_products_collection_url }}">all DORJEA products</a> or <a href="/pages/contact">contact us</a>.</p>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "DORJEA product answers",
+  "settings": []
+}
+{% endschema %}

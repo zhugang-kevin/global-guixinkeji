@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藏区手作 · Etsy Listing 批量生成器（离线版）</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#fff; --ink:#1f2329; --sub:#6b7280;
+    --line:#e5e7eb; --brand:#b45309; --brand2:#0f766e; --warn:#dc2626; --ok:#16a34a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+  header{background:linear-gradient(135deg,#b45309,#0f766e);color:#fff;padding:18px 22px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:4px 0 0;font-size:13px;opacity:.92}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card h2{margin:0 0 12px;font-size:15px;color:var(--brand)}
+  label{display:block;font-size:12px;color:var(--sub);margin:10px 0 4px}
+  input,textarea,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff;color:var(--ink)}
+  textarea{resize:vertical;min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .hint{font-size:11px;color:var(--sub);margin-top:3px}
+  button{cursor:pointer;border:none;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:600;color:#fff;background:var(--brand)}
+  button.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+  button.teal{background:var(--brand2)}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .out{border:1px dashed var(--line);border-radius:10px;padding:14px;background:#fcfcfd;margin-top:10px}
+  .listing{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:#fff}
+  .listing h3{margin:0 0 6px;font-size:14px;color:var(--brand2)}
+  .listing pre{white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#f4f5f7;padding:8px;border-radius:6px;margin:6px 0}
+  .tag{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:6px;padding:2px 7px;font-size:11px;margin:2px}
+  .alert{border-radius:8px;padding:10px 12px;font-size:13px;margin:8px 0}
+  .alert.warn{background:#fef2f2;color:var(--warn);border:1px solid #fecaca}
+  .alert.ok{background:#f0fdf4;color:var(--ok);border:1px solid #bbf7d0}
+  .kbd{font-family:ui-monospace,monospace;background:#eef2f7;padding:1px 5px;border-radius:4px;font-size:11px}
+  .foot{font-size:11px;color:var(--sub);margin-top:18px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>藏区手作 · Etsy Listing 批量生成器</h1>
+  <p>离线可用 · 中文/拼音输入 → 英文 Listing · 内置宗教与濒危物种红线过滤 · 不调用任何外部 API</p>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <!-- 单条模式 -->
+    <div class="card">
+      <h2>① 单条生成</h2>
+      <label>品类（如：藏银吊坠 / 牦牛绒围巾 / 木碗 / 藏毯）</label>
+      <input id="s_type" placeholder="藏银吊坠">
+      <label>材质（如：925银+藏银 / 牦牛绒 / 核桃木）</label>
+      <input id="s_material" placeholder="925银+藏银">
+      <label>工艺（如：手工錾刻 / 手工编织 / 天然染色）</label>
+      <input id="s_craft" placeholder="手工錾刻">
+      <label>尺寸与重量（如：3×2cm，8g）</label>
+      <input id="s_size" placeholder="3×2cm，8g">
+      <label>工匠名（英文/拼音，如 Tsering；留空则显示 local artisans）</label>
+      <input id="s_artisan" placeholder="Tsering">
+      <label>产地叙事（英文/拼音，世俗化，不涉宗教仪轨）</label>
+      <input id="s_story" placeholder="Lhasa valley workshop">
+      <label>用途/场景（如：礼物 / 日常佩戴）</label>
+      <input id="s_use" placeholder="礼物">
+      <label>建议售价 USD（如：32）</label>
+      <input id="s_price" placeholder="32">
+      <div class="btnrow">
+        <button onclick="genSingle()">生成单条</button>
+        <button class="ghost" onclick="clearSingle()">清空</button>
+      </div>
+      <div id="singleOut" class="out" style="display:none"></div>
+    </div>
+
+    <!-- 批量模式 -->
+    <div class="card">
+      <h2>② 批量生成</h2>
+      <label>每行一个产品，字段用 <span class="kbd">|</span> 分隔，顺序：</label>
+      <div class="hint">品类 | 材质 | 工艺 | 尺寸重量 | 工匠名 | 产地叙事 | 用途 | 售价USD</div>
+      <textarea id="batch" placeholder="藏银吊坠|925银+藏银|手工錾刻|3×2cm,8g|次仁|拉萨河谷工坊|礼物|32
+牦牛绒围巾|100%牦牛绒|手工编织|180×30cm,120g|卓玛|高原牧场|保暖|45
+核桃木碗|核桃木|车旋手工|12×6cm,90g|平措|林芝木作|餐具|28"></textarea>
+      <div class="btnrow">
+        <button class="teal" onclick="genBatch()">批量生成</button>
+        <button class="ghost" onclick="exportJSON()">导出 JSON</button>
+        <button class="ghost" onclick="copyAll()">复制全部</button>
+      </div>
+      <div id="batchOut" class="out" style="display:none"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>③ 红线合规过滤说明</h2>
+    <div id="redline" class="alert warn"></div>
+    <p class="hint">生成器会自动扫描中英文输入，命中以下任意词将<b>拦截并提示</b>，不输出 Listing：佛像/Buddha、唐卡/Thangka、经轮/prayer wheel、经文/sutra、念珠/mala、藏香/incense、供品/offering、红珊瑚/red coral、濒危/endangered、CITES。木制品需具备 <b>IPPC 熏蒸标识</b>（系统会提示，但不拦截）。</p>
+  </div>
+
+  <div class="foot">本工具仅做结构化英文文案产出；上架前请人工复核实物与 Etsy 最新费率政策。生成的英文文案由模板拼装，必要时可用汉语大模型再做润色。</div>
+</div>
+
+<script>
+// ---------- 中英词典（覆盖常见藏区手作） ----------
+const TYPE_EN = {
+  "藏银吊坠":"Tibetan Silver Pendant","藏银项链":"Tibetan Silver Necklace","藏银手镯":"Tibetan Silver Bangle",
+  "藏银戒指":"Tibetan Silver Ring","藏银耳环":"Tibetan Silver Earrings","藏银胸针":"Tibetan Silver Brooch",
+  "牦牛绒围巾":"Yak Wool Scarf","牦牛绒披肩":"Yak Wool Shawl","牦牛绒帽子":"Yak Wool Hat",
+  "藏毯":"Tibetan Rug","氆氇":"Tibetan Wool Fabric","藏绣":"Tibetan Embroidery",
+  "木碗":"Wooden Bowl","木盘":"Wooden Tray","木盒":"Wooden Box",
+  "银壶":"Silver Teapot","铜器":"Brass Ware","骨雕":"Bone Carving"
+};
+const MAT_EN = {
+  "925银":"925 sterling silver","藏银":"Tibetan silver alloy","纯银":"fine silver",
+  "牦牛绒":"100% yak down","牦牛毛":"yak wool","羊毛":"lamb's wool","核桃木":"walnut wood",
+  "紫檀":"rosewood","黄铜":"brass","绿松石":"turquoise","珊瑚":"coral"
+};
+const CRAFT_EN = {
+  "手工錾刻":"hand-engraved","手工锻造":"hand-forged","手工编织":"hand-woven","手工打造":"handcrafted",
+  "手工车旋":"hand-turned on lathe","天然染色":"naturally dyed","手工刺绣":"hand-embroidered","手工打磨":"hand-polished"
+};
+const USE_EN = {
+  "礼物":"gift","送礼":"gift","日常佩戴":"everyday wear","佩戴":"wear","保暖":"warmth",
+  "装饰":"home decor","餐具":"tableware","收藏":"collectible","旅行":"travel"
+};
+const REGION = "Lhasa, Tibet"; // 默认产地，可被子字段覆盖
+const SEP = /[+、/,，]/; // 材质/工艺常见分隔符
+
+// 组合词按分隔符拆分逐段翻译（如 "925银+藏银" → "925 sterling silver + Tibetan silver alloy"）
+function multiEn(k,dict){
+  if(!k) return "";
+  if(dict[k]) return dict[k];
+  const parts=k.split(SEP).map(p=>p.trim()).filter(Boolean);
+  if(parts.length>1) return parts.map(p=>dict[p]||p).join(" + ");
+  return k; // 未命中，保留原文（下游 tags 会过滤中文）
+}
+const FORBID = [
+  {zh:"佛像",en:"buddha"},{zh:"唐卡",en:"thangka"},{zh:"经轮",en:"prayer wheel"},
+  {zh:"经文",en:"sutra"},{zh:"念珠",en:"mala"},{zh:"藏香",en:"incense"},
+  {zh:"供品",en:"offering"},{zh:"红珊瑚",en:"red coral"},{zh:"濒危",en:"endangered"},{zh:"cites",en:"cites"}
+];
+const WOOD_HINT = ["木碗","木盘","木盒","木作","核桃木","紫檀","黄杨木","车旋"];
+
+function tEn(k,dict,fallback){ if(!k) return fallback||""; if(dict[k]) return dict[k]; return k; }
+function cap(s){ return s? s.charAt(0).toUpperCase()+s.slice(1):""; }
+
+// 返回 {block:bool, hits:[], wood:bool}
+function scanRedline(text){
+  const t=(text||"").toLowerCase();
+  let block=false, hits=[], wood=false;
+  FORBID.forEach(f=>{ if(t.includes(f.zh)||t.includes(f.en)){ block=true; hits.push(f.zh+"/"+f.en);} });
+  WOOD_HINT.forEach(w=>{ if(t.includes(w.toLowerCase())||t.includes(w)) wood=true; });
+  return {block,hits,wood};
+}
+
+function buildListing(f){
+  const typeEn = tEn(f.type,TYPE_EN,"Tibetan Handcraft");
+  const matEn = multiEn(f.material,MAT_EN) || (f.material||"mixed material");
+  const craftEn = multiEn(f.craft,CRAFT_EN) || (f.craft||"handmade");
+  const story = f.story || "a small workshop in the highlands";
+  const useEn = USE_EN[(f.use||"").trim()] || ""; // 未命中则不在标题出现中文
+  const price = f.price ? ("$"+f.price) : "[出价待填]";
+
+  const title = `Handmade ${typeEn} – ${cap(matEn)} ${craftEn}, ${REGION}${useEn?(" "+useEn):""}`.trim();
+
+  const desc =
+`Authentic handmade ${typeEn.toLowerCase()}, crafted by ${f.artisan||"local artisans"} in ${REGION}.
+
+Made of ${matEn.toLowerCase()}, finished with traditional ${craftEn.toLowerCase()} technique passed down through generations of Tibetan makers.
+
+Size & weight: ${f.size||"see photos"}. Each piece is slightly unique because it is made by hand.
+
+From ${story} — a secular Himalayan craft tradition celebrating geometry, nature and daily life (no religious ritual involved).
+
+Ships in 7–15 days via tracked international parcel. Custom orders welcome. Listed price ${price}.`;
+
+  const matTag = matEn.toLowerCase().split(" ").filter(w=>/^[a-z]/i.test(w)).pop()||"";
+  const tags = ["handmade","Tibetan","Himalaya",typeEn.split(" ").pop().toLowerCase(),matTag,"gift","ethnic","bohemian"].filter(Boolean);
+  return {title,desc,tags};
+}
+
+function showRedline(hits,wood){
+  const el=document.getElementById('redline');
+  if(hits.length){ el.className='alert warn'; el.innerHTML='⛔ 命中红线词：<b>'+hits.join('、')+'</b>。该条目已拦截，不会生成 Listing。请替换为世俗题材（几何纹、自然、日常生活），移除任何宗教/濒危物种内容。'; }
+  else if(wood){ el.className='alert ok'; el.innerHTML='✅ 未命中宗教/濒危红线。提示：本条目含木制品，出口需具备 <b>IPPC 熏蒸标识</b>，请在打包环节贴标。'; }
+  else { el.className='alert ok'; el.innerHTML='✅ 未命中宗教/濒危红线，可安全生成。'; }
+}
+
+function genSingle(){
+  const f={
+    type:document.getElementById('s_type').value.trim(),
+    material:document.getElementById('s_material').value.trim(),
+    craft:document.getElementById('s_craft').value.trim(),
+    size:document.getElementById('s_size').value.trim(),
+    artisan:document.getElementById('s_artisan').value.trim(),
+    story:document.getElementById('s_story').value.trim(),
+    use:document.getElementById('s_use').value.trim(),
+    price:document.getElementById('s_price').value.trim()
+  };
+  const full=(f.type+f.material+f.craft+f.story+f.use).toLowerCase();
+  const chk=scanRedline(full);
+  showRedline(chk.hits,chk.wood);
+  const out=document.getElementById('singleOut');
+  out.style.display='block';
+  if(chk.block){ out.innerHTML='<div class="alert warn">该条目命中红线，已拦截。</div>'; return; }
+  const L=buildListing(f);
+  out.innerHTML=renderListing(L);
+}
+
+function genBatch(){
+  const raw=document.getElementById('batch').value.trim();
+  if(!raw){ alert('请先粘贴批量数据'); return; }
+  const lines=raw.split(/\n+/).filter(Boolean);
+  let html=''; let anyBlock=false; let wood=false;
+  const all=[];
+  lines.forEach((ln,i)=>{
+    const p=ln.split('|').map(s=>s.trim());
+    const f={type:p[0],material:p[1],craft:p[2],size:p[3],artisan:p[4],story:p[5],use:p[6],price:p[7]};
+    const chk=scanRedline((f.type+f.material+f.craft+f.story+f.use).toLowerCase());
+    if(chk.wood) wood=true;
+    if(chk.block){ anyBlock=true; html+=`<div class="listing"><h3>#${i+1} ⛔ 拦截</h3><div class="alert warn">命中红线：${chk.hits.join('、')}</div></div>`; return; }
+    const L=buildListing(f); all.push({...f,...L});
+    html+=renderListing(L,i+1);
+  });
+  const out=document.getElementById('batchOut');
+  out.style.display='block';
+  out.innerHTML=html;
+  window.__lastBatch=all;
+  if(anyBlock) showRedline(['见上方拦截条目'],wood); else showRedline([],wood);
+}
+
+function renderListing(L,idx){
+  const head = idx? `<h3>#${idx} Listing</h3>`:`<h3>Listing</h3>`;
+  return `<div class="listing">${head}
+    <div class="hint">Title</div><pre>${esc(L.title)}</pre>
+    <div class="hint">Description</div><pre>${esc(L.desc)}</pre>
+    <div class="hint">Tags</div>${L.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
+  </div>`;
+}
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function clearSingle(){
+  ['s_type','s_material','s_craft','s_size','s_artisan','s_story','s_use','s_price'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('singleOut').style.display='none';
+}
+
+function exportJSON(){
+  if(!window.__lastBatch||!window.__lastBatch.length){ alert('请先批量生成'); return; }
+  const blob=new Blob([JSON.stringify(window.__lastBatch,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='listings.json'; a.click();
+}
+function copyAll(){
+  if(!window.__lastBatch||!window.__lastBatch.length){ alert('请先批量生成'); return; }
+  const txt=window.__lastBatch.map((L,i)=>`#${i+1}\nTitle: ${L.title}\n\n${L.desc}\n\nTags: ${L.tags.join(', ')}`).join('\n\n---\n\n');
+  navigator.clipboard.writeText(txt).then(()=>alert('已复制全部 Listing 到剪贴板'));
+}
+</script>
+</body>
+</html>

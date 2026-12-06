@@ -1,0 +1,70 @@
+{%- if section.blocks.size > 0 -%}
+  <section class="dj-values dj-section" aria-labelledby="ValuesTitle-{{ section.id }}">
+    <div class="dj-page">
+      <div class="dj-section-head">
+        <div>
+          {%- if section.settings.eyebrow != blank -%}
+            <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
+          {%- endif -%}
+          <h2 class="dj-display" id="ValuesTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+        </div>
+        {%- if section.settings.intro != blank -%}
+          <p class="dj-lede">{{ section.settings.intro | escape }}</p>
+        {%- endif -%}
+      </div>
+
+      <div class="dj-values__grid">
+        {%- for block in section.blocks -%}
+          <article class="dj-value dj-value--{{ block.settings.scheme }}" {{ block.shopify_attributes }}>
+            {%- if block.settings.number != blank -%}<span>{{ block.settings.number | escape }}</span>{%- endif -%}
+            <h3>{{ block.settings.title | escape }}</h3>
+            {%- if block.settings.body != blank -%}
+              <div class="rte">{{ block.settings.body }}</div>
+            {%- endif -%}
+          </article>
+        {%- endfor -%}
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Values",
+  "max_blocks": 4,
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "The four values of DORJEA" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "A standard, not a mood." },
+    { "type": "textarea", "id": "intro", "label": "Intro", "default": "Four commitments that decide what we publish, what we make and what we refuse to claim." }
+  ],
+  "blocks": [
+    {
+      "type": "value",
+      "name": "Value",
+      "settings": [
+        { "type": "text", "id": "number", "label": "Number", "default": "01" },
+        { "type": "text", "id": "title", "label": "Title", "default": "Authenticity" },
+        { "type": "richtext", "id": "body", "label": "Body", "default": "<p>Origin, material and method are stated. What cannot be verified is marked pending, not filled with atmosphere.</p>" },
+        { "type": "select", "id": "scheme", "label": "Surface", "options": [
+          { "value": "maroon", "label": "Maroon" },
+          { "value": "lapis", "label": "Lapis" },
+          { "value": "turquoise", "label": "Turquoise" },
+          { "value": "saffron", "label": "Saffron" },
+          { "value": "cream", "label": "Cream" }
+        ], "default": "maroon" }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Values",
+      "blocks": [
+        { "type": "value", "settings": { "number": "01", "title": "Authenticity", "scheme": "maroon" } },
+        { "type": "value", "settings": { "number": "02", "title": "Compassion", "scheme": "lapis", "body": "<p>A craft survives through people. We treat makers, materials and customers with care.</p>" } },
+        { "type": "value", "settings": { "number": "03", "title": "Preservation", "scheme": "turquoise", "body": "<p>We record process and pay for documented work, so knowledge is not lost.</p>" } },
+        { "type": "value", "settings": { "number": "04", "title": "Respect", "scheme": "saffron", "body": "<p>We avoid claims of blessing, cure or spiritual guarantee. Context is treated with respect.</p>" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

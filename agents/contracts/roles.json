@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "roles": [
+    {
+      "id": "human_principal",
+      "type": "human",
+      "purpose": "One-time mandate, KYC, legal signature, payment changes and exceptions. Not a daily content reviewer.",
+      "can": ["mandate.grant", "kyc.manage", "legal.sign", "payment.manage", "exception.approve"],
+      "cannot": ["artifact.author", "artifact.review", "release.publish", "shopify.draft"],
+      "evidenceRequired": ["mandate.signature"]
+    },
+    {
+      "id": "orchestrator",
+      "type": "agent",
+      "purpose": "Queue, assignment, SLA, escalation and gate checks. No authoring or self-approval.",
+      "can": ["task.create", "task.assign", "task.escalate", "sla.manage"],
+      "cannot": ["artifact.author", "artifact.review", "release.publish", "price.set", "shopify.draft"],
+      "evidenceRequired": ["task.assignment"]
+    },
+    {
+      "id": "product_curator",
+      "type": "agent",
+      "purpose": "Product research, taxonomy proposal and product draft authoring.",
+      "can": ["artifact.author:product", "taxonomy.propose"],
+      "cannot": ["artifact.review", "price.set", "shopify.draft", "release.publish"],
+      "evidenceRequired": ["artifact.hash", "taxonomy.category"]
+    },
+    {
+      "id": "content_seo",
+      "type": "agent",
+      "purpose": "Page, blog, collection copy, SEO/AEO fields and answer blocks.",
+      "can": ["artifact.author:page", "artifact.author:blog", "artifact.author:collection", "schema.propose", "seo.audit"],
+      "cannot": ["artifact.review", "price.set", "shopify.draft", "release.publish"],
+      "evidenceRequired": ["artifact.hash", "seo.fields"]
+    },
+    {
+      "id": "theme_design",
+      "type": "agent",
+      "purpose": "Theme structure, components and visual assets. No theme publication.",
+      "can": ["artifact.author:theme", "asset.create"],
+      "cannot": ["theme.publish", "price.set", "release.publish"],
+      "evidenceRequired": ["artifact.hash"]
+    },
+    {
+      "id": "shopify_ops",
+      "type": "agent",
+      "purpose": "Create and update Shopify drafts only. No approval and no publication.",
+      "can": ["shopify.draft"],
+      "cannot": ["artifact.author", "artifact.review", "price.set", "release.publish"],
+      "evidenceRequired": ["shopify.draft.id"]
+    },
+    {
+      "id": "logistics",
+      "type": "agent",
+      "purpose": "Shipping origin, lead time, customs and care fields. No delivery guarantee.",
+      "can": ["logistics.author"],
+      "cannot": ["delivery.guarantee", "price.set", "release.publish"],
+      "evidenceRequired": ["logistics.fields"]
+    },
+    {
+      "id": "finance",
+      "type": "agent",
+      "purpose": "Cost, margin and price/refund proposals. Cannot approve its own numbers or publish.",
+      "can": ["finance.cost", "finance.propose"],
+      "cannot": ["finance.approve", "artifact.review", "release.publish", "shopify.draft"],
+      "evidenceRequired": ["finance.calculation"]
+    },
+    {
+      "id": "finance_reviewer",
+      "type": "agent",
+      "purpose": "Independent finance review of cost, price and refund proposals.",
+      "can": ["artifact.review:finance", "finance.approve"],
+      "cannot": ["artifact.author", "finance.propose", "release.publish"],
+      "evidenceRequired": ["review.decision"]
+    },
+    {
+      "id": "culture_claims_qc",
+      "type": "agent",
+      "purpose": "Tibetan cultural accuracy,宗教尊重, medical/miracle/ranking claim review. Independent reviewer.",
+      "can": ["artifact.review:culture", "claims.scan"],
+      "cannot": ["artifact.author", "artifact.review:content", "release.publish"],
+      "evidenceRequired": ["review.decision", "claims.scan"]
+    },
+    {
+      "id": "independent_reviewer",
+      "type": "agent",
+      "purpose": "Independent content/product review against the rubric. Never reviews own work.",
+      "can": ["artifact.review:content"],
+      "cannot": ["artifact.author", "artifact.review:culture", "release.publish"],
+      "evidenceRequired": ["review.decision"]
+    },
+    {
+      "id": "audit",
+      "type": "agent",
+      "purpose": "Read-only evidence audit, freeze and finding creation. Cannot fix or publish.",
+      "can": ["audit.run", "audit.freeze", "audit.finding.create"],
+      "cannot": ["artifact.fix", "artifact.review", "release.publish", "shopify.draft"],
+      "evidenceRequired": ["audit.report"]
+    },
+    {
+      "id": "fixer",
+      "type": "agent",
+      "purpose": "Fix findings. Cannot verify its own fix or publish.",
+      "can": ["artifact.fix"],
+      "cannot": ["audit.run", "artifact.review", "release.publish"],
+      "evidenceRequired": ["fix.diff"]
+    },
+    {
+      "id": "release_manager",
+      "type": "agent",
+      "purpose": "Check mandate and evidence, then schedule/publish. Cannot author, review or set price.",
+      "can": ["release.schedule", "release.publish", "release.hold"],
+      "cannot": ["artifact.author", "artifact.review", "price.set", "shopify.draft"],
+      "evidenceRequired": ["mandate.id", "audit.report", "review.decisions"]
+    }
+  ]
+}

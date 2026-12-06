@@ -1,0 +1,43 @@
+{% render 'breadcrumbs' %}
+
+<section class="section section--list-collections">
+  <div class="page-width">
+    <header class="page-header">
+      <p class="eyebrow">{{ 'collections.browse' | t }}</p>
+      <h1>{{ 'collections.title' | t }}</h1>
+    </header>
+
+    <div class="collection-list collection-list--grid">
+      {%- for list_collection in collections -%}
+        {%- if list_collection.all_products_count > 0 -%}
+          <a class="collection-card" href="{{ list_collection.url }}">
+            <div class="collection-card__media">
+              {%- if list_collection.featured_image != blank -%}
+                {{ list_collection.featured_image | image_url: width: 900 | image_tag:
+                  class: 'collection-card__image',
+                  loading: 'lazy',
+                  widths: '300,450,600,900',
+                  sizes: '(min-width: 990px) 33vw, 100vw',
+                  alt: list_collection.title
+                }}
+              {%- else -%}
+                {{ 'collection-1' | placeholder_svg_tag: 'collection-card__placeholder' }}
+              {%- endif -%}
+            </div>
+            <div class="collection-card__body">
+              <h2>{{ list_collection.title }}</h2>
+              <span>{{ 'collections.product_count' | t: count: list_collection.all_products_count }}</span>
+            </div>
+          </a>
+        {%- endif -%}
+      {%- endfor -%}
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Collection list page",
+  "settings": []
+}
+{% endschema %}

@@ -1,0 +1,218 @@
+{
+  "sections": {
+    "product-main": {
+      "type": "dorjea-product-main",
+      "settings": {
+        "eyebrow": "Incense",
+        "show_quantity": true,
+        "show_sku": true,
+        "show_dynamic_checkout": true,
+        "trust_note": "The trust summary reads metafields. A missing record is shown as Missing or Pending.",
+        "payment_note": "Payment is taken by Shopify checkout only."
+      }
+    },
+    "artisan-card": {
+      "type": "dorjea-artisan-card",
+      "settings": {
+        "eyebrow": "Maker & provenance",
+        "pending_heading": "Maker profile pending.",
+        "source_note": "Maker profiles are published only with consent. No borrowed biography.",
+        "consent": false
+      }
+    },
+    "trust-verification": {
+      "type": "dorjea-trust-verification-index",
+      "settings": {
+        "eyebrow": "Verification index",
+        "heading": "Five checks. No decoration.",
+        "body": "A check moves forward only when the matching record exists. Missing and Pending remain visible.",
+        "show_level": true
+      }
+    },
+    "provenance-timeline": {
+      "type": "dorjea-trust-provenance-timeline",
+      "settings": {
+        "anchor_id": "Provenance",
+        "eyebrow": "Provenance timeline",
+        "heading": "Who made it, where, and how.",
+        "body": "A field is only documented when a record is supplied and checked. Until then, it stays Pending."
+      }
+    },
+    "evidence-gallery": {
+      "type": "dorjea-trust-evidence-gallery",
+      "settings": {
+        "eyebrow": "Evidence gallery",
+        "heading": "The empty frames are the point.",
+        "body": "A workshop photograph, a maker portrait and a batch record are not interchangeable with a mood board. Nothing goes here until the file exists.",
+        "note": "Stock photography and AI-generated images are not accepted as evidence."
+      }
+    },
+    "product-specs": {
+      "type": "dorjea-product-specs",
+      "settings": {
+        "eyebrow": "Product record",
+        "heading": "The fields we will not invent.",
+        "body": "A specification is useful only when it is specific. Empty fields show what the first real batch must supply."
+      }
+    },
+    "product-faq": {
+      "type": "dorjea-content-faq",
+      "settings": {
+        "eyebrow": "Questions",
+        "heading": "Before you add it.",
+        "body": "The product page should answer the uncomfortable questions first, not hide them below the fold.",
+        "enable_schema": true
+      },
+      "blocks": {
+        "faq-is-live": {
+          "type": "question",
+          "settings": {
+            "question": "Is this a live product?",
+            "answer": "<p>A product is a live offer only when its price, batch record and evidence are published. If a field is Pending, the product page says so.</p>"
+          }
+        },
+        "faq-pending": {
+          "type": "question",
+          "settings": {
+            "question": "What does “Pending” mean?",
+            "answer": "<p>Pending means the claim is expected or planned, but no record has been supplied yet. It is not a softer word for Verified.</p>"
+          }
+        },
+        "faq-origin": {
+          "type": "question",
+          "settings": {
+            "question": "Where is it made?",
+            "answer": "<p>The origin field is read from the product metafields. If no workshop record is supplied, origin remains Pending and “Himalayan” is not used as a substitute.</p>"
+          }
+        },
+        "faq-blessing": {
+          "type": "question",
+          "settings": {
+            "question": "Does it carry a religious blessing?",
+            "answer": "<p>No. DORJEA does not sell blessings, cures or spiritual guarantees. Tibetan Buddhist context is treated with respect, not as a sales shortcut.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "faq-is-live",
+        "faq-pending",
+        "faq-origin",
+        "faq-blessing"
+      ]
+    },
+    "related-products": {
+      "type": "dorjea-commerce-product-grid",
+      "settings": {
+        "eyebrow": "Continue",
+        "heading": "You may also like.",
+        "body": "Other DORJEA directions, each with its own provenance record.",
+        "products_to_show": 3,
+        "columns_desktop": "3",
+        "scheme": "maroon",
+        "cta_label": "View all",
+        "cta_url": "/collections/all",
+        "exclude_current_product": true
+      }
+    },
+    "community-waitlist": {
+      "type": "dorjea-community-waitlist",
+      "settings": {
+        "anchor_id": "Waitlist",
+        "eyebrow": "Waitlist",
+        "heading": "Be told when the record is ready.",
+        "body": "<p>First collection, material notes and the occasional craft story. No advertising list.</p>",
+        "placeholder": "Your email",
+        "button_label": "Join the waitlist",
+        "success_message": "You are on the list. We will write when there is something real to show.",
+        "consent": "By joining you agree to occasional DORJEA email. Unsubscribe any time."
+      }
+    },
+    "ritual-guide": {
+      "type": "dorjea-content-ritual-guide",
+      "settings": {
+        "eyebrow": "A small ritual",
+        "heading": "How to use it, slowly.",
+        "body": "A simple sequence for a clean burn. The product is scent, material and craft; no medical or spiritual outcome is implied.",
+        "note": "Never leave burning incense unattended. Use a stable holder, keep it away from children, pets and fabrics, and ventilate the room.",
+        "link_label": "Read the safety note",
+        "link_url": "/pages/journal"
+      },
+      "blocks": {
+        "ritual-1": {
+          "type": "step",
+          "settings": {
+            "number": "01",
+            "title": "Prepare",
+            "body": "Clear the surface. Place a stable holder away from curtains and edges."
+          }
+        },
+        "ritual-2": {
+          "type": "step",
+          "settings": {
+            "number": "02",
+            "title": "Light",
+            "body": "Light the tip, let it flame briefly, then blow it out. A small ember is enough."
+          }
+        },
+        "ritual-3": {
+          "type": "step",
+          "settings": {
+            "number": "03",
+            "title": "Place",
+            "body": "Set the stick at a slight angle. Keep the room ventilated and the holder steady."
+          }
+        },
+        "ritual-4": {
+          "type": "step",
+          "settings": {
+            "number": "04",
+            "title": "Close",
+            "body": "Put it out before leaving the room. Never leave burning incense unattended."
+          }
+        }
+      },
+      "block_order": [
+        "ritual-1",
+        "ritual-2",
+        "ritual-3",
+        "ritual-4"
+      ]
+    },
+    "upsell": {
+      "type": "dorjea-commerce-upsell",
+      "settings": {
+        "eyebrow": "Complete the ritual",
+        "heading": "Pair it with another direction.",
+        "body": "A second stick for a different moment. Each product is added separately; no discount is implied.",
+        "products_to_show": 2,
+        "note": "No bundle discount is implied. Each item is added separately.",
+        "cta_label": "See the collection",
+        "cta_url": "/collections/all"
+      }
+    },
+    "related-articles": {
+      "type": "dorjea-content-related-articles",
+      "settings": {
+        "eyebrow": "Related reading",
+        "heading": "Understand the material before the object.",
+        "body": "Notes on materials, process and care. No mysticism, no medical claims.",
+        "blog": "field-notes",
+        "articles_to_show": 3
+      }
+    }
+  },
+  "order": [
+    "product-main",
+    "artisan-card",
+    "trust-verification",
+    "provenance-timeline",
+    "evidence-gallery",
+    "product-specs",
+    "ritual-guide",
+    "product-faq",
+    "upsell",
+    "related-products",
+    "related-articles",
+    "community-waitlist"
+  ]
+}

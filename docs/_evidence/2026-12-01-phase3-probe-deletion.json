@@ -1,0 +1,15 @@
+{
+  "schema": "dorjea.probe-deletion.v1",
+  "at": "2026-12-01T15:20:00.000Z",
+  "shop": "n6x12s-7p.myshopify.com",
+  "productId": "gid://shopify/Product/15578484113780",
+  "handle": "dorjea-phase3-draft-probe",
+  "statusBeforeDelete": "DRAFT",
+  "publishedAtBeforeDelete": null,
+  "mutation": "productDelete",
+  "deletedProductId": "gid://shopify/Product/15578484113780",
+  "userErrors": [],
+  "readbackAfterDelete": null,
+  "localUploadRecordRemoved": true,
+  "note": "Probe draft created only for Phase 3 API verification; deleted at explicit user request."
+}

@@ -1,0 +1,35 @@
+{%- liquid
+  assign intro = section.settings.intro
+  if intro == blank
+    assign intro = page.metafields.dorjea.page_intro.value
+  endif
+-%}
+
+<section class="dj-page-hero" aria-labelledby="PageHeroTitle-{{ section.id }}">
+  <div class="dj-page-hero__grid">
+    <div>
+      <p class="dj-eyebrow">{{ section.settings.eyebrow | escape }}</p>
+      <h1 id="PageHeroTitle-{{ section.id }}">{{ page.title }}</h1>
+      {%- if intro != blank -%}<p class="dj-page-hero__deck">{{ intro | escape }}</p>{%- endif -%}
+    </div>
+    <div class="dj-page-hero__note">
+      <p class="dj-eyebrow">Page record</p>
+      <p><strong>Last updated:</strong> {{ page.updated_at | date: '%b %d, %Y' }}{% if section.settings.owner != blank %}<br><strong>Owner:</strong> {{ section.settings.owner | escape }}{% endif %}{% if section.settings.status != blank %}<br><strong>Status:</strong> {{ section.settings.status | escape }}{% endif %}</p>
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Page hero",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "DORJEA · Standard" },
+    { "type": "textarea", "id": "intro", "label": "Intro" },
+    { "type": "text", "id": "owner", "label": "Owner", "default": "Jiangxi Guixin Intelligent Technology Co., Ltd." },
+    { "type": "text", "id": "status", "label": "Status", "default": "Published standard" }
+  ],
+  "presets": [
+    { "name": "Page hero" }
+  ]
+}
+{% endschema %}

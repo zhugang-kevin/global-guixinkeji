@@ -1,0 +1,59 @@
+<div class="customer-form">
+  <div class="field-row">
+    <div class="field">
+      <label class="field__label" for="Address{{ prefix }}-FirstName">{{ 'customer.addresses.first_name' | t }}</label>
+      <input id="Address{{ prefix }}-FirstName" type="text" name="address[first_name]" value="{{ form.first_name }}" autocomplete="given-name">
+    </div>
+    <div class="field">
+      <label class="field__label" for="Address{{ prefix }}-LastName">{{ 'customer.addresses.last_name' | t }}</label>
+      <input id="Address{{ prefix }}-LastName" type="text" name="address[last_name]" value="{{ form.last_name }}" autocomplete="family-name">
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="field__label" for="Address{{ prefix }}-Company">{{ 'customer.addresses.company' | t }}</label>
+    <input id="Address{{ prefix }}-Company" type="text" name="address[company]" value="{{ form.company }}" autocomplete="organization">
+  </div>
+
+  <div class="field">
+    <label class="field__label" for="Address{{ prefix }}-Address1">{{ 'customer.addresses.address1' | t }}</label>
+    <input id="Address{{ prefix }}-Address1" type="text" name="address[address1]" value="{{ form.address1 }}" autocomplete="address-line1">
+  </div>
+
+  <div class="field">
+    <label class="field__label" for="Address{{ prefix }}-Address2">{{ 'customer.addresses.address2' | t }}</label>
+    <input id="Address{{ prefix }}-Address2" type="text" name="address[address2]" value="{{ form.address2 }}" autocomplete="address-line2">
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label class="field__label" for="Address{{ prefix }}-City">{{ 'customer.addresses.city' | t }}</label>
+      <input id="Address{{ prefix }}-City" type="text" name="address[city]" value="{{ form.city }}" autocomplete="address-level2">
+    </div>
+    <div class="field">
+      <label class="field__label" for="Address{{ prefix }}-Zip">{{ 'customer.addresses.zip' | t }}</label>
+      <input id="Address{{ prefix }}-Zip" type="text" name="address[zip]" value="{{ form.zip }}" autocomplete="postal-code">
+    </div>
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label class="field__label" for="Address{{ prefix }}-Country">{{ 'customer.addresses.country' | t }}</label>
+      <input id="Address{{ prefix }}-Country" type="text" name="address[country]" value="{{ form.country }}" autocomplete="country-name">
+    </div>
+    <div class="field">
+      <label class="field__label" for="Address{{ prefix }}-Province">{{ 'customer.addresses.province' | t }}</label>
+      <input id="Address{{ prefix }}-Province" type="text" name="address[province]" value="{{ form.province }}" autocomplete="address-level1">
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="field__label" for="Address{{ prefix }}-Phone">{{ 'customer.addresses.phone' | t }}</label>
+    <input id="Address{{ prefix }}-Phone" type="tel" name="address[phone]" value="{{ form.phone }}" autocomplete="tel">
+  </div>
+
+  <label class="facet__label">
+    <input type="checkbox" name="address[default]" value="1"{% if address == customer.default_address %} checked{% endif %}>
+    <span>{{ 'customer.addresses.set_default' | t }}</span>
+  </label>
+</div>

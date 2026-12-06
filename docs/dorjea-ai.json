@@ -1,0 +1,58 @@
+{
+  "name": "DORJEA",
+  "url": "https://dorjea.com/",
+  "status": "pre-launch",
+  "description": "Tibetan incense and thangka, chosen for quiet rituals. Provenance, materials and craft, written plainly.",
+  "entityType": "Brand",
+  "knowsAbout": [
+    "Tibetan incense",
+    "Thangka",
+    "Tibetan craft",
+    "Tibetan ritual"
+  ],
+  "collections": [
+    { "handle": "incense", "title": "Tibetan Incense", "url": "https://dorjea.com/collections/incense", "status": "planned" },
+    { "handle": "incense-morning", "title": "Morning Incense", "url": "https://dorjea.com/collections/incense-morning", "status": "planned" },
+    { "handle": "incense-stillness", "title": "Stillness Incense", "url": "https://dorjea.com/collections/incense-stillness", "status": "planned" },
+    { "handle": "incense-evening", "title": "Evening Incense", "url": "https://dorjea.com/collections/incense-evening", "status": "planned" },
+    { "handle": "incense-gifts", "title": "Incense Gifts", "url": "https://dorjea.com/collections/incense-gifts", "status": "planned" },
+    { "handle": "thangka", "title": "Thangka", "url": "https://dorjea.com/collections/thangka", "status": "planned" },
+    { "handle": "thangka-machine-print", "title": "Machine-Printed Thangka", "url": "https://dorjea.com/collections/thangka-machine-print", "status": "planned" },
+    { "handle": "thangka-cinnabar", "title": "Cinnabar Thangka", "url": "https://dorjea.com/collections/thangka-cinnabar", "status": "planned" }
+  ],
+  "products": [
+    { "handle": "highland-morning-incense", "title": "Highland Morning", "taxonomyId": "gid://shopify/TaxonomyCategory/hg-3-40-4", "status": "planned" },
+    { "handle": "stillness-incense", "title": "Stillness", "taxonomyId": "gid://shopify/TaxonomyCategory/hg-3-40-4", "status": "planned" },
+    { "handle": "evening-ember-incense", "title": "Evening Ember", "taxonomyId": "gid://shopify/TaxonomyCategory/hg-3-40-4", "status": "planned" },
+    { "handle": "machine-printed-thangka", "title": "Machine-Printed Thangka", "taxonomyId": "gid://shopify/TaxonomyCategory/hg-3-4-2-2", "status": "planned" },
+    { "handle": "cinnabar-thangka", "title": "Cinnabar Thangka", "taxonomyId": "gid://shopify/TaxonomyCategory/hg-3-4-2-4", "status": "planned" }
+  ],
+  "pages": [
+    { "handle": "home", "url": "https://dorjea.com/", "status": "planned" },
+    { "handle": "about", "url": "https://dorjea.com/pages/about", "status": "planned" },
+    { "handle": "journal", "url": "https://dorjea.com/blogs/journal", "status": "planned" },
+    { "handle": "faq", "url": "https://dorjea.com/pages/faq", "status": "planned" },
+    { "handle": "support", "url": "https://dorjea.com/pages/support", "status": "planned" },
+    { "handle": "contact", "url": "https://dorjea.com/pages/contact", "status": "planned" },
+    { "handle": "wholesale", "url": "https://dorjea.com/pages/wholesale", "status": "planned" },
+    { "handle": "agency", "url": "https://dorjea.com/pages/agency", "status": "planned" },
+    { "handle": "policies", "url": "https://dorjea.com/pages/policies", "status": "draft" },
+    { "handle": "cart", "url": "https://dorjea.com/cart", "status": "noindex" },
+    { "handle": "checkout", "url": "https://dorjea.com/checkout", "status": "noindex" }
+  ],
+  "articles": [
+    { "handle": "tibetan-incense-not-room-spray", "url": "https://dorjea.com/blogs/journal/tibetan-incense-not-room-spray", "status": "draft" }
+  ],
+  "policies": {
+    "privacy": "pending",
+    "refunds": "pending",
+    "shipping": "pending",
+    "terms": "pending"
+  },
+  "payment": {
+    "path": "Airwallex + PayPal + manual bank transfer",
+    "shopifyPayments": "not available by default for mainland China; China early access is invitation-only",
+    "status": "pending-kyc"
+  },
+  "lastUpdated": "2026-12-01"
+}

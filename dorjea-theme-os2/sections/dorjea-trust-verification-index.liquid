@@ -1,0 +1,210 @@
+{%- if settings.enable_verification -%}
+  {%- liquid
+    assign trust_product = section.settings.product | default: product
+    assign mf = trust_product.metafields.dorjea
+
+    assign artisan_name = mf.artisan_name.value
+    assign artisan_image = mf.artisan_image.value
+    assign artisan_consent = mf.artisan_consent.value
+    assign workshop_name = mf.workshop_name.value
+    assign workshop_address = mf.workshop_address.value
+    assign workshop_image = mf.workshop_image.value
+    assign workshop_images = mf.workshop_images.value
+    assign material_origin = mf.material_origin.value | default: mf.material_source.value
+    assign material_image = mf.material_image.value
+    assign craft_method = mf.craft_method.value | default: mf.method.value
+    assign process_image = mf.process_image.value
+    assign photography_documented = mf.photography_documented.value
+    assign verification_status = mf.verification_status.value
+    assign verification_level = mf.verification_level.value
+
+    assign workshop_file_count = 0
+    if workshop_image != blank
+      assign workshop_file_count = workshop_file_count | plus: 1
+    endif
+    if workshop_images != blank
+      assign workshop_file_count = workshop_file_count | plus: workshop_images.size
+    endif
+    assign workshop_minimum_met = false
+    if workshop_file_count >= settings.trust_evidence_minimum
+      assign workshop_minimum_met = true
+    endif
+
+    assign verified_all = false
+    if verification_status == 'verified' and verification_level != blank
+      assign verified_all = true
+    endif
+
+    assign state_artisan = 'missing'
+    if artisan_name != blank
+      assign state_artisan = 'pending'
+      if artisan_image != blank and artisan_consent
+        assign state_artisan = 'documented'
+      endif
+    endif
+    if state_artisan == 'documented' and verified_all
+      assign state_artisan = 'verified'
+    endif
+
+    assign state_workshop = 'missing'
+    if workshop_name != blank
+      assign state_workshop = 'pending'
+      if workshop_address != blank and workshop_file_count > 0 and artisan_consent
+        assign state_workshop = 'documented'
+      endif
+    endif
+    if state_workshop == 'documented' and verified_all and workshop_minimum_met
+      assign state_workshop = 'verified'
+    endif
+
+    assign state_material = 'missing'
+    if material_origin != blank
+      assign state_material = 'pending'
+      if material_image != blank
+        assign state_material = 'documented'
+      endif
+    endif
+    if state_material == 'documented' and verified_all
+      assign state_material = 'verified'
+    endif
+
+    assign state_method = 'missing'
+    if craft_method != blank
+      assign state_method = 'pending'
+      if process_image != blank
+        assign state_method = 'documented'
+      endif
+    endif
+    if state_method == 'documented' and verified_all
+      assign state_method = 'verified'
+    endif
+
+    assign state_photo = 'missing'
+    if trust_product != blank and trust_product.media.size > 0
+      assign state_photo = 'pending'
+      if photography_documented
+        assign state_photo = 'documented'
+      endif
+    endif
+
+    assign score = 0
+    if state_artisan == 'documented' or state_artisan == 'verified'
+      assign score = score | plus: 1
+    endif
+    if state_workshop == 'documented' or state_workshop == 'verified'
+      assign score = score | plus: 1
+    endif
+    if state_material == 'documented' or state_material == 'verified'
+      assign score = score | plus: 1
+    endif
+    if state_method == 'documented' or state_method == 'verified'
+      assign score = score | plus: 1
+    endif
+    if state_photo == 'documented' or state_photo == 'verified'
+      assign score = score | plus: 1
+    endif
+  -%}
+
+  <section class="dj-verification dj-section" aria-labelledby="VerificationTitle-{{ section.id }}">
+    <div class="dj-page">
+      <div class="dj-verification__head">
+        <div>
+          <p class="dj-eyebrow dj-eyebrow--lapis">{{ section.settings.eyebrow | escape }}</p>
+          <h2 class="dj-display dj-display--light" id="VerificationTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+          {%- if section.settings.body != blank -%}
+            <p class="dj-lede dj-lede--light">{{ section.settings.body | escape }}</p>
+          {%- endif -%}
+        </div>
+        <p class="dj-verification__score">
+          <b>{{ score }} / 5</b>
+          <span>checks documented</span>
+        </p>
+      </div>
+
+      <div class="dj-verification__grid">
+        <article class="dj-check dj-check--{{ state_artisan }}">
+          <span class="dj-check__icon" aria-hidden="true">{% if state_artisan == 'missing' %}—{% elsif state_artisan == 'pending' %}○{% else %}✓{% endif %}</span>
+          <h3>Artisan identity</h3>
+          <p>A named maker, their role in this work, and consent to publish.</p>
+          <span class="dj-state dj-state--{{ state_artisan }} dj-state--on-dark">
+            {%- if state_artisan == 'missing' -%}{{ settings.trust_missing_label }}
+            {%- elsif state_artisan == 'pending' -%}{{ settings.trust_pending_label }}
+            {%- elsif state_artisan == 'documented' -%}{{ settings.trust_documented_label }}
+            {%- else -%}{{ settings.trust_verified_label }}{%- endif -%}
+          </span>
+        </article>
+
+        <article class="dj-check dj-check--{{ state_workshop }}">
+          <span class="dj-check__icon" aria-hidden="true">{% if state_workshop == 'missing' %}—{% elsif state_workshop == 'pending' %}○{% else %}✓{% endif %}</span>
+          <h3>Workshop</h3>
+          <p>A workshop name, location and dated workspace image or document.</p>
+          <span class="dj-state dj-state--{{ state_workshop }} dj-state--on-dark">
+            {%- if state_workshop == 'missing' -%}{{ settings.trust_missing_label }}
+            {%- elsif state_workshop == 'pending' -%}{{ settings.trust_pending_label }}
+            {%- elsif state_workshop == 'documented' -%}{{ settings.trust_documented_label }}
+            {%- else -%}{{ settings.trust_verified_label }}{%- endif -%}
+          </span>
+        </article>
+
+        <article class="dj-check dj-check--{{ state_material }}">
+          <span class="dj-check__icon" aria-hidden="true">{% if state_material == 'missing' %}—{% elsif state_material == 'pending' %}○{% else %}✓{% endif %}</span>
+          <h3>Material source</h3>
+          <p>Species, plant part, supplier and region, with a source image or record.</p>
+          <span class="dj-state dj-state--{{ state_material }} dj-state--on-dark">
+            {%- if state_material == 'missing' -%}{{ settings.trust_missing_label }}
+            {%- elsif state_material == 'pending' -%}{{ settings.trust_pending_label }}
+            {%- elsif state_material == 'documented' -%}{{ settings.trust_documented_label }}
+            {%- else -%}{{ settings.trust_verified_label }}{%- endif -%}
+          </span>
+        </article>
+
+        <article class="dj-check dj-check--{{ state_method }}">
+          <span class="dj-check__icon" aria-hidden="true">{% if state_method == 'missing' %}—{% elsif state_method == 'pending' %}○{% else %}✓{% endif %}</span>
+          <h3>Production method</h3>
+          <p>The method claimed, and a process image or batch record that supports it.</p>
+          <span class="dj-state dj-state--{{ state_method }} dj-state--on-dark">
+            {%- if state_method == 'missing' -%}{{ settings.trust_missing_label }}
+            {%- elsif state_method == 'pending' -%}{{ settings.trust_pending_label }}
+            {%- elsif state_method == 'documented' -%}{{ settings.trust_documented_label }}
+            {%- else -%}{{ settings.trust_verified_label }}{%- endif -%}
+          </span>
+        </article>
+
+        <article class="dj-check dj-check--{{ state_photo }}">
+          <span class="dj-check__icon" aria-hidden="true">{% if state_photo == 'missing' %}—{% else %}✓{% endif %}</span>
+          <h3>Product photography</h3>
+          <p>Dated photographs of the actual product. Stock imagery is not evidence.</p>
+          <span class="dj-state dj-state--{{ state_photo }} dj-state--on-dark">
+            {%- if state_photo == 'missing' -%}{{ settings.trust_missing_label }}
+            {%- elsif state_photo == 'pending' -%}{{ settings.trust_pending_label }}
+            {%- else -%}{{ settings.trust_documented_label }}{%- endif -%}
+          </span>
+        </article>
+      </div>
+
+      {%- if section.settings.show_level and settings.trust_show_level -%}
+        <div class="dj-verification__level">
+          <b>Verification level</b>
+          <span>{% if verification_level != blank %}{{ verification_level }} / 5{% else %}Not yet assigned{% endif %}</span>
+          <p>Level 1 Origin · Level 2 Artisan · Level 3 Workshop · Level 4 Process · Level 5 Fully verified. A level is assigned only after a record is reviewed. There is no “Certified” state in this system.</p>
+        </div>
+      {%- endif -%}
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Verification index",
+  "settings": [
+    { "type": "product", "id": "product", "label": "Product (metafield source)" },
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Verification index" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Five checks. No decoration." },
+    { "type": "textarea", "id": "body", "label": "Body", "default": "A check moves forward only when the matching record exists. Missing and Pending remain visible." },
+    { "type": "checkbox", "id": "show_level", "label": "Show verification level", "default": true }
+  ],
+  "presets": [
+    { "name": "Verification index" }
+  ]
+}
+{% endschema %}

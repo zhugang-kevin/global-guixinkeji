@@ -1,0 +1,67 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-product",
+      "settings": {
+        "show_vendor": true,
+        "show_sku": true,
+        "show_quantity": true,
+        "show_description": true,
+        "show_dynamic_checkout": true,
+        "enable_sticky_info": true
+      },
+      "blocks": {
+        "trust-1": {
+          "type": "trust",
+          "settings": {
+            "text": "Secure checkout and tracked delivery"
+          }
+        },
+        "shipping": {
+          "type": "accordion",
+          "settings": {
+            "heading": "Shipping and returns",
+            "content": "<p>Dispatch point, delivery time and any duties are confirmed at checkout before payment. See the shipping and returns pages for current terms.</p>"
+          }
+        },
+        "specs": {
+          "type": "accordion",
+          "settings": {
+            "heading": "Specifications",
+            "content": "<p>See the product description above for the full specification of this item.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "trust-1",
+        "shipping",
+        "specs"
+      ]
+    },
+    "answers": {
+      "type": "dorjea-aieo",
+      "settings": {}
+    },
+    "provenance": {
+      "type": "dorjea-provenance",
+      "settings": {}
+    },
+    "related": {
+      "type": "featured-collection",
+      "settings": {
+        "eyebrow": "More from DORJEA",
+        "heading": "You may also like.",
+        "collection": "all",
+        "products_to_show": 3,
+        "columns_desktop": "3",
+        "show_view_all": false
+      }
+    }
+  },
+  "order": [
+    "main",
+    "provenance",
+    "answers",
+    "related"
+  ]
+}

@@ -1,0 +1,19 @@
+[Unit]
+Description=DORJEA report scheduler (audit weekly, finance weekly, monitor interval)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=guixin
+Group=guixin
+WorkingDirectory=/opt/guixin-global
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-/etc/guixin/dorjea-scheduler.env
+ExecStart=/usr/bin/env node tools/dorjea-report-scheduler.js
+TimeoutStartSec=900
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=/opt/guixin-global

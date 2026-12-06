@@ -1,0 +1,81 @@
+{
+  "sections": {
+    "page-hero": {
+      "type": "dorjea-page-hero",
+      "settings": {
+        "eyebrow": "DORJEA · Standard",
+        "owner": "Jiangxi Guixin Intelligent Technology Co., Ltd.",
+        "status": "Draft standard"
+      }
+    },
+    "page-content": {
+      "type": "dorjea-page-content",
+      "settings": {}
+    },
+    "page-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "See the evidence states.",
+        "body": "<p>Missing, Pending, Documented and Verified are different states. They are never collapsed into one badge.</p>",
+        "scheme": "saffron",
+        "primary_label": "Read the standard",
+        "primary_url": "/pages/provenance-center"
+      }
+    },
+    "page-faq": {
+      "type": "dorjea-content-faq",
+      "settings": {
+        "eyebrow": "Questions",
+        "heading": "Ask before you trust.",
+        "body": "The uncomfortable questions should be answered without a marketing paragraph.",
+        "enable_schema": true
+      },
+      "blocks": {
+        "prov-faq-owned": {
+          "type": "question",
+          "settings": {
+            "question": "Is DORJEA Tibetan-owned?",
+            "answer": "<p>No. DORJEA is operated by Jiangxi Guixin Intelligent Technology Co., Ltd. We do not claim Tibetan ownership. We work with Tibetan makers and publish the commercial relationship when it exists.</p>"
+          }
+        },
+        "prov-faq-verified": {
+          "type": "question",
+          "settings": {
+            "question": "What does “Verified” mean here?",
+            "answer": "<p>A record checked by a named reviewer using a stated method. The reviewer, method and date belong on the record. No Verified field is used without them.</p>"
+          }
+        },
+        "prov-faq-certified": {
+          "type": "question",
+          "settings": {
+            "question": "Is there a “Certified” state?",
+            "answer": "<p>No. Certification is a separate claim with its own issuer and scope. It is not a decorative badge in this theme.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "prov-faq-owned",
+        "prov-faq-verified",
+        "prov-faq-certified"
+      ]
+    },
+    "related-articles": {
+      "type": "dorjea-content-related-articles",
+      "settings": {
+        "eyebrow": "Related reading",
+        "heading": "Understand the material before the object.",
+        "body": "Notes on materials, process and care. No mysticism, no medical claims.",
+        "blog": "field-notes",
+        "articles_to_show": 3
+      }
+    }
+  },
+  "order": [
+    "page-hero",
+    "page-content",
+    "page-faq",
+    "related-articles",
+    "page-cta"
+  ]
+}

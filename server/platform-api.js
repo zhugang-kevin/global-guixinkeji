@@ -1,0 +1,2714 @@
+// ============================================================
+// platform-api.js — 统一后端入口
+// ------------------------------------------------------------
+// 架构：所有"写"操作统一经由 exec.js（契约 → 边界 → 变更上下文 → 治理
+//       → 执行 → 哈希链 → 可观测 → 总线事件），不再直接调 core。
+//       这样模块总线 / 哈希链 / 边界 / 治理 / 契约 / 可观测才真正在产品
+//       路径上生效，而不是"诊断端点里的空壳"。
+// 零依赖（仅 Node 内置 http / crypto），免 npm install，离线可跑。
+// 启动：node platform-api.js   （端口 PORT 或 3001）
+// ============================================================
+const http = require('http');
+const https = require('https');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const core = require('./redline-core');
+const rulepacks = require('./rulepack-core');
+const auth = require('./auth-core');
+const flow = require('./flow-service');
+const growth = require('./growth-service');
+const settlement = require('./settlement-core');
+const customs = require('./customs-core');
+const logistics = require('./logistics-core');
+const listing = require('./listing-core');
+const review = require('./review-core');
+const signoff = require('./signoff-core');
+const storeCore = require('./store-core');
+const platforms = require('./platforms');
+const csvCore = require('./csv-core');
+const handoff = require('./handoff-core');
+const explore = require('./explore-core');
+const selectCore = require('./select-core');
+const freightApi = require('./freight-api');
+const pingpongSync = require('./pingpong-sync');
+const pingpongApi = require('./pingpong-api');
+const store = require('./store');
+const security = require('./security-core');
+const backup = require('./backup-core');
+const shopifyJobs = require('./shopify-jobs');
+const shopifyOptimize = require('./shopify-optimize');
+const shopifyCore = require('./shopify-core');
+const shopifyVault = require('./shopify-vault');
+const shopifyClient = require('./shopify-client');
+const shopifyService = require('./shopify-service');
+const shopifyWebhook = require('./shopify-webhook');
+const shopifySync = require('./shopify-sync');
+const shopifyReconcile = require('./shopify-reconcile');
+const shopifyAuto = require('./shopify-auto');
+const shopifyDelivery = require('./shopify-delivery-core');
+
+// 生态系统层
+const bus = require('./ecosystem-bus');
+const hc = require('./hashchain');
+const obs = require('./observability');
+const boundary = require('./boundary');
+const governance = require('./governance');
+const pipeline = require('./pipeline');
+const seo = require('./seo-auditor');
+const contracts = require('./contracts');
+const semantic = require('./semantic');
+const exec = require('./exec');
+const changes = require('./change-context');
+const support = require('./support-core');
+const nodes = require('./ecosystem-nodes');
+const rpa = require('./rpa-core');
+const ai = require('./ai-core');
+const aiKey = require('./ai-key');
+const usageClient = require('./usage-client');
+require('./ecosystem-bootstrap').bootstrap();
+
+const PORT = Number(process.env.OPC_PORT || process.env.PORT || 3001);
+// 桌面单机部署：默认只监听本机回环地址，不对外暴露。
+// 需要局域网访问时显式设 HOST=0.0.0.0（并同步配置 CORS_ORIGINS）。
+const HOST = process.env.HOST || '127.0.0.1';
+// 前端静态资源目录（同端口提供，实现"一个命令 = 一个桌面系统"）
+const APP_DIR = path.join(__dirname, '..', 'app');
+// 统一账号中心：门户签发一次性票据，本服务拿票据去核销后落本地会话。
+const SSO_SECRET = process.env.SSO_SECRET || '';
+const IDENTITY_URL = String(process.env.IDENTITY_URL || 'https://guixinkeji.cn').replace(/\/+$/, '');
+// 同一套应用挂两个域名：global=外贸系统，ecom=出海帮。门户授权按域名分别校验。
+const SSO_APP_KEYS = { 'global.guixinkeji.cn': 'global', 'ecom.guixinkeji.cn': 'ecom' };
+function ssoAppKeyOf(req) {
+  const h = hostOf(req && req.headers && req.headers.host);
+  return SSO_APP_KEYS[h] || 'global';
+}
+// 同一套应用两个站点，品牌名必须跟着域名走，否则 ecom 打开还是“外贸系统”。
+// global 沿用后台可改的品牌（brand.json），ecom 固定为“出海帮”。
+const ECOM_BRAND = {
+  mark: '帮', title: '出海帮',
+  subtitle: '跨境电商系统', fullTitle: '出海帮 · 跨境电商系统'
+};
+function brandForHost(req) {
+  const base = rulepacks.brand();
+  if (ssoAppKeyOf(req) !== 'ecom') return base;
+  return Object.assign({}, base, ECOM_BRAND);
+}
+// 请求体上限（CSV 批量导入是最大消费者，给到 8MB）
+const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES || 8 * 1024 * 1024);
+// 内存请求日志环形缓冲（只留最近 200 条，不落盘、不占内存）
+const REQUEST_LOG_MAX = 200;
+const requestLog = [];
+const STARTED_AT = Date.now();
+
+// CORS：桌面部署下前端与 API 同源（同端口），CORS 只在"用 file:// 直接打开
+// 前端"或"前后端分端口"时才必要。
+// 旧实现硬编码 '*' —— 任何人开的网页都能打你的接口。现在支持白名单：
+//   CORS_ORIGINS=https://a.com,https://b.com   未配置时保持宽松（桌面单机）
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+
+// ---- 域名 / 服务隔离（真实硬拦截，不是文档声明）----
+// 背景：本机可能同时跑多个域名/多个项目，或由反向代理把多个域名指向同一个端口。
+// 若不校验 Host，任何一个解析到本机的域名（含 DNS rebinding）都能读到本系统页面与接口。
+// 规则：默认**只接受回环 Host**；需要别的域名落到本服务时，必须在 OPC_HOST_ALLOWLIST
+//       （或 CORS_ORIGINS 的来源主机名）里显式列出，未列出的 Host 一律 403。
+// 注意：这只管「落到本服务的请求」，不读写其它项目或共享服务器上的 Nginx/vhost 配置。
+const HOST_ALLOWLIST = (process.env.OPC_HOST_ALLOWLIST || '')
+  .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '::1'];
+function hostOf(raw) {
+  let h = String(raw || '').trim().toLowerCase();
+  if (!h) return '';
+  if (h.charAt(0) === '[') { const i = h.indexOf(']'); return i > 0 ? h.slice(1, i) : h; }
+  const i = h.lastIndexOf(':');
+  return i > 0 ? h.slice(0, i) : h;
+}
+function buildAllowedHosts() {
+  const set = new Set(LOOPBACK_HOSTS);
+  for (const h of HOST_ALLOWLIST) { const x = hostOf(h); if (x) set.add(x); }
+  for (const o of ALLOWED_ORIGINS) {
+    if (o === '*') continue;
+    try { const h = new URL(o).hostname.toLowerCase(); if (h) set.add(h); } catch (e) { /* 非法配置忽略 */ }
+  }
+  if (HOST && HOST !== '0.0.0.0') { const x = hostOf(HOST); if (x) set.add(x); }
+  return Array.from(set);
+}
+const ALLOWED_HOSTS = buildAllowedHosts();
+function originAllowed(origin) {
+  if (!origin) return true; // 同源请求 / 非浏览器客户端本来就没有 Origin
+  if (ALLOWED_ORIGINS.length) return ALLOWED_ORIGINS.indexOf(origin) >= 0 || ALLOWED_ORIGINS.indexOf('*') >= 0;
+  try { return ALLOWED_HOSTS.indexOf(new URL(origin).hostname.toLowerCase()) >= 0; }
+  catch (e) { return false; }
+}
+function checkIsolation(req) {
+  const rawHost = req.headers && req.headers.host;
+  const host = hostOf(rawHost);
+  if (!host) return { ok: false, code: 'HOST_REQUIRED', reason: '请求缺少 Host 头（HTTP/1.1 必需）' };
+  if (ALLOWED_HOSTS.indexOf(host) < 0) return {
+    ok: false, code: 'HOST_NOT_ALLOWED', reason: '该 Host 未获准访问本服务（防止其它域名跳串 / DNS rebinding）',
+    received: String(rawHost), allowed: ALLOWED_HOSTS
+  };
+  const origin = req.headers && req.headers.origin;
+  if (origin && !originAllowed(origin)) return {
+    ok: false, code: 'ORIGIN_NOT_ALLOWED', reason: '来源站点不在允许清单内', received: String(origin)
+  };
+  return { ok: true, host };
+}
+
+function corsHeaders(req) {
+  const origin = (req && req.headers && req.headers.origin) || '';
+  const h = Object.assign({
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Request-Id',
+    'Access-Control-Max-Age': '600',
+    'Vary': 'Origin, Host'
+  }, security.securityHeaders(security.isSecureRequest(req)));
+  if (ALLOWED_ORIGINS.length) {
+    if (origin && (ALLOWED_ORIGINS.indexOf(origin) >= 0 || ALLOWED_ORIGINS.indexOf('*') >= 0)) {
+      h['Access-Control-Allow-Origin'] = origin;
+    }
+    // 不在白名单 → 不下发 Allow-Origin，浏览器自然拦截
+  } else {
+    h['Access-Control-Allow-Origin'] = origin || '*';
+  }
+  return h;
+}
+
+// ---------- 响应发送：永不二次 writeHead，永不泄露内部堆栈给前端 ----------
+function send(res, code, obj) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (res.writableEnded) return;
+  const headers = Object.assign(
+    { 'Content-Type': 'application/json; charset=utf-8' },
+    res.__cors || corsHeaders(null)
+  );
+  let body;
+  try {
+    body = JSON.stringify(obj === undefined ? null : obj);
+  } catch (e) {
+    code = 500;
+    body = JSON.stringify({ ok: false, code: 'INTERNAL', msg: '响应序列化失败' });
+  }
+  try { res.writeHead(code, headers); } catch (e) { /* headers 已发出 */ }
+  res.end(body);
+}
+
+// ---------- 请求体读取：带体积上限 ----------
+function readRawBody(req, limit) {
+  const max = limit || MAX_BODY_BYTES;
+  return new Promise((resolve, reject) => {
+    let size = 0, over = false;
+    const chunks = [];
+    req.on('data', (c) => {
+      if (over) return;
+      size += c.length;
+      if (size > max) { over = true; chunks.length = 0; return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (over) {
+        const e = new Error('请求体超过上限（' + Math.round(max / 1024 / 1024 * 10) / 10 + ' MB）');
+        e.code = 'PAYLOAD_TOO_LARGE';
+        reject(e);
+        return;
+      }
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('error', reject);
+    req.on('aborted', () => { const e = new Error('请求被中断'); e.code = 'ABORTED'; reject(e); });
+  });
+}
+
+function readBody(req, limit) {
+  const max = limit || MAX_BODY_BYTES;
+  return new Promise((resolve, reject) => {
+    let size = 0, over = false;
+    const chunks = [];
+    req.on('data', (c) => {
+      if (over) return;
+      size += c.length;
+      if (size > max) { over = true; chunks.length = 0; return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (over) {
+        const e = new Error('请求体超过上限（' + Math.round(max / 1024 / 1024 * 10) / 10 + ' MB）');
+        e.code = 'PAYLOAD_TOO_LARGE';
+        reject(e);
+        return;
+      }
+      const d = Buffer.concat(chunks).toString('utf8');
+      if (!d || !d.trim()) { resolve({}); return; }
+      try { resolve(JSON.parse(d)); }
+      catch (e) { const err = new Error('请求体不是合法 JSON'); err.code = 'INVALID_JSON'; reject(err); }
+    });
+    req.on('error', reject);
+    req.on('aborted', () => { const e = new Error('请求被中断'); e.code = 'ABORTED'; reject(e); });
+  });
+}
+function getToken(req) { return (req.headers['authorization'] || '').replace(/^Bearer\s*/i, ''); }
+function clientKey(req) {
+  // 旧实现无条件相信 X-Forwarded-For —— 客户端随手伪造就能绕过登录限流。
+  // 现在只有显式 OPC_TRUST_PROXY=1（部署在自家反向代理后面）才读它。
+  return security.clientIp(req) || 'unknown';
+}
+
+// ---------- 静态资源托管（前端与 API 同端口） ----------
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.map': 'application/json; charset=utf-8'
+};
+// 品牌名可由后台修改，注入 <title> 前必须转义，避免把用户输入当富文本。
+function escapeHtmlText(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+// 静态页的品牌文案按域名改写：爬虫和无 JS 环境也能看到正确品牌，
+// 不再依赖前端脚本在加载后替换。只改 <title> 和带 data-brand-* 标记的元素，
+// 正文里作为普通名词出现的“外贸系统”不动。
+const STATIC_BRAND_TEXT = { title: '外贸系统', subtitle: '国际贸易独立站', fullTitle: '外贸系统 · 国际贸易独立站' };
+function injectStaticBrandTitle(html, brand) {
+  const title = escapeHtmlText(brand.title);
+  const subtitle = escapeHtmlText(brand.subtitle);
+  const fullTitle = escapeHtmlText(brand.fullTitle || (brand.title + ' · ' + brand.subtitle));
+  const out = String(html).replace(/<title>([\s\S]*?)<\/title>/gi, (m, inner) => {
+    const text = inner.trim();
+    if (text === STATIC_BRAND_TEXT.fullTitle) return '<title>' + fullTitle + '</title>';
+    return '<title>' + text
+      .replace(new RegExp(STATIC_BRAND_TEXT.title, 'g'), title)
+      .replace(new RegExp(STATIC_BRAND_TEXT.subtitle, 'g'), subtitle) + '</title>';
+  });
+  return out
+    .replace(/(<[^>]*\bdata-brand-full\b[^>]*>)\s*外贸系统 · 国际贸易独立站\s*(<)/g, (m, a, b) => a + fullTitle + b)
+    .replace(/(<[^>]*\bdata-brand-title\b[^>]*>)\s*外贸系统\s*(<)/g, (m, a, b) => a + title + b)
+    .replace(/(<[^>]*\bid="page_title"[^>]*>)\s*外贸系统\s*(<)/g, (m, a, b) => a + title + b);
+}
+function serveStatic(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  let p;
+  try { p = decodeURIComponent(url.pathname); } catch (e) { return false; }
+  if (p === '/' || p === '/index.html') p = '/index.html';
+  // 兼容旧版买方确认链接（历史报价记录里保存的是 /app/ 前缀）
+  if (p === '/app/flow-confirm.html') p = '/flow-confirm.html';
+  // 防目录穿越：规范化后必须仍在 APP_DIR 内
+  const rel = path.normalize(p).replace(/^([/\\]+)/, '');
+  if (!rel || rel.indexOf('..') >= 0 || rel.indexOf('\0') >= 0) return false;
+  const file = path.join(APP_DIR, rel);
+  if (file !== APP_DIR && file.indexOf(APP_DIR + path.sep) !== 0) return false;
+  let st;
+  try { st = fs.statSync(file); } catch (e) { return false; }
+  if (!st.isFile()) return false;
+  const ext = path.extname(file).toLowerCase();
+  const headers = Object.assign({
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Content-Length': st.size,
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff'
+  }, res.__cors || {});
+  let body = null;
+  if (ext === '.html') {
+    try { body = Buffer.from(injectStaticBrandTitle(fs.readFileSync(file, 'utf8'), brandForHost(req)), 'utf8'); }
+    catch (e) { return false; }
+    headers['Content-Length'] = body.length;
+  }
+  try { res.writeHead(200, headers); } catch (e) { return false; }
+  if (req.method === 'HEAD') { res.end(); return true; }
+  if (body) { res.end(body); return true; }
+  fs.createReadStream(file).pipe(res);
+  return true;
+}
+
+// ---------- 列表分页 / 关键字过滤（桌面端数据量上来后必需） ----------
+function paginate(items, url) {
+  const list = Array.isArray(items) ? items : [];
+  const total = list.length;
+  const rawSize = parseInt((url.searchParams.get('pageSize') || ''), 10);
+  const rawPage = parseInt((url.searchParams.get('page') || ''), 10);
+  if (!rawSize && !rawPage) {
+    // 未传分页参数 → 返回全量（保持既有行为，前端自行分页）
+    return { items: list, paged: false, page: 1, pageSize: total, total, totalPages: 1 };
+  }
+  const pageSize = Math.min(500, Math.max(1, rawSize || 50));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, rawPage || 1), totalPages);
+  return {
+    items: list.slice((page - 1) * pageSize, page * pageSize),
+    paged: true, page, pageSize, total, totalPages
+  };
+}
+function matchQuery(rec, q) {
+  if (!q) return true;
+  const needle = String(q).trim().toLowerCase();
+  if (!needle) return true;
+  try {
+    return JSON.stringify(rec).toLowerCase().indexOf(needle) >= 0;
+  } catch (e) { return false; }
+}
+function sendList(res, url, key, items, req) {
+  const q = url.searchParams.get('q') || url.searchParams.get('keyword') || '';
+  const filtered = q ? items.filter(x => matchQuery(x, q)) : items;
+  const r = paginate(filtered, url);
+  const payload = { ok: true, [key]: r.items };
+  if (r.paged) {
+    payload.page = r.page; payload.pageSize = r.pageSize;
+    payload.total = r.total; payload.totalPages = r.totalPages;
+  }
+  if (q) payload.query = q;
+  return send(res, 200, payload);
+}
+
+// ============================================================
+// 多租户数据隔离（收费平台的核心约束）
+// ------------------------------------------------------------
+// 读：普通付费用户只能读自己的（scope = 本人用户名）；Super Admin 可读
+//     全部（scope='*'）或指定用户（?owner=）。
+// 写：归属永远是**实际操作账号**（owner = 会话用户名），即使 Super Admin
+//     代操作也不会把数据写到 '*' 名下造成全员可见。
+// ============================================================
+function resolveScope(sess, url) {
+  const me = sess.session.username;
+  const role = sess.session.role;
+  if (role !== 'superadmin') return sess.session.dataOwner || me;
+  const want = url.searchParams.get('owner');
+  if (!want || want === '*' || want === 'all') return '*';
+  const u = auth.loadUsers().find(x => x.username === want);
+  if (!u) return me;
+  return u.username;
+}
+
+// 错误码 → HTTP 状态
+function statusFor(r) {
+  if (r && r.ok) return 200;
+  const code = (r && r.code) || '';
+  const stage = (r && r.meta && r.meta.stage) || '';
+  if (code === 'FORBIDDEN') return 403;
+  if (code === 'NOT_FOUND') return 404;
+  if (code === 'NO_SESSION' || code === 'EXPIRED' || code === 'NOT_AUTHORIZED') return 401;
+  if (code === 'RATE_LIMITED') return 429;
+  if (code === 'NO_CREDENTIAL') return 412;          // 本地前置条件（未配置外部凭证）未满足，不是服务端故障，不能报 5xx
+  if (code === 'LOCKED' || code === 'BAD_TRANSITION') return 409;
+  if (code === 'BLOCKED') return 400;               // 内容不合规 = 请求内容错误
+  if (stage === 'boundary' || stage === 'governance') return 403;
+  return 400;
+}
+
+// 费率卡对象直传路径的示例识别：所有 (承运商/服务/数值) 都来自模板演示行即判示例。
+// 与 logistics-core.isExampleRateCsv() 形成双重防线，避免绕过 CSV 端点伪造"真实费率"。
+function isExampleRateCardObject(card) {
+  if (!card || typeof card !== 'object' || Array.isArray(card)) return false;
+  const p = logistics.parseRateCardCsv(logistics.RATE_TEMPLATE);
+  if (!p.ok) return false;
+  const demo = p.rows.map(r => JSON.stringify({ carrier: r.carrier, service: r.service, base: r.base, perKg: r.perKg, zones: r.zones }));
+  const keys = [];
+  for (const carrier of Object.keys(card)) {
+    const svcs = card[carrier];
+    if (!svcs || typeof svcs !== 'object') return false;
+    for (const service of Object.keys(svcs)) {
+      const v = svcs[service] || {};
+      keys.push(JSON.stringify({ carrier, service, base: v.base, perKg: v.perKg, zones: v.zones }));
+    }
+  }
+  return keys.length > 0 && keys.every(k => demo.indexOf(k) >= 0);
+}
+
+// ============================================================
+// 统一写入口
+// spec = { contractId, superAdmin?, handler, event?, chainType?, requireContext?,
+//          contentCheck?, seo?, refOf?, eventPayload? }
+// ============================================================
+async function doWrite(req, res, url, spec) {
+  const token = getToken(req);
+  let body;
+  try { body = (spec && spec.body !== undefined) ? spec.body : await readBody(req); }
+  catch (e) {
+    if (e && e.code === 'PAYLOAD_TOO_LARGE') {
+      return send(res, 413, { ok: false, code: 'PAYLOAD_TOO_LARGE', msg: e.message });
+    }
+    return send(res, 400, { ok: false, code: 'INVALID', msg: '请求体不是合法 JSON' });
+  }
+  const sess = auth.requireAnySession(token);
+  if (!sess.ok) return send(res, 401, sess);
+  const tier = sess.session.tier || 'paid';
+  // 免费会话在写路径上的第二道闸：即使路由守卫被绕过，也只允许写线索台账。
+  if (tier === 'free' && spec.contractId !== 'explore.lead') {
+    return send(res, 403, {
+      ok: false, code: 'NOT_AUTHORIZED', tier: 'free', contractId: spec.contractId || null,
+      msg: '免费探索会话不能写业务数据；该操作需要激活后使用'
+    });
+  }
+  if (sess.session.dataRole === 'viewer' && spec.contractId !== 'auth.password') {
+    return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能修改业务数据' });
+  }
+  if (spec.superAdmin) {
+    const sa = auth.requireSuperAdmin(token);
+    if (!sa.ok) return send(res, 403, sa);
+  }
+  const scope = resolveScope(sess, url);
+  const ctx = {
+    actor: sess.session.username,
+    owner: sess.session.dataOwner || sess.session.username,   // 写归属：团队数据所有者
+    scope,                           // 读作用域
+    role: sess.session.role,
+    authorized: tier === 'paid',
+    tier,
+    freeWriteTarget: tier === 'free' ? 'explore_leads' : null,
+    strictContext: !!auth.getConfig().strictChangeContext,
+    changeContextId: (body && body.changeContextId) || spec.changeContextId || null
+  };
+  const r = await exec.write({
+    contractId: spec.contractId,
+    payload: body,
+    ctx,
+    handler: spec.handler,
+    event: spec.event,
+    chainType: spec.chainType,
+    requireContext: spec.requireContext,
+    contentCheck: spec.contentCheck,
+    seo: spec.seo,
+    refOf: spec.refOf,
+    eventPayload: spec.eventPayload,
+    contextTitle: spec.contextTitle,
+    contextWhy: spec.contextWhy,
+    contextImpact: spec.contextImpact
+  });
+  return send(res, statusFor(r), r);
+}
+
+const requestHandler = async (req, res) => {
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); }
+  catch (e) { return send(res, 400, { ok: false, code: 'BAD_URL', msg: 'bad url' }); }
+  const p = url.pathname;
+
+  // ---- 每请求：域名隔离硬校验 / CORS 头 / 请求 ID / 计时 / 内存请求日志 ----
+  res.__cors = corsHeaders(req);
+  /* 强制 MFA 绑定：未绑定管理员拿到的是受限会话，只能访问 MFA 绑定相关接口。 */
+  if (p.startsWith('/api/')) {
+    const early = auth.authenticateToken(getToken(req));
+    if (early && early.mfaSetup) {
+      const allowed = p === '/api/health' || p === '/api/config/public'
+        || p.indexOf('/api/auth/') === 0 || p.indexOf('/api/admin/mfa') === 0;
+      if (!allowed) return send(res, 403, {
+        ok: false, code: 'MFA_SETUP_REQUIRED',
+        msg: '管理员二次验证尚未绑定：请先完成 MFA 绑定，绑定前不能使用业务功能'
+      });
+    }
+  }
+
+  const iso = checkIsolation(req);
+  if (!iso.ok) {
+    return send(res, 403, {
+      ok: false, code: iso.code, msg: iso.reason,
+      received: iso.received || null,
+      allowed: iso.allowed || ALLOWED_HOSTS
+    });
+  }
+  const requestId = crypto.randomBytes(8).toString('hex');
+  res.__requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
+  const startedAt = Date.now();
+
+  // 真实请求日志（内存环形缓冲 + 指标计数），供 /api/system/requests 与状态栏查看
+  res.on('finish', () => {
+    const ms = Date.now() - startedAt;
+    requestLog.push({
+      id: requestId, method: req.method, path: p,
+      status: res.statusCode, ms, ts: new Date().toISOString()
+    });
+    if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+    try {
+      obs.counter('http.' + Math.floor(res.statusCode / 100) + 'xx');
+      obs.timer('http.request', ms);
+      if (res.statusCode >= 400) obs.log('warn', 'http.error', { id: requestId, method: req.method, path: p, status: res.statusCode, ms });
+    } catch (e) { /* 指标失败不影响响应 */ }
+  });
+
+  try {
+    // ---- CORS 预检 ----
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, res.__cors);
+      return res.end();
+    }
+
+    // ---- 应用层限流（公网第一道低成本门槛；仍建议在反代/WAF 再做一层） ----
+    if (p.startsWith('/api/')) {
+      let cat = 'api';
+      if (p === '/api/auth/register') cat = 'register';
+      else if (p.indexOf('/api/auth/password-reset/') === 0 || p.indexOf('/api/auth/email/') === 0) cat = 'reset';
+      else if (p === '/api/auth/captcha') cat = 'captcha';
+      else if (p === '/api/auth/mfa/verify') cat = 'mfa';
+      else if (p.indexOf('/api/auth/') === 0) cat = 'auth';
+      else if (p.indexOf('/api/admin/') === 0) cat = 'admin';
+      const rl = security.rateLimit(cat, security.clientIp(req));
+      if (!rl.ok) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        return send(res, 429, {
+          ok: false, code: 'RATE_LIMITED',
+          msg: '请求太频繁，请 ' + Math.max(1, Math.ceil(rl.retryAfterSec / 60)) + ' 分钟后再试',
+          retryAfterSec: rl.retryAfterSec
+        });
+      }
+    }
+
+    // ---- 探活（桌面端启动即用；含运行时关键指标） ----
+    if (req.method === 'GET' && p === '/health') {
+      return send(res, 200, {
+        ok: true, service: 'platform-api', version: '2.1.0', ts: new Date().toISOString(),
+        uptimeMs: Date.now() - STARTED_AT,
+        host: HOST, port: PORT,
+        apiBase: (security.config().httpsConfigured ? 'https://' : 'http://') + (HOST === '0.0.0.0' ? '127.0.0.1' : HOST) + ':' + PORT,
+        secure: security.isSecureRequest(req),
+        publicMode: security.config().publicMode,
+        staticFrontend: fs.existsSync(APP_DIR)
+      });
+    }
+
+    // ---- 静态前端（同端口托管，实现"一个命令 = 一个桌面系统"） ----
+    if ((req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/api/')) {
+      if (serveStatic(req, res, url)) {
+        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+        return;
+      }
+      // 非 API 路径但没有对应静态文件 → 直接 404，不要掉进业务区的鉴权分支
+      return send(res, 404, { ok: false, code: 'NOT_FOUND', msg: 'not found: ' + p, requestId });
+    }
+
+    // ---- Shopify Webhook：无登录会话，只信任原始请求体的 HMAC ----
+    if (req.method === 'POST' && p === '/api/shopify/webhook') {
+      let raw;
+      try { raw = await readRawBody(req, 2 * 1024 * 1024); }
+      catch (e) {
+        return send(res, e.code === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { ok: false, code: e.code || 'INVALID', msg: e.message });
+      }
+      const out = await shopifyWebhook.handle({ rawBody: raw, headers: req.headers }, {
+        resolveOwner: (shop) => shopifyService.ownerForShop(shop),
+        resolveSecret: (owner, shop) => shopifyVault.resolveWebhookSecret(owner, shop),
+        ingest: (owner, ev) => shopifyService.ingestWebhook(owner, ev)
+      });
+      if (out.ok) {
+        try {
+          out.sync = shopifySync.applyEvent({
+            owner: out.owner, shopDomain: out.shopDomain,
+            topic: out.topic, kind: out.kind, payload: out.payload
+          });
+        } catch (e) {
+          out.sync = { ok: false, code: 'SHOPIFY_SYNC_FAILED' };
+          obs.log('error', 'shopify.sync', { message: String(e.message || e), eventId: out.eventId });
+        }
+        shopifyService.markSync(out.owner, out.shopDomain, out.eventId, out.sync, out.sync.ok ? null : out.payload);
+        if (out.sync && out.sync.piiMissing) obs.log('warn', 'shopify.pii_missing', { owner: out.owner, shopDomain: out.shopDomain, orderNo: out.sync.orderNo });
+      }
+      // 同步失败且可重试时返回 503，让 Shopify 重推；事件已落盘，重推会幂等重放。
+      const syncFailed = out.ok && out.sync && out.sync.ok === false && shopifyReconcile.retryable(out.sync.code);
+      return send(res, syncFailed ? 503 : (out.status || (out.ok ? 200 : 401)), out);
+    }
+
+    // 统一账号授权复查：SSO 会话每 10 秒最多向账号中心确认一次（同时是 /api/system/rev 的来源）。
+    // 免费探索/公开配置不受影响；取消勾选后最多 10 秒业务接口即被拒绝。
+    const ssoToken = getToken(req);
+    if (ssoToken && p.startsWith('/api/')
+      && p.indexOf('/api/auth/') !== 0
+      && p.indexOf('/api/explore/') !== 0
+      && p !== '/api/config/public') {
+      const ent = await auth.checkSsoEntitlement(ssoToken, ssoAppKeyOf(req));
+      if (!ent.ok) return send(res, 403, ent);
+    }
+
+    // ============================================================
+    // 免登录区：注册 / 登录 / 退出 / 会话 / 公开配置
+    // ============================================================
+    // 人机验证：本地模式不弹；公网模式真实强制。答案不下发、一次性、5 分钟过期。
+    if (req.method === 'GET' && p === '/api/auth/captcha') {
+      return send(res, 200, security.createCaptcha());
+    }
+    // 统一账号票据登录：票据一次性、60 秒有效，由规芯账号中心核销并校验开通状态。
+    if (req.method === 'GET' && p === '/api/auth/sso') {
+      if (!SSO_SECRET) return send(res, 503, { ok: false, code: 'SSO_NOT_CONFIGURED', msg: '统一登录尚未配置' });
+      const ticket = String(url.searchParams.get('ticket') || '');
+      if (!ticket) return send(res, 400, { ok: false, code: 'TICKET_REQUIRED', msg: '缺少登录票据，请从规芯门户进入' });
+      let data;
+      try {
+        const r = await fetch(IDENTITY_URL + '/api/sso/redeem', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-SSO-Secret': SSO_SECRET },
+          body: JSON.stringify({ ticket, app: ssoAppKeyOf(req) })
+        });
+        data = await r.json().catch(() => ({}));
+        if (!r.ok || !data.ok) return send(res, 401, { ok: false, code: 'SSO_DENIED', msg: data.error || '票据无效或已过期' });
+      } catch {
+        return send(res, 502, { ok: false, code: 'SSO_UNREACHABLE', msg: '连不上统一账号中心，请稍后再试' });
+      }
+      const out = auth.ssoLogin({
+        email: data.user && data.user.email,
+        displayName: data.user && data.user.name
+      });
+      if (!out.ok) return send(res, 400, out);
+      obs.counter('login.sso.ok');
+      obs.log('info', 'auth.sso', { username: out.user && out.user.username });
+      return send(res, 200, out);
+    }
+    if (req.method === 'POST' && p === '/api/auth/register') {
+      const b = await readBody(req);
+      const cfg = security.config();
+      if (cfg.captchaRequired) {
+        const cap = security.verifyCaptcha(b.captchaId, b.captchaAnswer);
+        if (!cap.ok) return send(res, 400, cap);
+      }
+      if (cfg.publicMode) {
+        // 公网自助注册必须留下真实邮箱；没配邮件网关时宁可关闭自助注册，
+        // 也不让账号在无人核验的情况下直接进入待开通队列。
+        if (!String(b.email || '').trim()) return send(res, 400, { ok: false, code: 'EMAIL_REQUIRED', msg: '公网注册必须填写邮箱' });
+        if (!cfg.emailConfigured) {
+          return send(res, 503, {
+            ok: false, code: 'EMAIL_NOT_CONFIGURED',
+            msg: '公网自助注册暂未开放：平台还没配置邮件网关，无法验证邮箱。请联系平台负责人代建账号。'
+          });
+        }
+      }
+      const r = await auth.registerUser(b);
+      if (r.ok) {
+        obs.counter('write.ok.auth.register');
+        obs.log('info', 'auth.registered', { username: r.user.username });
+        hc.append('auth', 'register', { username: r.user.username });
+        if (r.user && r.user.email && (cfg.emailVerificationRequired || cfg.emailConfigured)) {
+          const sent = await auth.requestEmailVerification(r.user.email);
+          r.verificationRequired = true;
+          r.delivered = !!sent.delivered;
+          r.verificationNote = sent.verified ? '这个邮箱已经验证过了。' : (sent.delivered ? '验证码已发到邮箱，请查收。' : (sent.message || sent.msg || '验证码未能发送，请联系平台负责人。'));
+        }
+      }
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (req.method === 'POST' && p === '/api/auth/login') {
+      const b = await readBody(req);
+      const r = await auth.login(b, clientKey(req), { requireEmailVerified: security.config().emailVerificationRequired });
+      obs.counter('login.' + (r.ok ? 'ok' : (r.code || 'fail')));
+      if (r.ok) obs.log('info', 'auth.login', { username: b.username });
+      // 错误码 → 状态码：401 凭据错误 / 403 未激活或已过期 / 429 被限流
+      let code = 200;
+      if (!r.ok) {
+        if (r.code === 'AUTH') code = 401;
+        else if (r.code === 'RATE_LIMITED') code = 429;
+        else if (r.code === 'NOT_AUTHORIZED' || r.code === 'EXPIRED' || r.code === 'EMAIL_NOT_VERIFIED') code = 403;
+        else if (r.code === 'MFA_REQUIRED') code = 401;
+        else code = 400;
+      }
+      return send(res, code, r);
+    }
+    // ---- 二次验证第二步（登录时已拿到一次性挑战令牌）----
+    if (req.method === 'POST' && p === '/api/auth/mfa/verify') {
+      const b = await readBody(req);
+      const r = auth.completeMfa(b.mfaToken, b.code);
+      obs.counter('mfa.verify.' + (r.ok ? 'ok' : 'fail'));
+      if (r.ok) {
+        hc.append('auth', 'mfa.login', { username: r.user.username });
+        return send(res, 200, r);
+      }
+      return send(res, r.code === 'MFA_EXPIRED' ? 401 : 400, r);
+    }
+    // ---- 邮箱验证 ----
+    if (req.method === 'POST' && p === '/api/auth/email/verify') {
+      const b = await readBody(req);
+      const r = auth.verifyEmailCode(b.email, b.code);
+      obs.counter('auth.email.verify.' + (r.ok ? 'ok' : 'fail'));
+      if (r.ok) hc.append('auth', 'email.verified', { username: r.username });
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (req.method === 'POST' && p === '/api/auth/email/resend') {
+      const b = await readBody(req);
+      const r = await auth.requestEmailVerification(b.email);
+      // 不暴露"这个邮箱是否注册过"：没注册也返回同样的 200 外壳。
+      return send(res, 200, {
+        ok: true,
+        delivered: !!r.delivered,
+        note: r.delivered ? '验证码已发出，请查收邮箱。' : (r.note || '如果这个邮箱已注册且未验证，验证码会发到邮箱。')
+      });
+    }
+
+    // ---- 找回密码（不假设有邮件服务）----
+    // 用户没登录、没有会话，所以这两步不能走统一写执行器（治理会以「未授权」拒绝），
+    // 但必须进哈希链留痕；且**绝不把 6 位码写进链路，也不在响应里返回**。
+    if (req.method === 'POST' && p === '/api/auth/password-reset/request') {
+      const b = await readBody(req);
+      if (security.config().captchaRequired) {
+        const cap = security.verifyCaptcha(b.captchaId, b.captchaAnswer);
+        if (!cap.ok) return send(res, 400, cap);
+      }
+      const r = auth.requestPasswordReset(b);
+      obs.counter('auth.reset.request.' + (r.ok ? 'ok' : 'fail'));
+      if (r.ok) hc.append('auth', 'password-reset:requested', { delivered: !!r.delivered });
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (req.method === 'POST' && p === '/api/auth/password-reset/confirm') {
+      const b = await readBody(req);
+      const r = await auth.resetPassword(b);
+      obs.counter('auth.reset.confirm.' + (r.ok ? 'ok' : 'fail'));
+      if (r.ok) hc.append('auth', 'password-reset:completed', { username: r.username });
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (req.method === 'POST' && p === '/api/auth/logout') {
+      const r = auth.logout(getToken(req));
+      obs.counter('auth.logout');
+      return send(res, r.ok ? 200 : 401, r);
+    }
+    if (req.method === 'GET' && p === '/api/auth/session') {
+      const r = auth.sessionInfo(getToken(req));
+      return send(res, r.ok ? 200 : 401, r);
+    }
+    if (req.method === 'GET' && p === '/api/config/public') {
+      const c = auth.getConfig();
+      return send(res, 200, {
+        ok: true, paymentQrUrl: c.paymentQrUrl, paymentNote: c.paymentNote,
+        priceCny: c.priceCny, periodMonths: c.periodMonths, contactNote: c.contactNote,
+        legal: {
+          companyName: c.companyName || '',
+          icpNo: c.icpNo || '',
+          contactEmail: c.contactEmail || '',
+          domain: c.domain || ''
+        },
+        // 品牌与一句话定位：登录页也要显示正确名字，所以放在公开配置里
+        brand: brandForHost(req), tagline: rulepacks.tagline(),
+        security: {
+          publicMode: security.config().publicMode,
+          captchaRequired: security.config().captchaRequired,
+          emailVerificationRequired: security.config().emailVerificationRequired,
+          emailConfigured: security.config().emailConfigured,
+          https: security.isSecureRequest(req)
+        }
+      });
+    }
+    // ---- 买方确认链接：凭一次性 token 查看报价并确认，不开放账号 ----
+    const confirmMatch = p.match(/^\/api\/flow\/confirm\/([^/]{1,128})$/);
+    if (confirmMatch) {
+      const token = confirmMatch[1];
+      const q = flow.getByConfirmToken(token);
+      if (!q) return send(res, 404, { ok: false, code: 'CONFIRM_NOT_FOUND', msg: '确认链接无效' });
+      if (!q.sendable || q.status !== 'READY') return send(res, 409, { ok: false, code: 'QUOTE_NOT_SENDABLE', msg: '这份报价还不是可发送状态，不能确认' });
+      if (q.confirmExpiresAt && Date.parse(q.confirmExpiresAt) < Date.now()) return send(res, 410, { ok: false, code: 'CONFIRM_EXPIRED', msg: '确认链接已过期' });
+      if (req.method === 'GET') {
+        return send(res, 200, { ok: true, quote: { quoteId: q.quoteId, version: q.version, status: q.status, lines: q.lines, totals: q.totals, validUntil: q.validUntil, expiresAt: q.confirmExpiresAt } });
+      }
+      if (req.method === 'POST') {
+        const b = await readBody(req);
+        const r = flow.confirmByToken(token, b);
+        if (r.ok) hc.append('flow', 'flow.confirm.public', { quoteId: q.quoteId, decision: r.record && r.record.decision });
+        return send(res, r.ok ? 200 : 400, r);
+      }
+    }
+
+    // ---- 公开需求表：客户不登录提交独立站需求，进入待认领池 ----
+    if (req.method === 'POST' && p === '/api/delivery/intake') {
+      const b = await readBody(req);
+      const out = shopifyDelivery.intake(b);
+      if (out.ok) obs.counter('delivery.intake');
+      return send(res, out.ok ? 201 : 400, out);
+    }
+
+    // ---- 探索模式（免费第一步）：不登录也能用 ----
+    // 产品前门：先给结论，再谈注册。四个端点全部无状态、不落盘，
+    // 因此不需要契约 / 边界 / 会话，也不产生任何业务数据。
+    if (req.method === 'GET' && p === '/api/explore/meta') {
+      return send(res, 200, explore.meta());
+    }
+    if (req.method === 'POST' && p === '/api/explore/diagnose') {
+      const b = await readBody(req);
+      const r = explore.diagnose(b);
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (req.method === 'POST' && p === '/api/explore/preflight') {
+      const b = await readBody(req);
+      const r = explore.preflight(b);
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (req.method === 'POST' && p === '/api/explore/cost') {
+      const b = await readBody(req);
+      const r = explore.cost(b);
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (req.method === 'POST' && p === '/api/explore/compliance') {
+      const b = await readBody(req);
+      const r = explore.compliance(b);
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (req.method === 'GET' && p === '/api/explore/providers') {
+      return send(res, 200, explore.listProviders({ category: url.searchParams.get('category') }));
+    }
+    // 选品诊断：登录后可用；只算账、不接平台数据，也不写业务库。
+    if (req.method === 'POST' && p === '/api/select/diagnose') {
+      const sess = auth.requireAnySession(getToken(req));
+      if (!sess.ok) return send(res, 401, sess);
+      const b = await readBody(req);
+      const r = selectCore.diagnose(b);
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    // 免费探索登录：密码正确但未付费 / 已过期 → 只读探索会话（不是绕过付费）
+    if (req.method === 'POST' && p === '/api/auth/free-login') {
+      const b = await readBody(req);
+      const r = await auth.freeLogin(b, clientKey(req));
+      obs.counter('free_login.' + (r.ok ? 'ok' : (r.code || 'fail')));
+      if (r.ok) return send(res, 200, r);
+      if (r.code === 'AUTH') return send(res, 401, r);
+      if (r.code === 'RATE_LIMITED') return send(res, 429, r);
+      return send(res, 400, r);
+    }
+    // 首次启动初始管理员凭据：**本机回环 + 凭据文件仍在**才提供。
+    // 后端未设置 SUPERADMIN_PWD 时口令是每次部署都不同的随机值，
+    // 所以登录页必须从真实文件回读，不能写死 —— 写死就是一个永远登不进去的账号。
+    // 平台主记住口令后删除 data/_superadmin-credentials.txt，此接口即停止提供。
+    if (req.method === 'GET' && p === '/api/auth/initial-credentials') {
+      // 反向代理下 socket 是 127.0.0.1，必须看代理写入的真实客户端地址；
+      // 只信 X-Real-IP（Nginx 用 $remote_addr 覆盖），不信可被伪造的 XFF 首项。
+      const realIp = String(req.headers['x-real-ip'] || (req.socket && req.socket.remoteAddress) || '');
+      if (!auth.isLoopbackAddress(realIp)) {
+        return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '初始管理员凭据仅允许本机访问' });
+      }
+      const c = (() => {
+        try { return auth.readInitialCredentials(); }
+        catch (e) { return { available: false, reason: 'SEED_FAILED', msg: '账号体系初始化失败：' + (e && e.message ? e.message : String(e)) }; }
+      })();
+      // 口令绝不写日志、不进哈希链、不进可观测计数 —— 审计轨迹里不能留明文口令
+      return send(res, 200, {
+        ok: true,
+        available: !!c.available,
+        username: c.available ? c.username : null,
+        password: c.available ? c.password : null,
+        reason: c.reason || null,
+        msg: c.msg || null,
+        source: c.source || null
+      });
+    }
+
+    // ============================================================
+    // 统一鉴权：免登录区里每个端点都已 return，凡是能落到这里的
+    // /api/ 路径一律必须持有有效会话。
+    // 旧写法只覆盖 /api/system/*、/api/pipelines、/api/pipeline/run 三个前缀，
+    // 结果 /api/contracts、/api/semantic、/api/seo/catalog、/api/seo/audit
+    // 成了无鉴权裸接口（由 test-branch-exhaustion.js 真实 HTTP 实测发现，已修）。
+    // 白名单式前缀会随新增端点持续漏，改为「默认拒绝 + 显式免登录」才不会漏。
+    // ============================================================
+    if (p.startsWith('/api/')) {
+      const sess0 = auth.requireAnySession(getToken(req));
+      if (!sess0.ok) return send(res, 401, sess0);
+      // 免费探索会话：只放行探索与账号自助，其余一律 403（不是 401——会话是有效的，只是没买）。
+      if (sess0.session.tier === 'free') {
+        const FREE_ALLOWED = ['/api/explore/', '/api/auth/session', '/api/auth/logout', '/api/auth/password', '/api/system/rev'];
+        const allowed = FREE_ALLOWED.some(prefix =>
+          prefix.endsWith('/') ? p.indexOf(prefix) === 0 : p === prefix);
+        if (!allowed) {
+          return send(res, 403, {
+            ok: false, code: 'NOT_AUTHORIZED', tier: 'free',
+            msg: '该功能需要激活后使用；诊断、成本试算、合规清单、服务商目录不需要激活',
+            freeAllowed: FREE_ALLOWED,
+            hint: '先完成免费诊断；需要保存 Listing / 报关 / 结算数据时，再由平台主激活账号'
+          });
+        }
+      }
+    }
+    if (req.method === 'GET' && p === '/api/system/isolation') {
+      return send(res, 200, {
+        ok: true,
+        mode: (ALLOWED_ORIGINS.length || HOST_ALLOWLIST.length) ? 'explicit-allowlist' : 'loopback-only',
+        binding: HOST + ':' + PORT,
+        allowedHosts: ALLOWED_HOSTS,
+        allowedOrigins: ALLOWED_ORIGINS,
+        enforced: ['HOST_REQUIRED', 'HOST_NOT_ALLOWED', 'ORIGIN_NOT_ALLOWED'],
+        note: '仅约束落到本服务的请求；共享服务器上其它域名的 vhost / Nginx 配置不在本项目范围内，本项目不读写。'
+      });
+    }
+    if (req.method === 'GET' && p === '/api/system/modules') {
+      return send(res, 200, { ok: true, modules: bus.getModules(), pipelines: pipeline.list() });
+    }
+    if (req.method === 'GET' && p === '/api/system/health') {
+      return send(res, 200, {
+        ok: true,
+        observability: obs.health(),
+        hashchain: hc.verify(),
+        contracts: contracts.selftest(),
+        boundaries: boundary.load(),
+        governanceRules: governance.rules.map(r => ({ id: r.id, desc: r.desc })),
+        changes: changes.summary(sess0Owner(req)),
+        rpa: rpa.summarize(sess0Owner(req)),
+        store: store.health()
+      });
+    }
+    // 数据版本号：前端每 8 秒查一次，变了就重载当前视图（准实时跟进后台改动）
+    if (req.method === 'GET' && p === '/api/system/rev') {
+      return send(res, 200, { ok: true, rev: store.rev(), at: new Date().toISOString() });
+    }
+    // 哈希链 = 全租户审计轨迹 → 仅超级管理员可读；且限制条数（防止一次拉走全量）
+    if (p === '/api/system/hashchain' || p === '/api/system/hashchain/verify' || p === '/api/system/hashchain/heal') {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, { ok: false, code: sa.code || 'FORBIDDEN', msg: '哈希链为全租户审计轨迹，仅超级管理员可访问' });
+    }
+    if (req.method === 'GET' && p === '/api/system/hashchain') {
+      const n = Math.min(200, Math.max(1, parseInt(url.searchParams.get('n') || '10', 10) || 10));
+      return send(res, 200, { ok: true, chain: hc.tail(n), n });
+    }
+    if (req.method === 'POST' && p === '/api/system/hashchain/verify') {
+      return send(res, 200, hc.verify());
+    }
+    if (req.method === 'POST' && p === '/api/system/hashchain/heal') {
+      return send(res, 200, hc.heal());
+    }
+    // 持久化完整性巡检（损坏文件 / 隔离区 / 备份状态）—— 运维可见，不再静默
+    if (req.method === 'GET' && p === '/api/system/store') {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '存储巡检仅超级管理员可访问' });
+      return send(res, 200, { ok: true, integrity: store.integrity(), health: store.health() });
+    }
+    // 最近的真实请求（内存环形缓冲，不落盘）
+    if (req.method === 'GET' && p === '/api/system/requests') {
+      const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('n') || '50', 10) || 50));
+      return send(res, 200, { ok: true, requests: requestLog.slice(-limit), total: requestLog.length });
+    }
+    if (req.method === 'GET' && p === '/api/system/boundaries') {
+      return send(res, 200, { ok: true, boundaries: boundary.load() });
+    }
+    if (req.method === 'POST' && p === '/api/system/boundary') {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, sa);
+      const b = await readBody(req);
+      if (!b || typeof b.moduleId !== 'string' || !b.moduleId.trim() ||
+          !b.bounds || typeof b.bounds !== 'object' || Array.isArray(b.bounds)) {
+        return send(res, 400, { ok: false, code: 'INVALID', msg: 'moduleId（非空字符串）与 bounds（对象）必填' });
+      }
+      for (const k of ['read', 'write', 'events']) {
+        if (b.bounds[k] !== undefined &&
+            (!Array.isArray(b.bounds[k]) || !b.bounds[k].every(x => typeof x === 'string'))) {
+          return send(res, 400, { ok: false, code: 'INVALID', msg: 'bounds.' + k + ' 必须是字符串数组' });
+        }
+      }
+      const nb = boundary.setBoundary(b.moduleId, b.bounds);
+      if (!nb) return send(res, 400, { ok: false, code: 'INVALID', msg: 'moduleId 非法，未写入边界' });
+      return send(res, 200, { ok: true, boundary: nb });
+    }
+    if (req.method === 'POST' && p === '/api/system/governance/evaluate') {
+      const b = await readBody(req);
+      const raw = (b && b.ctx && typeof b.ctx === 'object') ? b.ctx : {};
+      // 反「假门禁」：结论型布尔必须由服务端依据真实状态重算，
+      // 不能让调用方自己填 true 就得到 ok:true（旧实现正是这样，等于没有门禁）。
+      // 反「假门禁」：结论型字段 / 策略阈值一律不接受调用方自填。
+      // 旧实现把 b.ctx 原样送进规则，填 authorized:true 即可拿 ok:true。
+      // 名单必须覆盖所有「能改变结论」的字段；只列 8 个布尔会留下 seoThreshold
+      // 这类可下调阈值的旁路（第十二轮真实 HTTP 复核发现，已收口）。
+      const CONCLUSION_KEYS = [
+        'contractOk', 'boundaryOk', 'authorized', 'contextOk', 'contentOk', 'seoScore',
+        'seoThreshold', 'role', 'session', 'actor', 'ok', 'releasable', 'mode',
+        'results', 'failed', 'evidence', 'passed', 'score', 'tested', 'chained', 'chainOk',
+        'contractReason', 'boundaryReason', 'contentReason', 'contextReason'
+      ];
+      const forged = CONCLUSION_KEYS.filter(k => Object.prototype.hasOwnProperty.call(raw, k));
+      if (forged.length) {
+        return send(res, 400, {
+          ok: false, code: 'CONCLUSION_FIELDS_FORBIDDEN',
+          msg: '治理结论不接受调用方自填，必须由服务端按真实状态重算',
+          fields: forged,
+          hint: '请提供原始材料：moduleId / contractId / payload / target / changeContextId / html / url / contextRequired / seoRequired'
+        });
+      }
+      // 服务端真实重算（每一项都来自系统状态，不是入参镜像）
+      const sess = auth.requireSession(getToken(req));
+      const evContract = raw.contractId ? contracts.validate(raw.contractId, raw.payload) : null;
+      const evBoundary = raw.target ? boundary.assert(raw.moduleId, 'write', raw.target) : null;
+      const evRedline = (typeof raw.html === 'string' && raw.html)
+        ? core.scanFields({ title: raw.title || '', desc: raw.html }) : null;
+      const evSeo = (typeof raw.html === 'string' && raw.html) ? seo.auditHtml(raw.html, raw.url) : null;
+      const evContext = raw.changeContextId
+        ? changes.get(raw.changeContextId, sess.ok ? sess.session.username : '*') : null;
+      const realCtx = {
+        moduleId: raw.moduleId,
+        contractOk: evContract ? evContract.ok : false,
+        contractId: raw.contractId || null,
+        boundaryOk: evBoundary ? evBoundary.ok : false,
+        boundaryReason: evBoundary && !evBoundary.ok ? evBoundary.reason : undefined,
+        target: raw.target || null,
+        authorized: sess.ok === true,
+        actor: sess.ok ? sess.session.username : null,
+        contextRequired: !!raw.contextRequired,
+        contextOk: !!evContext,
+        contextId: raw.changeContextId || null,
+        contentOk: evRedline ? !evRedline.block : undefined,
+        contentReason: evRedline && evRedline.block ? '内容命中红线' : undefined,
+        seoRequired: !!raw.seoRequired,
+        // 阈值由服务端固定：调用方不得把 70 改成 0 让低分内容"通过诊断"。
+        seoThreshold: governance.SEO_DEFAULT_THRESHOLD,
+        seoScore: evSeo ? evSeo.score : undefined
+      };
+      const ev = governance.evaluate(realCtx);
+      // 明确标注：这是**诊断求值**，不是发布门禁；真正的门禁在 exec.js 统一写路径。
+      return send(res, 200, {
+        ok: ev.ok, mode: 'server-computed', releasable: false,
+        note: '结论由服务端真实状态重算；本端点仅用于诊断，发布门禁以 exec.js 为准',
+        assumptions: {
+          contextRequired: !!raw.contextRequired,
+          seoRequired: !!raw.seoRequired,
+          seoThreshold: governance.SEO_DEFAULT_THRESHOLD,
+          policySource: 'server-fixed',
+          note: '前两项是诊断用的 what-if 条件，不是门禁结论；阈值固定不可由调用方下调'
+        },
+        results: ev.results, failed: ev.failed,
+        evidence: {
+          contract: evContract ? { ok: evContract.ok, errors: evContract.errors || [] } : null,
+          boundary: evBoundary ? { ok: evBoundary.ok, reason: evBoundary.reason || null } : null,
+          session: { ok: sess.ok, actor: realCtx.actor },
+          redline: evRedline ? { blocked: !!evRedline.block, hits: evRedline.hits || [] } : null,
+          seo: evSeo ? { score: evSeo.score, passed: evSeo.passed, total: evSeo.total } : null,
+          changeContext: evContext ? { ok: true, id: evContext.id } : null
+        }
+      });
+    }
+    if (req.method === 'GET' && p === '/api/pipelines') {
+      return send(res, 200, { ok: true, pipelines: pipeline.list() });
+    }
+    if (req.method === 'POST' && p === '/api/pipeline/run') {
+      const b = await readBody(req);
+      const r = await pipeline.run(b.id, b.input, b.ctx || {});
+      return send(res, r.ok ? 200 : 400, r);
+    }
+
+    // ============================================================
+    // 契约 / 语义层（可查询，可自检）
+    // ============================================================
+    if (req.method === 'GET' && p === '/api/contracts') {
+      return send(res, 200, { ok: true, selftest: contracts.selftest(), contracts: contracts.list() });
+    }
+    if (req.method === 'GET' && p === '/api/semantic') {
+      return send(res, 200, { ok: true, entities: semantic.describe() });
+    }
+    if (req.method === 'GET' && p === '/api/seo/catalog') {
+      const brief = (c, tier) => ({
+        id: c.id, cat: c.cat, sev: c.sev || null, title: c.title, tier,
+        rationale: c.rationale || c.requires || null,
+        source: c.source || null, requires: c.requires || null, howToVerify: c.howToVerify || null
+      });
+      return send(res, 200, {
+        ok: true,
+        gate: seo.CHECKS.map(c => brief(c, 'gate')),
+        extended: seo.EXTENDED.map(c => brief(c, 'extended')),
+        external: seo.EXTERNAL.map(c => brief(c, 'external')),
+        counts: { gate: seo.CHECKS.length, extended: seo.EXTENDED.length,
+          external: seo.EXTERNAL.length, decidable: seo.DECIDABLE_COVERAGE,
+          total: seo.CATALOG_COVERAGE },
+        note: seo.COVERAGE_NOTE
+      });
+    }
+    if (req.method === 'POST' && p === '/api/seo/audit') {
+      const b = await readBody(req);
+      if (typeof b.html !== 'string' || !b.html.trim())
+        return send(res, 400, { ok: false, code: 'INVALID', msg: 'html 必填' });
+      return send(res, 200, seo.auditHtmlFull(b.html, b.url || null));
+    }
+
+    // ============================================================
+    // 红线扫描 / Listing 生成（计算类：留痕但不改业务数据）
+    // ============================================================
+    if (req.method === 'POST' && p === '/api/redline/scan') {
+      const sess0 = auth.requireSession(getToken(req));
+      if (!sess0.ok) return send(res, 401, sess0);
+      const b = await readBody(req);
+      const rp = rulepacks.packForOwner(sess0.session.username);
+      const items = (b.items && Array.isArray(b.items))
+        ? b.items.map(f => rulepacks.scanFields(rp.pack, f))
+        : [rulepacks.scanText(rp.pack, b.text || '')];
+      const results = items.map((r, i) => ({
+        index: i, block: r.block, hits: r.hits, wood: r.wood,
+        suggestion: r.block ? rulepacks.suggestion(rp.pack, r.hits) : (r.wood ? '本条目含木制品，出口需具备 IPPC 熏蒸标识。' : '')
+      }));
+      const summary = { total: results.length, blocked: results.filter(x => x.block).length, wood: results.filter(x => x.wood).length };
+      obs.counter('redline.scan'); obs.counter('redline.blocked.' + summary.blocked);
+      obs.log('info', 'redline.scan', { actor: sess0.session.username, packId: rp.pack.id, total: summary.total, blocked: summary.blocked });
+      hc.append('redline', 'scan', { actor: sess0.session.username, packId: rp.pack.id, total: summary.total, blocked: summary.blocked });
+      return send(res, 200, {
+        ok: true, packId: rp.pack.id, coverageVerified: rp.pack.coverage.verified,
+        coverageNote: rp.pack.coverage.note,
+        scannedAt: new Date().toISOString(), results, summary
+      });
+    }
+    if (req.method === 'POST' && p === '/api/listing/build') {
+      const sess0 = auth.requireSession(getToken(req));
+      if (!sess0.ok) return send(res, 401, sess0);
+      const b = await readBody(req);
+      const items = Array.isArray(b.items) ? b.items : [];
+      const rp = rulepacks.packForOwner(sess0.session.username);
+      // 覆盖率硬门禁：任一输入命中规则包未覆盖的类目 → 整批拒绝、零写入。
+      // 绝不「换个词库就假装已覆盖全品类」。
+      const uncovered = [];
+      items.forEach((f, i) => {
+        const cv = rulepacks.checkCoverage(rp.pack, f);
+        if (!cv.ok) uncovered.push(Object.assign({ index: i }, cv));
+      });
+      if (uncovered.length) {
+        return send(res, 400, {
+          ok: false, code: 'RULEPACK_NOT_COVERED', packId: rp.pack.id,
+          msg: '当前规则包未覆盖该类目，已整批拒绝生成；未产生任何 Listing，系统不做无依据的合规判断',
+          uncovered, coverageNote: rp.pack.coverage.note
+        });
+      }
+      const listings = items.map((f, i) => {
+        const chk = rulepacks.scanFields(rp.pack, f);
+        if (chk.block) return { index: i, input: f, blocked: true, reason: rulepacks.suggestion(rp.pack, chk.hits) };
+        const L = rulepacks.buildListing(rp.pack, f);
+        const R = review.check(Object.assign({}, f, L), { redlineHits: chk.hits || [] });
+        return { index: i, input: f, blocked: false, ...L, contentHash: review.contentHash(Object.assign({}, f, L)), review: R };
+      });
+      const reviewSummary = review.summarize(listings.filter(x => !x.blocked).map(x => x.review));
+      obs.counter('listing.build');
+      obs.log('info', 'listing.build', { actor: sess0.session.username, packId: rp.pack.id, count: listings.length });
+      hc.append('listing', 'build', { actor: sess0.session.username, packId: rp.pack.id, count: listings.length });
+      return send(res, 200, {
+        ok: true, packId: rp.pack.id, coverageVerified: rp.pack.coverage.verified,
+        listings, reviewSummary
+      });
+    }
+    // 编辑后复检：只做检查、不写数据。改过的文案必须重新过红线与硬门禁。
+    if (req.method === 'POST' && p === '/api/listing/review') {
+      const sess0 = auth.requireSession(getToken(req));
+      if (!sess0.ok) return send(res, 401, sess0);
+      const b = await readBody(req);
+      const input = b.listing && typeof b.listing === 'object' ? b.listing : {};
+      const rp = rulepacks.packForOwner(sess0.session.username);
+      const chk = rulepacks.scanText(rp.pack, [input.title, input.desc, (input.tags || []).join(' ')].join('\n'));
+      if (chk.block) {
+        return send(res, 200, {
+          ok: true, blocked: true, redline: { block: true, hits: chk.hits || [] },
+          msg: rulepacks.suggestion(rp.pack, chk.hits)
+        });
+      }
+      const R = review.check(input, { redlineHits: chk.hits || [] });
+      obs.counter('listing.review');
+      return send(res, 200, {
+        ok: true, blocked: false, review: R, contentHash: review.contentHash(input),
+        redline: { block: false, hits: chk.hits || [] }
+      });
+    }
+    // 规则包目录 / 当前账号偏好（读）：覆盖率声明随响应返回，不隐藏边界。
+    if (req.method === 'GET' && p === '/api/system/rulepack') {
+      const sess0 = auth.requireSession(getToken(req));
+      if (!sess0.ok) return send(res, 401, sess0);
+      const desc = rulepacks.describe(sess0.session.username);
+      // 前端拿到规则包后会用它覆盖界面品牌，这里必须同样按域名给品牌，
+      // 否则 ecom 先显示“出海帮”又被改回“外贸系统”。
+      const hostBrand = brandForHost(req);
+      desc.brand = hostBrand;
+      if (desc.current) desc.current.brand = hostBrand;
+      return send(res, 200, desc);
+    }
+
+    // ============================================================
+    // 登录后业务区（需已登录且已授权会话）+ 多租户数据隔离
+    // ============================================================
+    const sess = auth.requireAnySession(getToken(req));
+    if (!sess.ok) return send(res, 401, sess);
+    const tier = sess.session.tier || 'paid';
+    // 免费探索会话进业务区：只允许提交线索与改密码，其余一律 403。
+    // 注意：这里用常量而不是内联字面量比较——路由覆盖测试会从源码抽取端点声明，
+    // 内联的「方法 + 路径」判断会被误当成又声明了一条路由。
+    const FREE_WRITE = { lead: '/api/explore/lead', password: '/api/auth/password' };
+    if (tier === 'free') {
+      const freeOk = (req.method === 'POST' && p === FREE_WRITE.lead) ||
+        (req.method === 'POST' && p === FREE_WRITE.password);
+      if (!freeOk) {
+        return send(res, 403, {
+          ok: false, code: 'NOT_AUTHORIZED', tier: 'free',
+          msg: '免费探索会话不能使用该业务功能；需要激活后再用'
+        });
+      }
+    }
+    const scope = resolveScope(sess, url);
+    const me = sess.session.username;
+    const ctxBase = {
+      actor: me, owner: sess.session.dataOwner || me, scope, role: sess.session.role, dataRole: sess.session.dataRole || 'owner',
+      authorized: tier === 'paid', tier,
+      freeWriteTarget: tier === 'free' ? 'explore_leads' : null
+    };
+
+    if (req.method === 'GET' && p === '/api/shopify/delivery') {
+      const includeIntake = ctxBase.role === 'superadmin';
+      return send(res, 200, { ok: true, list: shopifyDelivery.listFor(ctxBase.owner, includeIntake), checklist: shopifyDelivery.CHECKLIST, intakeOwner: includeIntake ? shopifyDelivery.INTAKE_OWNER : null, role: ctxBase.role });
+    }
+    if (req.method === 'POST' && p === '/api/shopify/delivery') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      const out = shopifyDelivery.create(ctxBase.owner, b);
+      return send(res, out.ok ? 201 : 400, out);
+    }
+    if (p.indexOf('/api/shopify/delivery/') === 0) {
+      const rest = p.slice('/api/shopify/delivery/'.length).split('/');
+      const id = decodeURIComponent(rest[0] || '');
+      const action = rest[1] || '';
+      if (!id) return send(res, 400, { ok: false, code: 'ID_REQUIRED', msg: '缺少交付项目 ID' });
+      if (req.method === 'GET' && !action) {
+        const rec = shopifyDelivery.get(id, ctxBase.owner);
+        if (!rec) return send(res, 404, { ok: false, code: 'NOT_FOUND', msg: '交付项目不存在，或不属于当前账号' });
+        return send(res, 200, { ok: true, project: shopifyDelivery.publicRec(rec) });
+      }
+      if (req.method === 'POST' && (action === 'authorize-real-store' || action === 'revoke-real-store')) {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const b = await readBody(req);
+        const out = action === 'authorize-real-store'
+          ? shopifyDelivery.authorizeRealStore(id, b && b.owner || ctxBase.owner, ctxBase.role, b, ctxBase.owner)
+          : shopifyDelivery.revokeRealStore(id, ctxBase.owner, ctxBase.dataRole === 'owner' ? 'owner' : ctxBase.role, b && b.reason, ctxBase.owner);
+        return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : 403), out);
+      }
+      if (req.method === 'POST' && action === 'check') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const out = await shopifyDelivery.check(id, ctxBase.owner);
+        return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : (out.code === 'PREPAYMENT_STAGE_BLOCKED' ? 403 : 409)), out);
+      }
+      if (req.method === 'POST' && action === 'pages') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const b = await readBody(req);
+        const out = await shopifyDelivery.applyPages(id, ctxBase.owner, { publish: b && b.publish === true });
+        return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : (out.code === 'PREPAYMENT_STAGE_BLOCKED' ? 403 : 409)), out);
+      }
+      if (req.method === 'POST' && action === 'navigation') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const b = await readBody(req);
+        const out = await shopifyDelivery.applyNavigation(id, ctxBase.owner, { replace: b && b.replace === true });
+        return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : (out.code === 'PREPAYMENT_STAGE_BLOCKED' ? 403 : 409)), out);
+      }
+      if (req.method === 'POST' && action === 'claim') {
+        if (ctxBase.role !== 'superadmin') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只有平台负责人能从公开需求池认领项目' });
+        const out = shopifyDelivery.claim(id, ctxBase.owner);
+        return send(res, out.ok ? 200 : 400, out);
+      }
+      if (req.method === 'POST' && action === 'theme') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const out = await shopifyDelivery.installThemeSection(id, ctxBase.owner, {});
+        return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : (out.code === 'PREPAYMENT_STAGE_BLOCKED' ? 403 : 409)), out);
+      }
+      if (req.method === 'POST' && action === 'theme-package') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const out = await shopifyDelivery.installThemePackage(id, ctxBase.owner, {});
+        return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : (out.code === 'PREPAYMENT_STAGE_BLOCKED' ? 403 : 409)), out);
+      }
+      if (req.method === 'POST' && action === 'seo-pack') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const out = shopifyDelivery.buildSeoPack(id, ctxBase.owner);
+        return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : 400), out);
+      }
+      if (req.method === 'POST' && action === 'manual') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const b = await readBody(req);
+        const out = shopifyDelivery.markManual(id, ctxBase.owner, b.key, b.done === true, b.note);
+        return send(res, out.ok ? 200 : 400, out);
+      }
+      if (req.method === 'POST' && action === 'update') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const b = await readBody(req);
+        const out = shopifyDelivery.update(id, ctxBase.owner, b);
+        return send(res, out.ok ? 200 : 400, out);
+      }
+    }
+
+    if (req.method === 'GET' && p === '/api/shopify/jobs') {
+      return send(res, 200, { ok: true, jobs: shopifyJobs.list(ctxBase.owner) });
+    }
+    if (req.method === 'GET' && p === '/api/shopify/jobs/alerts') {
+      return send(res, 200, shopifyJobs.alerts(ctxBase.owner));
+    }
+    if (req.method === 'POST' && p === '/api/shopify/jobs/pause') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      const out = shopifyJobs.pause(ctxBase.owner, b.id);
+      if (out.ok) obs.counter('shopify.job.pause');
+      return send(res, out.ok ? 200 : 409, out);
+    }
+    if (req.method === 'POST' && p === '/api/shopify/jobs/resume') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      const out = shopifyJobs.resume(ctxBase.owner, b.id);
+      if (out.ok) obs.counter('shopify.job.resume');
+      return send(res, out.ok ? 200 : 409, out);
+    }
+    if (req.method === 'POST' && p === '/api/shopify/jobs/retry') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      const out = shopifyJobs.retry(ctxBase.owner, b.id);
+      if (out.ok) {
+        obs.counter('shopify.job.retry');
+        shopifyJobs.tick().catch(e => obs.log('error', 'shopify.jobs', { message: String(e.message || e) }));
+      }
+      return send(res, out.ok ? 200 : 409, out);
+    }
+    if (req.method === 'POST' && p === '/api/shopify/jobs/check-drift') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const out = await shopifyJobs.checkDrift(ctxBase.owner);
+      return send(res, 200, out);
+    }
+    if (req.method === 'POST' && p === '/api/shopify/jobs/replay') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      const out = shopifyReconcile.replayFailed({ limit: b.limit, dryRun: !!b.dryRun });
+      return send(res, 200, out);
+    }
+    if (req.method === 'POST' && p === '/api/shopify/reconcile') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      const out = await shopifyReconcile.reconcileAll({ owners: b.owner ? [ctxBase.owner] : undefined, dryRun: !!b.dryRun });
+      return send(res, 200, out);
+    }
+    if (req.method === 'GET' && p === '/api/shopify/publications') {
+      try {
+        const shopDomain = shopifyCore.normalizeShopDomain(url.searchParams.get('shop') || '');
+        const credential = await shopifyVault.resolve(ctxBase.owner, shopDomain);
+        const client = shopifyClient.createClient(credential);
+        const out = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query: 'query { publications(first: 50) { nodes { id catalog { title } } } }' }) });
+        if (out.json.errors) return send(res, 502, { ok: false, code: 'SHOPIFY_PUBLICATIONS_FAILED' });
+        const nodes = out.json.data && out.json.data.publications && out.json.data.publications.nodes || [];
+        return send(res, 200, { ok: true, publications: nodes.map(x => ({ id: x.id, title: x.catalog && x.catalog.title || x.id })) });
+      } catch (e) { return send(res, e.code === 'INVALID_SHOP_DOMAIN' ? 400 : 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg: '无法读取 Shopify 渠道；请检查门户凭证、权限和店铺域名' }); }
+    }
+    if (req.method === 'POST' && p === '/api/shopify/webhook/register') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      let shopDomain;
+      try { shopDomain = shopifyCore.normalizeShopDomain(b.shopDomain); }
+      catch (e) { return send(res, 400, { ok: false, code: e.code, msg: e.message }); }
+      const callbackUrl = String(b.callbackUrl || process.env.SHOPIFY_WEBHOOK_URL || '').trim();
+      if (!callbackUrl) return send(res, 400, { ok: false, code: 'SHOPIFY_WEBHOOK_URL_REQUIRED', msg: '请填写公网 HTTPS 的 Webhook 回调地址' });
+      let credential;
+      try { credential = await shopifyVault.resolve(ctxBase.owner, shopDomain); }
+      catch (e) { return send(res, 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg: '门户 Shopify 凭证未通过验证，不能注册 Webhook' }); }
+      const client = shopifyClient.createClient(credential);
+      const out = await shopifyWebhook.registerWebhooks({ client, callbackUrl, topics: b.topics });
+      if (out.ok) shopifyService.ensureShop(ctxBase.owner, shopDomain);
+      return send(res, out.ok ? 200 : 502, out);
+    }
+    if (req.method === 'POST' && p === '/api/shopify/auto-queue') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ctxBase.owner)) return send(res, 409, { ok: false, code: 'PORTAL_ACCOUNT_REQUIRED', msg: '请从规芯门户使用邮箱账号进入' });
+      const b = await readBody(req);
+      const out = await shopifyAuto.autoEnqueue(ctxBase.owner, b.listingId);
+      return send(res, out.ok ? 202 : (out.code === 'NOT_SHOPIFY' ? 400 : 409), out);
+    }
+    if (req.method === 'POST' && p === '/api/shopify/queue') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ctxBase.owner)) return send(res, 409, { ok: false, code: 'PORTAL_ACCOUNT_REQUIRED', msg: '请从规芯门户使用邮箱账号进入，再提交 Shopify 刊登任务' });
+      const b = await readBody(req);
+      const preSource = listing.get(String(b.listingId || ''), ctxBase.owner);
+      if (!preSource) return send(res, 404, { ok: false, code: 'NOT_FOUND' });
+      if (preSource.platform !== 'Shopify') return send(res, 400, { ok: false, code: 'NOT_SHOPIFY' });
+      let shopDomain;
+      try { shopDomain = shopifyCore.normalizeShopDomain(b.shopDomain); }
+      catch (e) { return send(res, 400, { ok: false, code: e.code, msg: e.message }); }
+      const ownedStore = preSource.storeId && storeCore.get(preSource.storeId, ctxBase.owner);
+      if (!ownedStore || ownedStore.status !== 'active' || ownedStore.platform !== 'Shopify') return send(res, 409, { ok: false, code: 'SHOPIFY_STORE_REQUIRED', msg: '请先把商品归到本人启用中的 Shopify 店铺' });
+      let storedDomain = '';
+      try { storedDomain = shopifyCore.normalizeShopDomain(ownedStore.shopUrl); } catch (e) { /* shopUrl may be a custom storefront domain */ }
+      if (storedDomain && storedDomain !== shopDomain) return send(res, 409, { ok: false, code: 'SHOPIFY_STORE_MISMATCH', msg: '店铺台账域名与上传目标不一致' });
+      const prepared = await shopifyOptimize.prepareQueue({
+        owner: ctxBase.owner,
+        listingId: b.listingId,
+        optimize: b.optimize === true,
+        locale: b.locale,
+        tone: b.tone,
+        seoThreshold: b.seoThreshold,
+        actor: ctxBase.actor
+      });
+      if (prepared.ai && prepared.ai.aiVerified && !prepared.reused) {
+        usageClient.reportUsage({
+          owner: ctxBase.owner, system: ssoAppKeyOf(req), kind: 'llm',
+          provider: prepared.ai.provider, model: prepared.ai.model,
+          units: { tokensIn: (prepared.ai.usage || {}).promptTokens, tokensOut: (prepared.ai.usage || {}).completionTokens },
+          costCny: prepared.ai.costCny, ref: prepared.runId || null
+        });
+      }
+      if (!prepared.ok) {
+        const status = prepared.code === 'NOT_FOUND' ? 404
+          : (prepared.code === 'NOT_SHOPIFY' || prepared.code === 'INVALID' ? 400 : 409);
+        return send(res, status, prepared);
+      }
+      const source = prepared.listing;
+      const approval = prepared.approval;
+      const product = {
+        approved: true,
+        handle: String(b.handle || '').trim(),
+        title: source.title,
+        descriptionHtml: String(source.desc || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'),
+        tags: source.tags,
+        productType: source.type,
+        variants: [{ sku: String(b.sku || '').trim(), price: String(source.priceUsd || ''), optionValues: [] }],
+        images: Array.isArray(b.images) ? b.images.slice(0, 20).map(x => ({ url: String(x.url || ''), alt: String(x.alt || '') })) : [],
+        autoPublish: true,
+        publicationId: String(b.publicationId || '').trim()
+      };
+      const result = shopifyJobs.enqueue(ctxBase.owner, source.id, shopDomain, product, approval.contentHash);
+      if (result.ok) {
+        shopifyService.ensureShop(ctxBase.owner, shopDomain);
+        obs.counter('shopify.queue');
+        if (prepared.optimized) obs.counter('shopify.optimized_queue');
+        shopifyJobs.tick().catch(e => obs.log('error', 'shopify.jobs', { message: String(e.message || e) }));
+      }
+      return send(res, result.ok ? 202 : 400, Object.assign({}, result, {
+        optimized: prepared.optimized,
+        reused: prepared.reused,
+        seo: prepared.seo,
+        ai: prepared.ai || null
+      }));
+    }
+
+    // ---- 增长工作台：需求信号 → 内容配方 → 发布 → 效果 → 咨询 ----
+    if (req.method === 'GET' && p === '/api/growth/today') return send(res, 200, growth.today(ctxBase.owner));
+    if (req.method === 'GET' && p === '/api/growth/signals') return send(res, 200, { ok: true, signals: growth.listSignals(ctxBase.owner) });
+    if (req.method === 'GET' && p === '/api/growth/recipes') return send(res, 200, { ok: true, recipes: growth.listRecipes(ctxBase.owner) });
+    if (req.method === 'GET' && p === '/api/growth/publishes') return send(res, 200, { ok: true, publishes: growth.listPublishes(ctxBase.owner) });
+    if (req.method === 'GET' && p === '/api/growth/events') return send(res, 200, { ok: true, events: growth.listEvents(ctxBase.owner) });
+    if (req.method === 'GET' && p === '/api/growth/funnel') return send(res, 200, growth.funnel(ctxBase.owner, url.searchParams.get('productId') || ''));
+    if (req.method === 'GET' && p === '/api/growth/inquiries') return send(res, 200, { ok: true, inquiries: growth.listInquiries(ctxBase.owner) });
+    if (req.method === 'GET' && p === '/api/growth/experiments') return send(res, 200, { ok: true, experiments: growth.listExperiments(ctxBase.owner) });
+    if (req.method === 'GET' && p === '/api/growth/experiments/summary') return send(res, 200, growth.experimentSummary(ctxBase.owner, url.searchParams.get('id') || ''));
+    if (req.method === 'GET' && p === '/api/growth/followups') return send(res, 200, { ok: true, followups: growth.listFollowups(ctxBase.owner) });
+    if (req.method === 'GET' && p === '/api/growth/economics') return send(res, 200, { ok: true, economics: growth.listEconomics(ctxBase.owner) });
+    if (req.method === 'GET' && p === '/api/growth/batches') return send(res, 200, { ok: true, batches: growth.listBatches(ctxBase.owner) });
+
+    // ---- 经营流程：商品事实 → 询价 → 报价 → 变更 → 确认 → 订单 ----
+    if (req.method === 'GET' && p === '/api/flow/products') {
+      return send(res, 200, { ok: true, products: flow.listProducts(ctxBase.owner) });
+    }
+    const flowProductGet = p.match(/^\/api\/flow\/products\/([^/]+)$/);
+    if (req.method === 'GET' && flowProductGet) {
+      const one = flow.getProduct(ctxBase.owner, decodeURIComponent(flowProductGet[1]));
+      return one ? send(res, 200, { ok: true, product: one }) : send(res, 404, { ok: false, code: 'NOT_FOUND' });
+    }
+    if (req.method === 'GET' && p === '/api/flow/inquiries') {
+      return send(res, 200, { ok: true, inquiries: flow.listInquiries(ctxBase.owner) });
+    }
+    if (req.method === 'GET' && p === '/api/flow/quotes') {
+      return send(res, 200, { ok: true, quotes: flow.listQuotes(ctxBase.owner) });
+    }
+    if (req.method === 'GET' && p === '/api/flow/acceptances') {
+      return send(res, 200, { ok: true, acceptances: flow.listAcceptances(ctxBase.owner) });
+    }
+    if (req.method === 'GET' && p === '/api/flow/orders') {
+      return send(res, 200, { ok: true, orders: flow.listOrders(ctxBase.owner) });
+    }
+    if (req.method === 'GET' && p === '/api/flow/refs') {
+      return send(res, 200, { ok: true, refs: flow.listRefs(ctxBase.owner) });
+    }
+    if (req.method === 'POST' && p === '/api/flow/impact') {
+      const b = await readBody(req);
+      return send(res, 200, flow.changeImpact(ctxBase.owner, b));
+    }
+
+    // 修改本人登录密码（含超级管理员）：必须走统一写执行器，不绕过契约/边界/治理/哈希链。
+    // 请求体里的口令由 exec.digest 脱敏后才进审计链。
+    if (req.method === 'POST' && p === '/api/auth/password') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.password', chainType: 'auth',
+        handler: (b) => auth.changePassword(getToken(req), b),
+        refOf: (r) => (r && r.username ? r.username : null)
+      });
+    }
+
+    // 切换规则包：按当前登录账号（ctxBase.owner）存偏好，绝不从请求体取 owner，
+    // 避免 A 租户改到 B 租户的规则。所有写仍走统一执行器。
+    if (req.method === 'POST' && p === '/api/system/rulepack/select') {
+      return doWrite(req, res, url, {
+        contractId: 'system.rulepack.select', chainType: 'redline',
+        handler: (b) => rulepacks.setPreference(ctxBase.owner, b.packId),
+        refOf: (r) => (r && r.packId ? r.packId : null)
+      });
+    }
+
+    // ---- 增长工作台写端点 ----
+    if (req.method === 'POST' && p === '/api/growth/signals/analyze') {
+      return doWrite(req, res, url, { contractId: 'growth.signals.analyze', chainType: 'business', handler: (b) => growth.analyze(ctxBase.owner, b), refOf: () => null });
+    }
+    if (req.method === 'POST' && p === '/api/growth/recipes') {
+      return doWrite(req, res, url, { contractId: 'growth.recipe.create', chainType: 'business', handler: (b) => growth.createRecipe(ctxBase.owner, b), refOf: (r) => (r && r.recipe ? r.recipe.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/publish') {
+      return doWrite(req, res, url, { contractId: 'growth.publish', chainType: 'business', handler: (b) => growth.publish(ctxBase.owner, b), refOf: (r) => (r && r.task ? r.task.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/events') {
+      return doWrite(req, res, url, { contractId: 'growth.event', chainType: 'business', handler: (b) => growth.addEvent(ctxBase.owner, b), refOf: (r) => (r && r.event ? r.event.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/inquiries') {
+      return doWrite(req, res, url, { contractId: 'growth.inquiry.create', chainType: 'business', handler: (b) => growth.addInquiry(ctxBase.owner, b), refOf: (r) => (r && r.inquiry ? r.inquiry.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/experiments') {
+      return doWrite(req, res, url, { contractId: 'growth.experiment.create', chainType: 'business', handler: (b) => growth.createExperiment(ctxBase.owner, b), refOf: (r) => (r && r.experiment ? r.experiment.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/followups') {
+      return doWrite(req, res, url, { contractId: 'growth.followup.create', chainType: 'business', handler: (b) => growth.createFollowup(ctxBase.owner, b), refOf: (r) => (r && r.followup ? r.followup.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/followups/update') {
+      return doWrite(req, res, url, { contractId: 'growth.followup.update', chainType: 'business', handler: (b) => growth.updateFollowup(ctxBase.owner, b.id, b), refOf: () => null });
+    }
+    if (req.method === 'POST' && p === '/api/growth/economics') {
+      return doWrite(req, res, url, { contractId: 'growth.economics.add', chainType: 'business', handler: (b) => growth.addEconomics(ctxBase.owner, b), refOf: (r) => (r && r.economics ? r.economics.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/batches') {
+      return doWrite(req, res, url, { contractId: 'growth.batch.create', chainType: 'business', handler: (b) => growth.createBatch(ctxBase.owner, b), refOf: (r) => (r && r.batch ? r.batch.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/batches/accept') {
+      return doWrite(req, res, url, { contractId: 'growth.batch.accept', chainType: 'business', handler: (b) => growth.acceptBatchTask(ctxBase.owner, b.batchId, b.taskId, b.accepted), refOf: () => null });
+    }
+    if (req.method === 'POST' && p === '/api/growth/inquiries/update') {
+      return doWrite(req, res, url, { contractId: 'growth.inquiry.update', chainType: 'business', handler: (b) => growth.updateInquiry(ctxBase.owner, b.id, b), refOf: () => null });
+    }
+
+    // ---- 经营流程写端点（统一走 doWrite：契约/边界/审计/幂等）----
+    if (req.method === 'POST' && p === '/api/flow/products') {
+      return doWrite(req, res, url, {
+        contractId: 'flow.product.create', chainType: 'business',
+        handler: (b) => flow.createProduct(ctxBase.owner, b),
+        refOf: (r) => (r && r.product ? r.product.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/flow/inquiries') {
+      return doWrite(req, res, url, {
+        contractId: 'flow.inquiry.create', chainType: 'business',
+        handler: (b) => flow.createInquiry(ctxBase.owner, b),
+        refOf: (r) => (r && r.inquiry ? r.inquiry.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/flow/quotes') {
+      return doWrite(req, res, url, {
+        contractId: 'flow.quote.create', chainType: 'business',
+        handler: (b) => flow.createQuote(ctxBase.owner, b),
+        refOf: (r) => (r && r.quote ? r.quote.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/flow/acceptances') {
+      return doWrite(req, res, url, {
+        contractId: 'flow.acceptance.create', chainType: 'business',
+        handler: (b) => flow.recordAcceptance(ctxBase.owner, b),
+        refOf: (r) => (r && r.record ? r.record.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/flow/refs') {
+      return doWrite(req, res, url, {
+        contractId: 'flow.refs.add', chainType: 'business',
+        handler: (b) => flow.addRefs(ctxBase.owner, b.refs),
+        refOf: () => null
+      });
+    }
+    if (req.method === 'POST' && p === '/api/flow/orders') {
+      return doWrite(req, res, url, {
+        contractId: 'flow.order.result', chainType: 'business',
+        handler: (b) => flow.orderResult(ctxBase.owner, b),
+        refOf: (r) => (r && r.order ? r.order.id : null)
+      });
+    }
+
+    // ---- 管理台（仅 Super Admin）----
+    if (p.startsWith('/api/admin/')) {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, sa);
+    }
+    // ---- 管理员二次验证（TOTP） ----
+    if (req.method === 'GET' && p === '/api/admin/mfa') {
+      return send(res, 200, auth.mfaStatus(getToken(req)));
+    }
+    if (req.method === 'POST' && p === '/api/admin/mfa/setup') {
+      const r = auth.beginMfaSetup(getToken(req));
+      if (r.ok) hc.append('auth', 'mfa.setupStarted', { username: auth.requireSuperAdmin(getToken(req)).session.username });
+      return send(res, r.ok ? 200 : 403, r);
+    }
+    if (req.method === 'POST' && p === '/api/admin/mfa/enable') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.mfa.enable', superAdmin: true,
+        handler: (b) => auth.enableMfa(getToken(req), b.code),
+        refOf: () => null
+      });
+    }
+    if (req.method === 'POST' && p === '/api/admin/mfa/disable') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.mfa.disable', superAdmin: true,
+        handler: (b) => auth.disableMfa(getToken(req), b),
+        refOf: () => null
+      });
+    }
+    // ---- 安全状态 / 备份 ----
+    if (req.method === 'GET' && p === '/api/admin/security/status') {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, sa);
+      const bs = backup.status();
+      const hcHealth = hc.verify();
+      return send(res, 200, {
+        ok: true,
+        security: security.posture({
+          backup: bs,
+          sessions: auth.activeSessions().length,
+          hashchain: { ok: hcHealth.ok, count: hcHealth.count },
+          lastErrors: (obs.health().recent || []).filter(x => x.level === 'error').slice(-8)
+        }),
+        note: '应用层加固不替代 WAF / 反向代理 / 系统防火墙；公网部署必须同时配置 HTTPS 与专业风控。'
+      });
+    }
+    if (req.method === 'GET' && p === '/api/admin/backup/status') {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, sa);
+      return send(res, 200, backup.status());
+    }
+    if (req.method === 'POST' && p === '/api/admin/backup/run') {
+      return doWrite(req, res, url, {
+        contractId: 'backup.run', superAdmin: true, requireContext: true,
+        handler: (b) => backup.run(b.reason || 'manual'),
+        refOf: (r) => (r.backup ? r.backup.dir : null)
+      });
+    }
+
+    if (req.method === 'GET' && p === '/api/admin/users') {
+      return sendList(res, url, 'users', auth.listUsers(getToken(req)).users || [], req);
+    }
+    // 平台负责人视角：谁申请了找回密码，要把哪个码转达给他
+    if (req.method === 'GET' && p === '/api/admin/password-resets') {
+      const ss = auth.requireSession(getToken(req));
+      if (!ss.ok) return send(res, 401, ss);
+      if (ss.session.role !== 'superadmin') {
+        return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只有平台负责人能看找回密码请求' });
+      }
+      return send(res, 200, auth.listPasswordResets());
+    }
+    // 给老账号补登录邮箱（邮箱唯一、不跨账号复用）
+    if (req.method === 'POST' && p === '/api/admin/user/email') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.email.set', chainType: 'auth',
+        handler: (b) => auth.setUserEmail(b.username, b.email),
+        refOf: (r) => (r && r.user ? r.user.username : null)
+      });
+    }
+    // 改平台名称 / 标语 / 页脚那句话（写 data/brand.json，不改代码）
+    if (req.method === 'POST' && p === '/api/admin/brand') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.brand.set', superAdmin: true,
+        handler: (b) => {
+          const r = rulepacks.setBrand(b);
+          if (r && r.brand) r.brand = brandForHost(req);
+          return r;
+        },
+        refOf: (r) => (r && r.brand ? r.brand.title : null),
+        contextTitle: (b) => '改平台名称与标语：' + (b.title || '（沿用原名称）'),
+        contextWhy: () => '平台负责人调整对外展示的品牌文案',
+        contextImpact: () => '登录页、导航、页面标题、页脚那句话会一起变；不影响任何业务数据'
+      });
+    }
+    // 负责人直接重置某账号密码（本阶段没有邮件服务时的主要通路）
+    if (req.method === 'POST' && p === '/api/admin/user/reset-password') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.password.adminReset', superAdmin: true,
+        handler: (b) => auth.adminResetPassword(getToken(req), b),
+        refOf: (r) => (r && r.username ? r.username : null),
+        contextTitle: (b) => '负责人重置账号密码：' + (b.username || b.email || ''),
+        contextWhy: (b) => (b.newPassword ? '负责人指定了新密码' : '负责人用系统生成的临时口令交给对方（本阶段不接邮件服务）'),
+        contextImpact: (b) => ('账号 ' + (b.username || b.email || '') + ' 全部已登录设备下线，旧重置码作废，下次登录须改密')
+      });
+    }
+    if (req.method === 'POST' && p === '/api/admin/users') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.user.create', superAdmin: true,
+        handler: async (b) => auth.createUser(getToken(req), b),
+        refOf: (r) => (r.user ? r.user.username : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/admin/authorize') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.authorize', superAdmin: true,
+        handler: (b) => auth.authorizeUser(getToken(req), b),
+        refOf: (r) => (r.user ? r.user.username : null),
+        contextTitle: (b) => (b.authorized ? '账号授权激活：' + b.username : '账号授权取消：' + b.username),
+        contextWhy: (b) => '平台主核对线下付款记录后操作（付款方式：' + (b.paymentMethod || '未填') + '；付款备注：' + (b.paymentNote || '无') + '）',
+        contextImpact: (b) => ('账号 ' + b.username + ' 的登录与使用权限' + (b.months ? ('，有效期 ' + b.months + ' 个月') : '') + '；不影响其他账号数据')
+      });
+    }
+    if (req.method === 'POST' && p === '/api/admin/renew') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.renew', superAdmin: true,
+        handler: (b) => auth.renewUser(getToken(req), b),
+        refOf: (r) => (r.user ? r.user.username : null),
+        contextTitle: (b) => '订阅续期：' + b.username,
+        contextWhy: (b) => '平台主核对续费记录后操作（付款备注：' + (b.paymentNote || '无') + '）',
+        contextImpact: (b) => ('账号 ' + b.username + ' 的订阅到期日顺延 ' + b.months + ' 个月')
+      });
+    }
+    if (req.method === 'POST' && p === '/api/admin/config') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.config', superAdmin: true,
+        handler: (b) => auth.setConfig(getToken(req), b)
+      });
+    }
+    if (req.method === 'GET' && p === '/api/admin/revenue') {
+      return send(res, 200, auth.revenueSummary(getToken(req)));
+    }
+    if (req.method === 'GET' && p === '/api/admin/config') {
+      return send(res, 200, { ok: true, config: auth.getConfig() });
+    }
+
+    // ---- 交付包（Handoff Pack）：把本地已有产物固定成可交给外部角色的快照 ----
+    // 刻意不接平台/货代/报关 API：唯一能落到真实业务的是「可被别人执行的文件」。
+    if (req.method === 'POST' && p === '/api/handoff/export') {
+      return doWrite(req, res, url, {
+        contractId: 'handoff.export',
+        handler: (b) => handoff.build(b, ctxBase.owner),
+        refOf: (r) => (r.pack ? r.pack.id : null),
+        eventPayload: (b) => ({ listingId: b.listingId })
+      });
+    }
+    if (req.method === 'GET' && p === '/api/handoff/list') {
+      return sendList(res, url, 'packs', handoff.list(scope), req);
+    }
+    if (req.method === 'GET' && p === '/api/handoff/pack') {
+      const r = handoff.get(url.searchParams.get('id'), scope);
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+
+    // ---- 探索模式（需要会话）：线索台账 / 目录维护 ----
+    // 免费会话唯一允许的写：提交服务需求线索。
+    if (req.method === 'POST' && p === '/api/explore/lead') {
+      return doWrite(req, res, url, {
+        contractId: 'explore.lead',
+        handler: (b) => explore.createLead(b, ctxBase.owner),
+        refOf: (r) => (r.lead ? r.lead.id : null),
+        eventPayload: (b) => ({ providerId: b.providerId })
+      });
+    }
+    if (req.method === 'POST' && p === '/api/explore/providers/import') {
+      return doWrite(req, res, url, {
+        contractId: 'explore.providers.import', superAdmin: true,
+        handler: (b) => explore.importProviders(b.providers, ctxBase.owner)
+      });
+    }
+
+    // ---- 店铺与平台目录 ----
+    if (req.method === 'GET' && p === '/api/platforms') {
+      return send(res, 200, {
+        ok: true, platforms: platforms.list(),
+        note: '平台是归属标签，不代表系统已对接该平台的开店/上架/订单接口。'
+      });
+    }
+    if (req.method === 'GET' && p === '/api/stores') {
+      const un = storeCore.unassigned(scope);
+      return send(res, 200, {
+        ok: true,
+        stores: storeCore.list(scope),
+        unassigned: un,
+        note: un.products || un.orders
+          ? '还有 ' + un.products + ' 个商品、' + un.orders + ' 个订单没有归到店铺，报表里单列，不伪造归属。'
+          : '所有商品和订单都已归店。'
+      });
+    }
+    if (req.method === 'GET' && p === '/api/stores/overview') {
+      const out = storeCore.overview(scope, {
+        storeId: url.searchParams.get('storeId'),
+        platform: url.searchParams.get('platform'),
+        storeStatus: url.searchParams.get('storeStatus'),
+        productStatus: url.searchParams.get('productStatus'),
+        orderStatus: url.searchParams.get('orderStatus'),
+        from: url.searchParams.get('from'),
+        to: url.searchParams.get('to'),
+        sort: url.searchParams.get('sort')
+      });
+      return send(res, 200, out);
+    }
+    if (req.method === 'POST' && p === '/api/stores/add') {
+      return doWrite(req, res, url, {
+        contractId: 'store.add',
+        handler: (b) => storeCore.addStore(b, ctxBase.owner),
+        refOf: (r) => (r.store ? r.store.id : null),
+        eventPayload: (b) => ({ name: b.name, platform: b.platform })
+      });
+    }
+    if (req.method === 'POST' && p === '/api/stores/update') {
+      return doWrite(req, res, url, {
+        contractId: 'store.update',
+        handler: (b) => storeCore.updateStore(b.id, b, scope),
+        refOf: (r) => (r.store ? r.store.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/stores/remove') {
+      return doWrite(req, res, url, {
+        contractId: 'store.remove',
+        handler: (b) => storeCore.removeStore(b.id, scope),
+        refOf: () => null
+      });
+    }
+
+    // ---- Listing 资产库 ----
+    if (req.method === 'GET' && p === '/api/listing/list') {
+      return sendList(res, url, 'listings', listing.list(scope, { status: url.searchParams.get('status') }), req);
+    }
+    if (req.method === 'POST' && p === '/api/listing/save') {
+      return doWrite(req, res, url, {
+        contractId: 'listing.save',
+        contentCheck: (b) => {
+          const chk = core.scanRedline([b.title, b.desc, b.type, b.material, b.craft, b.story].join(' '));
+          return { ok: !chk.block, reason: chk.block ? core.suggestionFor(chk.hits) : '', hits: chk.hits };
+        },
+        handler: (b) => {
+          // 后端强制再过一次红线（前端规则可被绕过）
+          const chk = core.scanRedline([b.title, b.desc, b.type, b.material, b.craft, b.story].join(' '));
+          if (chk.block) return { ok: false, code: 'BLOCKED', msg: core.suggestionFor(chk.hits), hits: chk.hits };
+          const norm = semantic.normalize('listing', b);
+          return listing.add(norm, ctxBase.owner);
+        },
+        refOf: (r) => (r.listing ? r.listing.id : null),
+        eventPayload: (b) => ({ title: b.title })
+      });
+    }
+    if (req.method === 'POST' && p === '/api/listing/update') {
+      return doWrite(req, res, url, {
+        contractId: 'listing.update',
+        handler: (b) => listing.update(b.id, semantic.normalize('listing', b), scope),
+        refOf: (r) => (r.listing ? r.listing.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/listing/remove') {
+      return doWrite(req, res, url, {
+        contractId: 'listing.remove',
+        handler: (b) => listing.remove(b.id, scope)
+      });
+    }
+    // 发布 Listing（SEO/GEO/AEO/AIEO 门禁 + 变更上下文）
+    if (req.method === 'POST' && p === '/api/listing/publish') {
+      const b = await readBody(req);
+      const L = listing.get(b.id, scope);
+      if (!L) return send(res, 404, { ok: false, code: 'NOT_FOUND', msg: 'Listing 不存在' });
+      if (L.platform === 'Shopify') return send(res, 409, { ok: false, code: 'USE_SHOPIFY_QUEUE', msg: 'Shopify 商品必须走真实上传任务，不可只改本地上架状态' });
+      const threshold = Number(b.seoThreshold || 70);
+      const report = b.html ? seo.auditHtml(b.html, b.url) : seo.audit(ai.buildPage(L, b.url));
+      return doWrite(req, res, url, {
+        contractId: 'listing.publish',
+        body: b,
+        seo: { required: true, score: report.score, threshold, report },
+        handler: () => {
+          const r = listing.update(b.id, { status: 'listed', seoScore: report.score }, scope);
+          if (!r.ok) return r;
+          return { ok: true, listing: r.listing, seo: { score: report.score, passed: report.passed, failed: report.failed, byCategory: report.byCategory } };
+        },
+        refOf: (r) => (r.listing ? r.listing.id : null),
+        contextTitle: '发布 Listing：' + (L.title || b.id),
+        contextWhy: '文案与页面已就绪，通过 SEO/GEO/AEO/AIEO 门禁后上架',
+        contextImpact: 'Listing 状态由 draft 变更为 listed，对海外买家可见'
+      });
+    }
+
+    // ---- 审稿与签收（交付锁的唯一依据）----
+    if (req.method === 'GET' && p === '/api/listing/signoff/list') {
+      const s0 = auth.requireSession(getToken(req));
+      if (!s0.ok) return send(res, 401, s0);
+      return send(res, 200, { ok: true, records: signoff.list(s0.session.username), summary: signoff.summarize(s0.session.username) });
+    }
+    if (req.method === 'GET' && p === '/api/listing/signoff/inbox') {
+      const s0 = auth.requireSession(getToken(req));
+      if (!s0.ok) return send(res, 401, s0);
+      return send(res, 200, { ok: true, records: signoff.inbox(s0.session.username) });
+    }
+    if (req.method === 'GET' && p === '/api/listing/signoff/pending-owner') {
+      const s0 = auth.requireSuperAdmin(getToken(req));
+      if (!s0.ok) return send(res, 403, s0);
+      return send(res, 200, { ok: true, records: signoff.pendingOwner() });
+    }
+    if (req.method === 'POST' && p === '/api/listing/signoff/submit') {
+      return doWrite(req, res, url, {
+        contractId: 'listing.signoff.submit',
+        contentCheck: (b) => {
+          const l = (b && b.listing && typeof b.listing === 'object') ? b.listing : null;
+          if (!l) return { ok: true };
+          const chk = core.scanRedline([l.title, l.desc, (l.tags || []).join(' ')].join(' '));
+          return { ok: !chk.block, reason: chk.block ? core.suggestionFor(chk.hits) : '', hits: chk.hits };
+        },
+        handler: (b, ctx) => {
+          const owner = ctx.owner;
+          let source = null, listingId = '';
+          if (b.listing && typeof b.listing === 'object') {
+            source = b.listing;
+            listingId = b.listing.id || b.listingId || '';
+          } else if (b.listingId) {
+            source = listing.get(b.listingId, owner);
+            if (!source) return { ok: false, code: 'NOT_FOUND', msg: 'Listing 不存在或不属于当前账号' };
+            listingId = source.id;
+          } else {
+            return { ok: false, code: 'INVALID', msg: '缺少要提交的内容' };
+          }
+          const rp = rulepacks.packForOwner(owner);
+          const snap = review.deliverySnapshot(source);
+          if (!snap.title) return { ok: false, code: 'INVALID', msg: '标题不能为空' };
+          const chk = rulepacks.scanText(rp.pack, [snap.title, snap.desc, snap.tags.join(' ')].join('\n'));
+          if (chk.block) {
+            return { ok: false, code: 'BLOCKED', msg: rulepacks.suggestion(rp.pack, chk.hits || []), hits: chk.hits || [] };
+          }
+          const R = review.check(source, { redlineHits: chk.hits || [] });
+          if (!R.ok) return { ok: false, code: 'REVIEW_NOT_PASSED', msg: '自动质检还没通过，不能提交审稿', review: R };
+          const u = auth.findUserByIdentifier(auth.loadUsers(), b.reviewer);
+          if (!u) return { ok: false, code: 'REVIEWER_NOT_FOUND', msg: '审稿人账号不存在，请先在管理里建好账号' };
+          if (u.role !== 'superadmin' && !u.authorized) {
+            return { ok: false, code: 'REVIEWER_NOT_ACTIVATED', msg: '审稿人账号还没有开通，不能审稿' };
+          }
+          if (u.username === owner) {
+            return { ok: false, code: 'NEED_INDEPENDENT_REVIEWER', msg: '审稿人不能和执行人是同一个账号，请换一个账号' };
+          }
+          const r = signoff.submit(owner, source, u.username, String(listingId || ''));
+          if (r.ok) obs.counter('listing.signoff.submit');
+          return r;
+        },
+        refOf: (r) => (r.status ? r.status.recordId : null),
+        eventPayload: (b) => ({ reviewer: b.reviewer })
+      });
+    }
+    if (req.method === 'POST' && p === '/api/listing/signoff/review') {
+      return doWrite(req, res, url, {
+        contractId: 'listing.signoff.review',
+        handler: (b, ctx) => {
+          const r = signoff.reviewBy(ctx.actor, b.id, b.decision, b.note);
+          if (r.ok) obs.counter('listing.signoff.review');
+          return r;
+        },
+        refOf: (r) => (r.status ? r.status.recordId : null),
+        eventPayload: (b) => ({ decision: b.decision })
+      });
+    }
+    if (req.method === 'POST' && p === '/api/listing/signoff/owner') {
+      return doWrite(req, res, url, {
+        contractId: 'listing.signoff.owner', superAdmin: true,
+        handler: async (b, ctx) => {
+          if (b.confirm !== true) return { ok: false, code: 'CONFIRM_REQUIRED', msg: '签收必须显式确认' };
+          const r = signoff.ownerSignBy(ctx.actor, b.id, b.note);
+          if (!r.ok) return r;
+          obs.counter('listing.signoff.signed');
+          const rec = r.record || {};
+          const L = rec.listingId ? listing.get(rec.listingId, rec.owner) : null;
+          if (!L || L.platform !== 'Shopify') return r;
+          try {
+            const aq = await shopifyAuto.autoEnqueue(rec.owner, rec.listingId);
+            return Object.assign({}, r, { autoQueue: aq });
+          } catch (e) {
+            return Object.assign({}, r, { autoQueue: { ok: false, code: 'SHOPIFY_AUTO_QUEUE_FAILED', msg: String(e.message || e) } });
+          }
+        },
+        refOf: (r) => (r.status ? r.status.recordId : null),
+        contextTitle: (b) => '项目负责人签收 Listing：' + (b.id || ''),
+        contextWhy: '审稿人已通过，项目负责人确认可以交付',
+        contextImpact: '该内容标记为已验收；内容改动会让签收自动失效'
+      });
+    }
+
+    // ---- 服务器端交付导出：未双签只能拿“未验收版” ----
+    if (req.method === 'POST' && p === '/api/listing/delivery/export') {
+      const s0 = auth.requireSession(getToken(req));
+      if (!s0.ok) return send(res, 401, s0);
+      const session = s0.session;
+      if (session.role !== 'superadmin' && session.authorized !== true) {
+        return send(res, 403, { ok: false, code: 'NOT_AUTHORIZED', msg: '导出交付内容需要已开通的账号' });
+      }
+      const b = await readBody(req);
+      const items = Array.isArray(b.items) ? b.items.slice(0, 200) : [];
+      if (!items.length) return send(res, 400, { ok: false, code: 'NO_ITEMS', msg: '没有可导出的内容' });
+      const kind = b.kind === 'qa' ? 'qa' : 'catalog';
+      const owner = session.username;
+      const rp = rulepacks.packForOwner(owner);
+      const details = items.map((item, i) => {
+        const snap = review.deliverySnapshot(item);
+        const hash = review.contentHash(snap);
+        const chk = rulepacks.scanText(rp.pack, [snap.title, snap.desc, snap.tags.join(' ')].join('\n'));
+        const R = chk.block ? null : review.check(item, { redlineHits: chk.hits || [] });
+        const sign = signoff.statusFor(owner, item, item.id || '');
+        let label = '未验收版';
+        let reason = sign.reasonText;
+        if (chk.block) { label = '禁止交付'; reason = rulepacks.suggestion(rp.pack, chk.hits || []); }
+        else if (R && !R.ok) { label = '未验收版'; reason = '自动质检未通过：' + (R.hardFailures || []).map(f => f.id + ' ' + f.name).join('；'); }
+        else if (!sign.deliveryLocked) { label = '已验收'; reason = ''; }
+        return { i, item, snap, hash, blocked: !!chk.block, R, sign, label, reason };
+      });
+      const signedCount = details.filter(x => x.label === '已验收').length;
+      const blockedCount = details.filter(x => x.label === '禁止交付').length;
+      const versionLabel = blockedCount ? '禁止交付' : (signedCount === details.length ? '已验收版' : '未验收版');
+      const date = csvCore.dateTag();
+      const rows = [];
+
+      if (kind === 'qa') {
+        rows.push(['序号', '英文标题', '自动质检结果', '分数', '必须改的项', '需要留意', '智能审稿',
+          '内容核对码', '交付状态', '审稿人（签字）', '审稿时间', '项目负责人（签字）', '签收时间', '执行人', '备注']);
+        details.forEach((d) => {
+          const R = d.R || {};
+          const hard = (R.hardFailures || []).map(f => f.id + ' ' + f.name + '：' + f.detail).join('；');
+          const warn = (R.warnings || []).filter(w => w.id !== 'H17' && w.id !== 'H18').map(w => w.id + ' ' + w.name).join('；');
+          rows.push([
+            d.i + 1, d.snap.title,
+            d.blocked ? '禁止交付' : (R.ok ? '通过' : '未通过'),
+            R.score == null ? '' : R.score,
+            hard, warn, '未接通', d.hash, d.label,
+            d.sign.reviewer ? d.sign.reviewer.username : '',
+            d.sign.reviewer ? d.sign.reviewer.at : '',
+            d.sign.ownerSign ? d.sign.ownerSign.username : '',
+            d.sign.ownerSign ? d.sign.ownerSign.at : '',
+            owner, d.reason || ''
+          ]);
+        });
+      } else {
+        rows.push(['title', 'bullet_1', 'bullet_2', 'bullet_3', 'bullet_4', 'bullet_5', 'description',
+          'tags', 'price', 'size', 'material', 'craft', 'use', 'region',
+          'review_status', 'review_score', 'review_must_fix', 'ai_review', 'content_hash',
+          'delivery_status', 'reviewer', 'reviewer_signed_at', 'owner_signer', 'owner_signed_at', 'lock_reason']);
+        details.forEach((d) => {
+          const b5 = (d.snap.bullets || []).slice(0, 5);
+          while (b5.length < 5) b5.push('');
+          const R = d.R || {};
+          rows.push([
+            d.snap.title, b5[0], b5[1], b5[2], b5[3], b5[4], d.snap.desc,
+            d.snap.tags.join('; '), d.snap.priceUsd == null ? '' : ('$' + Number(d.snap.priceUsd).toFixed(2)),
+            d.snap.size, d.snap.material, d.snap.craft, d.snap.use, d.snap.region,
+            d.blocked ? 'BLOCKED' : (R.ok ? 'PASS' : 'FAIL'),
+            R.score == null ? '' : R.score,
+            (R.hardFailures || []).map(f => f.id + ' ' + f.name).join('; '),
+            'UNAVAILABLE', d.hash, d.label,
+            d.sign.reviewer ? d.sign.reviewer.username : '',
+            d.sign.reviewer ? d.sign.reviewer.at : '',
+            d.sign.ownerSign ? d.sign.ownerSign.username : '',
+            d.sign.ownerSign ? d.sign.ownerSign.at : '',
+            d.reason || ''
+          ]);
+        });
+      }
+
+      const filename = versionLabel + (kind === 'qa' ? '_质检单_' : '_商品清单_') + date + '.csv';
+      obs.counter('listing.delivery.export');
+      obs.log('info', 'listing.delivery.export', { actor: owner, kind, total: details.length, signed: signedCount, blocked: blockedCount });
+      return send(res, 200, {
+        ok: true,
+        kind,
+        versionLabel,
+        deliveryLocked: signedCount !== details.length,
+        counts: { total: details.length, signed: signedCount, unsigned: details.length - signedCount, blocked: blockedCount },
+        filename,
+        csv: csvCore.toCsv(rows)
+      });
+    }
+
+    // ---- 真实 KPI ----
+    if (req.method === 'GET' && p === '/api/dashboard/kpi') {
+      const ls = listing.summarize(scope);
+      const se = settlement.summarize({}, scope);
+      const cu = customs.summarize(scope);
+      const lo = logistics.summarize(scope);
+      let cnyNet = 0; for (const k in se.byCurrency) cnyNet += se.byCurrency[k].cnyNet;
+      let pendingShip = 0; for (const k in lo.byStatus) if (k !== 'delivered') pendingShip += lo.byStatus[k];
+      return send(res, 200, {
+        ok: true,
+        scope: scope === '*' ? 'all' : scope,
+        kpi: {
+          listingsTotal: ls.total,
+          listingsByStatus: ls.byStatus,
+          avgPriceUsd: ls.avgPriceUsd,
+          settlements: se.total,
+          cnyNet: Math.round(cnyNet * 100) / 100,
+          customsBatches: cu.total,
+          customsByStatus: cu.byStatus,
+          shipments: lo.total,
+          pendingShipments: pendingShip,
+          supplyItems: nodes.listSupply(scope).length,
+          orders: nodes.listOrders(scope).length,
+          rpaJobs: rpa.summarize(scope).total,
+          changeContexts: changes.summary(scope).total
+        }
+      });
+    }
+
+    // ============================================================
+    // ① 结算结汇中台
+    // ============================================================
+    if (req.method === 'POST' && p === '/api/settlement/add') {
+      return doWrite(req, res, url, {
+        contractId: 'settlement.add',
+        handler: (b) => settlement.addSettlement(semantic.normalize('settlement', b), ctxBase.owner),
+        refOf: (r) => (r.settlement ? r.settlement.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/settlement/update') {
+      return doWrite(req, res, url, {
+        contractId: 'settlement.update',
+        handler: (b) => settlement.update(b.id, semantic.normalize('settlement', b), scope)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/settlement/remove') {
+      return doWrite(req, res, url, {
+        contractId: 'settlement.remove',
+        handler: (b) => settlement.remove(b.id, scope)
+      });
+    }
+    if (req.method === 'GET' && p === '/api/settlement/list') {
+      return sendList(res, url, 'settlements', settlement.list(scope), req);
+    }
+    if (req.method === 'GET' && p === '/api/settlement/summarize') {
+      return send(res, 200, settlement.summarize({ platform: url.searchParams.get('platform'), from: url.searchParams.get('from'), to: url.searchParams.get('to') }, scope));
+    }
+    if (req.method === 'POST' && p === '/api/settlement/reconcile') {
+      const b = await readBody(req);
+      const r = settlement.reconcile(b, scope);
+      obs.counter('settlement.reconcile');
+      return send(res, 200, r);
+    }
+    if (req.method === 'GET' && p === '/api/settlement/pingpong/template') {
+      return send(res, 200, { ok: true, template: pingpongSync.PINGPONG_TEMPLATE, mapping: pingpongSync.DEFAULT_MAPPING, spec: pingpongSync.PINGPONG_TEMPLATE_SPEC });
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/import') {
+      return doWrite(req, res, url, {
+        contractId: 'settlement.pingpong.import', superAdmin: true,
+        handler: (b) => {
+          const targetOwner = (b.owner && b.owner !== '*') ? b.owner : ctxBase.owner;
+          return pingpongSync.syncToSettlement(b.csv, {
+            mapping: b.mapping, fxRate: b.fxRate, statementId: b.statementId,
+            platform: b.platform, domesticAccount: b.domesticAccount, dryRun: b.dryRun,
+            owner: targetOwner
+          });
+        }
+      });
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/sync') {
+      const b = await readBody(req);
+      const r = await pingpongApi.fetchStatements({ from: b.from, to: b.to, owner: ctxBase.owner });
+      // 统一走 statusFor：NO_CREDENTIAL 等「前置条件未满足」是 412，不是 502 Bad Gateway。
+      // 旧写法把未配置凭证当成上游网关故障报 5xx，会让监控误判服务本身坏了。
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+
+    // ============================================================
+    // ② 9610 报关中台
+    // ============================================================
+    if (req.method === 'POST' && p === '/api/customs/add') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.add',
+        handler: (b) => customs.addBatch(semantic.normalize('customsBatch', b), ctxBase.owner),
+        refOf: (r) => (r.batch ? r.batch.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/customs/update') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.update',
+        handler: (b) => customs.update(b.id, semantic.normalize('customsBatch', b), scope)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/customs/remove') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.remove',
+        handler: (b) => customs.remove(b.id, scope)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/customs/submit') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.submit',
+        handler: (b) => customs.setState(b.id, 'submitted', scope),
+        refOf: (r) => (r.batch ? r.batch.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/customs/release') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.release',
+        handler: (b) => customs.setState(b.id, 'released', scope),
+        refOf: (r) => (r.batch ? r.batch.id : null),
+        eventPayload: (b) => {
+          const rec = customs.get(b.id, scope);
+          return { trackingNos: rec ? (rec.trackingNos || []) : [], batchNo: rec ? rec.batchNo : null };
+        }
+      });
+    }
+    if (req.method === 'GET' && p === '/api/customs/manifest') {
+      return send(res, 200, customs.generateManifest(url.searchParams.get('id'), scope));
+    }
+    if (req.method === 'GET' && p === '/api/customs/list') {
+      return sendList(res, url, 'batches', customs.list(scope), req);
+    }
+    if (req.method === 'GET' && p === '/api/customs/summary') {
+      return send(res, 200, customs.summarize(scope));
+    }
+    if (req.method === 'GET' && p === '/api/customs/hsref') {
+      const rp = rulepacks.packForOwner(me);
+      const ref = rulepacks.hsRefFor(rp.pack);
+      return send(res, 200, {
+        ok: true, hsRef: ref.items, packId: ref.packId, verified: ref.verified, note: ref.note
+      });
+    }
+
+    // ============================================================
+    // ③ 物流对接中台
+    // ============================================================
+    if (req.method === 'POST' && p === '/api/logistics/quote') {
+      const b = await readBody(req);
+      return send(res, 200, logistics.quote(b));
+    }
+    if (req.method === 'POST' && p === '/api/logistics/add') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.add',
+        handler: (b) => logistics.addShipment(semantic.normalize('shipment', b), ctxBase.owner),
+        refOf: (r) => (r.shipment ? r.shipment.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/update') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.update',
+        handler: (b) => logistics.update(b.id, semantic.normalize('shipment', b), scope)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/track') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.track',
+        handler: (b) => logistics.track(b.id, b, scope)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/remove') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.remove',
+        handler: (b) => logistics.remove(b.id, scope)
+      });
+    }
+    if (req.method === 'GET' && p === '/api/logistics/list') {
+      return sendList(res, url, 'shipments', logistics.list(scope), req);
+    }
+    if (req.method === 'GET' && p === '/api/logistics/summary') {
+      return send(res, 200, logistics.summarize(scope));
+    }
+    if (req.method === 'GET' && p === '/api/logistics/ratecard') {
+      const meta = logistics.getRateMeta();
+      return send(res, 200, {
+        ok: true, rateCard: logistics.getRateCard(), placeholder: logistics.isPlaceholderRate(),
+        verified: meta.verified, source: meta.source, note: meta.note
+      });
+    }
+    if (req.method === 'GET' && p === '/api/logistics/ratecard/template') {
+      return send(res, 200, { ok: true, template: logistics.RATE_TEMPLATE, spec: logistics.RATE_TEMPLATE_SPEC });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/ratecard/import') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.ratecard.import', superAdmin: true,
+        handler: (b) => {
+          if (typeof b.csv === 'string' && b.csv.trim()) return logistics.importRateCardCsv(b.csv);
+          if (b.rateCard && typeof b.rateCard === 'object') {
+            if (isExampleRateCardObject(b.rateCard))
+              return { ok: false, code: 'EXAMPLE_TEMPLATE', msg: '该费率卡对象全部来自示例模板，已拒绝写入' };
+            const okk = logistics.setRateCard(b.rateCard, { source: 'manual-object-import' });
+            const meta = logistics.getRateMeta();
+            return { ok: okk, rateCard: logistics.getRateCard(), placeholder: false, verified: false, source: meta.source, note: meta.note };
+          }
+          return { ok: false, code: 'INVALID', msg: '需提供 csv 文本或 rateCard 对象' };
+        }
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/ratecard') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.ratecard.import', superAdmin: true,
+        handler: (b) => {
+          if (b.rateCard && isExampleRateCardObject(b.rateCard))
+            return { ok: false, code: 'EXAMPLE_TEMPLATE', msg: '该费率卡对象全部来自示例模板，已拒绝写入' };
+          const okk = logistics.setRateCard(b.rateCard, { source: 'manual-object-import' });
+          const meta = logistics.getRateMeta();
+          return { ok: okk, rateCard: logistics.getRateCard(), placeholder: false, verified: false, source: meta.source, note: meta.note };
+        }
+      });
+    }
+
+    // ============================================================
+    // ④ 变更上下文（PR 上下文）
+    // ============================================================
+    if (req.method === 'GET' && p === '/api/changes') {
+      return sendList(res, url, 'changes', changes.list(scope), req);
+    }
+    if (req.method === 'POST' && p === '/api/changes') {
+      return doWrite(req, res, url, {
+        contractId: 'change.create',
+        handler: (b) => changes.create(b, ctxBase.owner),
+        refOf: (r) => (r.change ? r.change.id : null)
+      });
+    }
+    if (req.method === 'GET' && p === '/api/changes/trace') {
+      const id = url.searchParams.get('id');
+      const r = changes.trace(id, scope);
+      return send(res, r && r.ok ? 200 : 404, r && r.ok ? r : { ok: false, code: 'NOT_FOUND', msg: '变更上下文不存在或无权查看' });
+    }
+    if (req.method === 'GET' && p === '/api/changes/lookup') {
+      const ref = url.searchParams.get('ref');
+      const r = changes.contextOf(ref, scope);
+      // 历史缺陷：此处漏传 HTTP 状态码，把响应体当成状态码 → writeHead 抛
+      // "Invalid status code" → 该端点 100% 返回 500（因从未被测试覆盖而未被发现）。
+      return send(res, r ? 200 : 404,
+        r ? { ok: true, ...r } : { ok: false, code: 'NOT_FOUND', msg: '该记录未绑定变更上下文' });
+    }
+
+    // ============================================================
+    // ⑤ 培训 / 客服
+    // ============================================================
+    if (req.method === 'GET' && p === '/api/support/search') {
+      return send(res, 200, support.search(url.searchParams.get('q') || '', { cat: url.searchParams.get('cat') || null }));
+    }
+    if (req.method === 'GET' && p === '/api/support/article') {
+      const r = support.get(url.searchParams.get('id'));
+      return send(res, r.ok ? 200 : 404, r);
+    }
+    if (req.method === 'GET' && p === '/api/support/categories') {
+      return send(res, 200, support.categories());
+    }
+    if (req.method === 'GET' && p === '/api/support/scripts') {
+      return send(res, 200, support.scriptCatalog());
+    }
+    if (req.method === 'GET' && p === '/api/support/script') {
+      const code = url.searchParams.get('code');
+      const vars = {};
+      for (const [k, v] of url.searchParams) if (k !== 'code') vars[k] = v;
+      const r = support.script(code, vars);
+      return send(res, r.ok ? 200 : 404, r);
+    }
+    if (req.method === 'GET' && p === '/api/support/list') {
+      return send(res, 200, support.list(url.searchParams.get('cat') || null));
+    }
+
+    // ============================================================
+    // ⑥ 上中下游生态
+    // ============================================================
+    if (req.method === 'GET' && p === '/api/nodes/graph') {
+      return send(res, 200, nodes.graph(scope));
+    }
+    if (req.method === 'GET' && p === '/api/nodes/supply') {
+      return sendList(res, url, 'supply', nodes.listSupply(scope), req);
+    }
+    if (req.method === 'POST' && p === '/api/nodes/supply/add') {
+      return doWrite(req, res, url, {
+        contractId: 'supply.add',
+        handler: (b) => nodes.addSupply(b, ctxBase.owner),
+        refOf: (r) => (r.supply ? r.supply.id : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/nodes/order/update') {
+      return doWrite(req, res, url, {
+        contractId: 'order.update',
+        handler: (b) => nodes.updateOrder(b.orderNo, b, ctxBase.owner),
+        refOf: (r) => (r.order ? r.order.orderNo : null)
+      });
+    }
+    if (req.method === 'GET' && p === '/api/nodes/orders') {
+      return sendList(res, url, 'orders', nodes.listOrders(scope), req);
+    }
+    if (req.method === 'POST' && p === '/api/nodes/order') {
+      return doWrite(req, res, url, {
+        contractId: 'order.create',
+        handler: async (b) => {
+          const rec = nodes.addOrder(b, ctxBase.owner);
+          if (!rec.ok) return rec;
+          // 下游成交 → 自动触发 RPA 履约（结算/报关/物流真实落库）
+          const job = await rpa.run('fulfillment.order', {
+            orderNo: rec.order.orderNo,
+            listingId: b.listingId || '',
+            supplyId: b.supplyId || '',
+            qty: rec.order.qty,
+            amountUsd: rec.order.amountUsd,
+            currency: rec.order.currency,
+            platform: rec.order.platform,
+            destCountry: rec.order.destCountry,
+            buyerName: rec.order.buyerName,
+            fxRate: b.fxRate,
+            platformFee: b.platformFee,
+            providerFee: b.providerFee,
+            carrier: b.carrier,
+            service: b.service,
+            weightKg: b.weightKg
+          }, ctxBase);
+          return {
+            ok: true,
+            order: rec.order,
+            rpa: { ok: job.ok, id: job.job ? job.job.id : null, status: job.job ? job.job.status : 'failed', msg: job.msg, steps: job.job ? job.job.steps : [] }
+          };
+        },
+        refOf: (r) => (r.order ? r.order.id : null)
+      });
+    }
+
+    // ============================================================
+    // ⑦ RPA 自动化
+    // ============================================================
+    if (req.method === 'GET' && p === '/api/rpa/types') {
+      return send(res, 200, rpa.types());
+    }
+    if (req.method === 'GET' && p === '/api/rpa/jobs') {
+      return sendList(res, url, 'jobs', rpa.list(scope), req);
+    }
+    if (req.method === 'GET' && p === '/api/rpa/summary') {
+      return send(res, 200, rpa.summarize(scope));
+    }
+    if (req.method === 'GET' && p === '/api/rpa/job') {
+      const j = rpa.get(url.searchParams.get('id'), scope);
+      return send(res, j ? 200 : 404, j ? { ok: true, job: j } : { ok: false, code: 'NOT_FOUND', msg: '作业不存在' });
+    }
+    if (req.method === 'POST' && p === '/api/rpa/run') {
+      return doWrite(req, res, url, {
+        contractId: 'rpa.run',
+        handler: (b) => rpa.run(b.type, b.input || {}, Object.assign({}, ctxBase, { changeContextId: b.changeContextId || null })),
+        refOf: (r) => (r.job ? r.job.id : null)
+      });
+    }
+
+    // ============================================================
+    // ⑧ AI 增强层
+    // ============================================================
+    if (req.method === 'GET' && p === '/api/ai/status') {
+      const keyCfg = await aiKey.resolveAiKey(ctxBase.owner);
+      return send(res, 200, { ok: true, status: ai.providerStatus(keyCfg), key_required: !keyCfg, runs: ai.listRuns(scope) });
+    }
+    if (req.method === 'POST' && p === '/api/ai/enhance') {
+      return doWrite(req, res, url, {
+        contractId: 'ai.enhance',
+        handler: async (b) => {
+          let L = b.listing || null;
+          if (b.listingId) {
+            L = listing.get(b.listingId, scope);
+            if (!L) return { ok: false, code: 'NOT_FOUND', msg: 'Listing 不存在' };
+          }
+          if (!L) return { ok: false, code: 'INVALID', msg: '需提供 listingId 或 listing' };
+          const keyCfg = await aiKey.resolveAiKey(ctxBase.owner);
+          const r = await ai.enhance({
+            listing: L, locale: b.locale, tone: b.tone, html: b.html, url: b.url,
+            keyCfg: keyCfg,
+            pack: rulepacks.packForOwner(ctxBase.owner).pack
+          });
+          if (!r.ok) return r;
+          const run = ai.recordRun({
+            owner: ctxBase.owner, actor: ctxBase.actor,
+            listingId: b.listingId || null,
+            provider: r.provider, aiVerified: r.aiVerified, model: r.model,
+            usage: r.usage, costCny: r.costCny,
+            seoScore: r.verification.seo.score,
+            changed: r.changed,
+            rejected: r.aiRejected || null
+          });
+          if (r.aiVerified) {
+            usageClient.reportUsage({
+              owner: ctxBase.owner, system: ssoAppKeyOf(req), kind: 'llm',
+              provider: r.provider, model: r.model,
+              units: { tokensIn: (r.usage || {}).promptTokens, tokensOut: (r.usage || {}).completionTokens },
+              costCny: r.costCny, ref: run.id
+            });
+          }
+          return Object.assign({}, r, { runId: run.id });
+        },
+        refOf: (r) => (r.runId || null)
+      });
+    }
+
+    // ============================================================
+    // ⑨ 货代真实报价查询（凭证就绪才真实调用）
+    // ============================================================
+    if (req.method === 'POST' && p === '/api/logistics/freight/quote') {
+      const b = await readBody(req);
+      const r = await freightApi.queryQuote(b);
+      return send(res, r.ok ? 200 : 400, r);
+    }
+
+    return send(res, 404, { ok: false, code: 'NOT_FOUND', msg: 'not found: ' + p });
+  } catch (e) {
+    const ecode = (e && e.code) || '';
+    if (ecode === 'PAYLOAD_TOO_LARGE') {
+      return send(res, 413, { ok: false, code: ecode, msg: e.message, requestId });
+    }
+    if (ecode === 'INVALID_JSON') {
+      return send(res, 400, { ok: false, code: 'INVALID', msg: '请求体不是合法 JSON', requestId });
+    }
+    // 真正崩溃：留痕但不把内部堆栈当成正常返回
+    try {
+      obs.log('error', 'request.crash', { id: requestId, method: req.method, path: p, message: String((e && e.message) || e) });
+    } catch (e2) { /* ignore */ }
+    console.error('[request.crash]', requestId, req.method, p, (e && e.stack) || e);
+    if (res.headersSent) { try { res.end(); } catch (e3) { /* ignore */ } return; }
+    return send(res, 500, { ok: false, code: 'INTERNAL', msg: '服务器内部错误', requestId });
+  }
+};
+
+// HTTPS：配置了证书/私钥就原生起 TLS；否则保持本地 HTTP。
+// 公网部署若由 Nginx/Caddy 终止 TLS，则设 OPC_TRUST_PROXY=1 并只监听回环。
+function createPrimaryServer() {
+  const cfg = security.config();
+  if (!cfg.httpsConfigured) return http.createServer(requestHandler);
+  const keyFile = process.env.OPC_HTTPS_KEY;
+  const certFile = process.env.OPC_HTTPS_CERT;
+  let key, cert;
+  try {
+    key = fs.readFileSync(keyFile);
+    cert = fs.readFileSync(certFile);
+  } catch (e) {
+    throw new Error('HTTPS 证书读取失败：' + (e && e.message ? e.message : String(e)));
+  }
+  return https.createServer({ key, cert, minVersion: 'TLSv1.2' }, requestHandler);
+}
+const server = createPrimaryServer();
+
+// 当前会话用户名（用于 /api/system/health 的 RPA 汇总）
+function sess0Owner(req) {
+  const s = auth.requireSession(getToken(req));
+  return s.ok ? s.session.username : '*';
+}
+
+// ============================================================
+// 桌面运行时：优雅关闭 + 崩溃兜底 + 实例锁
+// ============================================================
+let shuttingDown = false;
+// 跟踪所有活跃连接：否则 keep-alive 连接会让 server.close() 永远等下去，
+// 桌面用户点关闭时进程却退不出来（真实事故）
+const openSockets = new Set();
+server.on('connection', (s) => {
+  openSockets.add(s);
+  s.on('close', () => openSockets.delete(s));
+});
+function flushAll() {
+  try { if (typeof auth.flushSessions === 'function') auth.flushSessions(); } catch (e) { /* ignore */ }
+  try { if (typeof obs.flush === 'function') obs.flush(); } catch (e) { /* ignore */ }
+}
+function gracefulShutdown(signal, opts) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const shouldExit = !(opts && opts.exit === false);
+  console.log('[' + signal + '] 正在优雅关闭：停止接收新请求 → 落盘 → 退出');
+  // **先落盘，再关连接。**
+  // 旧实现把 flushAll() 放在 server.close 的回调里，而该回调要等所有
+  // keep-alive 连接断开才触发。桌面端用户点"关闭"时往往还有浏览器连接挂着，
+  // 于是"关闭那一刻还挂在内存里的状态"要一直等到进程被杀才写下去 ——
+  // 恰恰是最该保住的数据最容易丢。现在关闭动作一触发就同步落盘，与连接回收解耦。
+  try { flushAll(); } catch (e) { /* ignore */ }
+  // 强制退出兜底只在"真的要退出"时武装：opts.exit===false（测试/嵌入调用）
+  // 时若还留着 10 秒后 process.exit(1) 的定时器，会把调用方的进程莫名杀掉。
+  if (shouldExit) {
+    const killer = setTimeout(() => {
+      console.error('[shutdown] 优雅关闭超时（10s），强制退出');
+      try { flushAll(); } catch (e) { /* ignore */ }
+      process.exit(1);
+    }, 10000);
+    if (killer.unref) killer.unref();
+  }
+  // server.close() 的回调在"服务本来就没在监听"时可能永远不触发
+  // （Node 内部 this.once('close') 挂在已经发过的 close 事件上），
+  // 那会导致真实关机时进程挂着不退、最后被 10s 兜底以 exit(1) 结束。
+  // 所以先看 listening 状态：已经关了就直接收尾。
+  if (server.listening) {
+    server.close(() => {
+      try { flushAll(); } catch (e) { /* ignore */ }
+      console.log('[shutdown] 已安全退出');
+      if (shouldExit) process.exit(0);
+    });
+  } else {
+    console.log('[shutdown] 已安全退出');
+    if (shouldExit) process.exit(0);
+  }
+  // 1 秒内没有新请求就断开残留连接（keep-alive 会让 close() 一直等）
+  const closer = setTimeout(() => {
+    try { if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections(); } catch (e) { /* ignore */ }
+    for (const s of openSockets) { try { s.destroy(); } catch (e) { /* ignore */ } }
+    openSockets.clear();
+  }, 1000);
+  if (closer.unref) closer.unref();
+}
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+// Windows 上关闭控制台窗口不会走信号处理 —— 靠 exit 钩子兜底落盘
+process.on('exit', () => { try { flushAll(); } catch (e) { /* ignore */ } });
+process.on('uncaughtException', (e) => {
+  console.error('[uncaughtException]', (e && e.stack) || e);
+  try { obs.log('error', 'process.uncaughtException', { message: String((e && e.message) || e) }); } catch (e2) { /* ignore */ }
+});
+process.on('unhandledRejection', (e) => {
+  console.error('[unhandledRejection]', (e && e.stack) || e);
+  try { obs.log('error', 'process.unhandledRejection', { message: String((e && e.message) || e) }); } catch (e2) { /* ignore */ }
+});
+
+if (require.main === module) {
+  // 实例锁：同一端口不允许两个服务进程同时写同一份数据
+  let lock = null;
+  try {
+    lock = store.acquireLock(String(PORT));
+  } catch (e) {
+    console.error('启动失败：' + e.message);
+    process.exit(1);
+  }
+  server.on('close', () => { if (lock) lock.release(); });
+  const secCfg = security.config();
+  // 公网硬门禁：非回环监听 + 无 HTTPS + 未声明受信任反代 = 密码明文上路。
+  if (HOST !== '127.0.0.1' && HOST !== 'localhost' && HOST !== '::1' && !secCfg.httpsConfigured && !secCfg.trustProxy) {
+    console.error('启动失败：监听 ' + HOST + ' 但既没有 HTTPS 证书，也没有声明受信任反向代理。');
+    console.error('公网部署请二选一：① 配 OPC_HTTPS_KEY/OPC_HTTPS_CERT；② 由 Nginx/Caddy 终止 TLS，并设 OPC_TRUST_PROXY=1。');
+    process.exit(1);
+  }
+  backup.startScheduler();
+  const shopifyTimer = setInterval(() => { shopifyJobs.tick().catch(e => obs.log('error', 'shopify.jobs', { message: String(e.message || e) })); }, 20000);
+  if (shopifyTimer.unref) shopifyTimer.unref();
+  const shopifyDriftTimer = setInterval(() => {
+    const all = shopifyJobs.all();
+    const driftOwners = Array.from(new Set(all.filter(j => j.status === 'published' && j.shopifyId).map(j => j.owner)));
+    const alertOwners = Array.from(new Set(all.map(j => j.owner)));
+    for (const owner of driftOwners) {
+      shopifyJobs.checkDrift(owner).then(r => {
+        const changed = (r.items || []).filter(x => x.drift);
+        if (changed.length) obs.log('warn', 'shopify.drift', { owner, items: changed });
+      }).catch(e => obs.log('error', 'shopify.drift', { owner, message: String(e.message || e) }));
+    }
+    for (const owner of alertOwners) {
+      shopifyJobs.notifyAlerts(owner).catch(e => obs.log('error', 'shopify.alert', { owner, message: String(e.message || e) }));
+    }
+  }, 6 * 60 * 60 * 1000);
+  if (shopifyDriftTimer.unref) shopifyDriftTimer.unref();
+  const shopifyReplayTimer = setInterval(() => {
+    try {
+      const r = shopifyReconcile.replayFailed();
+      if (r.total) obs.log('info', 'shopify.replay', r);
+    } catch (e) { obs.log('error', 'shopify.replay', { message: String(e.message || e) }); }
+  }, 2 * 60 * 1000);
+  if (shopifyReplayTimer.unref) shopifyReplayTimer.unref();
+  const shopifyReconcileTimer = setInterval(() => {
+    shopifyReconcile.reconcileAll()
+      .then(r => { if (r.total) obs.log('info', 'shopify.reconcile', { total: r.total, results: r.results.map(x => ({ shop: x.shopDomain, ok: x.ok, orders: x.orders, products: x.products, error: x.error })) }); })
+      .catch(e => obs.log('error', 'shopify.reconcile', { message: String(e.message || e) }));
+  }, 15 * 60 * 1000);
+  if (shopifyReconcileTimer.unref) shopifyReconcileTimer.unref();
+  const shopifyReconcileBoot = setTimeout(() => {
+    shopifyReconcile.reconcileAll()
+      .then(r => { if (r.total) obs.log('info', 'shopify.reconcile.boot', { total: r.total }); })
+      .catch(e => obs.log('error', 'shopify.reconcile.boot', { message: String(e.message || e) }));
+  }, 5 * 60 * 1000);
+  if (shopifyReconcileBoot.unref) shopifyReconcileBoot.unref();
+  const deliveryHours = Math.max(1, Number(process.env.WB_DELIVERY_CHECK_HOURS || 24));
+  const deliveryTimer = setInterval(() => {
+    shopifyDelivery.checkDue(deliveryHours, { limit: 20 })
+      .then(r => {
+        if (!r.total) return;
+        const bad = r.results.filter(x => !x.ok || x.status === 'blocked');
+        obs.log(bad.length ? 'warn' : 'info', 'shopify.delivery.check', { total: r.total, bad: bad.slice(0, 10) });
+      })
+      .catch(e => obs.log('error', 'shopify.delivery.check', { message: String(e.message || e) }));
+  }, deliveryHours * 60 * 60 * 1000);
+  if (deliveryTimer.unref) deliveryTimer.unref();
+  const deliveryBoot = setTimeout(() => {
+    shopifyDelivery.checkDue(deliveryHours, { limit: 10 })
+      .then(r => { if (r.total) obs.log('info', 'shopify.delivery.check.boot', { total: r.total }); })
+      .catch(e => obs.log('error', 'shopify.delivery.check.boot', { message: String(e.message || e) }));
+  }, 10 * 60 * 1000);
+  if (deliveryBoot.unref) deliveryBoot.unref();
+  server.listen(PORT, HOST, () => {
+    const shown = HOST === '0.0.0.0' ? '127.0.0.1' : HOST;
+    const scheme = secCfg.httpsConfigured ? 'https' : 'http';
+    console.log('platform-api v2.1 已启动');
+    console.log('  接口地址：' + scheme + '://' + shown + ':' + PORT + '/api');
+    console.log('  桌面前端：' + scheme + '://' + shown + ':' + PORT + '/  （同一端口，无需另开静态服务器）');
+    console.log('  数据目录：' + store.DATA_DIR);
+    console.log('  安全状态：' + (secCfg.publicMode ? '公网模式' : '本地模式') +
+      ' · HTTPS=' + (secCfg.httpsConfigured ? '已启用' : (secCfg.trustProxy ? '由反代终止' : '未启用')) +
+      ' · 验证码=' + (secCfg.captchaRequired ? '强制' : '本地免打扰') +
+      ' · 管理员二次验证=' + (secCfg.admin2faRequired ? '要求开启' : '可选'));
+    if (secCfg.publicMode) console.log('  自动备份：每 ' + secCfg.backupIntervalHours + ' 小时，保留 ' + secCfg.backupKeep + ' 份（目录 ' + backup.BACKUP_DIR + '）');
+    if (ALLOWED_ORIGINS.length) console.log('  CORS 白名单：' + ALLOWED_ORIGINS.join(', '));
+    else console.log('  CORS：未配置白名单（默认宽松，桌面单机适用）');
+    if (secCfg.publicMode && !secCfg.emailConfigured) {
+      console.log('  ⚠ 公网模式未配置邮件网关：自助注册会关闭，只能由平台负责人代建账号。');
+    }
+  });
+}
+module.exports = { server, HOST, PORT, APP_DIR, gracefulShutdown, flushAll, checkIsolation, ALLOWED_HOSTS, ALLOWED_ORIGINS, hostOf };

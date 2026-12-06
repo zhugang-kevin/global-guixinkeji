@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>独立站需求 · 规芯科技</title>
+<style>
+  :root { --ink:#1d1d1f; --muted:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --accent:#0f766e; --accent-ink:#ecfdf5; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:28px 18px 60px; }
+  .brand { display:flex; align-items:center; gap:10px; margin-bottom:26px; }
+  .brand b { font-size:18px; }
+  .brand span { color:var(--muted); font-size:13px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px; box-shadow:0 8px 30px rgba(0,0,0,.04); }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .lead { color:var(--muted); margin:0 0 20px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .field { display:flex; flex-direction:column; gap:6px; }
+  .field.full { grid-column:1/-1; }
+  label { font-size:13px; font-weight:600; }
+  input, textarea { width:100%; border:1px solid var(--line); border-radius:10px; padding:11px 12px; font:inherit; background:#fff; }
+  textarea { min-height:110px; resize:vertical; }
+  .hint { color:var(--muted); font-size:12px; }
+  .consent { display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--muted); margin-top:8px; }
+  button { margin-top:18px; width:100%; border:0; border-radius:10px; padding:13px 16px; background:var(--accent); color:#fff; font-weight:700; font-size:15px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .msg { margin-top:14px; border-radius:10px; padding:12px 14px; font-size:13px; display:none; }
+  .msg.ok { display:block; background:#ecfdf5; color:#065f46; }
+  .msg.bad { display:block; background:#fef2f2; color:#991b1b; }
+  .foot { margin-top:18px; color:var(--muted); font-size:12px; }
+  .hp { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
+  @media (max-width:640px){ .grid{grid-template-columns:1fr;} h1{font-size:22px;} .card{padding:18px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><b>规芯科技</b><span>独立站交付 · 服务商模式</span></div>
+  <div class="card">
+    <h1>说说你想做的独立站</h1>
+    <p class="lead">填完需求后，我们会在 1 个工作日内联系你。建店、主题、商品、页面、订单自动化由规芯团队交付；支付开户、域名实名与平台审核仍由你本人完成。</p>
+    <form id="f" autocomplete="on">
+      <div class="grid">
+        <div class="field"><label for="name">称呼 / 公司名 *</label><input id="name" name="name" maxlength="80" required placeholder="例如：张三 / 某某贸易"></div>
+        <div class="field"><label for="email">邮箱 *</label><input id="email" name="email" type="email" maxlength="120" required placeholder="用于回复报价与进度"></div>
+        <div class="field"><label for="market">目标市场 *</label><input id="market" name="market" maxlength="80" required placeholder="例如：台湾 / 美国 / 东南亚"></div>
+        <div class="field"><label for="category">品类 *</label><input id="category" name="category" maxlength="80" required placeholder="例如：3C 配件 / 家居"></div>
+        <div class="field"><label for="shopDomain">已有 Shopify 域名（可空）</label><input id="shopDomain" name="shopDomain" maxlength="120" placeholder="xxx.myshopify.com"></div>
+        <div class="field"><label for="returnDays">退货天数（可空）</label><input id="returnDays" name="returnDays" type="number" min="0" max="365" placeholder="例如：7"></div>
+        <div class="field full"><label for="needs">需求说明</label><textarea id="needs" name="needs" maxlength="2000" placeholder="想卖什么、现在有没有货源、希望什么时候上线、需要哪些自动化"></textarea></div>
+      </div>
+      <div class="hp"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="consent"><input id="consent" name="consent" type="checkbox"><span>我同意规芯科技通过邮箱联系我，讨论独立站交付。我的信息只用于本次需求沟通。</span></label>
+      <button id="submit" type="submit">提交需求</button>
+      <div id="msg" class="msg"></div>
+    </form>
+  </div>
+  <p class="foot">规芯科技 · 江西规芯智能科技有限公司 · 不承诺流量、销量或平台审核结果。</p>
+</div>
+<script src="/js/intake.js"></script>
+</body>
+</html>

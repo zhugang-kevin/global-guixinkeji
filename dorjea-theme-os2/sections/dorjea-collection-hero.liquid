@@ -1,0 +1,74 @@
+{%- liquid
+  assign hero_title = collection.title | default: section.settings.title
+  if section.settings.title_override != blank
+    assign hero_title = section.settings.title_override
+  endif
+  assign hero_deck = collection.description | strip_html | truncate: 260
+  if hero_deck == blank
+    assign hero_deck = section.settings.deck
+  endif
+  assign hero_image = collection.image | default: section.settings.image
+  assign verification = collection.metafields.dorjea.collection_verification.value
+  if verification == blank
+    assign verification = 'Pending'
+  endif
+  assign product_count = collection.products_count | default: 0
+-%}
+
+<section class="dj-collection-hero" aria-labelledby="CollectionHeroTitle-{{ section.id }}">
+  <div class="dj-page dj-collection-hero__grid">
+    <div>
+      <p class="dj-eyebrow dj-eyebrow--lapis">{{ section.settings.eyebrow | escape }}</p>
+      <h1 id="CollectionHeroTitle-{{ section.id }}">
+        {{ hero_title | escape }}
+        {%- if section.settings.title_accent != blank -%}<br><em>{{ section.settings.title_accent | escape }}</em>{%- endif -%}
+      </h1>
+      {%- if hero_deck != blank -%}
+        <p class="dj-collection-hero__deck">{{ hero_deck }}</p>
+      {%- endif -%}
+      <div class="dj-collection-hero__meta">
+        <span>Products<strong>{{ product_count }}</strong></span>
+        <span>Evidence<strong>{{ verification | escape }}</strong></span>
+        {%- if section.settings.meta_label != blank -%}
+          <span>{{ section.settings.meta_label | escape }}<strong>{{ section.settings.meta_value | escape }}</strong></span>
+        {%- endif -%}
+      </div>
+      {%- if section.settings.cta_label != blank -%}
+        <a class="dj-link dj-link--light" href="{{ section.settings.cta_url | default: '#shopify-section-collection-main' }}">{{ section.settings.cta_label | escape }}</a>
+      {%- endif -%}
+    </div>
+
+    <figure class="dj-collection-hero__visual">
+      {%- if hero_image != blank -%}
+        {{ hero_image | image_url: width: 1200 | image_tag: loading: 'eager', widths: '600,900,1200', sizes: '(min-width: 990px) 36vw, 100vw', alt: hero_title }}
+      {%- else -%}
+        <img src="{{ 'dorjea-juniper.jpg' | asset_url }}" width="1200" height="800" loading="eager" alt="Juniper material reference — illustrative image">
+      {%- endif -%}
+      {%- if section.settings.caption != blank -%}
+        <figcaption>{{ section.settings.caption | escape }}</figcaption>
+      {%- endif -%}
+    </figure>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Collection hero",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Collection · Incense" },
+    { "type": "text", "id": "title", "label": "Fallback title", "default": "Tibetan incense." },
+    { "type": "text", "id": "title_override", "label": "Title override" },
+    { "type": "text", "id": "title_accent", "label": "Title accent line" },
+    { "type": "textarea", "id": "deck", "label": "Fallback description", "default": "Collection directions, not live SKUs. Names, blends and prices follow the first documented batch." },
+    { "type": "image_picker", "id": "image", "label": "Fallback image" },
+    { "type": "text", "id": "caption", "label": "Image caption", "default": "Illustrative image — not a batch photograph." },
+    { "type": "text", "id": "meta_label", "label": "Optional meta label" },
+    { "type": "text", "id": "meta_value", "label": "Optional meta value" },
+    { "type": "text", "id": "cta_label", "label": "CTA label", "default": "Browse the collection" },
+    { "type": "text", "id": "cta_url", "label": "CTA URL or anchor", "default": "#shopify-section-collection-main" }
+  ],
+  "presets": [
+    { "name": "Collection hero" }
+  ]
+}
+{% endschema %}

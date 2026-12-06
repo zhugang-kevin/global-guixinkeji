@@ -1,0 +1,85 @@
+{
+  "sections": {
+    "collection-hero": {
+      "type": "dorjea-collection-hero",
+      "settings": {
+        "eyebrow": "Collection · In development",
+        "title": "The first collection",
+        "title_override": "The first collection",
+        "title_accent": "is in development.",
+        "deck": "Morning, Stillness and Evening are directions, not live products. Join the list for the direction you want to follow. No price or purchase button goes live until the batch and evidence exist.",
+        "caption": "Illustrative image — not a batch photograph.",
+        "meta_label": "Live SKUs",
+        "meta_value": "0",
+        "cta_label": "Join the list",
+        "cta_url": "#shopify-section-coming-soon-cards"
+      }
+    },
+    "coming-soon-cards": {
+      "type": "dorjea-community-coming-soon",
+      "settings": {
+        "eyebrow": "Three directions",
+        "heading": "Choose the direction you want to follow.",
+        "body": "Each list is separate. Everyone gets the same standard: no invented product, no fake review, no price before the batch.",
+        "note": "Images are illustrative. No price or purchase button goes live until the batch and evidence exist."
+      }
+    },
+    "collection-faq": {
+      "type": "dorjea-content-faq",
+      "settings": {
+        "eyebrow": "Questions",
+        "heading": "Before you join a list.",
+        "body": "A collection page can be useful before the product is real. It cannot pretend the product is real.",
+        "enable_schema": true
+      },
+      "blocks": {
+        "coming-faq-live": {
+          "type": "question",
+          "settings": {
+            "question": "Can I buy now?",
+            "answer": "<p>No. The first collection is in development. The lists are for launch notes, not orders.</p>"
+          }
+        },
+        "coming-faq-evidence": {
+          "type": "question",
+          "settings": {
+            "question": "What will be published before sale?",
+            "answer": "<p>Batch, materials, maker, workshop, method and the evidence state. Missing and Pending remain visible.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "coming-faq-live",
+        "coming-faq-evidence"
+      ]
+    },
+    "collection-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "Read the standard before you trust a label.",
+        "body": "<p>Five checks, four provenance states and the records required before a product claim moves forward.</p>",
+        "scheme": "saffron",
+        "primary_label": "Read our standard",
+        "primary_url": "/pages/provenance-center"
+      }
+    },
+    "related-articles": {
+      "type": "dorjea-content-related-articles",
+      "settings": {
+        "eyebrow": "Related reading",
+        "heading": "Understand the material before the object.",
+        "body": "Notes on materials, process and care. No mysticism, no medical claims.",
+        "blog": "field-notes",
+        "articles_to_show": 3
+      }
+    }
+  },
+  "order": [
+    "collection-hero",
+    "coming-soon-cards",
+    "collection-faq",
+    "related-articles",
+    "collection-cta"
+  ]
+}

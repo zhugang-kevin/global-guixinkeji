@@ -1,0 +1,54 @@
+<section class="dj-cart-trust dj-section" aria-labelledby="CartTrustTitle-{{ section.id }}">
+  <div class="dj-page">
+    <div class="dj-section-head">
+      <div>
+        <p class="dj-eyebrow dj-eyebrow--lapis">{{ section.settings.eyebrow | escape }}</p>
+        <h2 class="dj-display dj-display--light" id="CartTrustTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+      </div>
+      {%- if section.settings.body != blank -%}
+        <p class="dj-lede dj-lede--light">{{ section.settings.body | escape }}</p>
+      {%- endif -%}
+    </div>
+
+    <div class="dj-cart-trust__grid">
+      {%- for block in section.blocks -%}
+        <article class="dj-cart-trust__item" {{ block.shopify_attributes }}>
+          <strong>{{ block.settings.heading | escape }}</strong>
+          <p>{{ block.settings.body | escape }}</p>
+        </article>
+      {%- endfor -%}
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Cart trust",
+  "max_blocks": 3,
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Before checkout" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Read the record, not the mood." },
+    { "type": "textarea", "id": "body", "label": "Body", "default": "Every live listing links to its provenance record. Shipping, duties and returns follow the checkout terms." }
+  ],
+  "blocks": [
+    {
+      "type": "note",
+      "name": "Note",
+      "settings": [
+        { "type": "text", "id": "heading", "label": "Heading", "default": "Provenance record" },
+        { "type": "textarea", "id": "body", "label": "Body", "default": "The product page states what is documented and what is still Pending." }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Cart trust",
+      "blocks": [
+        { "type": "note", "settings": { "heading": "Provenance record", "body": "The product page states what is documented and what is still Pending." } },
+        { "type": "note", "settings": { "heading": "Shipping", "body": "Dispatch origin, lead time and duties are confirmed at checkout before payment." } },
+        { "type": "note", "settings": { "heading": "Returns", "body": "The current refund and return terms apply. No claim is made beyond the published policy." } }
+      ]
+    }
+  ]
+}
+{% endschema %}

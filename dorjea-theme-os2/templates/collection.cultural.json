@@ -1,0 +1,95 @@
+{
+  "sections": {
+    "collection-hero": {
+      "type": "dorjea-collection-hero",
+      "settings": {
+        "eyebrow": "Collection · Cultural",
+        "title": "Incense,",
+        "title_override": "Objects,",
+        "title_accent": "with a place.",
+        "deck": "Cultural objects and craft records, with maker and place stated only where documented.",
+        "caption": "Material reference · juniper. Illustrative image — not a batch photograph.",
+        "meta_label": "Directions",
+        "meta_value": "3",
+        "cta_label": "Browse the collection"
+      }
+    },
+    "collection-main": {
+      "type": "main-collection",
+      "settings": {
+        "products_per_page": 12,
+        "show_banner": false,
+        "show_header": false
+      }
+    },
+    "collection-standard": {
+      "type": "dorjea-mission",
+      "settings": {
+        "eyebrow": "Collection standard",
+        "heading": "A culture is not a backdrop.",
+        "body": "<p>No generic <em>Himalayan</em> story, no borrowed ritual, no object without a record. Cultural context is treated as context, not as proof.</p>",
+        "scheme": "maroon",
+        "link_label": "Read the standard",
+        "link_url": "/pages/provenance-center"
+      }
+    },
+    "collection-faq": {
+      "type": "dorjea-content-faq",
+      "settings": {
+        "eyebrow": "Questions",
+        "heading": "Before you choose a direction.",
+        "body": "A collection page can be beautiful before the product is real. It cannot pretend the product is real.",
+        "enable_schema": true
+      },
+      "blocks": {
+        "collection-faq-live": {
+          "type": "question",
+          "settings": {
+            "question": "Are these live products?",
+            "answer": "<p>A direction becomes a live SKU only when the batch, price and evidence are published. Until then, the card says “in development.”</p>"
+          }
+        },
+        "collection-faq-evidence": {
+          "type": "question",
+          "settings": {
+            "question": "What evidence is shown on a collection page?",
+            "answer": "<p>The collection page shows the direction and the current state. The product page carries the maker, workshop, material, method and batch records.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "collection-faq-live",
+        "collection-faq-evidence"
+      ]
+    },
+    "collection-cta": {
+      "type": "dorjea-cta",
+      "settings": {
+        "eyebrow": "The standard",
+        "heading": "See what a documented product requires.",
+        "body": "<p>Five checks, four provenance states and the records that move a claim forward.</p>",
+        "scheme": "saffron",
+        "primary_label": "Read our standard",
+        "primary_url": "/pages/provenance-center"
+      }
+    },
+    "related-articles": {
+      "type": "dorjea-content-related-articles",
+      "settings": {
+        "eyebrow": "Related reading",
+        "heading": "Understand the material before the object.",
+        "body": "Notes on materials, process and care. No mysticism, no medical claims.",
+        "blog": "field-notes",
+        "articles_to_show": 3
+      }
+    }
+  },
+  "order": [
+    "collection-hero",
+    "collection-main",
+    "collection-standard",
+    "collection-faq",
+    "related-articles",
+    "collection-cta"
+  ]
+}

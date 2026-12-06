@@ -1,0 +1,206 @@
+'use strict';
+/* Owner-scoped Shopify connector service. Secrets are NOT stored here; only a credentialRef.
+   All writes are idempotent by (shopDomain, objectId) or (shopDomain, topic, eventId). */
+const crypto = require('crypto');
+const store = require('./store');
+const core = require('./shopify-core');
+
+const FILE = 'shopify.json';
+const MAX_EVENTS = 500;
+const MAX_LOGS = 300;
+
+function empty() { return { connections: [], products: [], orders: [], webhooks: [], logs: [] }; }
+function load() {
+  const d = store.load(FILE, empty());
+  return Object.assign(empty(), d && typeof d === 'object' ? d : {});
+}
+function save(d) { store.save(FILE, d); return d; }
+function now() { return new Date().toISOString(); }
+function hash(v) { return crypto.createHash('sha256').update(String(v)).digest('hex'); }
+
+function connect(owner, input) {
+  if (!owner) return { ok: false, code: 'OWNER_REQUIRED', msg: '缺少商家账号' };
+  const b = input || {};
+  let shopDomain;
+  try { shopDomain = core.normalizeShopDomain(b.shopDomain); } catch (e) { return { ok: false, code: e.code, msg: e.message }; }
+  const credentialRef = String(b.credentialRef || '').trim();
+  if (!credentialRef) return { ok: false, code: 'SHOPIFY_CREDENTIAL_REF_REQUIRED', msg: '必须引用门户金库中的商家凭证，不能保存明文 Token' };
+  const d = load();
+  const existing = d.connections.find(x => x.owner === owner && x.shopDomain === shopDomain);
+  const rec = {
+    owner, shopDomain, credentialRef,
+    scopes: Array.isArray(b.scopes) ? b.scopes.map(String) : [],
+    status: 'framework-ready',
+    installedAt: existing ? existing.installedAt : now(),
+    updatedAt: now(),
+    lastSyncAt: existing ? existing.lastSyncAt : null,
+    lastError: null,
+  };
+  if (existing) Object.assign(existing, rec); else d.connections.push(rec);
+  save(d);
+  return { ok: true, connection: rec, note: '仅登记连接；真实 OAuth/Custom App 未接通前 status=framework-ready' };
+}
+
+function status(owner) {
+  const d = load();
+  const conns = d.connections.filter(x => x.owner === owner);
+  return { ok: true, connections: conns, orders: d.orders.filter(x => x.owner === owner).length, products: d.products.filter(x => x.owner === owner).length };
+}
+
+/* Webhook 没有登录会话，只能按店铺域名找到归属商家。
+   同一店铺出现多个 owner 时拒绝处理，避免把订单写进错误租户。 */
+function ownerForShop(input) {
+  let shopDomain;
+  try { shopDomain = core.normalizeShopDomain(input); } catch (e) { return { ok: false, code: e.code }; }
+  const owners = Array.from(new Set(load().connections.filter(x => x.shopDomain === shopDomain).map(x => x.owner)));
+  if (!owners.length) return { ok: false, code: 'SHOPIFY_SHOP_NOT_CONNECTED' };
+  if (owners.length > 1) return { ok: false, code: 'SHOPIFY_SHOP_AMBIGUOUS' };
+  return { ok: true, owner: owners[0], shopDomain };
+}
+
+/* 首次提交刊登任务时登记店铺归属；不覆盖已有连接状态。 */
+function ensureShop(owner, input) {
+  if (!owner) return { ok: false, code: 'OWNER_REQUIRED' };
+  let shopDomain;
+  try { shopDomain = core.normalizeShopDomain(input); } catch (e) { return { ok: false, code: e.code }; }
+  const d = load();
+  const existing = d.connections.find(x => x.owner === owner && x.shopDomain === shopDomain);
+  if (existing) return { ok: true, connection: existing, existing: true };
+  const rec = {
+    owner, shopDomain, credentialRef: 'portal:custom_app', scopes: [],
+    status: 'registered', installedAt: now(), updatedAt: now(), lastSyncAt: null, lastError: null
+  };
+  d.connections.push(rec); save(d);
+  return { ok: true, connection: rec, existing: false };
+}
+
+function recordLog(d, owner, action, ok, detail) {
+  d.logs.unshift({ owner, action, ok: !!ok, detail: detail || null, at: now() });
+  if (d.logs.length > MAX_LOGS) d.logs.length = MAX_LOGS;
+}
+
+function upsertOrder(d, owner, order) {
+  const key = owner + '|' + order.shopDomain + '|' + order.shopifyId;
+  const i = d.orders.findIndex(x => (x.owner + '|' + x.shopDomain + '|' + x.shopifyId) === key);
+  const rec = Object.assign({ owner, updatedAt: now() }, order);
+  if (i >= 0) { d.orders[i] = Object.assign({}, d.orders[i], rec); return 'updated'; }
+  d.orders.push(rec); return 'created';
+}
+
+function upsertProduct(d, owner, product) {
+  const key = owner + '|' + product.shopDomain + '|' + product.shopifyId;
+  const i = d.products.findIndex(x => (x.owner + '|' + x.shopDomain + '|' + x.shopifyId) === key);
+  const rec = Object.assign({ owner, updatedAt: now() }, product);
+  if (i >= 0) { d.products[i] = Object.assign({}, d.products[i], rec); return 'updated'; }
+  d.products.push(rec); return 'created';
+}
+
+function ingestWebhook(owner, input) {
+  if (!owner) return { ok: false, code: 'OWNER_REQUIRED' };
+  const b = input || {};
+  let shopDomain;
+  try { shopDomain = core.normalizeShopDomain(b.shopDomain); } catch (e) { return { ok: false, code: e.code, msg: e.message }; }
+  const topic = String(b.topic || '').trim();
+  const eventId = String(b.eventId || '').trim();
+  if (!topic || !eventId) return { ok: false, code: 'SHOPIFY_EVENT_ID_REQUIRED', msg: 'Webhook 必须带 topic 和 eventId' };
+  const d = load();
+  if (d.webhooks.some(x => x.owner === owner && x.shopDomain === shopDomain && x.eventId === eventId)) {
+    return { ok: true, duplicate: true, eventId };
+  }
+  const norm = core.normalizeWebhook(topic, b.payload || {});
+  const event = { owner, shopDomain, topic, eventId, kind: norm.kind, receivedAt: now(), payloadHash: hash(JSON.stringify(b.payload || {})) };
+  d.webhooks.unshift(event);
+  if (d.webhooks.length > MAX_EVENTS) d.webhooks.length = MAX_EVENTS;
+  let action = null;
+  if (norm.kind === 'order' && norm.data.shopifyId) action = upsertOrder(d, owner, Object.assign({ shopDomain }, norm.data));
+  if (norm.kind === 'product' && norm.data.shopifyId) action = upsertProduct(d, owner, Object.assign({ shopDomain }, norm.data));
+  recordLog(d, owner, 'webhook:' + topic, true, { eventId, action });
+  save(d);
+  return { ok: true, duplicate: false, eventId, kind: norm.kind, action };
+}
+
+async function sync(owner, opts) {
+  if (!owner) return { ok: false, code: 'OWNER_REQUIRED' };
+  const o = opts || {};
+  const client = o.client;
+  if (!client || typeof client.listOrders !== 'function' || typeof client.listProducts !== 'function') {
+    return { ok: false, code: 'SHOPIFY_CLIENT_REQUIRED' };
+  }
+  const d = load();
+  const conn = d.connections.find(x => x.owner === owner && x.shopDomain === client.shopDomain);
+  if (!conn) return { ok: false, code: 'SHOPIFY_NOT_CONNECTED' };
+  const result = { ok: true, orders: 0, products: 0, errors: [] };
+  try {
+    const orders = await client.listOrders();
+    for (const raw of orders) {
+      const order = core.normalizeOrder(raw);
+      if (order.shopifyId) { upsertOrder(d, owner, Object.assign({ shopDomain: conn.shopDomain }, order)); result.orders++; }
+    }
+    const products = await client.listProducts();
+    for (const raw of products) {
+      const product = core.normalizeProduct(raw);
+      if (product.shopifyId) { upsertProduct(d, owner, Object.assign({ shopDomain: conn.shopDomain }, product)); result.products++; }
+    }
+    conn.status = 'framework-ready';
+    conn.lastSyncAt = now();
+    conn.lastError = null;
+    recordLog(d, owner, 'sync', true, result);
+  } catch (e) {
+    conn.lastError = String(e && e.message || e);
+    conn.status = 'sync-failed';
+    result.ok = false;
+    result.code = e.code || 'SHOPIFY_SYNC_FAILED';
+    result.msg = conn.lastError;
+    recordLog(d, owner, 'sync', false, result);
+  }
+  save(d);
+  return result;
+}
+
+function markSync(owner, shopDomain, eventId, sync, payload) {
+  const d = load();
+  const e = d.webhooks.find(x => x.owner === owner && x.shopDomain === shopDomain && x.eventId === eventId);
+  if (!e) return { ok: false, code: 'EVENT_NOT_FOUND' };
+  e.syncOk = !!(sync && sync.ok);
+  e.syncCode = (sync && sync.code) || '';
+  e.syncAction = (sync && sync.action) || '';
+  e.syncAt = now();
+  e.syncAttempts = (Number(e.syncAttempts) || 0) + 1;
+  if (e.syncOk) delete e.replayPayload;
+  else if (payload) e.replayPayload = payload;
+  save(d);
+  return { ok: true, event: e };
+}
+
+function failedEvents(limit) {
+  const n = Math.max(1, Math.min(100, Number(limit) || 20));
+  return load().webhooks
+    .filter(e => e.syncOk === false && e.replayPayload && (Number(e.syncAttempts) || 0) < 5)
+    .slice(0, n);
+}
+
+function markConnectionSync(owner, shopDomain, detail) {
+  const d = load();
+  const c = d.connections.find(x => x.owner === owner && x.shopDomain === shopDomain);
+  if (!c) return { ok: false, code: 'SHOPIFY_NOT_CONNECTED' };
+  c.lastSyncAt = now();
+  c.lastError = null;
+  c.lastReconcile = detail || null;
+  save(d);
+  return { ok: true };
+}
+
+function markConnectionError(owner, shopDomain, err) {
+  const d = load();
+  const c = d.connections.find(x => x.owner === owner && x.shopDomain === shopDomain);
+  if (!c) return { ok: false, code: 'SHOPIFY_NOT_CONNECTED' };
+  c.lastError = String(err || '');
+  c.lastSyncAt = c.lastSyncAt || null;
+  save(d);
+  return { ok: true };
+}
+
+module.exports = {
+  FILE, empty, load, save, connect, status, ownerForShop, ensureShop, ingestWebhook, sync,
+  upsertOrder, upsertProduct, markSync, failedEvents, markConnectionSync, markConnectionError
+};

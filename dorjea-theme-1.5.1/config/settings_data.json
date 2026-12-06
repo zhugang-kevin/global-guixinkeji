@@ -1,0 +1,22 @@
+{
+  "current": {
+    "color_background": "#F5F1E8",
+    "color_surface": "#FFFDF7",
+    "color_text": "#151210",
+    "color_muted": "#5A5048",
+    "color_border": "#D9D0BF",
+    "color_accent": "#6B1F1F",
+    "color_accent_text": "#FFFDF7",
+    "color_gold": "#D7A441",
+    "type_body_font": "inter_n4",
+    "type_header_font": "cormorant_n4",
+    "page_width": 1320,
+    "corner_radius": 8,
+    "show_grain": false,
+    "social_instagram_link": "",
+    "social_facebook_link": "",
+    "social_tiktok_link": "",
+    "social_youtube_link": "",
+    "favicon": null
+  }
+}

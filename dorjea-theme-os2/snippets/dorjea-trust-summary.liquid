@@ -1,0 +1,134 @@
+{%- if settings.enable_verification -%}
+{%- liquid
+  assign mf = product.metafields.dorjea
+  assign artisan_name = mf.artisan_name.value
+  assign artisan_image = mf.artisan_image.value
+  assign artisan_consent = mf.artisan_consent.value
+  assign workshop_name = mf.workshop_name.value
+  assign workshop_address = mf.workshop_address.value
+  assign workshop_image = mf.workshop_image.value
+  assign workshop_images = mf.workshop_images.value
+  assign material_origin = mf.material_origin.value | default: mf.material_source.value
+  assign material_image = mf.material_image.value
+  assign craft_method = mf.craft_method.value | default: mf.method.value
+  assign process_image = mf.process_image.value
+  assign photography_documented = mf.photography_documented.value
+  assign verification_status = mf.verification_status.value
+  assign verification_level = mf.verification_level.value
+
+  assign workshop_file_count = 0
+  if workshop_image != blank
+    assign workshop_file_count = workshop_file_count | plus: 1
+  endif
+  if workshop_images != blank
+    assign workshop_file_count = workshop_file_count | plus: workshop_images.size
+  endif
+  assign workshop_minimum_met = false
+  if workshop_file_count >= settings.trust_evidence_minimum
+    assign workshop_minimum_met = true
+  endif
+
+  assign verified_all = false
+  if verification_status == 'verified' and verification_level != blank
+    assign verified_all = true
+  endif
+
+  assign state_artisan = 'missing'
+  if artisan_name != blank
+    assign state_artisan = 'pending'
+    if artisan_image != blank and artisan_consent
+      assign state_artisan = 'documented'
+    endif
+  endif
+  if state_artisan == 'documented' and verified_all
+    assign state_artisan = 'verified'
+  endif
+
+  assign state_workshop = 'missing'
+  if workshop_name != blank
+    assign state_workshop = 'pending'
+    if workshop_address != blank and workshop_file_count > 0 and artisan_consent
+      assign state_workshop = 'documented'
+    endif
+  endif
+  if state_workshop == 'documented' and verified_all and workshop_minimum_met
+    assign state_workshop = 'verified'
+  endif
+
+  assign state_material = 'missing'
+  if material_origin != blank
+    assign state_material = 'pending'
+    if material_image != blank
+      assign state_material = 'documented'
+    endif
+  endif
+  if state_material == 'documented' and verified_all
+    assign state_material = 'verified'
+  endif
+
+  assign state_method = 'missing'
+  if craft_method != blank
+    assign state_method = 'pending'
+    if process_image != blank
+      assign state_method = 'documented'
+    endif
+  endif
+  if state_method == 'documented' and verified_all
+    assign state_method = 'verified'
+  endif
+
+  assign state_photo = 'missing'
+  if product.media.size > 0
+    assign state_photo = 'pending'
+    if photography_documented
+      assign state_photo = 'documented'
+    endif
+  endif
+
+  assign score = 0
+  if state_artisan == 'documented' or state_artisan == 'verified'
+    assign score = score | plus: 1
+  endif
+  if state_workshop == 'documented' or state_workshop == 'verified'
+    assign score = score | plus: 1
+  endif
+  if state_material == 'documented' or state_material == 'verified'
+    assign score = score | plus: 1
+  endif
+  if state_method == 'documented' or state_method == 'verified'
+    assign score = score | plus: 1
+  endif
+  if state_photo == 'documented' or state_photo == 'verified'
+    assign score = score | plus: 1
+  endif
+-%}
+
+<div class="dj-trust-summary" aria-labelledby="TrustSummaryTitle-{{ product.id }}">
+  <div class="dj-trust-summary__head">
+    <h2 id="TrustSummaryTitle-{{ product.id }}">Maker &amp; provenance</h2>
+    <span class="dj-state dj-state--on-dark">{{ score }} / 5</span>
+  </div>
+  <div class="dj-trust-summary__rows">
+    <div class="dj-trust-summary__row">
+      <span>Maker</span>
+      <span>{{ state_artisan | capitalize }}</span>
+    </div>
+    <div class="dj-trust-summary__row">
+      <span>Workshop</span>
+      <span>{{ state_workshop | capitalize }}</span>
+    </div>
+    <div class="dj-trust-summary__row">
+      <span>Material origin</span>
+      <span>{{ state_material | capitalize }}</span>
+    </div>
+    <div class="dj-trust-summary__row">
+      <span>Method</span>
+      <span>{{ state_method | capitalize }}</span>
+    </div>
+  </div>
+  <p class="dj-trust-summary__foot">
+    No record is treated as a claim. <a href="#Provenance">See what must be documented →</a>
+  </p>
+</div>
+
+{%- endif -%}

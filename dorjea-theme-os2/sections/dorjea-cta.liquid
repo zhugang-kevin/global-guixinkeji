@@ -1,0 +1,46 @@
+{%- if section.settings.heading != blank -%}
+  <section class="dj-cta dj-cta--{{ section.settings.scheme }} dj-section" aria-labelledby="CtaTitle-{{ section.id }}">
+    <div class="dj-page dj-cta__inner">
+      <div>
+        {%- if section.settings.eyebrow != blank -%}
+          <p class="dj-eyebrow">{{ section.settings.eyebrow | escape }}</p>
+        {%- endif -%}
+        <h2 class="dj-display" id="CtaTitle-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+        {%- if section.settings.body != blank -%}
+          <div class="dj-lede rte">{{ section.settings.body }}</div>
+        {%- endif -%}
+      </div>
+      <div class="dj-cta__actions">
+        {%- if section.settings.primary_label != blank and section.settings.primary_url != blank -%}
+          <a class="dj-btn {% if section.settings.scheme == 'saffron' %}dj-btn--maroon{% endif %}" href="{{ section.settings.primary_url }}">{{ section.settings.primary_label | escape }}</a>
+        {%- endif -%}
+        {%- if section.settings.secondary_label != blank and section.settings.secondary_url != blank -%}
+          <a class="dj-btn dj-btn--outline" href="{{ section.settings.secondary_url }}">{{ section.settings.secondary_label | escape }}</a>
+        {%- endif -%}
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "CTA",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Read the standard before you trust the label." },
+    { "type": "richtext", "id": "body", "label": "Body", "default": "<p>Five checks, four provenance states and the records required before a product claim moves forward.</p>" },
+    { "type": "select", "id": "scheme", "label": "Surface", "options": [
+      { "value": "saffron", "label": "Saffron" },
+      { "value": "maroon", "label": "Maroon" },
+      { "value": "lapis", "label": "Lapis" }
+    ], "default": "saffron" },
+    { "type": "text", "id": "primary_label", "label": "Primary label", "default": "Read our standard" },
+    { "type": "url", "id": "primary_url", "label": "Primary link" },
+    { "type": "text", "id": "secondary_label", "label": "Secondary label" },
+    { "type": "url", "id": "secondary_url", "label": "Secondary link" }
+  ],
+  "presets": [
+    { "name": "CTA" }
+  ]
+}
+{% endschema %}

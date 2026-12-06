@@ -1,0 +1,220 @@
+[
+  {
+    "ttfb": 1332,
+    "domContentLoaded": 3737,
+    "load": 4783,
+    "fcp": 2804,
+    "lcp": 2804,
+    "lcpEl": "h1 One stick,back to the plateau.",
+    "cls": 0.0529,
+    "requests": 52,
+    "transferKB": 358,
+    "byOriginKB": {
+      "fonts.shopifycdn.com": 23,
+      "dorjea.com": 125,
+      "cdn.shopify.com": 210,
+      "fonts.googleapis.com": 1,
+      "monorail-edge.shopifysvc.com": 0,
+      "otlp-http-production.shopifysvc.com": 0
+    },
+    "biggest": [
+      {
+        "n": "b35cd4f5bw0d2661aepb51891f7m2aaa4eafm.js",
+        "h": "cdn.shopify.com",
+        "s": 90500,
+        "d": 1162
+      },
+      {
+        "n": "630ba094.DAX3Suwl.js",
+        "h": "dorjea.com",
+        "s": 35836,
+        "d": 755
+      },
+      {
+        "n": "",
+        "h": "dorjea.com",
+        "s": 30349,
+        "d": 930
+      },
+      {
+        "n": "worker.modern.js",
+        "h": "dorjea.com",
+        "s": 30051,
+        "d": 293
+      },
+      {
+        "n": "webmcp-f2c7e115.js",
+        "h": "cdn.shopify.com",
+        "s": 30042,
+        "d": 351
+      }
+    ],
+    "wallMs": 12826,
+    "profile": "mobile",
+    "run": 1
+  },
+  {
+    "ttfb": 1044,
+    "domContentLoaded": 3519,
+    "load": 4544,
+    "fcp": 2196,
+    "lcp": 2196,
+    "lcpEl": "h1 One stick,back to the plateau.",
+    "cls": 0.0526,
+    "requests": 51,
+    "transferKB": 363,
+    "byOriginKB": {
+      "fonts.shopifycdn.com": 23,
+      "dorjea.com": 129,
+      "cdn.shopify.com": 210,
+      "fonts.googleapis.com": 1,
+      "monorail-edge.shopifysvc.com": 0,
+      "otlp-http-production.shopifysvc.com": 0
+    },
+    "biggest": [
+      {
+        "n": "b35cd4f5bw0d2661aepb51891f7m2aaa4eafm.js",
+        "h": "cdn.shopify.com",
+        "s": 90500,
+        "d": 1745
+      },
+      {
+        "n": "630ba094.CdEEBNsx.js",
+        "h": "dorjea.com",
+        "s": 35844,
+        "d": 330
+      },
+      {
+        "n": "",
+        "h": "dorjea.com",
+        "s": 30349,
+        "d": 556
+      },
+      {
+        "n": "worker.modern.js",
+        "h": "dorjea.com",
+        "s": 30051,
+        "d": -5
+      },
+      {
+        "n": "webmcp-f2c7e115.js",
+        "h": "cdn.shopify.com",
+        "s": 30042,
+        "d": 322
+      }
+    ],
+    "wallMs": 12562,
+    "profile": "mobile",
+    "run": 2
+  },
+  {
+    "ttfb": 2864,
+    "domContentLoaded": 4134,
+    "load": 6627,
+    "fcp": 3800,
+    "lcp": 3880,
+    "lcpEl": "h1 One stick,back to the plateau.",
+    "cls": 0.007,
+    "requests": 62,
+    "transferKB": 832,
+    "byOriginKB": {
+      "dorjea.com": 600,
+      "fonts.shopifycdn.com": 23,
+      "cdn.shopify.com": 208,
+      "fonts.googleapis.com": 1,
+      "monorail-edge.shopifysvc.com": 0,
+      "otlp-http-production.shopifysvc.com": 0,
+      "shop.app": 0
+    },
+    "biggest": [
+      {
+        "n": "6ec9a0fa.uR-8WyrN.js",
+        "h": "dorjea.com",
+        "s": 385316,
+        "d": 2339
+      },
+      {
+        "n": "b35cd4f5bw0d2661aepb51891f7m2aaa4eafm.js",
+        "h": "cdn.shopify.com",
+        "s": 90500,
+        "d": 2146
+      },
+      {
+        "n": "630ba094.CdEEBNsx.js",
+        "h": "dorjea.com",
+        "s": 35844,
+        "d": 732
+      },
+      {
+        "n": "",
+        "h": "dorjea.com",
+        "s": 30349,
+        "d": 658
+      },
+      {
+        "n": "worker.modern.js",
+        "h": "dorjea.com",
+        "s": 30051,
+        "d": 281
+      }
+    ],
+    "wallMs": 14646,
+    "profile": "desktop",
+    "run": 1
+  },
+  {
+    "ttfb": 2285,
+    "domContentLoaded": 4664,
+    "load": 5608,
+    "fcp": 3248,
+    "lcp": 3248,
+    "lcpEl": "h1 One stick,back to the plateau.",
+    "cls": 0.0069,
+    "requests": 57,
+    "transferKB": 743,
+    "byOriginKB": {
+      "dorjea.com": 511,
+      "fonts.shopifycdn.com": 23,
+      "cdn.shopify.com": 208,
+      "fonts.googleapis.com": 1,
+      "monorail-edge.shopifysvc.com": 0,
+      "otlp-http-production.shopifysvc.com": 0,
+      "shop.app": 0
+    },
+    "biggest": [
+      {
+        "n": "6ec9a0fa.BLIk4P_V.js",
+        "h": "dorjea.com",
+        "s": 386182,
+        "d": 4611
+      },
+      {
+        "n": "b35cd4f5bw0d2661aepb51891f7m2aaa4eafm.js",
+        "h": "cdn.shopify.com",
+        "s": 90500,
+        "d": 1457
+      },
+      {
+        "n": "630ba094.DAX3Suwl.js",
+        "h": "dorjea.com",
+        "s": 35836,
+        "d": 585
+      },
+      {
+        "n": "",
+        "h": "dorjea.com",
+        "s": 30349,
+        "d": 974
+      },
+      {
+        "n": "worker.modern.js",
+        "h": "dorjea.com",
+        "s": 30051,
+        "d": 10
+      }
+    ],
+    "wallMs": 13637,
+    "profile": "desktop",
+    "run": 2
+  }
+]

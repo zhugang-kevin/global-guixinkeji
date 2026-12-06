@@ -1,0 +1,90 @@
+{%- liquid
+  assign list_heading = section.settings.heading
+-%}
+
+<section class="section section--collection-list" aria-labelledby="CollectionListTitle-{{ section.id }}">
+  <div class="page-width">
+    <div class="section__head">
+      <div>
+        {%- if section.settings.eyebrow != blank -%}
+          <p class="eyebrow">{{ section.settings.eyebrow | escape }}</p>
+        {%- endif -%}
+        <h2 class="section__title" id="CollectionListTitle-{{ section.id }}">{{ list_heading | escape }}</h2>
+      </div>
+    </div>
+
+    <div class="collection-list">
+      {%- for block in section.blocks -%}
+        {%- assign list_collection = collections[block.settings.collection] -%}
+        <a class="collection-card" href="{{ list_collection.url | default: routes.all_products_collection_url }}" {{ block.shopify_attributes }}>
+          <div class="collection-card__media">
+            {%- if list_collection.featured_image != blank -%}
+              {{ list_collection.featured_image | image_url: width: 900 | image_tag:
+                class: 'collection-card__image',
+                loading: 'lazy',
+                widths: '300,450,600,900',
+                sizes: '(min-width: 990px) 33vw, 100vw',
+                alt: list_collection.title
+              }}
+            {%- else -%}
+              {{ 'collection-1' | placeholder_svg_tag: 'collection-card__placeholder' }}
+            {%- endif -%}
+          </div>
+          <div class="collection-card__body">
+            <h3>{{ list_collection.title | default: block.settings.title }}</h3>
+            <span>{{ 'collections.view_collection' | t }} {% render 'icon', name: 'arrow-right' %}</span>
+          </div>
+        </a>
+      {%- endfor -%}
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Collection list",
+  "max_blocks": 6,
+  "settings": [
+    {
+      "type": "text",
+      "id": "eyebrow",
+      "label": "Eyebrow",
+      "default": "Browse"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Find your everyday essential."
+    }
+  ],
+  "blocks": [
+    {
+      "type": "collection",
+      "name": "Collection",
+      "settings": [
+        {
+          "type": "collection",
+          "id": "collection",
+          "label": "Collection"
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Fallback title",
+          "default": "Collection"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Collection list",
+      "blocks": [
+        { "type": "collection" },
+        { "type": "collection" }
+      ]
+    }
+  ]
+}
+{% endschema %}

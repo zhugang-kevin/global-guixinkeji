@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "region": "mainland-china",
+  "status": "pending-kyc",
+  "primaryGateway": "Airwallex",
+  "backupGateway": "PayPal",
+  "wholesalePayment": "manual bank transfer / invoice",
+  "shopifyPayments": {
+    "availableByDefault": false,
+    "chinaEarlyAccess": "invitation-only, WorldFirst, cross-border only, not for mainland local customers",
+    "hongKongAlternative": "Shopify Payments HK requires a real Hong Kong entity, physical presence verification and a Hong Kong bank account"
+  },
+  "checkout": {
+    "customization": "branding only on Basic; checkout and payment pages are hosted by Shopify/provider",
+    "manualPaymentMethods": "bank transfer / custom manual method; orders marked unpaid until manually confirmed"
+  },
+  "requirements": [
+    "Mainland business licence",
+    "Legal representative ID",
+    "Company bank account",
+    "Store URL and product category",
+    "Target markets and settlement currency",
+    "Airwallex underwriting approval",
+    "PayPal business account approval"
+  ],
+  "acceptanceChecks": [
+    "Provider appears in Shopify Settings > Payments",
+    "Test payment succeeds",
+    "Refund succeeds",
+    "Payout reaches the company account",
+    "Manual wholesale order can be marked paid"
+  ],
+  "sources": [
+    "https://help.shopify.com/zh-CN/manual/intro-to-shopify/initial-setup/sell-in-china/set_up_payments",
+    "https://help.shopify.com/en/manual/payments/shopify-payments/supported-countries/china/payouts",
+    "https://help.shopify.com/zh-CN/manual/payments/manual-payments",
+    "https://help.shopify.com/zh-CN/manual/payments/third-party-providers/configuring-providers"
+  ]
+}
