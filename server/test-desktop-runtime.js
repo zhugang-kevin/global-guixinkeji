@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const net = require('net');
 const { spawn } = require('child_process');
 
 const { dataDir: DATA } = require('./test-isolate');   // 独立数据目录：不删除任何共享文件
@@ -26,6 +27,19 @@ function ok(name, cond, extra) {
   else { fail++; console.log('  ❌', name, extra === undefined ? '' : ('→ ' + extra)); }
 }
 function section(t) { console.log('\n' + t); }
+
+// 子进程要一个确定的端口，但写死的端口段可能整段被系统保留（netsh excludedportrange）
+// 或被别的进程占用，所以先向系统要一个真正能绑的端口再交给子进程
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
 
 // 清理本套件产生的残留（不碰其他套件的数据）
 for (const f of ['sessions.json', '_integrity.json', '_desktop_probe.json', '_desktop_probe.json.bak']) {
@@ -310,10 +324,11 @@ function rawGet(port, p) {
   ok('关闭提示已输出', true);
 
   // F2. 硬杀（Windows 关闭控制台的真实情形）：数据必须完好，且重启后仍已登录
+  const killPort = await freePort();
   await new Promise((resolve) => {
+    const port = killPort;
     const tmpData = path.join(require('os').tmpdir(), 'tibet-opc-test-desktop_kill_' + Date.now());
     fs.mkdirSync(tmpData, { recursive: true });
-    const port = 46000 + Math.floor(Math.random() * 900);
     const env = Object.assign({}, process.env, {
       OPC_PORT: String(port), HOST: '127.0.0.1', OPC_DATA_DIR: tmpData
     });
@@ -486,10 +501,11 @@ function rawGet(port, p) {
     auth.isLoopbackAddress('') === false && auth.isLoopbackAddress(null) === false);
 
   // G2. 真实链路：全新空目录 + 不设 SUPERADMIN_PWD → 子进程 → 端点回读 → 用它登录
+  const firstRunPort = await freePort();
   await new Promise((resolve) => {
+    const port = firstRunPort;
     const tmpData = path.join(require('os').tmpdir(), 'tibet-opc-test-firstrun_' + Date.now());
     fs.mkdirSync(tmpData, { recursive: true });
-    const port = 47000 + Math.floor(Math.random() * 900);
     const env = Object.assign({}, process.env, {
       OPC_PORT: String(port), HOST: '127.0.0.1', OPC_DATA_DIR: tmpData
     });
