@@ -17,7 +17,7 @@
   endfor
 -%}
 
-<section class="collection-page" data-collection>
+<section class="collection-page" id="CollectionGrid" data-collection>
   {%- if section.settings.show_banner and collection.image != blank -%}
     <div class="collection-page__banner">
       {{ collection.image | image_url: width: 2000 | image_tag:

@@ -34,7 +34,7 @@
         {%- endif -%}
       </div>
       {%- if section.settings.cta_label != blank -%}
-        <a class="dj-link dj-link--light" href="{{ section.settings.cta_url | default: '#shopify-section-collection-main' }}">{{ section.settings.cta_label | escape }}</a>
+        <a class="dj-link dj-link--light" href="{{ section.settings.cta_url | default: '#CollectionGrid' }}">{{ section.settings.cta_label | escape }}</a>
       {%- endif -%}
     </div>
 
@@ -65,7 +65,7 @@
     { "type": "text", "id": "meta_label", "label": "Optional meta label" },
     { "type": "text", "id": "meta_value", "label": "Optional meta value" },
     { "type": "text", "id": "cta_label", "label": "CTA label", "default": "Browse the collection" },
-    { "type": "text", "id": "cta_url", "label": "CTA URL or anchor", "default": "#shopify-section-collection-main" }
+    { "type": "text", "id": "cta_url", "label": "CTA URL or anchor", "default": "#CollectionGrid" }
   ],
   "presets": [
     { "name": "Collection hero" }

@@ -1,10 +1,10 @@
 {
   "theme": "DORJEA OS2",
-  "version": "2.0.3",
-  "built_at": "2026-12-05T21:19:34.388Z",
+  "version": "2.0.4",
+  "built_at": "2026-12-07T15:33:06.866Z",
   "file_count": 115,
-  "zip_bytes": 1856906,
-  "zip_sha256": "e184ef9cf5863b7dd54a0e90dcf7774b65bd3b4e0882a45eb44ac2607d8d9a49",
+  "zip_bytes": 1856855,
+  "zip_sha256": "25f5c9eb72dd8a44a1e866cf67da36e9129489ca69f0627a594f8771b1e46db4",
   "fingerprint": "98a203d1de2f84a9",
   "files": [
     {
@@ -124,8 +124,8 @@
     },
     {
       "path": "config/settings_schema.json",
-      "bytes": 7666,
-      "sha256": "3736610c033362055d556c6416013bfebfd14e09f56e056fed5b0c05fd7ab92e"
+      "bytes": 7330,
+      "sha256": "01bd222738489c7dca1dcdae44b6684f4da5a0af4ce3f84482b4f216d0a61ee9"
     },
     {
       "path": "layout/password.liquid",
@@ -179,8 +179,8 @@
     },
     {
       "path": "sections/dorjea-collection-hero.liquid",
-      "bytes": 3822,
-      "sha256": "ba4c8474f781fe4352ebd4474822c62154cae3de2addf17d793413d18081768d"
+      "bytes": 3714,
+      "sha256": "e318ab0c8a79c452a7d34c42bf54ca84a484e94c592261f01755150c52c9ca4f"
     },
     {
       "path": "sections/dorjea-commerce-cart-trust.liquid",
@@ -199,8 +199,8 @@
     },
     {
       "path": "sections/dorjea-community-coming-soon.liquid",
-      "bytes": 1679,
-      "sha256": "4b93a083aaf990ef27ed75557aa16ae9a0f14c0c0ecb6e524bdc3eca74bb2168"
+      "bytes": 1695,
+      "sha256": "1897ce2036b2c247078127cd973118d70df330ed2de9668df06d7b4aed0fd86e"
     },
     {
       "path": "sections/dorjea-community-waitlist.liquid",
@@ -234,8 +234,8 @@
     },
     {
       "path": "sections/dorjea-hero.liquid",
-      "bytes": 8377,
-      "sha256": "2349242e0a25c9d48986947da71b8f6d6f76ef56d8954d6323b4fd5fcdd03a87"
+      "bytes": 8200,
+      "sha256": "42481a9ec85547dde0a08576a63c888d70742dda92d89668e47419650a58a8a7"
     },
     {
       "path": "sections/dorjea-mission.liquid",
@@ -309,8 +309,8 @@
     },
     {
       "path": "sections/main-collection.liquid",
-      "bytes": 8711,
-      "sha256": "75b5e96d326597e8b36c40c9f3ea47473212de4cbc41f9f67a256261af365f22"
+      "bytes": 8531,
+      "sha256": "a3df26e7eabadc82962a3a71fa536e6a28a1efdb366f8e98420f36807dc78199"
     },
     {
       "path": "sections/main-list-collections.liquid",
@@ -449,8 +449,8 @@
     },
     {
       "path": "templates/collection.coming-soon.json",
-      "bytes": 3242,
-      "sha256": "a58e8b9bc150671eba896b7dd41a338cf190b64f578a3ae1255808b0dafd108a"
+      "bytes": 3134,
+      "sha256": "efaf4228d260339c3e69229b4f0be9497529d65bceeafd42d66df38d3b81b999"
     },
     {
       "path": "templates/collection.cultural.json",
