@@ -51,16 +51,44 @@ ok(
     && !declaresNoindex('<meta name="description" content="noindex">'),
   'noindex 判定本身有效（用坏样本自检）'
 );
-const scannedFiles = walk(SITE_ROOT).filter((f) => !skip.test(path.basename(f)));
-// noindex 页面按定义就不参与搜索，SEO 标签要求只对可索引页面成立
-const noindexFiles = scannedFiles.filter((f) => declaresNoindex(fs.readFileSync(f, 'utf8')));
-const htmlFiles = scannedFiles.filter((f) => !noindexFiles.includes(f));
+// 只有这里登记过的页面才允许用 noindex 换掉 SEO 标签要求；其它页面一旦出现 noindex 就让闸门变红
+const NOINDEX_ALLOWLIST = ['partners/index.html', 'partners/wechat-scripts.html'];
+function classifyPages(entries) {
+  const checked = [];
+  const exempted = [];
+  const unexpected = [];
+  for (const entry of entries) {
+    const noindex = declaresNoindex(entry.html);
+    if (noindex && NOINDEX_ALLOWLIST.includes(entry.rel)) { exempted.push(entry.rel); continue; }
+    if (noindex) unexpected.push(entry.rel);
+    checked.push(entry);
+  }
+  return { checked, exempted, unexpected };
+}
+{
+  const probe = classifyPages([
+    { rel: 'partners/index.html', html: '<meta name="robots" content="noindex">' },
+    { rel: 'sneaky.html', html: '<meta name="robots" content="noindex">' },
+    { rel: 'about.html', html: '<meta name="robots" content="index,follow">' }
+  ]);
+  ok(
+    probe.exempted.length === 1 && probe.exempted[0] === 'partners/index.html'
+      && probe.unexpected.length === 1 && probe.unexpected[0] === 'sneaky.html'
+      && probe.checked.length === 2,
+    'noindex 白名单分类本身有效（用坏样本自检）'
+  );
+}
 const relOf = (f) => path.relative(SITE_ROOT, f).replace(/\\/g, '/');
-if (noindexFiles.length) console.log('  · 不计入 SEO 要求（robots noindex）：' + noindexFiles.map(relOf).join('、'));
+const scannedEntries = walk(SITE_ROOT)
+  .filter((f) => !skip.test(path.basename(f)))
+  .map((f) => ({ file: f, rel: relOf(f), html: fs.readFileSync(f, 'utf8') }));
+const { checked, exempted, unexpected } = classifyPages(scannedEntries);
+if (exempted.length) console.log('  · 白名单豁免（robots noindex）：' + exempted.join('、'));
+ok(unexpected.length === 0, '声明 noindex 的页面都在白名单内（新增 noindex 页必须先登记）', unexpected.join('、'));
 let tagFail = 0;
-for (const file of htmlFiles) {
-  const html = fs.readFileSync(file, 'utf8');
-  const rel = relOf(file);
+for (const entry of checked) {
+  const html = entry.html;
+  const rel = entry.rel;
   const counts = {
     canonical: (html.match(/rel="canonical"/g) || []).length,
     description: (html.match(/name="description"/g) || []).length,
@@ -77,7 +105,7 @@ for (const file of htmlFiles) {
   const good = counts.canonical === 1 && counts.description === 1 && counts.og === 1 && counts.twitter === 1 && counts.jsonld === 1 && jsonOk;
   if (!good) { tagFail += 1; console.log('  ✗ ' + rel + ' ' + JSON.stringify(counts)); }
 }
-ok(htmlFiles.length >= 35, '扫描到 35+ 个公开页面', htmlFiles.length);
+ok(checked.length >= 35, '扫描到 35+ 个公开页面', checked.length);
 ok(tagFail === 0, '每个公开页面都有唯一 canonical/description/OG/Twitter 和有效 JSON-LD', tagFail);
 const pricing = ['pricing-independent-site.html', 'pricing-crossborder.html', 'pricing-image.html', 'pricing-miniprogram-game.html', 'pricing-miniprogram-mall.html'];
 ok(pricing.every((f) => fs.readFileSync(path.join(SITE_ROOT, f), 'utf8').includes('"@type":"FAQPage"')), '5 个定价页都输出 FAQPage');
