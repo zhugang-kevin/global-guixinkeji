@@ -1,21 +1,21 @@
 {
   "theme": "DORJEA OS2",
   "version": "2.0.4",
-  "built_at": "2026-12-07T15:33:06.866Z",
+  "built_at": "2026-12-07T15:45:19.000Z",
   "file_count": 115,
-  "zip_bytes": 1856855,
-  "zip_sha256": "25f5c9eb72dd8a44a1e866cf67da36e9129489ca69f0627a594f8771b1e46db4",
+  "zip_bytes": 1856401,
+  "zip_sha256": "112a5cd97ed2669b1c9c434a509efa820e82c257c4f7caf7687096da560964d3",
   "fingerprint": "98a203d1de2f84a9",
   "files": [
     {
       "path": "assets/base.css",
-      "bytes": 44862,
-      "sha256": "803c03579949a30fa02eecb1fbe5728d3b2046d7fa24dc32ba37ecf7ccd3c3fb"
+      "bytes": 42344,
+      "sha256": "31dda6d48283037a9534169f48b94730af982eaace1b6efef3069a6f58be3610"
     },
     {
       "path": "assets/dorjea-components.css",
-      "bytes": 35495,
-      "sha256": "66d8f830f285d47cde71166d857cdf7d13c89e4111f5692c25d782fb0ad817e2"
+      "bytes": 34973,
+      "sha256": "1ba5580c5c5e1826c5b6713725d232b4853670172e12771942d0dd09a73afdfd"
     },
     {
       "path": "assets/dorjea-detail.jpg",
@@ -24,8 +24,8 @@
     },
     {
       "path": "assets/dorjea-footer.css",
-      "bytes": 6938,
-      "sha256": "c5463511af231572700d72fdab51d54511c89f0bd52232e8f773c16fc4d438a9"
+      "bytes": 6578,
+      "sha256": "cc7157c4ba83a24190b50f2a494b840e8e2639dbe7d58f3a9ea52f5945153d17"
     },
     {
       "path": "assets/dorjea-hero-1200.jpg",
@@ -94,13 +94,13 @@
     },
     {
       "path": "assets/dorjea-template-pages.css",
-      "bytes": 17608,
-      "sha256": "35c6483486c2ad40675d803b1470bca689ecb72b1200782ec239d32c41647740"
+      "bytes": 17423,
+      "sha256": "17babe250be7894f001abd70049600f3e02e8f4f3347e7b686a3fec90dc623cf"
     },
     {
       "path": "assets/dorjea-theme.js",
-      "bytes": 2007,
-      "sha256": "8e4a522077714d1be918096cdec8c7fc1561d2ab0fa41b583ae54bb59c36a29d"
+      "bytes": 1950,
+      "sha256": "167d3bb23143f9d942013c70a8f5a032406bc791eacd6b4fe717a0f9209bc768"
     },
     {
       "path": "assets/dorjea-tibet.jpg",
@@ -119,8 +119,8 @@
     },
     {
       "path": "config/settings_data.json",
-      "bytes": 1747,
-      "sha256": "d4df888e0894258590101fa5bdf2dd3130db19157aa63c484292e55858278595"
+      "bytes": 1697,
+      "sha256": "cedf9ead194bb144adf9884b2cf88ece0398a00cdac1031a7aafa43da4c060bb"
     },
     {
       "path": "config/settings_schema.json",
@@ -134,8 +134,8 @@
     },
     {
       "path": "layout/theme.liquid",
-      "bytes": 6298,
-      "sha256": "19c918f8a2096c4abd408cb53c785442baf40611029d2ee6d61a37758b4213e5"
+      "bytes": 6163,
+      "sha256": "dee5dd0dbfd50de18f55e582bf2713b7f23d317f57ceca6d06b3f934b7532e9f"
     },
     {
       "path": "locales/en.default.json",
@@ -144,8 +144,8 @@
     },
     {
       "path": "sections/announcement-bar.liquid",
-      "bytes": 1299,
-      "sha256": "d1b32d33f3010488e8d50c97f941e89c5f0560343e5d08fa220b4ac29dcdff45"
+      "bytes": 1243,
+      "sha256": "a222c52b4f65ac4d06a22fc71c66569c4b97bfbf0d480157861ab14c2f91a64a"
     },
     {
       "path": "sections/contact-form.liquid",
@@ -159,8 +159,8 @@
     },
     {
       "path": "sections/dorjea-article-hero.liquid",
-      "bytes": 2494,
-      "sha256": "e1d29c9ae2b04067a3074b40f75ec21cb16c3a207539e8e8b9ea33246b66a758"
+      "bytes": 2437,
+      "sha256": "6f54ff877f6ab577202410abb53b9d654a93f47d190eec838cc455c5f2b6b3e5"
     },
     {
       "path": "sections/dorjea-artisan-card.liquid",
@@ -169,8 +169,8 @@
     },
     {
       "path": "sections/dorjea-blog-grid.liquid",
-      "bytes": 2984,
-      "sha256": "26fa87ede70e671ababbf8b2f1d5f8063355a356607b1f5bc03ea50121b8a907"
+      "bytes": 2920,
+      "sha256": "67ca3a6a38b0ba608c9a38e844c7284a5185169416b004bb098e8712144a0c27"
     },
     {
       "path": "sections/dorjea-blog-hero.liquid",
@@ -189,8 +189,8 @@
     },
     {
       "path": "sections/dorjea-commerce-product-grid.liquid",
-      "bytes": 4030,
-      "sha256": "21999773bb63c739ba305be02827032c8b8d81595ea065c0d91acfbd00cce0a7"
+      "bytes": 3951,
+      "sha256": "abd2e9df3b9dd81f07e418ae9710c2c0063b173316c8f9e10d1e3d29262be56d"
     },
     {
       "path": "sections/dorjea-commerce-upsell.liquid",
@@ -214,8 +214,8 @@
     },
     {
       "path": "sections/dorjea-content-related-articles.liquid",
-      "bytes": 3052,
-      "sha256": "0fb56de864b9085c3f9111a932e92dfb1f2e3a99553cb9d1041da3ce7146c00c"
+      "bytes": 2989,
+      "sha256": "6336ee28eec25565e31f7e27ee9e076d75b20ef02f714c112441bbfb590eef62"
     },
     {
       "path": "sections/dorjea-content-ritual-guide.liquid",
@@ -229,8 +229,8 @@
     },
     {
       "path": "sections/dorjea-footer.liquid",
-      "bytes": 7327,
-      "sha256": "a747c9e9d650c987a7fb92c526e1b4f497437a8b59cb5f678e1d6bb7477bdefc"
+      "bytes": 7206,
+      "sha256": "db351e8a50b34de8e6a8a860b3e96a8d08ef990b30ee4f37db13ec423338c8a6"
     },
     {
       "path": "sections/dorjea-hero.liquid",
@@ -254,8 +254,8 @@
     },
     {
       "path": "sections/dorjea-product-main.liquid",
-      "bytes": 6811,
-      "sha256": "ccfdd0d5c812dcad3a139e43bb0ef68f41016500bd892a445faf1d842283259a"
+      "bytes": 6670,
+      "sha256": "35ebebbc15eaecd6d7c7647ecae44590c2ac8db962545b86a31133828b94721a"
     },
     {
       "path": "sections/dorjea-product-specs.liquid",
@@ -264,23 +264,23 @@
     },
     {
       "path": "sections/dorjea-trust-evidence-gallery.liquid",
-      "bytes": 7560,
-      "sha256": "2e34bc56b6dbc89cefc07ecd4b84d94a410e269bd71d638847d2b5f2f0f5258b"
+      "bytes": 7403,
+      "sha256": "fe43f436a21ceecdee7f260853d349987349c1082b288c18283656d0a52ae76f"
     },
     {
       "path": "sections/dorjea-trust-provenance-timeline.liquid",
-      "bytes": 5234,
-      "sha256": "0b1a083055abdad9f93e838a1e5c5f1f9bdebed3ea6028a7a182dd40591dc40d"
+      "bytes": 5109,
+      "sha256": "b249cd0646cf99e792d233675073f1f0783a3c62d5bb1a6022abfab8a5715e37"
     },
     {
       "path": "sections/dorjea-trust-verification-index.liquid",
-      "bytes": 9929,
-      "sha256": "c829671bd24ebfd8d60c72fc4d17a9c77d53f75709a791961aa50888def03b0c"
+      "bytes": 9719,
+      "sha256": "ea3cddc4fca855e1c9c5b43b7ec3dc533802a5e113f07d5d9f03b0e26ac9d419"
     },
     {
       "path": "sections/dorjea-values.liquid",
-      "bytes": 3423,
-      "sha256": "52c8e3d410ba90c03818002a8f0e3bc4e145d44d9bbd37464ab49b61c94d7751"
+      "bytes": 3353,
+      "sha256": "bbd429e88935124c9889b9188e8d5293be11bf19ccf26f75b54f885781d73641"
     },
     {
       "path": "sections/header.liquid",
@@ -289,23 +289,23 @@
     },
     {
       "path": "sections/main-404.liquid",
-      "bytes": 423,
-      "sha256": "57b5ce04607f0fa7e28e416b87fadff7c48f74127e961fd67373f0cfba83b980"
+      "bytes": 408,
+      "sha256": "be69a08369e32a7d84bdef50f9d4993bb8730d77c9058b0ff90d167cbd27fdfe"
     },
     {
       "path": "sections/main-article.liquid",
-      "bytes": 2908,
-      "sha256": "a62809661b941b2cd2c354b9ee558da358921aac5a8f371a82537a60618a977f"
+      "bytes": 2835,
+      "sha256": "39a96b48cef0fd81b611c3a5de9cf3825476949a148e68280e5cc2a579d604ba"
     },
     {
       "path": "sections/main-blog.liquid",
-      "bytes": 1813,
-      "sha256": "02f25db130052e56943c4e6acb89a54c332fc2baaec17f37ea7beb13e53893c3"
+      "bytes": 1764,
+      "sha256": "8bf9e8b34acb1cf1b128c8f350ddb70e396c230e3a46e633119b4bc211b7b2b9"
     },
     {
       "path": "sections/main-cart.liquid",
-      "bytes": 4973,
-      "sha256": "359cef02a31e72e225a66965167ca099ae995c2a873a1b6cb13e58e786c06b83"
+      "bytes": 4864,
+      "sha256": "03e01f11fce5855a2064f4f44cfff0c4add9ca2e8e9cd490e6bf8fe25ac7fe61"
     },
     {
       "path": "sections/main-collection.liquid",
@@ -314,8 +314,8 @@
     },
     {
       "path": "sections/main-list-collections.liquid",
-      "bytes": 1557,
-      "sha256": "c056a62900b70c1387741f0279eddc1085352025cd299457b366e40ba3818aa0"
+      "bytes": 1514,
+      "sha256": "7163a7722923600771945d1d26d198b221785b61d1517c4c37c047ec32afd18f"
     },
     {
       "path": "sections/main-page.liquid",
@@ -324,8 +324,8 @@
     },
     {
       "path": "sections/main-search.liquid",
-      "bytes": 2299,
-      "sha256": "b101a42db3e5a1b07a128ae32eeaad93f47ca43bb7d149f118ac8b6b8a0fa820"
+      "bytes": 2243,
+      "sha256": "fd6c88ae4a5c19502ed62cf3c65852f7a734950618f8d8273511c03a783c5a22"
     },
     {
       "path": "snippets/address-fields.liquid",
@@ -349,8 +349,8 @@
     },
     {
       "path": "snippets/dorjea-trust-summary.liquid",
-      "bytes": 4581,
-      "sha256": "d74ecb2d1c55bf865ccd9c18c65ae9ddd253ed65af0a7c9d07554efe90100500"
+      "bytes": 4447,
+      "sha256": "71213166ab6f8f4041ddb762356b7dba71badd9b372bb3f6d9c7fc8b0a4f8597"
     },
     {
       "path": "snippets/icon.liquid",
@@ -359,8 +359,8 @@
     },
     {
       "path": "snippets/meta-tags.liquid",
-      "bytes": 5178,
-      "sha256": "d74e157927cc63b07bff69ebffa43f9ff2c94e3d3e1dd69b55c69fe5fbe101b8"
+      "bytes": 5071,
+      "sha256": "0dd75d4167ae31e5d3113e7a3c78fccbd98a5a8f10e9f61d5753d506ea54b494"
     },
     {
       "path": "snippets/pagination.liquid",
@@ -404,8 +404,8 @@
     },
     {
       "path": "snippets/structured-data-product.liquid",
-      "bytes": 4180,
-      "sha256": "468e1a78696b91f2fdde59d6121b2a893ea4f6ab0f0c686a0dabe34bde14f14c"
+      "bytes": 4125,
+      "sha256": "abea04cfc484b54eebb6acd51f0d1a6c5fb46a18084114658843efa40f001a00"
     },
     {
       "path": "templates/404.json",
@@ -414,23 +414,23 @@
     },
     {
       "path": "templates/article.education.json",
-      "bytes": 2869,
-      "sha256": "6bf8f06e3f87fc3b1262387dac18cc1a5f0cff3a8f6cc3f5a084ab094d691073"
+      "bytes": 2783,
+      "sha256": "c22af943fcad03e92722ad3f666c0404f8eb0725f3f95d97b54d3562258575c2"
     },
     {
       "path": "templates/article.founder.json",
-      "bytes": 2865,
-      "sha256": "80272240496cc24deb2b5dbcb4129f58af38e9056a0800c363eec59977ce34b3"
+      "bytes": 2779,
+      "sha256": "a62cbc8906374995d907b85d30bdd9528956b7850e50becd312710eb65175985"
     },
     {
       "path": "templates/article.json",
-      "bytes": 2869,
-      "sha256": "6bf8f06e3f87fc3b1262387dac18cc1a5f0cff3a8f6cc3f5a084ab094d691073"
+      "bytes": 2783,
+      "sha256": "c22af943fcad03e92722ad3f666c0404f8eb0725f3f95d97b54d3562258575c2"
     },
     {
       "path": "templates/article.story.json",
-      "bytes": 2845,
-      "sha256": "167c22a5901a9751efd20e7514399f4520f2b514aa4d7839fa9a612c3d2d0723"
+      "bytes": 2759,
+      "sha256": "2ed8c8eaa7c769d54e59ce2e49a80152eee672d677e7ea864767ab3f8628dd83"
     },
     {
       "path": "templates/blog.json",
@@ -444,8 +444,8 @@
     },
     {
       "path": "templates/collection.campaign.json",
-      "bytes": 3354,
-      "sha256": "4d5fbda64cf0e1f6122f078234a018bf16d6a1bf0442b8b94c2dee681113be6c"
+      "bytes": 3259,
+      "sha256": "fa71943ec053cac417a732703450bcef556d9c72eca5cacb2baf3ce8ad92ad60"
     },
     {
       "path": "templates/collection.coming-soon.json",
@@ -454,18 +454,18 @@
     },
     {
       "path": "templates/collection.cultural.json",
-      "bytes": 3421,
-      "sha256": "a2091b8323e42a0d48f874c4d04b8602cc0cfb7f21dd0875534c6c04d2eb3241"
+      "bytes": 3326,
+      "sha256": "b633d8988c413cc29220b299a4feee1b83ad5012836eb082c5ac4568940f81e7"
     },
     {
       "path": "templates/collection.incense.json",
-      "bytes": 3480,
-      "sha256": "7acb2768fb78ddff0570a999393e49cc7561b3682b493f57787e53c5e89e0bf6"
+      "bytes": 3385,
+      "sha256": "77d358b354608eda59feb68437f7b6c297b96fa4ecb9c095ff0115cd8b4d814b"
     },
     {
       "path": "templates/collection.json",
-      "bytes": 3480,
-      "sha256": "7acb2768fb78ddff0570a999393e49cc7561b3682b493f57787e53c5e89e0bf6"
+      "bytes": 3385,
+      "sha256": "77d358b354608eda59feb68437f7b6c297b96fa4ecb9c095ff0115cd8b4d814b"
     },
     {
       "path": "templates/customers/account.liquid",
@@ -514,8 +514,8 @@
     },
     {
       "path": "templates/index.json",
-      "bytes": 6626,
-      "sha256": "fbf8a1b448e9f447006712bd0f093980a375e7bdea38138a70d82a765a567adc"
+      "bytes": 6456,
+      "sha256": "e7732973a85630ac787a4a559e4edb80565603604fd47775911f91b919ec682c"
     },
     {
       "path": "templates/list-collections.json",
@@ -529,33 +529,33 @@
     },
     {
       "path": "templates/page.contact.json",
-      "bytes": 1173,
-      "sha256": "4488028b53ea74a7ee46a5a74bb4368667e6f651f84882f3b06c0c12389aaa6e"
+      "bytes": 1132,
+      "sha256": "32f07bceafb44c78066a2e462f3c9cb682b6bb58dfa3db319e2d20be4541f4da"
     },
     {
       "path": "templates/page.heritage.json",
-      "bytes": 3219,
-      "sha256": "d84a79d8ef3f0ecd50d38bcf3c5e758daff0680a51b2efd7ecf53a1ba116e854"
+      "bytes": 3123,
+      "sha256": "adc4b5db5d2955be0f784610f61ba8303600f0924a23f1385c6e60ca468a23d4"
     },
     {
       "path": "templates/page.json",
-      "bytes": 1258,
-      "sha256": "21c465821bfa2f6eb9eff771af1582e16d15d286faad939a1ff94994ec5b6504"
+      "bytes": 1215,
+      "sha256": "2e2fee2fa9bea4e47239af699bb3032ee93927264ba02f6ef1151a4a99ace39d"
     },
     {
       "path": "templates/page.provenance.json",
-      "bytes": 2799,
-      "sha256": "bbd8176afde577c02663d4fd9099530e0c293fcbad2b46eed1e5c5503968c0e9"
+      "bytes": 2718,
+      "sha256": "9c5c3a56e18f2dee0b0a0f4cce072f0013138d66aec1c25bd19be7124cebebd1"
     },
     {
       "path": "templates/page.standard.json",
-      "bytes": 1258,
-      "sha256": "21c465821bfa2f6eb9eff771af1582e16d15d286faad939a1ff94994ec5b6504"
+      "bytes": 1215,
+      "sha256": "2e2fee2fa9bea4e47239af699bb3032ee93927264ba02f6ef1151a4a99ace39d"
     },
     {
       "path": "templates/page.wholesale.json",
-      "bytes": 2781,
-      "sha256": "7ad501bd5929285a6125a6742a67ea910fb01798dc7357b0b6cee9e432762e72"
+      "bytes": 2699,
+      "sha256": "a793f372d4122c1c395302afd286657ff7ca9ae5ec0beb260f439fd83e9ec7bc"
     },
     {
       "path": "templates/password.liquid",
@@ -564,13 +564,13 @@
     },
     {
       "path": "templates/product.incense.json",
-      "bytes": 8112,
-      "sha256": "5ce0babb9b6507f9cc8e6835878165344d9fc62f9f12a57fded9106e5e6c9522"
+      "bytes": 7894,
+      "sha256": "6762770afd1ec8510eacd71fedfa29940da5074beed1473a54698df79f5fdcdb"
     },
     {
       "path": "templates/product.json",
-      "bytes": 8112,
-      "sha256": "5ce0babb9b6507f9cc8e6835878165344d9fc62f9f12a57fded9106e5e6c9522"
+      "bytes": 7894,
+      "sha256": "6762770afd1ec8510eacd71fedfa29940da5074beed1473a54698df79f5fdcdb"
     },
     {
       "path": "templates/robots.txt.liquid",
