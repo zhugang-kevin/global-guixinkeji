@@ -253,6 +253,64 @@ for (const file of liquidFiles) {
   ok(openOutput === closeOutput, `${file}: unbalanced Liquid output delimiters (${openOutput}/${closeOutput})`);
 }
 
+/* ── 页内锚点：必须指向主题自己写出来的 id ──────────────────────────────
+   Shopify 给段落生成的包裹 id 形如 shopify-section-<分组>__<key>，分组前缀由后台决定。
+   源码里写死 #shopify-section-xxx 在页面上永远跳不到任何东西，而且比 404 更难发现：
+   链接看着是站内锚点，点下去页面一动不动。要跳段落就在段落自己里写死一个 id。 */
+const anchorTargets = new Map();
+const literalAnchors = new Set();
+const dynamicAnchorPrefixes = new Set();
+
+function noteAnchor(target, where) {
+  if (typeof target !== 'string' || target.charAt(0) !== '#') return;
+  const name = target.slice(1);
+  if (!name || name.indexOf('{') >= 0 || name.indexOf(' ') >= 0) return;
+  if (!anchorTargets.has(name)) anchorTargets.set(name, []);
+  anchorTargets.get(name).push(where);
+}
+
+function collectUrlAnchors(node, where, key) {
+  if (typeof node === 'string') {
+    if (/_url$|^url$/.test(key || '')) noteAnchor(node, where);
+    return;
+  }
+  if (!node || typeof node !== 'object') return;
+  for (const [childKey, child] of Object.entries(node)) collectUrlAnchors(child, where, childKey);
+}
+
+for (const file of files) {
+  if (!/\.(liquid|json)$/.test(file)) continue;
+  const source = read(file);
+  for (const match of source.matchAll(/\bid="([A-Za-z0-9_:.-]+)"/g)) literalAnchors.add(match[1]);
+  for (const match of source.matchAll(/\bid="([A-Za-z0-9_:.-]+)-?\{\{[^}]*\}\}"/g)) dynamicAnchorPrefixes.add(match[1]);
+  /* 段落自带的锚点约定：id="{{ section.settings.anchor_id | default: 'Provenance' }}"。
+     商家不改设置时渲染出的就是这个字面值，所以它算已声明，不算死锚点。 */
+  for (const match of source.matchAll(/\bid="\{\{[^}]*\|\s*default:\s*'([A-Za-z0-9_:.-]+)'/g)) literalAnchors.add(match[1]);
+  for (const match of source.matchAll(/\bassign\s+(\w+)\s*=[^\n]*?\|\s*default:\s*'([A-Za-z0-9_:.-]+)'/g)) {
+    if (source.includes(`id="{{ ${match[1] } }}"`) || source.includes(`id="{{${match[1]}}}"`)) literalAnchors.add(match[2]);
+  }
+  for (const match of source.matchAll(/href="#([^"'\s{}]+)"/g)) noteAnchor('#' + match[1], file);
+  for (const match of source.matchAll(/assign\s+\w+\s*=\s*'(#[^']+)'/g)) noteAnchor(match[1], file);
+  if (file.endsWith('.json')) {
+    const parsed = parseJson(file);
+    if (parsed) collectUrlAnchors(parsed, file, 'url');
+  }
+}
+
+for (const schema of sectionSchemas.values()) {
+  for (const setting of schema.settings || []) {
+    if (/_url$|^url$/.test(setting.id || '') && typeof setting.default === 'string') {
+      noteAnchor(setting.default, `schema:${setting.id}`);
+    }
+  }
+}
+
+for (const [target, where] of [...anchorTargets].sort()) {
+  const resolved = literalAnchors.has(target)
+    || [...dynamicAnchorPrefixes].some((prefix) => target.indexOf(prefix) === 0);
+  ok(resolved, `dead in-page anchor: #${target} (${where.slice(0, 3).join(', ')})`);
+}
+
 const css = read('assets/base.css');
 ok((css.match(/\{/g) || []).length === (css.match(/\}/g) || []).length, 'assets/base.css: unbalanced braces');
 ok(css.includes('@media'), 'assets/base.css: responsive rules are required');
