@@ -35,11 +35,32 @@ function walk(dir) {
 
 console.log('=== 公开站 SEO 标签 ===');
 const skip = /(blog-admin|login|register|forgot|reset|portal|mfa)/;
-const htmlFiles = walk(SITE_ROOT).filter((f) => !skip.test(path.basename(f)));
+function declaresNoindex(html) {
+  const re = /<meta\s[^>]*name=["']robots["'][^>]*>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    const content = /content=["']([^"']*)["']/i.exec(m[0]);
+    if (content && /\bnoindex\b/i.test(content[1])) return true;
+  }
+  return false;
+}
+ok(
+  declaresNoindex('<meta name="robots" content="noindex">')
+    && declaresNoindex('<meta content="noindex, nofollow" name="robots">')
+    && !declaresNoindex('<meta name="robots" content="index,follow">')
+    && !declaresNoindex('<meta name="description" content="noindex">'),
+  'noindex 判定本身有效（用坏样本自检）'
+);
+const scannedFiles = walk(SITE_ROOT).filter((f) => !skip.test(path.basename(f)));
+// noindex 页面按定义就不参与搜索，SEO 标签要求只对可索引页面成立
+const noindexFiles = scannedFiles.filter((f) => declaresNoindex(fs.readFileSync(f, 'utf8')));
+const htmlFiles = scannedFiles.filter((f) => !noindexFiles.includes(f));
+const relOf = (f) => path.relative(SITE_ROOT, f).replace(/\\/g, '/');
+if (noindexFiles.length) console.log('  · 不计入 SEO 要求（robots noindex）：' + noindexFiles.map(relOf).join('、'));
 let tagFail = 0;
 for (const file of htmlFiles) {
   const html = fs.readFileSync(file, 'utf8');
-  const rel = path.relative(SITE_ROOT, file).replace(/\\/g, '/');
+  const rel = relOf(file);
   const counts = {
     canonical: (html.match(/rel="canonical"/g) || []).length,
     description: (html.match(/name="description"/g) || []).length,
