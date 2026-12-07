@@ -26,10 +26,12 @@ node tools/os2/pack-theme.js
 node tools/os2/metafields-plan.js
 
 # Optional: create definitions with env credentials
-SHOPIFY_STORE_DOMAIN=... SHOPIFY_ACCESS_TOKEN=... node tools/os2/metafields-plan.js --apply
+SHOPIFY_ACCESS_TOKEN=... node tools/os2/metafields-plan.js --apply
 ```
 
 Do not put the access token in this file, a commit, or a chat message. The apply command is intentionally manual.
+The target shop is pinned to `n6x12s-7p.myshopify.com` by `tools/lib/dorjea-shop.js`; a `SHOPIFY_STORE_DOMAIN`,
+`SHOPIFY_SHOP_DOMAIN` or `SHOPIFY_SHOP` pointing at any other store makes the script exit before it calls the API.
 
 ## 1.5.1 hotfix
 

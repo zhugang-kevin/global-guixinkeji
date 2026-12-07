@@ -7,9 +7,10 @@
 const fs = require('fs');
 const path = require('path');
 
+const { requireDorjeaShop } = require('./lib/dorjea-shop');
+
 const API_VERSION = '2026-10';
-const SHOP = (process.env.SHOPIFY_STORE_DOMAIN || 'n6x12s-7p.myshopify.com')
-  .replace(/^https?:\/\//, '').replace(/\/+$/, '');
+const SHOP = requireDorjeaShop(process.env);
 const TOKEN = String(process.env.SHOPIFY_ACCESS_TOKEN || '').trim();
 const confirm = process.argv.includes('--confirm');
 const onlyArg = process.argv.find((a) => a.startsWith('--only='));

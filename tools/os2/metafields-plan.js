@@ -3,11 +3,13 @@
 const fs = require('fs');
 const path = require('path');
 
+const { requireDorjeaShop } = require('../lib/dorjea-shop');
+
 const ROOT = path.resolve(__dirname, '..', '..');
 const plan = JSON.parse(fs.readFileSync(path.join(__dirname, 'metafields.json'), 'utf8'));
 const ownerTypes = { product: 'PRODUCT', collection: 'COLLECTION', article: 'ARTICLE' };
 const apply = process.argv.includes('--apply');
-const domain = process.env.SHOPIFY_STORE_DOMAIN;
+const domain = requireDorjeaShop(process.env);
 const token = process.env.SHOPIFY_ACCESS_TOKEN;
 const apiVersion = process.env.SHOPIFY_API_VERSION || '2026-10';
 
@@ -25,7 +27,7 @@ for (const row of rows) {
 }
 
 if (!apply) {
-  console.log('\nDry run only. Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ACCESS_TOKEN, then run with --apply to create definitions.');
+  console.log('\nDry run only. Set SHOPIFY_ACCESS_TOKEN, then run with --apply to create definitions on ' + domain + '.');
   process.exit(0);
 }
 

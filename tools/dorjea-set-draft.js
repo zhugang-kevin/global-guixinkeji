@@ -2,8 +2,9 @@
 /* Set two known D8 products to Draft. Reads SHOPIFY_ACCESS_TOKEN from env only.
    Usage: node tools/dorjea-set-draft.js           (dry run)
           node tools/dorjea-set-draft.js --confirm (apply) */
+const { requireDorjeaShop } = require('./lib/dorjea-shop');
 const API_VERSION = '2026-10';
-const SHOP = (process.env.SHOPIFY_STORE_DOMAIN || 'n6x12s-7p.myshopify.com').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+const SHOP = requireDorjeaShop(process.env);
 const TOKEN = String(process.env.SHOPIFY_ACCESS_TOKEN || '').trim();
 const HANDLES = ['d8-smart-bluetooth-glasses-uv400', 'd8-1-5m-mfi-certified-usb-a-to-lightning-cable'];
 const confirm = process.argv.includes('--confirm');

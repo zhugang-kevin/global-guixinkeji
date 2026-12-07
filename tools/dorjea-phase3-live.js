@@ -6,9 +6,10 @@ const { createClient } = require('../server/shopify-client');
 const { AgentOrchestrator } = require('../agents/lib/orchestrator');
 const { EvidenceLedger } = require('../agents/lib/ledger');
 const { ShopifyAdminDraftAdapter } = require('../agents/adapters/shopify-admin-draft');
+const { requireDorjeaShop } = require('./lib/dorjea-shop');
 
 const ROOT = path.resolve(__dirname, '..');
-const SHOP = 'n6x12s-7p.myshopify.com';
+const SHOP = requireDorjeaShop(process.env);
 const token = String(process.env.SHOPIFY_ACCESS_TOKEN || '').trim();
 if (!token) {
   console.error('SHOPIFY_ACCESS_TOKEN is missing');

@@ -2,11 +2,12 @@
 
 const fs = require('fs');
 const path = require('path');
+const { requireDorjeaShop } = require('./lib/dorjea-shop');
 const { createClient } = require('../server/shopify-client');
 const { buildReport } = require('../agents/lib/finance-weekly');
 
 const ROOT = path.resolve(__dirname, '..');
-const SHOP = process.env.SHOPIFY_SHOP_DOMAIN || 'n6x12s-7p.myshopify.com';
+const SHOP = requireDorjeaShop(process.env);
 const token = String(process.env.SHOPIFY_ACCESS_TOKEN || '').trim();
 if (!token) {
   console.error('SHOPIFY_ACCESS_TOKEN is missing');

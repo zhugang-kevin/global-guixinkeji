@@ -11,6 +11,7 @@ const {
   RETRY_DELAY_MINUTES,
   SchedulerLock
 } = require('../agents/lib/report-scheduler');
+const { requireDorjeaShop } = require('./lib/dorjea-shop');
 const { refreshShopifyToken } = require('../agents/lib/shopify-token-refresh');
 const JOBS = require('../agents/lib/report-jobs');
 
@@ -18,7 +19,7 @@ const ROOT = path.resolve(__dirname, '..');
 const STATE_FILE = path.join(ROOT, 'docs', '_agent_reports', 'report-scheduler-state.json');
 const HISTORY_FILE = path.join(ROOT, 'docs', '_agent_reports', 'report-scheduler-history.jsonl');
 const LOCK_FILE = path.join(ROOT, 'docs', '_agent_reports', 'report-scheduler.lock');
-const SHOP = process.env.SHOPIFY_SHOP_DOMAIN || 'n6x12s-7p.myshopify.com';
+const SHOP = requireDorjeaShop(process.env);
 const CLIENT_ID = process.env.SHOPIFY_CLIENT_ID || 'f02a3f792a5a714d283f79d0aefb6dde';
 
 function loadState() {
