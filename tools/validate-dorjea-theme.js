@@ -311,6 +311,146 @@ for (const [target, where] of [...anchorTargets].sort()) {
   ok(resolved, `dead in-page anchor: #${target} (${where.slice(0, 3).join(', ')})`);
 }
 
+/* 假导航门禁：链接文字点名某个子类目（Morning / Stillness / Evening / Gifts / Cinnabar…），
+   href 却指向通用出口（全部商品）。点 "Evening" 落到全部商品列表，等于页面上摆了一个
+   并不存在的入口——比链接坏掉更难被发现，因为它"能打开"。
+   受保护的词直接从 docs/dorjea-taxonomy-map.json 的子类目 handle 里取，不手写：
+   以后加一个子类目集合，这条检查自动认识它。umbrella 集合（handle 不含 '-' 的
+   incense / thangka）不参与，因为整店就卖这两条线，指到全部商品不算撒谎。 */
+const GENERIC_TARGETS = ['routes.all_products_collection_url', '/collections/all'];
+
+function stem(word) {
+  return word.replace(/([^s])s$/, '$1');
+}
+
+function protectedCategoryWords() {
+  const mapPath = path.join(__dirname, '..', 'docs', 'dorjea-taxonomy-map.json');
+  if (!fs.existsSync(mapPath)) return null;
+  let parsed = null;
+  try {
+    parsed = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
+  } catch (error) {
+    return null;
+  }
+  const words = new Set();
+  for (const collection of parsed.collections || []) {
+    const handle = String(collection.handle || '');
+    if (handle.indexOf('-') < 0) continue;
+    const parent = handle.split('-')[0];
+    for (const segment of handle.split('-').slice(1)) {
+      if (segment && segment !== parent && segment.length > 3) words.add(stem(segment));
+    }
+  }
+  return words;
+}
+
+function findFakeNavLinks(source, words) {
+  const hits = [];
+  for (const match of String(source).matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([^<]+)<\/a>/g)) {
+    const href = match[1];
+    const label = match[2];
+    if (label.indexOf('{{') >= 0 || label.indexOf('{%') >= 0) continue;
+    if (!GENERIC_TARGETS.some((generic) => href.indexOf(generic) >= 0)) continue;
+    const labelWords = label.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem);
+    const named = [...new Set(labelWords.filter((w) => words.has(w)))];
+    if (named.length) hits.push({ label: label.trim(), href, named });
+  }
+  return hits;
+}
+
+/* 同一类缺陷在模板 JSON 里是看不见的：链接文字和地址不在一行上，而是拆成
+   cta_label / cta_url 两个设置，由区块自己拼成 <a>。只扫 <a> 标签的话，
+   把 cta_label 改成 "Evening" 就能绕过门禁。所以按"同一个设置组里"配对检查。 */
+function namedWords(text, words) {
+  const parts = String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem);
+  return [...new Set(parts.filter((w) => words.has(w)))];
+}
+
+function findFakeNavPairs(holder, where, words) {
+  const hits = [];
+  const genericUrls = Object.entries(holder).filter(
+    ([key, value]) => typeof value === 'string' && /_url$|^url$/.test(key)
+      && GENERIC_TARGETS.some((generic) => value.indexOf(generic) >= 0),
+  );
+  if (!genericUrls.length) return hits;
+  for (const [urlKey, urlValue] of genericUrls) {
+    for (const [labelKey, labelValue] of Object.entries(holder)) {
+      if (typeof labelValue !== 'string' || labelValue.indexOf('{{') >= 0) continue;
+      if (!/label|text|title|name/.test(labelKey)) continue;
+      const named = namedWords(labelValue, words);
+      if (named.length) {
+        hits.push(`${where}: "${labelValue}" (${labelKey}) → ${urlValue} (names ${named.join('/')})`);
+      }
+    }
+  }
+  return hits;
+}
+
+function walkSettingGroups(node, where, words, hits) {
+  if (!node || typeof node !== 'object') return;
+  if (!Array.isArray(node)) {
+    hits.push(...findFakeNavPairs(node, where, words));
+  }
+  for (const [key, child] of Object.entries(node)) {
+    if (typeof child === 'object' && child !== null) walkSettingGroups(child, `${where}.${key}`, words, hits);
+  }
+}
+
+function fakeNavHitsFromJson(parsed, file, words) {
+  const hits = [];
+  walkSettingGroups(parsed, file, words, hits);
+  return hits;
+}
+
+/* 区块 schema 里的 presets / settings 默认值同样会被商家直接渲染出来，一并扫。 */
+function fakeNavHitsFromSchema(schema, file, words) {
+  const hits = [];
+  for (const preset of schema.presets || []) {
+    for (const block of preset.blocks || []) walkSettingGroups(block.settings || {}, `${file}: preset ${preset.name}/${block.type}`, words, hits);
+    walkSettingGroups(preset.settings || {}, `${file}: preset ${preset.name}`, words, hits);
+  }
+  const defaults = {};
+  for (const setting of schema.settings || []) {
+    if (typeof setting.default === 'string') defaults[setting.id] = setting.default;
+  }
+  walkSettingGroups(defaults, `${file}: schema defaults`, words, hits);
+  return hits;
+}
+
+const categoryWords = protectedCategoryWords();
+if (categoryWords === null) {
+  errors.push('fake-nav detector is blind: docs/dorjea-taxonomy-map.json missing or unreadable, so sub-category links are unchecked');
+} else {
+  checks += 1;
+  const canary = findFakeNavLinks('<a href="{{ routes.all_products_collection_url }}">Evening</a>', categoryWords);
+  ok(canary.length === 1, `fake-nav detector self-check (words: ${[...categoryWords].join(', ')})`);
+  const honestCanary = findFakeNavLinks('<a href="{{ routes.all_products_collection_url }}">Browse all products</a>', categoryWords);
+  ok(honestCanary.length === 0, 'fake-nav detector does not flag a generic label');
+  const pairCanary = findFakeNavPairs({ cta_label: 'Evening', cta_url: '/collections/all' }, 'canary', categoryWords);
+  ok(pairCanary.length === 1, 'fake-nav pair detector catches a category label beside a generic url', pairCanary.join(' | '));
+  const honestPairCanary = findFakeNavPairs({ cta_label: 'View all', cta_url: '/collections/all' }, 'canary', categoryWords);
+  ok(honestPairCanary.length === 0, 'fake-nav pair detector ignores an honest label');
+  const noUrlCanary = findFakeNavPairs({ cta_label: 'Evening' }, 'canary', categoryWords);
+  ok(noUrlCanary.length === 0, 'fake-nav pair detector stays silent without a generic url');
+
+  const fakeLinks = [];
+  for (const file of files) {
+    if (!/\.(liquid|json)$/.test(file)) continue;
+    for (const hit of findFakeNavLinks(read(file), categoryWords)) {
+      fakeLinks.push(`${file}: "${hit.label}" → ${hit.href} (names ${hit.named.join('/')})`);
+    }
+    if (file.endsWith('.json')) {
+      const parsed = parseJson(file);
+      if (parsed) fakeLinks.push(...fakeNavHitsFromJson(parsed, file, categoryWords));
+    } else if (/^sections\/[^/]+\.liquid$/.test(file)) {
+      const schema = sectionSchemas.get(path.basename(file, '.liquid'));
+      if (schema) fakeLinks.push(...fakeNavHitsFromSchema(schema, file, categoryWords));
+    }
+  }
+  checks += 1;
+  if (fakeLinks.length) errors.push(`category label pointing at a generic target:\n  ${fakeLinks.join('\n  ')}`);
+}
+
 const css = read('assets/base.css');
 ok((css.match(/\{/g) || []).length === (css.match(/\}/g) || []).length, 'assets/base.css: unbalanced braces');
 ok(css.includes('@media'), 'assets/base.css: responsive rules are required');
