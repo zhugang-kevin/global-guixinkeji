@@ -2,7 +2,7 @@
 
 Parallel theme: `dorjea-theme-os2/`  
 Live line: `dorjea-theme/` — do not edit during OS2 work  
-Theme version: `2.0.2`
+Theme version: read from `dorjea-theme-os2/config/settings_schema.json` → `theme_version` (currently `2.0.5`)
 
 ## Commands
 
