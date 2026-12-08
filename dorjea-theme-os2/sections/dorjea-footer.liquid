@@ -29,9 +29,13 @@
   <div class="page-width djf__grid">
     <div class="djf__col">
       <h3>Incense</h3>
-      <a href="{{ routes.all_products_collection_url }}">Morning</a>
-      <a href="{{ routes.all_products_collection_url }}">Stillness</a>
-      <a href="{{ routes.all_products_collection_url }}">Evening</a>
+      {% if collections['incense-morning'] != blank %}<a href="{{ collections['incense-morning'].url }}">Morning</a>{% endif %}
+      {% if collections['incense-stillness'] != blank %}<a href="{{ collections['incense-stillness'].url }}">Stillness</a>{% endif %}
+      {% if collections['incense-evening'] != blank %}<a href="{{ collections['incense-evening'].url }}">Evening</a>{% endif %}
+      {% if collections['incense-morning'] == blank and collections['incense-stillness'] == blank and collections['incense-evening'] == blank %}
+        <a href="{{ routes.all_products_collection_url }}">Browse all products</a>
+        <span>Morning / Stillness / Evening · In preparation</span>
+      {% endif %}
       <span>Gift line · In preparation</span>
     </div>
     <div class="djf__col">
