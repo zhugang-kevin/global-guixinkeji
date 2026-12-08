@@ -1379,12 +1379,16 @@ const requestHandler = async (req, res) => {
     if (req.method === 'GET' && p === '/api/shopify/blog/articles') {
       let shopDomain;
       try { shopDomain = shopifyCore.normalizeShopDomain(url.searchParams.get('shop') || ''); }
-      catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID_SHOP_DOMAIN', msg: '请提供店铺域名（例如 xxx.myshopify.com），并先在门户录入该店铺的 Shopify 凭据' }); }
+      catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID_SHOP_DOMAIN', msg: '请先填写店铺域名，例如 xxx.myshopify.com。' }); }
       try {
         const out = await shopifyBlog.listArticles({ owner: ctxBase.owner, shopDomain, noCache: url.searchParams.get('fresh') === '1' });
         return send(res, 200, out);
       } catch (e) {
-        return send(res, 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg: '无法读取博客文章；请检查门户 Shopify 凭证是否已验证、是否含内容权限（read_content / write_content），以及店铺域名' });
+        const m = String(e && e.message || '');
+        let msg = '读取博客失败：平台这边暂时连不上店铺，请稍后重试。';
+        if (/门户/.test(m)) msg = '这个账号在门户里还没有这家店的 Shopify 凭证，或凭证还没通过验证。请用录入凭证的那个门户账号登录，或到门户「收款与店铺凭证」里补充后再试。';
+        else if (e && e.code === 'SHOPIFY_BLOG_QUERY_FAILED') msg = '店铺凭证读不到博客数据，可能缺少内容权限。请到门户检查凭证权限后重试。';
+        return send(res, 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg });
       }
     }
     if (req.method === 'POST' && p === '/api/shopify/webhook/register') {

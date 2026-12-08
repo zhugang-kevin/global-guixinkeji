@@ -4320,7 +4320,7 @@
       if (box) box.innerHTML = '<p class="hint">读取失败。</p>';
       if (msg) {
         msg.className = '';
-        msg.innerHTML = '<span class="pill warn">读取失败</span> ' + OPC.esc(e && e.message ? e.message : '请稍后重试');
+        msg.innerHTML = '<span class="pill warn">读取失败</span> ' + OPC.esc(e && (e.msg || e.message) ? (e.msg || e.message) : '请稍后重试');
       }
     });
   }
@@ -4397,7 +4397,7 @@
       }
     }).catch(function (e) {
       if (badge) badge.innerHTML = '';
-      if (warn) warn.innerHTML = '<span class="pill no">失败</span> ' + OPC.esc(e && e.message ? e.message : '请稍后重试');
+      if (warn) warn.innerHTML = '<span class="pill no">失败</span> ' + OPC.esc(e && (e.msg || e.message) ? (e.msg || e.message) : '请稍后重试');
     });
   }
 
