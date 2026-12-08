@@ -2,8 +2,11 @@
 /* 把本地已复核的 OS2 主题包推到 DORJEA 店铺，只建未发布草稿。
    存在理由：theme push 的 --publish / --allow-live 会当场换掉线上主题，
    所以危险旗标必须在代码里封死，而不是靠人记得。默认干跑，加 --confirm 才发请求。
-   --verify-only <ID|名称>：只读回读，把远端实际存下来的文件拉回临时目录和 manifest
-   逐 sha256 比对；人工 Import 之后只有这一步能把「传上去了」变成机器可验的事实。 */
+   --verify-only <ID|名称> [--allow-missing <path>]...：只读回读，把远端实际存下来的文件
+   拉回临时目录逐文件比对。非 JSON 文件要求逐字节相同；JSON 文件允许 Shopify 上传归一化
+   （剥掉文件头注释、丢弃 null 值的键）造成的差异——否则真实主题永远验不过。
+   --allow-missing 只用于平台确实不保存的文件（如后台 Import 会静默丢弃
+   templates/robots.txt.liquid），必须逐个点名，不做任何隐式豁免。 */
 
 const fs = require('fs');
 const path = require('path');
@@ -55,8 +58,85 @@ function collectThemeFiles(themeDir) {
     .sort();
 }
 
+/* Shopify 在上传/导入主题时会改写 JSON 文件：剥掉文件头的注释块、丢弃值为 null 的键。
+   所以远端回读对 .json 文件允许"语义等价"，其余文件仍要求逐字节相同。 */
+function stripJsonHeaderComments(text) {
+  let t = String(text).trimStart();
+  while (t.startsWith('/*')) {
+    const end = t.indexOf('*/');
+    if (end < 0) break;
+    t = t.slice(end + 2).trimStart();
+  }
+  return t;
+}
+
+function jsonDeepEqual(a, b) {
+  if (a === b) return true;
+  if (a == null || b == null) return a == null && b == null;
+  if (typeof a !== typeof b || typeof a !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    return a.every((v, i) => jsonDeepEqual(v, b[i]));
+  }
+  const ka = Object.keys(a).filter((k) => a[k] !== null);
+  const kb = Object.keys(b).filter((k) => b[k] !== null);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && jsonDeepEqual(a[k], b[k]));
+}
+
+function jsonEquivalent(aBuf, bBuf) {
+  let a, b;
+  try {
+    a = JSON.parse(stripJsonHeaderComments(aBuf.toString('utf8')));
+    b = JSON.parse(stripJsonHeaderComments(bBuf.toString('utf8')));
+  } catch (e) {
+    return false;
+  }
+  return jsonDeepEqual(a, b);
+}
+
+/* 远端回读：拉回的目录 vs 本地主题源目录（后者必须先被 verifyPackage 证明等于 manifest）。
+   returns { ok, problems, byteSame, jsonSame, allowedMissing, fileCount, version } */
+function comparePulled(opts) {
+  const problems = [];
+  const allowMissing = new Set((opts.allowMissing || []).map((s) => String(s).trim().replace(/\\/g, '/')));
+  const allowedMissing = [];
+  let byteSame = 0;
+  let jsonSame = 0;
+  if (!fs.existsSync(opts.manifestPath)) problems.push('缺少 manifest：' + opts.manifestPath);
+  if (!fs.existsSync(opts.localDir)) problems.push('缺少本地主题目录：' + opts.localDir);
+  if (!fs.existsSync(opts.pullDir)) problems.push('缺少拉取目录：' + opts.pullDir);
+  if (problems.length) return { ok: false, problems, byteSame, jsonSame, allowedMissing, fileCount: 0 };
+  const manifest = JSON.parse(fs.readFileSync(opts.manifestPath, 'utf8'));
+  const expected = new Map((manifest.files || []).map((f) => [f.path, f]));
+  const files = collectThemeFiles(opts.pullDir);
+  for (const rel of files) {
+    const remoteBytes = fs.readFileSync(path.join(opts.pullDir, rel));
+    const record = expected.get(rel);
+    if (!record) { problems.push('远端有、manifest 里没有：' + rel); continue; }
+    const sha = crypto.createHash('sha256').update(remoteBytes).digest('hex');
+    if (record.sha256 === sha && Number(record.bytes) === remoteBytes.length) { byteSame += 1; continue; }
+    if (/\.json$/i.test(rel)) {
+      const localPath = path.join(opts.localDir, rel);
+      if (fs.existsSync(localPath) && jsonEquivalent(fs.readFileSync(localPath), remoteBytes)) { jsonSame += 1; continue; }
+    }
+    problems.push('内容不一致：' + rel);
+  }
+  for (const rel of expected.keys()) {
+    if (files.includes(rel)) continue;
+    if (allowMissing.has(rel)) allowedMissing.push(rel);
+    else problems.push('远端缺失：' + rel);
+  }
+  const accounted = files.length + allowedMissing.length;
+  if (accounted !== (manifest.file_count || -1)) {
+    problems.push('文件数不符：远端 ' + files.length + ' + 允许缺失 ' + allowedMissing.length + ' / manifest ' + manifest.file_count);
+  }
+  return { ok: problems.length === 0, problems, byteSame, jsonSame, allowedMissing, fileCount: files.length, version: manifest.version };
+}
+
 /* manifest 是这次交付的凭据：磁盘文件必须逐字节等于打包时的 sha256，
-   否则「上传的就是这份包」这句话没有证据。 */
+   否则「上传的就是这份包」这句话没有证据。本地包闸门保持逐字节，不放宽。 */
 function verifyPackage(themeDir, manifestPath) {
   const problems = [];
   if (!fs.existsSync(manifestPath)) problems.push('缺少 manifest：' + manifestPath);
@@ -137,7 +217,8 @@ function buildListArgs(opts) {
 }
 
 function buildPullArgs(opts) {
-  return ['theme', 'pull', '--store', opts.shop, '--theme', String(opts.theme), '--path', opts.dest, '--no-input', '--json'];
+  /* CLI 3.x 的 theme pull 没有 --json 参数（theme list 有），带上会直接 abort。 */
+  return ['theme', 'pull', '--store', opts.shop, '--theme', String(opts.theme), '--path', opts.dest, '--no-input'];
 }
 
 /* 目标既可以是草稿数字 ID，也可以是主题名。ID 优先；同名多个就停下让人看，
@@ -175,7 +256,9 @@ async function runVerifyOnly(opts) {
     result.message = listed.msg || '回读主题清单失败';
     return result;
   }
-  const themes = Array.isArray(listed.data && listed.data.themes) ? listed.data.themes : [];
+  /* CLI 3.x 的 theme list 输出是裸数组，旧输出是 { themes: [] }，两种都认。 */
+  const listedThemes = Array.isArray(listed.data) ? listed.data : (listed.data && listed.data.themes);
+  const themes = Array.isArray(listedThemes) ? listedThemes : [];
   const picked = pickTheme(themes, opts.target);
   if (picked.error) {
     result.stage = 'pick';
@@ -191,8 +274,17 @@ async function runVerifyOnly(opts) {
   result.theme = { id: theme.id, name: theme.name };
   result.role = normalizeRole(theme);
   result.roleLive = LIVE_ROLES.includes(result.role) || result.role === '';
-  result.stage = 'pull';
+  result.stage = 'local';
+  const localDir = opts.localDir || process.env.DORJEA_OS2_THEME_DIR || path.join(REPO, 'dorjea-theme-os2');
+  const localPack = verifyPackage(localDir, opts.manifestPath);
+  if (!localPack.ok) {
+    result.message = '本地主题目录与 manifest 不一致，没法拿它做语义比对';
+    result.problems = localPack.problems;
+    return result;
+  }
+  result.fingerprint = localPack.fingerprint || '';
 
+  result.stage = 'pull';
   const dest = fsLib.mkdtempSync(path.join(os.tmpdir(), 'dorjea-readback-'));
   try {
     const pulled = run(buildPullArgs({ shop: opts.shop, theme: theme.id, dest }), opts.token, cli);
@@ -200,13 +292,13 @@ async function runVerifyOnly(opts) {
       result.message = pulled.msg || 'theme pull 失败';
       return result;
     }
-    const pack = verifyPackage(dest, opts.manifestPath);
+    const pack = comparePulled({ pullDir: dest, localDir, manifestPath: opts.manifestPath, allowMissing: opts.allowMissing });
     result.stage = 'compare';
     result.ok = pack.ok;
     result.fileCount = pack.fileCount || 0;
-    result.fingerprint = pack.fingerprint || '';
     result.remoteVersion = pack.version || '';
     result.problems = pack.problems || [];
+    result.tiers = { byteSame: pack.byteSame || 0, jsonSame: pack.jsonSame || 0, allowedMissing: pack.allowedMissing || [] };
     if (!pack.ok && !result.problems.length) result.message = 'manifest 或拉下来的目录缺失';
   } finally {
     fsLib.rmSync(dest, { recursive: true, force: true });
@@ -293,12 +385,23 @@ async function main() {
       console.error('--verify-only 后面要跟草稿的数字 ID 或主题名，例如 --verify-only dorjea-os2-2-0-5');
       return 2;
     }
+    const allowMissing = [];
+    for (let i = 0; i < verifyArg.length; i += 1) {
+      if (verifyArg[i] !== '--allow-missing') continue;
+      const p = verifyArg[i + 1];
+      if (!p || p.startsWith('--') || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')) {
+        console.error('--allow-missing 后面要跟主题内的相对路径，例如 --allow-missing templates/robots.txt.liquid');
+        return 2;
+      }
+      allowMissing.push(p.replace(/\\/g, '/'));
+    }
     if (!fs.existsSync(manifestPath)) {
       console.error('没有 manifest，无法比对：' + manifestPath);
       return 3;
     }
+    const verifyThemeDir = path.resolve(process.env.DORJEA_OS2_THEME_DIR || path.join(REPO, 'dorjea-theme-os2'));
     console.log('店铺:', shop, '/ 目标:', target, '（只读回读，不推送、不发布）');
-    const res = await runVerifyOnly({ shop, token, target, manifestPath, cli });
+    const res = await runVerifyOnly({ shop, token, target, manifestPath, cli, localDir: verifyThemeDir, allowMissing });
     if (res.theme) console.log('找到主题:', res.theme.id, res.theme.name, '/ 角色=' + (res.role || '(空)'));
     if (res.stage === 'list') { console.error('回读主题清单失败:', res.message || '无输出'); return 8; }
     if (res.stage === 'pick') {
@@ -306,18 +409,26 @@ async function main() {
       for (const line of res.available || []) console.log('  -', line);
       return 8;
     }
+    if (res.stage === 'local') {
+      console.error('本地主题目录与 manifest 不一致，未发起 pull：');
+      for (const p of (res.problems || []).slice(0, 20)) console.error('  - ' + p);
+      return 8;
+    }
     if (res.stage === 'pull') { console.error('theme pull 失败:', res.message || '无输出'); return 8; }
-    console.log('拉取文件数:', res.fileCount, '/ 指纹:', res.fingerprint, '/ manifest 版本:', res.remoteVersion);
+    const tiers = res.tiers || { byteSame: 0, jsonSame: 0, allowedMissing: [] };
+    console.log('拉取文件数:', res.fileCount, '/ manifest 版本:', res.remoteVersion, '/ 本地指纹:', res.fingerprint);
+    console.log('比对分层: 逐字节一致 ' + tiers.byteSame + ' / JSON 归一化等价 ' + tiers.jsonSame + ' / 允许缺失 ' + tiers.allowedMissing.length);
+    for (const p of tiers.allowedMissing) console.log('  允许缺失（平台不保存，已点名）:', p);
     if (res.problems.length) {
       console.error('回读与 manifest 不一致，共 ' + res.problems.length + ' 处（只列前 20 条）：');
       for (const p of res.problems.slice(0, 20)) console.error('  - ' + p);
       return 8;
     }
     if (res.roleLive) {
-      console.error('内容逐字节一致，但角色是 ' + (res.role || '(空)') + '，不是未发布草稿。别把它当成草稿验收结果。');
+      console.error('内容一致（逐字节 ' + tiers.byteSame + ' + JSON 归一化 ' + tiers.jsonSame + '），但角色是 ' + (res.role || '(空)') + '，不是未发布草稿。别把它当成草稿验收结果。');
       return 9;
     }
-    console.log('\n回读一致：远端草稿 = 本地 manifest（115 文件逐 sha256 相同）。');
+    console.log('\n回读一致：远端草稿 = 本地 manifest 包（逐字节 ' + tiers.byteSame + ' + JSON 归一化 ' + tiers.jsonSame + ' + 允许缺失 ' + tiers.allowedMissing.length + '）。');
     console.log('这只证明「传上去的就是那份包」，不证明浏览器里渲染正常——下一步是草稿预览人工过一遍。');
     return 0;
   }
@@ -399,6 +510,8 @@ module.exports = {
   assertSafeName,
   assertNoPublish,
   verifyPackage,
+  comparePulled,
+  jsonEquivalent,
   buildPushArgs,
   buildListArgs,
   buildPullArgs,

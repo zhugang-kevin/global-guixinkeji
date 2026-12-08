@@ -175,11 +175,37 @@ function fakeManifest(dir) {
 }
 
 function materialize(dest, options) {
-  const tweak = options && options.tamper;
+  const o = options || {};
+  const tweak = o.tamper;
   fs.mkdirSync(path.join(dest, 'layout'), { recursive: true });
   fs.mkdirSync(path.join(dest, 'templates'), { recursive: true });
   fs.writeFileSync(path.join(dest, 'layout', 'theme.liquid'), tweak ? '<html>other</html>' : LIQ2);
-  fs.writeFileSync(path.join(dest, 'templates', 'index.json'), IDX2);
+  let idx = IDX2;
+  if (o.jsonNormalized) idx = '/*\n * shopify strips this banner\n */\n{"sections":{},"favicon":null}';
+  if (o.tamperJson) idx = '{"sections":{"changed":{}}}';
+  fs.writeFileSync(path.join(dest, 'templates', 'index.json'), idx);
+  if (o.robots && !(o.drop && o.drop.includes('templates/robots.txt.liquid'))) {
+    fs.writeFileSync(path.join(dest, 'templates', 'robots.txt.liquid'), ROBOTS);
+  }
+}
+
+const ROBOTS = 'User-agent: *\nAllow: /\n';
+
+function fakeManifestRobots(dir) {
+  const manifestPath = path.join(dir, 'manifest-robots.json');
+  const files = [
+    { path: 'layout/theme.liquid', bytes: Buffer.byteLength(LIQ2), sha256: hashOf(LIQ2) },
+    { path: 'templates/index.json', bytes: Buffer.byteLength(IDX2), sha256: hashOf(IDX2) },
+    { path: 'templates/robots.txt.liquid', bytes: Buffer.byteLength(ROBOTS), sha256: hashOf(ROBOTS) }
+  ];
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    version: '9.9.9',
+    file_count: 3,
+    fingerprint: require('crypto').createHash('sha256')
+      .update(files.map((f) => f.path).join('\n')).digest('hex').slice(0, 16),
+    files
+  }));
+  return manifestPath;
 }
 
 function makeRunner(themes, options) {
@@ -213,6 +239,14 @@ const THEMES = [
 ];
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'dorjea-verify-'));
 const mPath = fakeManifest(sandbox);
+const localThemeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorjea-verify-local-'));
+materialize(localThemeDir);
+const sandboxRobots = fs.mkdtempSync(path.join(os.tmpdir(), 'dorjea-verify-robots-'));
+const mPathRobots = fakeManifestRobots(sandboxRobots);
+const localRobotsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorjea-verify-local-robots-'));
+materialize(localRobotsDir, { robots: true });
+const badLocalDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorjea-verify-bad-'));
+materialize(badLocalDir, { tamper: true });
 
 ok(up.buildPullArgs({ shop: 'n6x12s-7p.myshopify.com', theme: 2, dest: 'C:\\x' }).join(' ').includes('--no-input'),
   'pull 命令带 --no-input，不会弹交互登录');
@@ -229,7 +263,7 @@ ok(up.pickTheme([{ id: 1, name: 'a' }, { id: 2, name: 'a' }], 'a').error === 'AM
 (async () => {
   {
     const f = makeRunner(THEMES);
-    const res = await up.runVerifyOnly({ shop: 'n6x12s-7p.myshopify.com', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    const res = await up.runVerifyOnly({ shop: 'n6x12s-7p.myshopify.com', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localThemeDir });
     ok(res.ok === true && res.problems.length === 0, '回读逐字节一致 → 通过', JSON.stringify(res.problems));
     ok(res.role === 'unpublished' && res.roleLive === false, '草稿角色判定正确', res.role);
     ok(res.fileCount === 2 && res.fingerprint === FP2, '文件数与指纹回读一致', res.fileCount + '/' + res.fingerprint);
@@ -240,39 +274,79 @@ ok(up.pickTheme([{ id: 1, name: 'a' }, { id: 2, name: 'a' }], 'a').error === 'AM
   }
   {
     const f = makeRunner(THEMES);
-    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 1, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 1, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localThemeDir });
     ok(res.ok === true && res.roleLive === true, '线上主题内容一致但被标成非草稿', res.role);
   }
   {
     const f = makeRunner(THEMES, { tamper: true });
-    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localThemeDir });
     ok(res.ok === false && res.problems.some((p) => p.indexOf('内容不一致') === 0),
       '远端文件被改过 → 不一致', res.problems.join(' | '));
   }
   {
     const f = makeRunner(THEMES, { listFail: true });
-    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localThemeDir });
     ok(res.ok === false && res.stage === 'list' && f.calls.length === 1, '清单失败就停下，不再发第二条', res.stage);
   }
   {
     const f = makeRunner(THEMES, { pullFail: true });
-    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localThemeDir });
     ok(res.ok === false && res.stage === 'pull', 'pull 失败报在 pull 阶段', res.stage);
     ok(f.dests.every((d) => !fs.existsSync(d)), 'pull 失败也要清理临时目录');
   }
   {
     const f = makeRunner(THEMES);
-    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 'ghost', manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 'ghost', manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localThemeDir });
     ok(res.ok === false && res.stage === 'pick' && res.available.length === 3,
       '目标找不到时把店铺现有主题列出来', res.message);
     ok(f.calls.length === 1, '找不到目标不会去 pull');
   }
   {
     const f = makeRunner(THEMES);
-    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: path.join(sandbox, 'nope.json'), run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: path.join(sandbox, 'nope.json'), run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localThemeDir });
     ok(res.ok === false && res.problems.length > 0, 'manifest 缺失时判不一致而不是假装通过', JSON.stringify(res.problems.slice(0, 1)));
   }
+  {
+    const f = makeRunner(THEMES, { jsonNormalized: true });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localThemeDir });
+    ok(res.ok === true && res.tiers && res.tiers.byteSame === 1 && res.tiers.jsonSame === 1,
+      'Shopify JSON 归一化（剥注释头、丢 null 键）判等价通过', JSON.stringify(res.tiers || res.problems));
+  }
+  {
+    const f = makeRunner(THEMES, { tamperJson: true });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localThemeDir });
+    ok(res.ok === false && res.problems.some((p) => p.indexOf('内容不一致：templates/index.json') === 0),
+      'JSON 真内容改动仍被判不一致', res.problems.join(' | '));
+  }
+  {
+    const f = makeRunner(THEMES, { robots: true, drop: ['templates/robots.txt.liquid'] });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPathRobots, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localRobotsDir });
+    ok(res.ok === false && res.problems.some((p) => p.indexOf('远端缺失：templates/robots.txt.liquid') === 0),
+      '远端缺文件不点名就失败', res.problems.join(' | '));
+  }
+  {
+    const f = makeRunner(THEMES, { robots: true, drop: ['templates/robots.txt.liquid'] });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPathRobots, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localRobotsDir, allowMissing: ['templates/robots.txt.liquid'] });
+    ok(res.ok === true && res.tiers.allowedMissing.length === 1 && res.tiers.allowedMissing[0] === 'templates/robots.txt.liquid',
+      '点名允许缺失后通过并留清单', JSON.stringify(res.tiers && res.tiers.allowedMissing) || JSON.stringify(res.problems));
+  }
+  {
+    const f = makeRunner(THEMES, { robots: true, drop: ['templates/robots.txt.liquid'] });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPathRobots, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: localRobotsDir, allowMissing: ['templates/not-the-file.txt'] });
+    ok(res.ok === false && res.problems.some((p) => p.indexOf('远端缺失：templates/robots.txt.liquid') === 0),
+      '允许清单文件名对不上就仍失败', res.problems.join(' | '));
+  }
+  {
+    const f = makeRunner(THEMES);
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] }, localDir: badLocalDir });
+    ok(res.ok === false && res.stage === 'local' && f.calls.length === 1,
+      '本地包与 manifest 不一致时在 local 阶段停下、不拉取', res.stage);
+  }
   fs.rmSync(sandbox, { recursive: true, force: true });
+  fs.rmSync(localThemeDir, { recursive: true, force: true });
+  fs.rmSync(sandboxRobots, { recursive: true, force: true });
+  fs.rmSync(localRobotsDir, { recursive: true, force: true });
+  fs.rmSync(badLocalDir, { recursive: true, force: true });
 })().then(() => {
   console.log('\nChecks: ' + (pass + fail) + '  PASS: ' + pass + '  FAIL: ' + fail);
   if (fail) process.exit(1);

@@ -10,6 +10,7 @@
     "test:agents": "node test-agent-contracts.js && node test-agent-orchestrator.js && node test-agent-shopify-draft.js && node test-agent-monitor.js && node test-agent-drafts.js && node test-finance-weekly.js && node test-logistics-fields.js && node test-continuous-monitor.js && node test-report-scheduler.js && node test-report-jobs.js && node test-shopify-token-refresh.js && node test-dorjea-shop-guard.js && node test-dorjea-smoke.js && node test-dorjea-theme-upload.js && node test-dorjea-catalog.js && node test-dorjea-catalog-template.js",
     "smoke:dorjea": "node ../tools/dorjea-smoke.js",
     "upload:dorjea-theme": "node ../tools/dorjea-theme-upload.js",
+ "verify:dorjea-theme-live": "node ../tools/dorjea-theme-verify.js 209217978740 --allow-missing templates/robots.txt.liquid",
     "test:dorjea-theme-upload": "node test-dorjea-theme-upload.js",
     "test:dorjea-catalog-template": "node test-dorjea-catalog-template.js",
     "template:dorjea-catalog": "node ../tools/dorjea-catalog-template.js",
