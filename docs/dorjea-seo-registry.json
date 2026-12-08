@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-02",
+  "generatedAt": "2026-12-08T18:25:37.969Z",
   "brand": "DORJEA",
   "baseUrl": "https://dorjea.com",
   "languages": [
@@ -19,7 +19,7 @@
     {
       "id": "page-home",
       "contentType": "page",
-      "status": "planned",
+      "status": "live",
       "indexable": true,
       "url": "https://dorjea.com/",
       "canonical": "https://dorjea.com/",
@@ -86,7 +86,7 @@
     {
       "id": "page-journal",
       "contentType": "page",
-      "status": "planned",
+      "status": "live",
       "indexable": true,
       "url": "https://dorjea.com/blogs/journal",
       "canonical": "https://dorjea.com/blogs/journal",
@@ -683,7 +683,7 @@
     {
       "id": "collection-incense-morning",
       "contentType": "collection",
-      "status": "planned",
+      "status": "live",
       "indexable": true,
       "url": "https://dorjea.com/collections/incense-morning",
       "canonical": "https://dorjea.com/collections/incense-morning",
@@ -732,7 +732,7 @@
     {
       "id": "collection-incense-stillness",
       "contentType": "collection",
-      "status": "planned",
+      "status": "live",
       "indexable": true,
       "url": "https://dorjea.com/collections/incense-stillness",
       "canonical": "https://dorjea.com/collections/incense-stillness",
@@ -782,7 +782,7 @@
     {
       "id": "collection-incense-evening",
       "contentType": "collection",
-      "status": "planned",
+      "status": "live",
       "indexable": true,
       "url": "https://dorjea.com/collections/incense-evening",
       "canonical": "https://dorjea.com/collections/incense-evening",
