@@ -1,0 +1,289 @@
+'use strict';
+/* 把本地已复核的 OS2 主题包推到 DORJEA 店铺，只建未发布草稿。
+   存在理由：theme push 的 --publish / --allow-live 会当场换掉线上主题，
+   所以危险旗标必须在代码里封死，而不是靠人记得。默认干跑，加 --confirm 才发请求。 */
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawnSync } = require('child_process');
+const { requireDorjeaShop, DORJEA_SHOP } = require('./lib/dorjea-shop');
+
+const REPO = path.resolve(__dirname, '..');
+const THEME_DIRS = ['assets', 'config', 'layout', 'locales', 'sections', 'snippets', 'templates'];
+const FORBIDDEN_FLAGS = ['--publish', '-p', '--allow-live', '-a', '--live', '-l'];
+const LIVE_ROLES = ['live', 'main'];
+
+function walk(dir, base) {
+  const root = base || dir;
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full, root));
+    else out.push(path.relative(root, full).split(path.sep).join('/'));
+  }
+  return out;
+}
+
+function themeNameFor(version) {
+  return 'dorjea-os2-' + String(version).replace(/\./g, '-');
+}
+
+function assertSafeName(name) {
+  if (!/^[a-z0-9][a-z0-9._-]{1,49}$/.test(String(name))) {
+    throw new Error('THEME_NAME_INVALID: 主题名只能是小写字母/数字/._-，且必须是英文：' + name);
+  }
+  return String(name);
+}
+
+function assertNoPublish(requested) {
+  const args = Array.isArray(requested) ? requested : [String(requested)];
+  const hit = FORBIDDEN_FLAGS.filter((flag) => args.includes(flag));
+  if (hit.length) {
+    const error = new Error('PUBLISH_BLOCKED: 本脚本禁止发布线上主题，检测到旗标 ' + hit.join(' '));
+    error.code = 'PUBLISH_BLOCKED';
+    throw error;
+  }
+}
+
+function collectThemeFiles(themeDir) {
+  return THEME_DIRS
+    .filter((folder) => fs.existsSync(path.join(themeDir, folder)))
+    .flatMap((folder) => walk(path.join(themeDir, folder), themeDir))
+    .sort();
+}
+
+/* manifest 是这次交付的凭据：磁盘文件必须逐字节等于打包时的 sha256，
+   否则「上传的是 2.0.4」这句话没有证据。 */
+function verifyPackage(themeDir, manifestPath) {
+  const problems = [];
+  if (!fs.existsSync(manifestPath)) problems.push('缺少 manifest：' + manifestPath);
+  if (!fs.existsSync(themeDir)) problems.push('缺少主题目录：' + themeDir);
+  if (problems.length) return { ok: false, problems };
+
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const files = collectThemeFiles(themeDir);
+  const fingerprint = crypto.createHash('sha256').update(files.join('\n')).digest('hex').slice(0, 16);
+  const expected = new Map((manifest.files || []).map((f) => [f.path, f]));
+
+  for (const rel of files) {
+    const bytes = fs.readFileSync(path.join(themeDir, rel));
+    const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+    const record = expected.get(rel);
+    if (!record) problems.push('磁盘上有、manifest 里没有：' + rel);
+    else if (record.sha256 !== sha) problems.push('内容不一致：' + rel);
+    else if (Number(record.bytes) !== bytes.length) problems.push('字节数不一致：' + rel);
+  }
+  for (const record of expected.keys()) {
+    if (!files.includes(record)) problems.push('manifest 里有、磁盘上缺失：' + record);
+  }
+  if (files.length !== (manifest.file_count || -1)) {
+    problems.push('文件数不符：磁盘 ' + files.length + ' / manifest ' + manifest.file_count);
+  }
+  if (fingerprint !== manifest.fingerprint) {
+    problems.push('指纹不符：磁盘 ' + fingerprint + ' / manifest ' + manifest.fingerprint);
+  }
+  return {
+    ok: problems.length === 0,
+    problems,
+    version: manifest.version,
+    fileCount: files.length,
+    fingerprint,
+  };
+}
+
+/* Windows 上 npm 装的是 shopify.cmd 垫片，Node 直接 spawn 会 EINVAL；
+   所以从 PATH 里找到垫片同目录的 @shopify/cli/bin/run.js，用当前 node 跑它。
+   令牌走环境变量，不进 argv，避免出现在进程列表里。 */
+function resolveCli(env) {
+  const source = env || process.env;
+  const explicit = String(source.SHOPIFY_BIN || '').trim();
+  if (explicit) {
+    if (/\.js$/i.test(explicit)) return { cmd: process.execPath, prefix: [explicit], label: 'node ' + explicit };
+    return { cmd: explicit, prefix: [], label: explicit };
+  }
+  if (process.platform === 'win32') {
+    for (const dir of String(source.PATH || '').split(path.delimiter)) {
+      if (!dir) continue;
+      const runner = path.join(dir, 'node_modules', '@shopify', 'cli', 'bin', 'run.js');
+      if (fs.existsSync(path.join(dir, 'shopify.cmd')) && fs.existsSync(runner)) {
+        return { cmd: process.execPath, prefix: [runner], label: 'node <@shopify/cli run.js>' };
+      }
+    }
+  }
+  return { cmd: 'shopify', prefix: [], label: 'shopify' };
+}
+
+function cliCommand(env) {
+  return resolveCli(env).label;
+}
+
+function buildPushArgs(opts) {
+  return [
+    'theme', 'push',
+    '--store', opts.shop,
+    '--path', opts.themeDir,
+    '--unpublished',
+    '--theme', opts.name,
+    '--no-input',
+    '--json',
+  ];
+}
+
+function buildListArgs(opts) {
+  return ['theme', 'list', '--store', opts.shop, '--no-input', '--json'];
+}
+
+function cliEnv(token) {
+  return Object.assign({}, process.env, { SHOPIFY_CLI_THEME_TOKEN: token, SHOPIFY_FLAG_THEME_TOKEN: token });
+}
+
+function redact(text, token) {
+  if (!token) return String(text);
+  return String(text).split(token).join('[令牌已脱敏]');
+}
+
+function parseJson(raw, token) {
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    const start = String(raw).indexOf('{');
+    if (start >= 0) {
+      try {
+        return JSON.parse(String(raw).slice(start));
+      } catch (e2) { /* fallthrough */ }
+    }
+    return { __parseError: redact(raw, token).slice(0, 800) };
+  }
+}
+
+function normalizeRole(theme) {
+  return String(theme && (theme.role || theme.status) || '').toLowerCase();
+}
+
+/* CLI 的 JSON 里 errors 数组可能非空但退出码仍是 0，两个都得看。 */
+function runCli(args, token, resolved) {
+  const cli = resolved || resolveCli();
+  const res = spawnSync(cli.cmd, cli.prefix.concat(args), { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, env: cliEnv(token) });
+  if (res.error) {
+    return { ok: false, exit: -1, msg: '调用 shopify CLI 失败：' + res.error.message, data: null };
+  }
+  const stdout = String(res.stdout || '');
+  const stderr = String(res.stderr || '');
+  const data = parseJson(stdout, token);
+  const cliErrors = Array.isArray(data.errors) ? data.errors : [];
+  const ok = res.status === 0 && cliErrors.length === 0;
+  return {
+    ok,
+    exit: res.status,
+    data,
+    msg: cliErrors.length
+      ? cliErrors.map((e) => (typeof e === 'string' ? e : e.message || JSON.stringify(e))).join('；')
+      : redact(stderr, token).trim().slice(0, 800),
+  };
+}
+
+async function main() {
+  const shop = requireDorjeaShop(process.env);
+  const confirm = process.argv.slice(2).includes('--confirm');
+  assertNoPublish(process.argv.slice(2));
+
+  const token = String(process.env.SHOPIFY_CLI_THEME_TOKEN || process.env.SHOPIFY_ACCESS_TOKEN || '').trim();
+  if (!token) {
+    console.error('缺少令牌：在终端里设 SHOPIFY_CLI_THEME_TOKEN（或 SHOPIFY_ACCESS_TOKEN）为 shpat_/主题访问口令。');
+    console.error('不要把令牌贴进对话或写进文件；本脚本只读环境变量，也不会打印它。');
+    return 2;
+  }
+
+  const themeDir = path.resolve(process.env.DORJEA_OS2_THEME_DIR || path.join(REPO, 'dorjea-theme-os2'));
+  const manifestPath = path.resolve(process.env.DORJEA_OS2_MANIFEST || path.join(REPO, 'shopify-dorjea', 'dorjea-os2.manifest.json'));
+  const pack = verifyPackage(themeDir, manifestPath);
+  if (!pack.ok) {
+    console.error('本地主题包与 manifest 不一致，未发起任何网络请求：');
+    for (const p of pack.problems.slice(0, 20)) console.error('  - ' + p);
+    return 3;
+  }
+
+  let name;
+  try {
+    name = assertSafeName(process.env.DORJEA_OS2_THEME_NAME || themeNameFor(pack.version));
+  } catch (e) {
+    console.error(e.message);
+    return 3;
+  }
+
+  const cli = resolveCli();
+  const probe = spawnSync(cli.cmd, cli.prefix.concat(['version']), { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) {
+    console.error('本机没有可用的 Shopify CLI（' + cli.label + ' version 失败：'
+      + (probe.error ? probe.error.code : 'exit ' + probe.status) + '），停止。');
+    return 4;
+  }
+
+  console.log('店铺:', shop);
+  console.log('主题目录:', themeDir);
+  console.log('文件数:', pack.fileCount, '/ 指纹:', pack.fingerprint, '/ 版本:', pack.version);
+  console.log('目标主题名:', name, '（新建未发布草稿）');
+  console.log('CLI:', String(probe.stdout || '').trim());
+  console.log('发布旗标: 已封禁', FORBIDDEN_FLAGS.join(' '));
+
+  if (!confirm) {
+    const pushArgs = buildPushArgs({ shop, themeDir, name });
+    console.log('\n干跑，未发送任何请求。将执行（令牌只从环境变量读，不出现在命令行里）：');
+    console.log('  ' + [cli.cmd].concat(cli.prefix, pushArgs).join(' '));
+    console.log('\n确认无误后加 --confirm 执行。');
+    return 0;
+  }
+
+  const push = runCli(buildPushArgs({ shop, themeDir, name }), token, cli);
+  if (!push.ok) {
+    console.error('theme push 失败（exit ' + push.exit + '）:', push.msg || '无输出');
+    return 5;
+  }
+
+  const listed = runCli(buildListArgs({ shop }), token, cli);
+  if (!listed.ok) {
+    console.error('推送已完成但回读失败，请人工在后台确认，不要重复推送:', listed.msg || '无输出');
+    return 6;
+  }
+  const themes = Array.isArray(listed.data.themes) ? listed.data.themes : [];
+  const mine = themes.filter((t) => String(t.name) === name);
+  if (mine.length !== 1) {
+    console.error('回读找到 ' + mine.length + ' 个同名主题，未能确认结果。店铺现有主题:');
+    for (const t of themes) console.log('  -', t.id, t.name, normalizeRole(t));
+    return 6;
+  }
+  const role = normalizeRole(mine[0]);
+  if (LIVE_ROLES.includes(role) || role === '') {
+    console.error('危险：新主题的角色是 ' + role + '，不是未发布草稿。立即到后台核对线上主题是否被替换。');
+    return 7;
+  }
+  console.log('\n回读通过:', mine[0].id, mine[0].name, '角色=' + role);
+  console.log('后台地址: https://admin.shopify.com/store/' + DORJEA_SHOP.split('.')[0] + '/themes');
+  console.log('未发布、未影响线上。发布需要单独授权和回滚演练。');
+  return 0;
+}
+
+if (require.main === module) {
+  main().then((code) => process.exit(code)).catch((e) => { console.error('失败:', e.message); process.exit(1); });
+}
+
+module.exports = {
+  THEME_DIRS,
+  FORBIDDEN_FLAGS,
+  LIVE_ROLES,
+  cliCommand,
+  resolveCli,
+  cliEnv,
+  walk,
+  collectThemeFiles,
+  themeNameFor,
+  assertSafeName,
+  assertNoPublish,
+  verifyPackage,
+  buildPushArgs,
+  buildListArgs,
+  redact,
+  parseJson,
+  normalizeRole,
+};

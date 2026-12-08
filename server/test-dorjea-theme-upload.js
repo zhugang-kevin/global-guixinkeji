@@ -1,0 +1,156 @@
+'use strict';
+
+/* 主题上传器的契约测试：全部离线，不调 shopify、不发任何请求。
+   重点是机器可验的"永不发布"——危险旗标、店铺钉死、包与 manifest 一致、回读角色。 */
+
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+let up;
+try {
+  up = require(path.resolve(__dirname, '..', 'tools', 'dorjea-theme-upload.js'));
+} catch (e) {
+  console.error('加载失败：' + e.message);
+  process.exit(1);
+}
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name, detail) {
+  if (cond) { pass += 1; console.log('  PASS ' + name); }
+  else { fail += 1; console.log('  FAIL ' + name + (detail === undefined ? '' : '   [' + String(detail).slice(0, 240) + ']')); }
+}
+function throws(fn) {
+  try { fn(); return null; } catch (e) { return e; }
+}
+
+const SHOP = 'n6x12s-7p.myshopify.com';
+const CANARY = 'shpat_CANARY_TOKEN_MUST_NEVER_LEAK';
+
+console.log('1) 发布旗标封禁');
+ok(throws(() => up.assertNoPublish(['theme', 'push', '--unpublished', '--theme', 'dorjea-os2-2-0-4'])) === null, '常规草稿推送不被误伤');
+for (const flag of ['--publish', '-p', '--allow-live', '-a', '--live', '-l']) {
+  const err = throws(() => up.assertNoPublish(['theme', 'push', flag]));
+  ok(err && err.code === 'PUBLISH_BLOCKED', '禁止 ' + flag, err && err.code);
+}
+ok(up.FORBIDDEN_FLAGS.length === 6, '封禁清单共 6 个旗标', up.FORBIDDEN_FLAGS.join(','));
+ok(!up.buildPushArgs({ shop: SHOP, token: CANARY, themeDir: '/tmp/x', name: 'dorjea-os2-2-0-4' })
+  .some((a) => up.FORBIDDEN_FLAGS.includes(a)), 'buildPushArgs 本身不含危险旗标');
+
+console.log('2) 主题命名（English-only）');
+ok(up.themeNameFor('2.0.4') === 'dorjea-os2-2-0-4', '版本号小数点转横线', up.themeNameFor('2.0.4'));
+ok(up.assertSafeName('dorjea-os2-2-0-4') === 'dorjea-os2-2-0-4', '合法英文草稿名');
+ok(throws(() => up.assertSafeName('新主题 2.0.4')), '中文名被拒');
+ok(throws(() => up.assertSafeName('a b')), '含空格被拒');
+ok(throws(() => up.assertSafeName('x')), '过短名被拒');
+
+console.log('3) 推送参数钉死');
+const args = up.buildPushArgs({ shop: SHOP, themeDir: 'G:/x/dorjea-theme-os2', name: 'dorjea-os2-2-0-4' });
+ok(args[0] === 'theme' && args[1] === 'push', '子命令为 theme push');
+ok(args.includes('--unpublished'), '强制未发布');
+ok(args[args.indexOf('--theme') + 1] === 'dorjea-os2-2-0-4', '主题名来自参数');
+ok(args[args.indexOf('--store') + 1] === SHOP, '店铺钉死为 DORJEA');
+ok(args.includes('--no-input'), '禁用交互与浏览器鉴权');
+ok(!args.includes('--allow-live') && !args.includes('--publish'), '参数里没有发布通道');
+ok(args.join(' ').indexOf(CANARY) === -1, '命令行参数里根本没有令牌');
+ok(!args.includes('--password'), '不用 --password 传令牌');
+ok(up.buildListArgs({ shop: SHOP }).join(' ').indexOf(CANARY) === -1, '回读命令同样不带令牌');
+ok(up.cliEnv(CANARY).SHOPIFY_CLI_THEME_TOKEN === CANARY, '令牌改由环境变量传给 CLI');
+process.env.DORJEA_TEST_SENTINEL = 'kept';
+ok(up.cliEnv(CANARY).DORJEA_TEST_SENTINEL === 'kept', 'cliEnv 保留其余环境变量');
+delete process.env.DORJEA_TEST_SENTINEL;
+const savedBin = process.env.SHOPIFY_BIN;
+try {
+  process.env.SHOPIFY_BIN = 'G:/x/fake-shopify.cmd';
+  ok(up.cliCommand() === 'G:/x/fake-shopify.cmd', 'SHOPIFY_BIN 可覆盖 CLI 路径');
+} finally {
+  if (savedBin === undefined) delete process.env.SHOPIFY_BIN; else process.env.SHOPIFY_BIN = savedBin;
+}
+const jsEntry = up.resolveCli({ SHOPIFY_BIN: 'C:/x/run.js' });
+ok(jsEntry.cmd === process.execPath && jsEntry.prefix[0] === 'C:/x/run.js', '.js 入口改用当前 node 执行');
+const noPath = up.resolveCli({ PATH: '' });
+ok(noPath.cmd === 'shopify' && noPath.prefix.length === 0, 'PATH 里找不到时退回裸命令名');
+const auto = up.resolveCli({ PATH: process.env.PATH });
+ok(typeof auto.cmd === 'string' && auto.cmd.length > 0, '自动解析出 CLI 命令', auto.cmd);
+ok(Array.isArray(auto.prefix), '自动解析出参数前缀');
+ok(!/\.cmd$/i.test(auto.cmd), '绝不把 .cmd 垫片直接交给 spawn（Windows 会 EINVAL）', auto.cmd);
+
+console.log('4) 角色判定');
+ok(up.normalizeRole({ role: 'LIVE' }) === 'live', 'role 归一化');
+ok(up.normalizeRole({ status: 'unpublished' }) === 'unpublished', 'status 回退');
+ok(up.normalizeRole({}) === '', '缺失角色返回空串');
+ok(up.LIVE_ROLES.includes('live') && up.LIVE_ROLES.includes('main'), '线上角色清单');
+ok(!up.LIVE_ROLES.includes('unpublished'), '未发布不算线上');
+
+console.log('5) JSON 解析容错');
+ok(up.parseJson('{"themes":[{"id":1}]}', CANARY).themes[0].id === 1, '纯 JSON');
+ok(up.parseJson('⚠ telemetry\n{"errors":[],"themes":[]}', CANARY).themes.length === 0, '前缀噪声行');
+const leak = up.parseJson('plain text with ' + CANARY, CANARY);
+ok(leak.__parseError && leak.__parseError.indexOf(CANARY) === -1, '解析失败时错误文本也不含令牌', leak.__parseError);
+
+console.log('6) 真实主题包 vs manifest');
+const repo = path.resolve(__dirname, '..');
+const themeDir = path.join(repo, 'dorjea-theme-os2');
+const manifestPath = path.join(repo, 'shopify-dorjea', 'dorjea-os2.manifest.json');
+if (fs.existsSync(themeDir) && fs.existsSync(manifestPath)) {
+  const pack = up.verifyPackage(themeDir, manifestPath);
+  ok(pack.ok, '磁盘 115 文件与 manifest 逐字节一致', (pack.problems || []).slice(0, 3).join(' | '));
+  ok(pack.fileCount === 115, '文件数 115', pack.fileCount);
+  ok(pack.fingerprint === JSON.parse(fs.readFileSync(manifestPath, 'utf8')).fingerprint, '指纹与 manifest 相同', pack.fingerprint);
+  ok(pack.version === '2.0.4', 'manifest 版本 2.0.4', pack.version);
+} else {
+  ok(false, '本地主题包或 manifest 缺失，无法校验');
+}
+
+console.log('7) 篡改必须被发现');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dorjea-pack-'));
+try {
+  const dir = path.join(tmp, 'theme');
+  fs.mkdirSync(path.join(dir, 'layout'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'templates'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'layout', 'theme.liquid'), '<html>ok</html>');
+  fs.writeFileSync(path.join(dir, 'templates', 'index.json'), '{"sections":{}}');
+  const LIQ = '<html>ok</html>';
+  const IDX = '{"sections":{}}';
+  const crypto = require('crypto');
+  const good = {
+    version: '9.9.9',
+    file_count: 2,
+    fingerprint: crypto.createHash('sha256').update(up.collectThemeFiles(dir).join('\n')).digest('hex').slice(0, 16),
+    files: [
+      { path: 'layout/theme.liquid', bytes: Buffer.byteLength(LIQ), sha256: hashOf(LIQ) },
+      { path: 'templates/index.json', bytes: Buffer.byteLength(IDX), sha256: hashOf(IDX) }
+    ]
+  };
+  const mPath = path.join(tmp, 'manifest.json');
+  fs.writeFileSync(mPath, JSON.stringify(good, null, 2));
+
+  ok(up.verifyPackage(dir, mPath).ok, '自洽的小包通过校验');
+
+  fs.writeFileSync(path.join(dir, 'layout', 'theme.liquid'), '<html>tampered</html>');
+  const tam = up.verifyPackage(dir, mPath);
+  ok(!tam.ok && tam.problems.some((p) => p.indexOf('内容不一致') === 0), '改过一个文件即被拒', tam.problems.join(' | '));
+
+  fs.writeFileSync(path.join(dir, 'layout', 'theme.liquid'), '<html>ok</html>');
+  fs.writeFileSync(path.join(dir, 'templates', 'extra.liquid'), 'x');
+  const extra = up.verifyPackage(dir, mPath);
+  ok(!extra.ok && extra.problems.some((p) => p.indexOf('磁盘上有、manifest 里没有') === 0), '多塞文件即被拒', extra.problems.join(' | '));
+
+  fs.unlinkSync(path.join(dir, 'templates', 'extra.liquid'));
+  fs.unlinkSync(path.join(dir, 'templates', 'index.json'));
+  const gone = up.verifyPackage(dir, mPath);
+  ok(!gone.ok && gone.problems.some((p) => p.indexOf('manifest 里有、磁盘上缺失') === 0), '少文件即被拒', gone.problems.join(' | '));
+  ok(!gone.ok && gone.problems.some((p) => p.indexOf('文件数不符') === 0), '文件数闸门生效');
+
+  ok(!up.verifyPackage(dir, path.join(tmp, 'nope.json')).ok, 'manifest 缺失直接失败');
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+function hashOf(text) {
+  return require('crypto').createHash('sha256').update(text).digest('hex');
+}
+
+console.log('\nChecks: ' + (pass + fail) + '  PASS: ' + pass + '  FAIL: ' + fail);
+if (fail) process.exit(1);
