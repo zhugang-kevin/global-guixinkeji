@@ -1,7 +1,9 @@
 'use strict';
 /* 把本地已复核的 OS2 主题包推到 DORJEA 店铺，只建未发布草稿。
    存在理由：theme push 的 --publish / --allow-live 会当场换掉线上主题，
-   所以危险旗标必须在代码里封死，而不是靠人记得。默认干跑，加 --confirm 才发请求。 */
+   所以危险旗标必须在代码里封死，而不是靠人记得。默认干跑，加 --confirm 才发请求。
+   --verify-only <ID|名称>：只读回读，把远端实际存下来的文件拉回临时目录和 manifest
+   逐 sha256 比对；人工 Import 之后只有这一步能把「传上去了」变成机器可验的事实。 */
 
 const fs = require('fs');
 const path = require('path');
@@ -54,7 +56,7 @@ function collectThemeFiles(themeDir) {
 }
 
 /* manifest 是这次交付的凭据：磁盘文件必须逐字节等于打包时的 sha256，
-   否则「上传的是 2.0.4」这句话没有证据。 */
+   否则「上传的就是这份包」这句话没有证据。 */
 function verifyPackage(themeDir, manifestPath) {
   const problems = [];
   if (!fs.existsSync(manifestPath)) problems.push('缺少 manifest：' + manifestPath);
@@ -134,6 +136,84 @@ function buildListArgs(opts) {
   return ['theme', 'list', '--store', opts.shop, '--no-input', '--json'];
 }
 
+function buildPullArgs(opts) {
+  return ['theme', 'pull', '--store', opts.shop, '--theme', String(opts.theme), '--path', opts.dest, '--no-input', '--json'];
+}
+
+/* 目标既可以是草稿数字 ID，也可以是主题名。ID 优先；同名多个就停下让人看，
+   不挑第一个——挑错一个就把「验的是我们传的那份」这句话变成了运气。 */
+function pickTheme(themes, target) {
+  const key = String(target == null ? '' : target).trim().toLowerCase();
+  if (!key) return { error: 'NO_TARGET', matches: [] };
+  let matches = themes.filter((t) => String(t.id) === key);
+  if (!matches.length) matches = themes.filter((t) => String(t.name).toLowerCase() === key);
+  if (!matches.length) {
+    return { error: 'NOT_FOUND', matches: [] };
+  }
+  if (matches.length > 1) {
+    return { error: 'AMBIGUOUS', matches };
+  }
+  return { theme: matches[0] };
+}
+
+/* 只读回读：把 Shopify 实际存下来的草稿拉回临时目录，和 manifest 逐字节比。
+   人工 Import 之后只有这一步能把「我传上去了」变成「线上那份 = 我们复核的那份」。
+   全程只有 list / pull 两个读操作，不 push、不 publish，也不写任何仓库文件。 */
+async function runVerifyOnly(opts) {
+  const run = opts.run || runCli;
+  const fsLib = opts.fsLib || fs;
+  const os = require('os');
+  const cli = opts.cli || resolveCli();
+  const result = {
+    ok: false, theme: null, role: '', roleLive: false,
+    fileCount: 0, fingerprint: '', problems: [], stage: 'list',
+  };
+
+  const listed = run(buildListArgs({ shop: opts.shop }), opts.token, cli);
+  if (!listed.ok) {
+    result.stage = 'list';
+    result.message = listed.msg || '回读主题清单失败';
+    return result;
+  }
+  const themes = Array.isArray(listed.data && listed.data.themes) ? listed.data.themes : [];
+  const picked = pickTheme(themes, opts.target);
+  if (picked.error) {
+    result.stage = 'pick';
+    result.error = picked.error;
+    result.available = themes.map((t) => t.id + ' ' + t.name + ' ' + normalizeRole(t));
+    result.message = picked.error === 'AMBIGUOUS'
+      ? '店铺里有 ' + picked.matches.length + ' 个同名主题，请改用数字 ID'
+      : '店铺里找不到主题 ' + opts.target;
+    return result;
+  }
+
+  const theme = picked.theme;
+  result.theme = { id: theme.id, name: theme.name };
+  result.role = normalizeRole(theme);
+  result.roleLive = LIVE_ROLES.includes(result.role) || result.role === '';
+  result.stage = 'pull';
+
+  const dest = fsLib.mkdtempSync(path.join(os.tmpdir(), 'dorjea-readback-'));
+  try {
+    const pulled = run(buildPullArgs({ shop: opts.shop, theme: theme.id, dest }), opts.token, cli);
+    if (!pulled.ok) {
+      result.message = pulled.msg || 'theme pull 失败';
+      return result;
+    }
+    const pack = verifyPackage(dest, opts.manifestPath);
+    result.stage = 'compare';
+    result.ok = pack.ok;
+    result.fileCount = pack.fileCount || 0;
+    result.fingerprint = pack.fingerprint || '';
+    result.remoteVersion = pack.version || '';
+    result.problems = pack.problems || [];
+    if (!pack.ok && !result.problems.length) result.message = 'manifest 或拉下来的目录缺失';
+  } finally {
+    fsLib.rmSync(dest, { recursive: true, force: true });
+  }
+  return result;
+}
+
 function cliEnv(token) {
   return Object.assign({}, process.env, { SHOPIFY_CLI_THEME_TOKEN: token, SHOPIFY_FLAG_THEME_TOKEN: token });
 }
@@ -195,8 +275,54 @@ async function main() {
     return 2;
   }
 
-  const themeDir = path.resolve(process.env.DORJEA_OS2_THEME_DIR || path.join(REPO, 'dorjea-theme-os2'));
+  const cli = resolveCli();
+  const probe = spawnSync(cli.cmd, cli.prefix.concat(['version']), { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) {
+    console.error('本机没有可用的 Shopify CLI（' + cli.label + ' version 失败：'
+      + (probe.error ? probe.error.code : 'exit ' + probe.status) + '），停止。');
+    return 4;
+  }
+
   const manifestPath = path.resolve(process.env.DORJEA_OS2_MANIFEST || path.join(REPO, 'shopify-dorjea', 'dorjea-os2.manifest.json'));
+
+  const verifyArg = process.argv.slice(2);
+  const verifyIdx = verifyArg.indexOf('--verify-only');
+  if (verifyIdx >= 0) {
+    const target = verifyArg[verifyIdx + 1];
+    if (!target || target.startsWith('--')) {
+      console.error('--verify-only 后面要跟草稿的数字 ID 或主题名，例如 --verify-only dorjea-os2-2-0-5');
+      return 2;
+    }
+    if (!fs.existsSync(manifestPath)) {
+      console.error('没有 manifest，无法比对：' + manifestPath);
+      return 3;
+    }
+    console.log('店铺:', shop, '/ 目标:', target, '（只读回读，不推送、不发布）');
+    const res = await runVerifyOnly({ shop, token, target, manifestPath, cli });
+    if (res.theme) console.log('找到主题:', res.theme.id, res.theme.name, '/ 角色=' + (res.role || '(空)'));
+    if (res.stage === 'list') { console.error('回读主题清单失败:', res.message || '无输出'); return 8; }
+    if (res.stage === 'pick') {
+      console.error('无法确定主题:', res.message);
+      for (const line of res.available || []) console.log('  -', line);
+      return 8;
+    }
+    if (res.stage === 'pull') { console.error('theme pull 失败:', res.message || '无输出'); return 8; }
+    console.log('拉取文件数:', res.fileCount, '/ 指纹:', res.fingerprint, '/ manifest 版本:', res.remoteVersion);
+    if (res.problems.length) {
+      console.error('回读与 manifest 不一致，共 ' + res.problems.length + ' 处（只列前 20 条）：');
+      for (const p of res.problems.slice(0, 20)) console.error('  - ' + p);
+      return 8;
+    }
+    if (res.roleLive) {
+      console.error('内容逐字节一致，但角色是 ' + (res.role || '(空)') + '，不是未发布草稿。别把它当成草稿验收结果。');
+      return 9;
+    }
+    console.log('\n回读一致：远端草稿 = 本地 manifest（115 文件逐 sha256 相同）。');
+    console.log('这只证明「传上去的就是那份包」，不证明浏览器里渲染正常——下一步是草稿预览人工过一遍。');
+    return 0;
+  }
+
+  const themeDir = path.resolve(process.env.DORJEA_OS2_THEME_DIR || path.join(REPO, 'dorjea-theme-os2'));
   const pack = verifyPackage(themeDir, manifestPath);
   if (!pack.ok) {
     console.error('本地主题包与 manifest 不一致，未发起任何网络请求：');
@@ -210,14 +336,6 @@ async function main() {
   } catch (e) {
     console.error(e.message);
     return 3;
-  }
-
-  const cli = resolveCli();
-  const probe = spawnSync(cli.cmd, cli.prefix.concat(['version']), { encoding: 'utf8' });
-  if (probe.error || probe.status !== 0) {
-    console.error('本机没有可用的 Shopify CLI（' + cli.label + ' version 失败：'
-      + (probe.error ? probe.error.code : 'exit ' + probe.status) + '），停止。');
-    return 4;
   }
 
   console.log('店铺:', shop);
@@ -283,6 +401,9 @@ module.exports = {
   verifyPackage,
   buildPushArgs,
   buildListArgs,
+  buildPullArgs,
+  pickTheme,
+  runVerifyOnly,
   redact,
   parseJson,
   normalizeRole,

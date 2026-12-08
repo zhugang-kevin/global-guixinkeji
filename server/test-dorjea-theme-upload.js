@@ -98,7 +98,9 @@ if (fs.existsSync(themeDir) && fs.existsSync(manifestPath)) {
   ok(pack.ok, '磁盘 115 文件与 manifest 逐字节一致', (pack.problems || []).slice(0, 3).join(' | '));
   ok(pack.fileCount === 115, '文件数 115', pack.fileCount);
   ok(pack.fingerprint === JSON.parse(fs.readFileSync(manifestPath, 'utf8')).fingerprint, '指纹与 manifest 相同', pack.fingerprint);
-  ok(pack.version === '2.0.4', 'manifest 版本 2.0.4', pack.version);
+  const schemaVersion = JSON.parse(fs.readFileSync(path.join(themeDir, 'config', 'settings_schema.json'), 'utf8'))[0].theme_version;
+  ok(pack.version === schemaVersion, 'manifest 版本等于 settings_schema 的 theme_version', pack.version + ' / ' + schemaVersion);
+  ok(/^\d+\.\d+\.\d+$/.test(String(pack.version)), '版本号是 x.y.z 三段', pack.version);
 } else {
   ok(false, '本地主题包或 manifest 缺失，无法校验');
 }
@@ -152,5 +154,130 @@ function hashOf(text) {
   return require('crypto').createHash('sha256').update(text).digest('hex');
 }
 
-console.log('\nChecks: ' + (pass + fail) + '  PASS: ' + pass + '  FAIL: ' + fail);
-if (fail) process.exit(1);
+console.log('8) 只读回读 --verify-only（全程假 CLI，不发任何请求）');
+const LIQ2 = '<html>ok</html>';
+const IDX2 = '{"sections":{}}';
+const FP2 = require('crypto').createHash('sha256')
+  .update(['layout/theme.liquid', 'templates/index.json'].join('\n')).digest('hex').slice(0, 16);
+
+function fakeManifest(dir) {
+  const manifestPath = path.join(dir, 'manifest.json');
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    version: '9.9.9',
+    file_count: 2,
+    fingerprint: FP2,
+    files: [
+      { path: 'layout/theme.liquid', bytes: Buffer.byteLength(LIQ2), sha256: hashOf(LIQ2) },
+      { path: 'templates/index.json', bytes: Buffer.byteLength(IDX2), sha256: hashOf(IDX2) }
+    ]
+  }));
+  return manifestPath;
+}
+
+function materialize(dest, options) {
+  const tweak = options && options.tamper;
+  fs.mkdirSync(path.join(dest, 'layout'), { recursive: true });
+  fs.mkdirSync(path.join(dest, 'templates'), { recursive: true });
+  fs.writeFileSync(path.join(dest, 'layout', 'theme.liquid'), tweak ? '<html>other</html>' : LIQ2);
+  fs.writeFileSync(path.join(dest, 'templates', 'index.json'), IDX2);
+}
+
+function makeRunner(themes, options) {
+  const opts = options || {};
+  const calls = [];
+  const dests = [];
+  const run = (args) => {
+    calls.push(args.slice());
+    const where = args.indexOf('--path');
+    if (where >= 0) dests.push(args[where + 1]);
+    if (args[0] === 'theme' && args[1] === 'list') {
+      return opts.listFail
+        ? { ok: false, exit: 1, data: null, msg: '令牌无效' }
+        : { ok: true, exit: 0, msg: '', data: { themes } };
+    }
+    if (args[0] === 'theme' && args[1] === 'pull') {
+      if (opts.pullFail) return { ok: false, exit: 1, data: null, msg: '拉取失败' };
+      materialize(args[where + 1], opts);
+      return { ok: true, exit: 0, msg: '', data: {} };
+    }
+    calls.push(['FORBIDDEN', args.join(' ')]);
+    return { ok: false, exit: 1, data: null, msg: '回读不该发出这条命令' };
+  };
+  return { run, calls, dests };
+}
+
+const THEMES = [
+  { id: 1, name: 'Dawn', role: 'live' },
+  { id: 2, name: 'dorjea-os2-2-0-5', role: 'unpublished' },
+  { id: 3, name: 'dorjea-os2-2-0-0', role: 'unpublished' }
+];
+const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'dorjea-verify-'));
+const mPath = fakeManifest(sandbox);
+
+ok(up.buildPullArgs({ shop: 'n6x12s-7p.myshopify.com', theme: 2, dest: 'C:\\x' }).join(' ').includes('--no-input'),
+  'pull 命令带 --no-input，不会弹交互登录');
+ok(!up.buildPullArgs({ shop: 's', theme: 2, dest: 'd' }).some((a) => up.FORBIDDEN_FLAGS.includes(a)),
+  'pull 参数里没有发布通道');
+ok(up.buildPullArgs({ shop: 's', theme: 2, dest: 'd' }).join(' ').indexOf(CANARY) === -1,
+  'pull 命令行里不带令牌');
+ok(up.pickTheme(THEMES, 2).theme.name === 'dorjea-os2-2-0-5', '按数字 ID 命中草稿');
+ok(up.pickTheme(THEMES, 'DORJEA-OS2-2-0-5').theme.id === 2, '按名称命中，大小写无关');
+ok(up.pickTheme(THEMES, 'nope').error === 'NOT_FOUND', '找不到就说找不到');
+ok(up.pickTheme(THEMES, '').error === 'NO_TARGET', '空目标被拒');
+ok(up.pickTheme([{ id: 1, name: 'a' }, { id: 2, name: 'a' }], 'a').error === 'AMBIGUOUS', '同名不猜第一个');
+
+(async () => {
+  {
+    const f = makeRunner(THEMES);
+    const res = await up.runVerifyOnly({ shop: 'n6x12s-7p.myshopify.com', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    ok(res.ok === true && res.problems.length === 0, '回读逐字节一致 → 通过', JSON.stringify(res.problems));
+    ok(res.role === 'unpublished' && res.roleLive === false, '草稿角色判定正确', res.role);
+    ok(res.fileCount === 2 && res.fingerprint === FP2, '文件数与指纹回读一致', res.fileCount + '/' + res.fingerprint);
+    ok(f.calls.length === 2 && f.calls.every((c) => c[0] === 'theme' && ['list', 'pull'].includes(c[1])),
+      '只发了 list + pull 两条读命令', f.calls.map((c) => c.slice(0, 2).join(' ')).join(' ; '));
+    ok(f.dests.every((d) => !fs.existsSync(d)), '临时目录跑完就删掉');
+    ok(f.calls.every((c) => c.join(' ').indexOf(CANARY) === -1), '令牌没进任何一条命令行');
+  }
+  {
+    const f = makeRunner(THEMES);
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 1, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    ok(res.ok === true && res.roleLive === true, '线上主题内容一致但被标成非草稿', res.role);
+  }
+  {
+    const f = makeRunner(THEMES, { tamper: true });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    ok(res.ok === false && res.problems.some((p) => p.indexOf('内容不一致') === 0),
+      '远端文件被改过 → 不一致', res.problems.join(' | '));
+  }
+  {
+    const f = makeRunner(THEMES, { listFail: true });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    ok(res.ok === false && res.stage === 'list' && f.calls.length === 1, '清单失败就停下，不再发第二条', res.stage);
+  }
+  {
+    const f = makeRunner(THEMES, { pullFail: true });
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    ok(res.ok === false && res.stage === 'pull', 'pull 失败报在 pull 阶段', res.stage);
+    ok(f.dests.every((d) => !fs.existsSync(d)), 'pull 失败也要清理临时目录');
+  }
+  {
+    const f = makeRunner(THEMES);
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 'ghost', manifestPath: mPath, run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    ok(res.ok === false && res.stage === 'pick' && res.available.length === 3,
+      '目标找不到时把店铺现有主题列出来', res.message);
+    ok(f.calls.length === 1, '找不到目标不会去 pull');
+  }
+  {
+    const f = makeRunner(THEMES);
+    const res = await up.runVerifyOnly({ shop: 's', token: CANARY, target: 2, manifestPath: path.join(sandbox, 'nope.json'), run: f.run, cli: { cmd: 'fake', prefix: [] } });
+    ok(res.ok === false && res.problems.length > 0, 'manifest 缺失时判不一致而不是假装通过', JSON.stringify(res.problems.slice(0, 1)));
+  }
+  fs.rmSync(sandbox, { recursive: true, force: true });
+})().then(() => {
+  console.log('\nChecks: ' + (pass + fail) + '  PASS: ' + pass + '  FAIL: ' + fail);
+  if (fail) process.exit(1);
+}).catch((e) => {
+  console.error('回读测试自身异常:', e && e.stack);
+  fs.rmSync(sandbox, { recursive: true, force: true });
+  process.exit(1);
+});
