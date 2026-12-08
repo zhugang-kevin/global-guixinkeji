@@ -8,7 +8,9 @@ const zlib = require('zlib');
 const ROOT = path.resolve(__dirname, '..');
 const THEME_ROOT = path.join(ROOT, 'dorjea-theme');
 const PACKAGE_DIR = path.join(ROOT, 'shopify-dorjea');
-const MANIFEST = path.join(PACKAGE_DIR, 'dorjea-editorial.manifest.json');
+/* 清单文件必须能指名：dorjea-theme 的源码已经往前走了，默认清单还停在 1.5.0，
+   直接跑会把"版本配错"报成"包坏了"。设 DORJEA_EDITORIAL_MANIFEST 才能验对的那一份。 */
+const MANIFEST = path.join(PACKAGE_DIR, path.basename(String(process.env.DORJEA_EDITORIAL_MANIFEST || 'dorjea-editorial.manifest.json')));
 const now = new Date();
 const BUILD_DATE = String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
 const DEPLOYMENT_ENTRY_FILES = [
@@ -289,6 +291,19 @@ function verify() {
   let manifest;
   try { manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8')); }
   catch (e) { throw new Error('Manifest missing or invalid: ' + e.message); }
+  /* 版本对不上时，逐文件比对只会报十几条"内容不一致"，把人说偏——真正的问题只有一个：
+     拿的是旧清单。所以先停在这里，把要问的问题问清楚。
+     另外 shopify-dorjea 里并存两种清单：本工具 --build 出的 schemaVersion=1（含 deployment TAR），
+     和 tools/os2/pack-151.js 出的扁平清单（theme 是个字符串，没有 TAR）。后者这里验不了。 */
+  if (typeof manifest.theme === 'string' || manifest.schemaVersion !== 1) {
+    throw new Error('清单格式不对：' + path.basename(MANIFEST) + ' 不是本工具 --build 出的包（theme 是字符串或缺 schemaVersion），'
+      + '它来自 tools/os2/pack-151.js，只有 zip 哈希没有 deployment TAR。这条线请用 '
+      + 'node tools/dorjea-theme-upload.js --verify-only <主题名或ID> 做逐字节回读。');
+  }
+  if (manifest.theme.version !== info.version) {
+    throw new Error('清单版本 ' + manifest.theme.version + ' ≠ 源码树版本 ' + info.version + '（' + path.basename(THEME_ROOT) + '）。'
+      + '别再往下逐文件比，先定要验哪一份：DORJEA_EDITORIAL_MANIFEST=<对应清单文件名>');
+  }
   if (manifest.schemaVersion !== 1) errors.push('Unsupported manifest schema');
   if (!manifest.theme || manifest.theme.name !== info.name || manifest.theme.version !== info.version) errors.push('Manifest theme identity/version mismatch');
   const themeSummary = describe(themeFiles);
@@ -309,6 +324,7 @@ function verify() {
   compare(readZip(zip), themeFiles, 'Theme ZIP', errors);
   compare(readTarGz(tar), deployment, 'Deployment TAR', errors);
   console.log('Package root: ' + PACKAGE_DIR);
+  console.log('Manifest: ' + path.basename(MANIFEST) + '（源码目录 ' + path.basename(THEME_ROOT) + '；换清单用 DORJEA_EDITORIAL_MANIFEST）');
   console.log('Theme: ' + info.name + ' ' + info.version);
   console.log('Theme files: ' + themeSummary.fileCount + '; fingerprint: ' + themeSummary.fingerprint);
   console.log('Deployment files: ' + deploymentSummary.fileCount + '; fingerprint: ' + deploymentSummary.fingerprint);
