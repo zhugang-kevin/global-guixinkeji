@@ -475,7 +475,8 @@ async function main() {
     console.error('推送已完成但回读失败，请人工在后台确认，不要重复推送:', listed.msg || '无输出');
     return 6;
   }
-  const themes = Array.isArray(listed.data.themes) ? listed.data.themes : [];
+  const listedThemes = Array.isArray(listed.data) ? listed.data : (listed.data && listed.data.themes);
+  const themes = Array.isArray(listedThemes) ? listedThemes : [];
   const mine = themes.filter((t) => String(t.name) === name);
   if (mine.length !== 1) {
     console.error('回读找到 ' + mine.length + ' 个同名主题，未能确认结果。店铺现有主题:');

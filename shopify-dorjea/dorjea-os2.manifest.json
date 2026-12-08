@@ -1,10 +1,10 @@
 {
   "theme": "DORJEA OS2",
-  "version": "2.0.5",
-  "built_at": "2026-12-08T04:35:56.856Z",
+  "version": "2.0.6",
+  "built_at": "2026-12-08T18:46:23.558Z",
   "file_count": 115,
-  "zip_bytes": 1856489,
-  "zip_sha256": "fe553dabd0f452954e8f20b09a5267f0dd9068e05cff3ec8ba56ff521ec914ef",
+  "zip_bytes": 1856520,
+  "zip_sha256": "2f2c35bd192fed9d59ac3effaf2d7a59b1278a546aeda60e34340335ce458323",
   "fingerprint": "98a203d1de2f84a9",
   "files": [
     {
@@ -125,7 +125,7 @@
     {
       "path": "config/settings_schema.json",
       "bytes": 7330,
-      "sha256": "0a7b57ce6ff7b3a218161b5f0456ec048960eee6e06fa33345537fa6eec93b89"
+      "sha256": "412f157995e2049359415e68fb3a59f8e1372275f3a666ee39a6cce4756b8d9b"
     },
     {
       "path": "layout/password.liquid",
@@ -249,8 +249,8 @@
     },
     {
       "path": "sections/dorjea-page-hero.liquid",
-      "bytes": 1441,
-      "sha256": "105c7b9c4d944938bd75deb41ae1c8110fee65619648fe392d117843e0550c71"
+      "bytes": 1519,
+      "sha256": "39d617b3bd2c011f4f5303524e07bffaed5504ed03ee56bdeb5af24bfe0eabb1"
     },
     {
       "path": "sections/dorjea-product-main.liquid",

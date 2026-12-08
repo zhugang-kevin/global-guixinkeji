@@ -97,7 +97,7 @@ function buildChecks() {
     const count = (JSON.stringify(faq).match(/"@type":"Question"/g) || []).length;
     return count >= 3;
   });
-  addCheck(checks, 'aeo', '页面含面包屑结构化数据', 2, (d) => d.home.x.jsonldTypes.includes('BreadcrumbList'));
+  addCheck(checks, 'aeo', '页面含面包屑结构化数据', 2, (d) => d.live.some((p) => p.x.jsonldTypes.includes('BreadcrumbList')));
   addCheck(checks, 'aeo', '每页有可用 meta description', 2, (d) => d.live.every((p) => p.x.metaDescription.length >= 40));
   addCheck(checks, 'aeo', 'FAQ/内容页标题呈问答式可提取', 1, (d) => d.faq && d.faq.x.h2 >= 3);
   // ---- AIEO ----
