@@ -2329,7 +2329,9 @@
   }
 
   function registerActions() {
-    var A = function (name, fn) { OPC.on(name, fn); };
+  var A = function (name, fn) { OPC.on(name, fn); };
+    A('act.blog.load', function () { loadBlog(false); });
+    A('act.blog.refresh', function () { loadBlog(true); });
 
     /* 导航 */
     ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash']
@@ -4252,6 +4254,75 @@
     loadDelivery();
   }
 
+  function viewBlog(host) {
+    host.innerHTML = pageHead('博客',
+      '店铺文章一览：哪些已发布、哪些还是隐藏草稿、最近什么时候改的。平台只读展示；写稿、发布、删除仍在 Shopify 后台完成。');
+
+    host.appendChild(el('div', '<div class="card"><header><h2>店铺</h2></header><div class="body">' +
+      '<div class="form-grid">' +
+      field('店铺域名', input('blog_shop', '例如 n6x12s-7p.myshopify.com'), '需先在规芯门户录入该店铺的 Shopify 凭据并通过验证') +
+      field('操作', '<div class="row">' + btn('读取文章', 'act.blog.load', 'teal') + btn('强制刷新', 'act.blog.refresh', 'ghost') + '</div>', '', 2) +
+      '</div><div id="blog_kpis" class="row" style="margin-top:10px;flex-wrap:wrap;gap:10px"></div>' +
+      '<div id="blog_msg" class="hidden" style="margin-top:8px"></div></div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>文章</h2></header><div class="body tight" id="blog_tbl"></div></div>'));
+
+    var inp = document.getElementById('blog_shop');
+    if (inp) inp.value = localStorage.getItem('opc.blog.shop') || '';
+    loadBlog(false);
+  }
+
+  function loadBlog(force) {
+    var inp = document.getElementById('blog_shop');
+    var shop = ((inp && inp.value) || '').trim();
+    var box = document.getElementById('blog_tbl');
+    var kh = document.getElementById('blog_kpis');
+    var msg = document.getElementById('blog_msg');
+    if (!shop) {
+      if (box) box.innerHTML = '<p class="hint">先在上面填店铺域名，再点「读取文章」。凭据由门户的 Shopify 连接提供，平台不保存明文令牌。</p>';
+      return;
+    }
+    localStorage.setItem('opc.blog.shop', shop);
+    if (msg) msg.className = 'hidden';
+    if (kh) kh.innerHTML = '';
+    if (box) box.innerHTML = '<p class="hint">正在读取…</p>';
+    OPC.apiGet('/api/shopify/blog/articles?shop=' + encodeURIComponent(shop) + (force ? '&fresh=1' : '')).then(function (r) {
+      if (!r || r.ok === false) return;
+      var c = r.counts || {};
+      if (kh) kh.innerHTML =
+        kpi('文章', c.total || 0, '含隐藏草稿', '') +
+        kpi('已发布', c.published || 0, '公开可见', '') +
+        kpi('隐藏', c.hidden || 0, '还没对外', '');
+      T.mountTable(box, {
+        id: 'blog', rows: r.articles || [], emptyText: '这个店铺还没有文章。可以让系统生成草稿，或直接在 Shopify 后台写。',
+        searchPlaceholder: '搜标题或 handle…',
+        columns: [
+          {
+            key: 'title', label: '标题', render: function (x) {
+              return '<b>' + OPC.esc(x.title) + '</b><div class="hint mono">' + OPC.esc(x.blogHandle) + '/' + OPC.esc(x.handle) + '</div>';
+            }
+          },
+          { key: 'isPublished', label: '状态', render: function (x) { return x.isPublished ? '<span class="pill ok">已发布</span>' : '<span class="pill warn">隐藏</span>'; } },
+          { key: 'createdAt', label: '创建', render: function (x) { return x.createdAt ? '<span class="mono">' + OPC.esc(OPC.fmtDateTime(x.createdAt)) + '</span>' : '—'; } },
+          { key: 'publishedAt', label: '发布', render: function (x) { return x.publishedAt ? '<span class="mono">' + OPC.esc(OPC.fmtDateTime(x.publishedAt)) + '</span>' : '<span class="muted">未发布</span>'; } },
+          {
+            key: '_act', label: '操作', sortable: false, align: 'right', render: function (x) {
+              var a = '<a class="btn ghost sm" href="' + OPC.esc(x.adminUrl) + '" target="_blank" rel="noopener">在 Shopify 开源文列表</a>';
+              var b = x.publicUrl ? ' <a class="btn ghost sm" href="' + OPC.esc(x.publicUrl) + '" target="_blank" rel="noopener">看页面</a>' : '';
+              return a + b;
+            }
+          }
+        ]
+      });
+    }).catch(function (e) {
+      if (box) box.innerHTML = '<p class="hint">读取失败。</p>';
+      if (msg) {
+        msg.className = '';
+        msg.innerHTML = '<span class="pill warn">读取失败</span> ' + OPC.esc(e && e.message ? e.message : '请稍后重试');
+      }
+    });
+  }
+
   function install() {
     Shell.register('delivery', viewDelivery);
     Shell.register('select', viewSelect);
@@ -4272,6 +4343,7 @@
     Shell.register('nodes', viewNodes);
     Shell.register('ai', viewAi);
     Shell.register('changes', viewChanges);
+    Shell.register('blog', viewBlog);
     Shell.register('support', viewSupport);
     registerActions();
   }

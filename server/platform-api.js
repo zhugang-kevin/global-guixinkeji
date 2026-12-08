@@ -47,6 +47,7 @@ const shopifySync = require('./shopify-sync');
 const shopifyReconcile = require('./shopify-reconcile');
 const shopifyAuto = require('./shopify-auto');
 const shopifyDelivery = require('./shopify-delivery-core');
+const shopifyBlog = require('./shopify-blog');
 
 // 生态系统层
 const bus = require('./ecosystem-bus');
@@ -1373,6 +1374,17 @@ const requestHandler = async (req, res) => {
         const nodes = out.json.data && out.json.data.publications && out.json.data.publications.nodes || [];
         return send(res, 200, { ok: true, publications: nodes.map(x => ({ id: x.id, title: x.catalog && x.catalog.title || x.id })) });
       } catch (e) { return send(res, e.code === 'INVALID_SHOP_DOMAIN' ? 400 : 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg: '无法读取 Shopify 渠道；请检查门户凭证、权限和店铺域名' }); }
+    }
+    if (req.method === 'GET' && p === '/api/shopify/blog/articles') {
+      let shopDomain;
+      try { shopDomain = shopifyCore.normalizeShopDomain(url.searchParams.get('shop') || ''); }
+      catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID_SHOP_DOMAIN', msg: '请提供店铺域名（例如 xxx.myshopify.com），并先在门户录入该店铺的 Shopify 凭据' }); }
+      try {
+        const out = await shopifyBlog.listArticles({ owner: ctxBase.owner, shopDomain, noCache: url.searchParams.get('fresh') === '1' });
+        return send(res, 200, out);
+      } catch (e) {
+        return send(res, 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg: '无法读取博客文章；请检查门户 Shopify 凭证是否已验证、是否含内容权限（read_content / write_content），以及店铺域名' });
+      }
     }
     if (req.method === 'POST' && p === '/api/shopify/webhook/register') {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });

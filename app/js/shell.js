@@ -29,6 +29,9 @@
       { id: 'factory',    icon: '✦', label: '写商品介绍',   key: '3', desc: '把中文产品写成外国人看得懂的介绍' },
       { id: 'ai',         icon: '◆', label: '文案润色',     key: '4', desc: '让 AI 帮你改写，改了什么都有记录' }
     ]},
+    { group: '内容与博客', items: [
+      { id: 'blog',       icon: '▦', label: '博客',         key: '',  desc: '店铺文章一览：已发布/隐藏、时间、直达 Shopify 后台' }
+    ]},
     { group: '独立站交付', items: [
       { id: 'delivery', icon: '◫', label: '建店交付', key: '', desc: '客户需求、自动检查、页面生成、上线门禁' }
     ]},
