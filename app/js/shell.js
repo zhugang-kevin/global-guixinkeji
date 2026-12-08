@@ -30,6 +30,7 @@
       { id: 'ai',         icon: '◆', label: '文案润色',     key: '4', desc: '让 AI 帮你改写，改了什么都有记录' }
     ]},
     { group: '内容与博客', items: [
+      { id: 'copy',       icon: '✎', label: '内容工场',     key: '',  desc: '标题/正文/摘要/SEO/分类/Alt 的生成与润色（产品先行）' },
       { id: 'blog',       icon: '▦', label: '博客',         key: '',  desc: '店铺文章一览：已发布/隐藏、时间、直达 Shopify 后台' }
     ]},
     { group: '独立站交付', items: [

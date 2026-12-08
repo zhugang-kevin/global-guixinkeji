@@ -66,6 +66,7 @@ const nodes = require('./ecosystem-nodes');
 const rpa = require('./rpa-core');
 const ai = require('./ai-core');
 const aiKey = require('./ai-key');
+const copyEngine = require('./copy-engine');
 const usageClient = require('./usage-client');
 require('./ecosystem-bootstrap').bootstrap();
 
@@ -2508,6 +2509,43 @@ const requestHandler = async (req, res) => {
         },
         refOf: (r) => (r.runId || null)
       });
+    }
+
+    // ============================================================
+    // 内容工场：标题/正文/摘要/SEO/分类/Alt 的生成与润色（产品先行）
+    // ============================================================
+    if (req.method === 'POST' && p === '/api/copy/generate') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      const keyCfg = await aiKey.resolveAiKey(ctxBase.owner);
+      const rr = await copyEngine.generate({
+        owner: ctxBase.owner,
+        type: b.type,
+        field: b.field,
+        mode: b.mode,
+        source: b.source || {},
+        tone: b.tone,
+        locale: b.locale,
+        keyCfg,
+      });
+      try {
+        obs.log(rr.ok ? 'info' : 'warn', 'copy.generate', {
+          owner: ctxBase.owner, type: b.type, field: b.field, mode: b.mode,
+          ok: rr.ok, code: rr.code || null, aiVerified: rr.aiVerified === true,
+        });
+      } catch (e) { /* 留痕失败不影响结果 */ }
+      if (rr.aiVerified) {
+        try {
+          usageClient.reportUsage({
+            owner: ctxBase.owner, system: ssoAppKeyOf(req), kind: 'llm',
+            provider: rr.provider, model: rr.model,
+            units: { tokensIn: (rr.usage || {}).promptTokens, tokensOut: (rr.usage || {}).completionTokens },
+            costCny: rr.costCny, ref: 'copy-' + Date.now().toString(36),
+          });
+        } catch (e) { /* 上报失败不影响写作结果 */ }
+      }
+      const codeMap = { TYPE_UNSUPPORTED: 400, FIELD_UNSUPPORTED: 400, MODE_UNSUPPORTED: 400, EXISTING_REQUIRED: 400, KEY_REQUIRED: 409, REDLINE_BLOCKED: 422 };
+      return send(res, rr.ok ? 200 : (codeMap[rr.code] || 502), rr);
     }
 
     // ============================================================

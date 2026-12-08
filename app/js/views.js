@@ -2329,9 +2329,11 @@
   }
 
   function registerActions() {
-  var A = function (name, fn) { OPC.on(name, fn); };
+    var A = function (name, fn) { OPC.on(name, fn); };
     A('act.blog.load', function () { loadBlog(false); });
     A('act.blog.refresh', function () { loadBlog(true); });
+    A('act.copy.gen', function (field) { runCopy(field, 'write'); });
+    A('act.copy.polish', function (field) { runCopy(field, 'polish'); });
 
     /* 导航 */
     ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash']
@@ -4323,6 +4325,82 @@
     });
   }
 
+  var COPY_FIELDS = [
+    { id: 'title', label: '商品标题', hint: '10–70 字符；核心词前置，不堆砌', rows: 2 },
+    { id: 'content', label: '商品正文', hint: '只写已给事实；不编造认证/产地/价格/库存', rows: 7 },
+    { id: 'excerpt', label: '商品摘要', hint: '40–200 字符；卡片与列表文案', rows: 2 },
+    { id: 'meta_title', label: 'SEO 标题', hint: '约 60 字符 + 可选 | DORJEA 后缀', rows: 2 },
+    { id: 'meta_description', label: 'SEO 描述', hint: '120–160 字符；Swap Test：换成同类商品仍成立则不合格', rows: 3 },
+    { id: 'category', label: '商品分类', hint: '只能从分类注册表匹配；匹配不到就留空并说明', rows: 2 },
+    { id: 'alt_text', label: '图片 Alt', hint: '≤125 字符；描述图中可见内容，禁文件名/泛化词', rows: 2 }
+  ];
+
+  function copyVal(id) {
+    var el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  }
+
+  function viewCopy(host) {
+    var rows = COPY_FIELDS.map(function (f) {
+      return '<div class="card" style="margin-bottom:10px"><header><h2 style="font-size:14px">' + OPC.esc(f.label) +
+        ' <span class="hint" style="font-weight:400">' + OPC.esc(f.hint) + '</span></h2></header>' +
+        '<div class="body">' +
+        '<div class="row" style="gap:6px;margin-bottom:8px">' +
+        btn('生成', 'act.copy.gen', 'teal sm', f.id) + btn('润色', 'act.copy.polish', 'ghost sm', f.id) +
+        '<span class="hint" id="cp_badge_' + f.id + '"></span></div>' +
+        '<textarea id="cp_out_' + f.id + '" rows="' + f.rows + '" style="width:100%" placeholder="结果会出现在这里，可直接改；红灯=被规则拦下"></textarea>' +
+        '<div id="cp_warn_' + f.id + '" style="margin-top:6px"></div>' +
+        '</div></div>';
+    }).join('');
+
+    host.innerHTML = pageHead('内容工场',
+      '标题、正文、摘要、SEO 标题/描述、分类、图片 Alt 的生成与润色。AI 结果会先过红线与禁用宣称检查；被拦截的不会冒充结果。润色优先用各字段框里现有文字。') +
+      '<div class="card"><header><h2>源资料（AI 只根据这里的事实写）</h2></header><div class="body">' +
+      '<div class="form-grid">' +
+      field('商品标题', input('cp_title', '例如：Tibetan incense sticks')) +
+      field('商品描述', input('cp_desc', '材质/工艺/用途/尺寸，越具体越好')) +
+      field('材质', input('cp_material', '例如：juniper, sandalwood')) +
+      field('工艺', input('cp_craft', '例如：hand-blended, semi-handmade')) +
+      field('用途/场景', input('cp_use', '例如：morning ritual, meditation')) +
+      field('Alt 线索（图片里能看到什么）', input('cp_alt_hint', '例如：brass holder, three crimson sticks', '', 2), '', 2) +
+      '</div><p class="hint" style="margin-top:8px">模型凭证走规芯门户「模型接入」（BYOK）；没配 Key 时引擎会明确报错，不会用规则模板冒充 AI。</p></div></div>' +
+      rows;
+  }
+
+  function runCopy(field, mode) {
+    var source = {
+      title: copyVal('cp_title'), desc: copyVal('cp_desc'), material: copyVal('cp_material'),
+      craft: copyVal('cp_craft'), use: copyVal('cp_use'), alt_hint: copyVal('cp_alt_hint')
+    };
+    var out = document.getElementById('cp_out_' + field);
+    var badge = document.getElementById('cp_badge_' + field);
+    var warn = document.getElementById('cp_warn_' + field);
+    source.existing = out && out.value.trim() ? out.value.trim() : '';
+    if (mode === 'polish' && !source.existing) {
+      OPC.toastWarn('润色需要现成文字：先在该字段框里贴入或先生成一版');
+      return;
+    }
+    if (badge) badge.innerHTML = '处理中…';
+    if (warn) warn.innerHTML = '';
+    OPC.apiPost('/api/copy/generate', { type: 'product', field: field, mode: mode, source: source }).then(function (r) {
+      if (!r || r.ok === false) return;
+      if (out && r.text) out.value = r.text;
+      if (field === 'category' && Array.isArray(r.candidates) && r.candidates.length) {
+        if (warn) warn.innerHTML = '<span class="pill info">候选</span> ' + r.candidates.map(OPC.esc).join(' ｜ ') + (r.reason ? ' <span class="hint">' + OPC.esc(r.reason) + '</span>' : '');
+      } else if (warn) {
+        warn.innerHTML = (r.warnings || []).map(function (w) { return '<span class="pill warn">' + OPC.esc(w) + '</span>'; }).join(' ');
+      }
+      if (badge) {
+        badge.innerHTML = r.aiVerified
+          ? '<span class="pill ok">AI · ' + OPC.esc(r.model || '') + '</span> <span class="hint">成本 ¥' + (r.costCny === null || r.costCny === undefined ? '—' : r.costCny) + '</span>'
+          : '<span class="pill info">规则匹配</span>';
+      }
+    }).catch(function (e) {
+      if (badge) badge.innerHTML = '';
+      if (warn) warn.innerHTML = '<span class="pill no">失败</span> ' + OPC.esc(e && e.message ? e.message : '请稍后重试');
+    });
+  }
+
   function install() {
     Shell.register('delivery', viewDelivery);
     Shell.register('select', viewSelect);
@@ -4344,6 +4422,7 @@
     Shell.register('ai', viewAi);
     Shell.register('changes', viewChanges);
     Shell.register('blog', viewBlog);
+    Shell.register('copy', viewCopy);
     Shell.register('support', viewSupport);
     registerActions();
   }

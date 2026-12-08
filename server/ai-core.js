@@ -372,4 +372,4 @@ async function enhance(o) {
   };
 }
 
-module.exports = { enhance, providerStatus, rulesEnhance, buildPage, extractText, extractUsage, costOf, recordRun, listRuns, ADAPTERS, adapterOf, callMinimax };
+module.exports = { enhance, providerStatus, rulesEnhance, buildPage, extractText, extractUsage, costOf, recordRun, listRuns, ADAPTERS, adapterOf, callMinimax, httpPostJson };
