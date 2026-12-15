@@ -18,9 +18,10 @@
     category: ['分类', '按 Shopify 分类表匹配；无法确定时请人工选择', 2]
   };
   const keys = kind => Object.keys(fields).filter(k => kind !== 'article' || k !== 'category');
-  const emptyDraft = () => ({ source: {}, output: {}, notes: {}, campaign: {}, revision: 0, status: '', origin: '' });
+  const emptyDraft = () => ({ source: {}, output: {}, notes: {}, campaign: {}, shop: '', revision: 0, status: '', origin: '' });
   const blankBlog = () => ({ shop: '', rows: [], next: null, filter: 'all', loaded: false, request: 0 });
   let kind, drafts, owner, blog, bridge, task, editor;
+  let needsLoad = true;
   function reset() {
     if (global.OPCPhoto) global.OPCPhoto.reset();
     if (task) task.stop = true;
@@ -28,6 +29,7 @@
     editor = null;
     kind = 'product';
     owner = null;
+    needsLoad = true;
     drafts = { product: emptyDraft(), collection: emptyDraft(), article: emptyDraft() };
     blog = blankBlog();
   }
@@ -91,6 +93,9 @@
       <div class="ed-bar"><div class="ed-tabs">${tabs(modes, kind, 'act.copy.type')}</div>
         <div class="ed-actions">${button('清空本稿', 'act.copy.clear') + button('下载审稿包', 'act.copy.export', '', 'ghost')}</div>
       </div>
+      ${kind === 'collection'
+        ? '<p class="ed-sub" id="cp_push_note">Shopify 集合没有草稿状态，为避免直接上线可见，暂不支持从平台推送集合；生成后的文案请到 Shopify 后台手动创建集合。</p>'
+        : '<div class="ed-push">' + input('cp_shop', '店铺域名（推送 Shopify 草稿用）', 'your-store.myshopify.com') + button('推送到 Shopify 草稿', 'act.copy.push', '', 'ghost') + '<span id="cp_push_msg" role="status" class="ed-sub"></span></div>'}
       ${kind === 'product' ? '<div id="cp_photos"></div>' : ''}
       <div class="ed-layout"><div>
         <section class="ed-block"><div class="ed-line"><span class="ed-index">01</span><h2>整理资料</h2></div>
@@ -136,12 +141,19 @@
           if (Object.values(d.output).some(clean)) d.status = '资料有变动，请核对已有内容；补齐不会改写已有文字。';
         }
         update(d);
+        schedulePersist(kind);
       });
     };
     spec.forEach(([k]) => bind('cp_' + k, 'source', k));
     keys(kind).forEach(k => bind('cp_out_' + k, 'output', k));
     campaignFields.forEach(([k]) => bind('cm_' + k, 'campaign', k));
     updateCampaign(d);
+    const shopNode = el('cp_shop');
+    if (shopNode) {
+      shopNode.value = d.shop || '';
+      shopNode.addEventListener('input', () => { d.shop = shopNode.value.trim(); schedulePersist(kind); });
+    }
+    if (needsLoad) { needsLoad = false; loadDrafts(); }
   }
 
   function httpsLink(link) {
@@ -245,6 +257,7 @@
         d.status = (stopped || processed < list.length ? '已停止。' : '') +
           '已填入 ' + filled + ' 项' + (errors ? '，' + errors + ' 项未生成，请查看各项提示。' : '。');
         update(drafts[kind]);
+        persist(kind);
       }
     }
   }
@@ -390,6 +403,34 @@
     }
   }
 
+  function persist(type) {
+    if (!bridge || typeof bridge.saveDrafts !== 'function') return;
+    const d = drafts[type];
+    if (!d) return;
+    Promise.resolve().then(() => bridge.saveDrafts(type, {
+      source: d.source, output: d.output, notes: d.notes, campaign: d.campaign, shop: d.shop,
+      revision: d.revision, status: d.status, origin: d.origin
+    })).catch(() => {});
+  }
+  const persistTimers = {};
+  function schedulePersist(type) {
+    if (!bridge || typeof bridge.saveDrafts !== 'function') return;
+    clearTimeout(persistTimers[type]);
+    persistTimers[type] = setTimeout(() => persist(type), 500);
+  }
+  async function loadDrafts() {
+    if (!bridge || typeof bridge.loadDrafts !== 'function') return;
+    try {
+      const res = await bridge.loadDrafts();
+      if (!res || res.ok === false || !res.drafts) return;
+      for (const t of Object.keys(modes)) {
+        const saved = res.drafts[t];
+        if (saved && typeof saved === 'object') drafts[t] = Object.assign(emptyDraft(), saved);
+      }
+      if (el('cp_workspace')) viewCopy(editor);
+    } catch (_) { /* 读取失败就继续用内存草稿 */ }
+  }
+
   function replaceDraft(type, next) {
     const prev = drafts[type];
     if (task) { OPC.toastWarn('请等待这一项处理完成'); return; }
@@ -397,6 +438,7 @@
         !global.confirm('将替换当前' + modes[type] + '草稿和推广数据。尚未下载的修改会丢失，继续吗？')) return;
     drafts[type] = next;
     kind = type;
+    persist(type);
     bridge.navigate('copy');
   }
   function install(actions) {
@@ -424,6 +466,31 @@
     });
     OPC.on('act.copy.gen', k => generate([k], 'write', false));
     OPC.on('act.copy.polish', k => generate([k], 'polish', false));
+    OPC.on('act.copy.push', async () => {
+      const d = drafts[kind];
+      const msg = el('cp_push_msg');
+      if (!d || kind === 'collection') return;
+      const shop = clean(d.shop || (el('cp_shop') && el('cp_shop').value));
+      const o = d.output;
+      if (!shop) { if (msg) msg.textContent = '请先填写店铺域名。'; return; }
+      if (!clean(o.title)) { if (msg) msg.textContent = '请先写或生成标题。'; return; }
+      if (!clean(o.content)) { if (msg) msg.textContent = '请先写或生成正文。'; return; }
+      if (global.confirm && !global.confirm('将在 Shopify 新建一条草稿（不会发布）。继续吗？')) return;
+      if (msg) msg.textContent = '正在推送…';
+      try {
+        const res = await OPC.apiPost('/api/copy/push-draft', { type: kind, shop, fields: {
+          title: o.title || '', content: o.content || '', excerpt: o.excerpt || '',
+          meta_title: o.meta_title || '', meta_description: o.meta_description || '' } });
+        if (!res || res.ok === false) throw res || new Error('没有收到结果');
+        if (msg) msg.innerHTML = '已建草稿（未发布）：' + esc(res.id || '') + (res.handle ? ' · ' + esc(res.handle) : '') +
+          (res.adminUrl ? ' <a href="' + esc(res.adminUrl) + '" target="_blank" rel="noopener">在 Shopify 后台查看 →</a>' : '') +
+          (res.warnings && res.warnings.length ? ' · ' + esc(res.warnings.join('；')) : '');
+        d.status = '已推送为 Shopify 草稿' + (res.id ? ' ' + res.id : '') + '（未发布）';
+        update(d); persist(kind);
+      } catch (e) {
+        if (msg) msg.textContent = '推送失败：' + (e.msg || e.message || '请稍后重试');
+      }
+    });
     OPC.on('act.copy.fill', () => generate(queue(drafts[kind]), 'write', true));
     OPC.on('act.copy.stop', () => {
       if (task) task.stop = true;

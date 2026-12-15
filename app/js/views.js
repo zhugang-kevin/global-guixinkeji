@@ -2248,7 +2248,7 @@
           '<div class="table-wrap"><table class="dt"><thead><tr><th>AI 服务商</th><th>有没有接通</th><th>用哪个模型</th><th>每百万字收费（元）</th><th>输出每百万字（元）</th></tr></thead><tbody><tr>' +
           '<td>' + OPC.esc(st.minimax.name) + '</td>' +
           '<td>' + (st.minimax.credentialed ? '<span class="pill ok">已接通</span>' : '<span class="pill warn">未接通</span>') + '</td>' +
-          '<td class="mono">' + OPC.esc(st.minimax.model) + '</td>' +
+          '<td class="mono">' + OPC.esc(st.minimax.model || '—') + '</td>' +
           '<td>' + (st.minimax.inputPricePerMillionCny == null ? '没设置，不估算价钱' : OPC.esc(st.minimax.inputPricePerMillionCny)) + '</td>' +
           '<td>' + (st.minimax.outputPricePerMillionCny == null ? '没设置，不估算价钱' : OPC.esc(st.minimax.outputPricePerMillionCny)) + '</td>' +
           '</tr></tbody></table></div>';
@@ -2464,7 +2464,9 @@
     });
     if (global.OPCEditorial) global.OPCEditorial.install({
       navigate: Shell.navigate, download: hoDownload,
-      listing: function (id) { return S.listings.rows.find(function (r) { return String(r.id) === id; }); }
+      listing: function (id) { return S.listings.rows.find(function (r) { return String(r.id) === id; }); },
+      saveDrafts: function (type, draft) { return OPC.apiPost('/api/copy/drafts', { type: type, draft: draft }); },
+      loadDrafts: function () { return OPC.apiGet('/api/copy/drafts'); }
     });
 
     /* 导航 */

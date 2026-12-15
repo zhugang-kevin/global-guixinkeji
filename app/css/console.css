@@ -103,3 +103,8 @@
 @media (prefers-reduced-motion: reduce) {
   .tp-bar span, .step-card { transition: none; }
 }
+
+/* —— 内容工场：推送 Shopify 草稿条 —— */
+.ed-push { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.ed-push .ed-field { margin: 0; min-width: 220px; }
+.ed-push .ed-sub { align-self: center; }

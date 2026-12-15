@@ -67,6 +67,8 @@ const rpa = require('./rpa-core');
 const ai = require('./ai-core');
 const aiKey = require('./ai-key');
 const copyEngine = require('./copy-engine');
+const copyDrafts = require('./copy-drafts');
+const shopifyDraftPush = require('./shopify-draft-push');
 const photoWorkflow = require('./photo-workflow');
 const usageClient = require('./usage-client');
 require('./ecosystem-bootstrap').bootstrap();
@@ -2580,6 +2582,35 @@ const requestHandler = async (req, res) => {
     }
 
     // ============================================================
+    if (req.method === 'GET' && p === '/api/copy/drafts') {
+      return send(res, 200, { ok: true, drafts: copyDrafts.list(ctxBase.owner) });
+    }
+    if (req.method === 'POST' && p === '/api/copy/drafts') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      const out = copyDrafts.save(ctxBase.owner, b.type, b.draft);
+      return send(res, out.ok ? 200 : (out.code === 'TOO_LARGE' ? 413 : 400), out);
+    }
+    if (req.method === 'POST' && p === '/api/copy/push-draft') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+      const b = await readBody(req);
+      let shopDomain;
+      try { shopDomain = shopifyCore.normalizeShopDomain(b.shop || ''); }
+      catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID_SHOP_DOMAIN', msg: '请填写店铺域名，例如 xxx.myshopify.com' }); }
+      try {
+        const out = await shopifyDraftPush.pushDraft({ owner: ctxBase.owner, shopDomain, type: b.type, fields: b.fields || {} });
+        try { obs.log(out.ok ? 'info' : 'warn', 'copy.push_draft', { owner: ctxBase.owner, type: b.type, ok: out.ok, code: out.code || null, id: out.id || null }); } catch (e) { /* 留痕失败不影响结果 */ }
+        const codeMap = { TYPE_UNSUPPORTED: 400, TITLE_REQUIRED: 400, CONTENT_REQUIRED: 400, COLLECTION_NO_DRAFT: 400, SHOPIFY_USER_ERROR: 422, SHOPIFY_GRAPHQL_FAILED: 502, BLOG_NOT_FOUND: 409 };
+        return send(res, out.ok ? 200 : (codeMap[out.code] || 409), out);
+      } catch (e) {
+        const m = String((e && e.message) || '');
+        const msg = /门户/.test(m)
+          ? '这个账号在门户里还没有这家店的 Shopify 凭证，或凭证还没通过验证。请先到门户「收款与店铺凭证」配置。'
+          : '推送失败：' + (m.slice(0, 200) || '请稍后重试');
+        return send(res, 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg });
+      }
+    }
+
     // ⑨ 货代真实报价查询（凭证就绪才真实调用）
     // ============================================================
     if (req.method === 'POST' && p === '/api/logistics/freight/quote') {

@@ -98,8 +98,8 @@ function providerStatus(over) {
     source: o.apiKey ? 'key-vault' : (credentialed ? 'env' : 'none'),
     adapter: adapter,
     minimax: {
-      id: provider, name: adapter.label, credentialed,
-      baseUrl, model, keyEnv: provider.toUpperCase() + '_API_KEY',
+      id: provider, name: credentialed ? adapter.label : '未配置模型', credentialed,
+      baseUrl, model: credentialed ? model : '', keyEnv: provider.toUpperCase() + '_API_KEY',
       inputPricePerMillionCny: numOrNull(env(provider.toUpperCase() + '_INPUT_PRICE_PER_MILLION')),
       outputPricePerMillionCny: numOrNull(env(provider.toUpperCase() + '_OUTPUT_PRICE_PER_MILLION'))
     },

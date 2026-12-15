@@ -98,7 +98,7 @@ test('OS2 journal presents real article metadata, topic links and evidence-aware
 
 const vm = require('node:vm');
 const { createSandbox, makeEvent } = require('./mini-dom');
-function studio() {
+function studio(extra) {
   const w = createSandbox();
   w.URL = URL;
   const actions = {};
@@ -112,7 +112,7 @@ function studio() {
   };
   vm.runInNewContext(read('app/js/editorial.js'), w);
   const ui = w.OPCEditorial;
-  ui.install({ navigate: () => ui.viewCopy(host), download() {}, listing: () => null });
+  ui.install(Object.assign({ navigate: () => ui.viewCopy(host), download() {}, listing: () => null }, extra || {}));
   ui.viewCopy(host);
   function fill(id, text) {
     const el = byId(id);
@@ -343,4 +343,94 @@ test('studio offers a collection tab with category, and article still has no cat
   assert.ok(byId('cp_out_content'), 'collection has content output');
   actions['act.copy.type']('article');
   assert.equal(byId('cp_out_category'), null, 'article keeps no category');
+});
+
+const pushDraft = require('./shopify-draft-push');
+
+test('draft push creates Shopify drafts only: product DRAFT, article hidden, collection refused', async () => {
+  const calls = [];
+  const clientFactory = () => ({ request: async (url, req) => {
+    const body = JSON.parse(req.body);
+    calls.push(body);
+    if (/productCreate/.test(body.query)) return { status: 200, json: { data: { productCreate: { product: { id: 'gid://shopify/Product/555', handle: 'juniper', title: 'Juniper', status: 'DRAFT' }, userErrors: [] } } } };
+    if (/blogs\(/.test(body.query)) return { status: 200, json: { data: { shop: { name: 'Test Store' }, blogs: { nodes: [{ id: 'gid://shopify/Blog/9', handle: 'journal', title: 'Journal' }] } } } };
+    if (/articleCreate/.test(body.query)) return { status: 200, json: { data: { articleCreate: { article: { id: 'gid://shopify/Article/777', handle: 'a', title: 'A', isPublished: false, blog: { handle: 'journal' } }, userErrors: [] } } } };
+    return { status: 200, json: { data: {} } };
+  } });
+  const base = { owner: 'o@example.com', shopDomain: 'editorial-test.myshopify.com', vaultResolve: async () => ({ accessToken: 't' }), clientFactory,
+    fields: { title: 'Juniper sticks', content: 'First line\n## Details\nSecond line', excerpt: 'sum', meta_title: 'MT', meta_description: 'MD' } };
+  const p = await pushDraft.pushDraft({ ...base, type: 'product' });
+  assert.ok(p.ok, p.code + ' ' + p.msg);
+  assert.equal(p.id, '555');
+  assert.match(p.adminUrl, /admin\.shopify\.com\/store\/editorial-test\/products\/555/);
+  const pv = calls.find(x => /productCreate/.test(x.query)).variables.input;
+  assert.equal(pv.status, 'DRAFT');
+  assert.match(pv.descriptionHtml, /<h2>Details<\/h2>/);
+  assert.equal(pv.seo.title, 'MT');
+  calls.length = 0;
+  const a = await pushDraft.pushDraft({ ...base, type: 'article' });
+  assert.ok(a.ok, a.code + ' ' + a.msg);
+  assert.equal(a.isPublished, false);
+  const av = calls.find(x => /articleCreate/.test(x.query)).variables.article;
+  assert.equal(av.isPublished, false);
+  assert.equal(av.blogId, 'gid://shopify/Blog/9');
+  assert.equal(av.author.name, 'Test Store');
+  assert.equal(av.summary, 'sum');
+  assert.ok(a.warnings.length >= 1, 'article SEO warning visible');
+  assert.equal((await pushDraft.pushDraft({ ...base, type: 'collection' })).code, 'COLLECTION_NO_DRAFT');
+  assert.equal((await pushDraft.pushDraft({ ...base, type: 'product', fields: { title: '', content: 'x' } })).code, 'TITLE_REQUIRED');
+});
+
+test('copy-draft and push routes are wired in platform-api', () => {
+  const src = read('server/platform-api.js');
+  assert.ok(src.includes("p === '/api/copy/drafts'"));
+  assert.ok(src.includes("p === '/api/copy/push-draft'"));
+  assert.ok(/copyDrafts\.list\(ctxBase\.owner\)/.test(src));
+  assert.ok(/shopifyDraftPush\.pushDraft\(/.test(src));
+});
+
+test('studio pushes the current draft to Shopify via the push-draft API', async () => {
+  const { w, fill, byId, actions } = studio();
+  fill('cp_shop', 'editorial-test.myshopify.com');
+  fill('cp_out_title', 'Juniper Sticks');
+  fill('cp_out_content', 'A clean line.');
+  let sent = null;
+  w.OPC.apiPost = async (url, args) => {
+    assert.equal(url, '/api/copy/push-draft');
+    sent = args;
+    return { ok: true, id: '123', handle: 'juniper', adminUrl: 'https://admin.shopify.com/store/editorial-test/products/123', warnings: [] };
+  };
+  await actions['act.copy.push']();
+  assert.equal(sent.type, 'product');
+  assert.equal(sent.shop, 'editorial-test.myshopify.com');
+  assert.equal(sent.fields.title, 'Juniper Sticks');
+  assert.match(byId('cp_push_msg').textContent, /已建草稿/);
+  assert.match(byId('cp_push_msg').textContent, /123/);
+  actions['act.copy.type']('collection');
+  assert.equal(byId('cp_shop'), null, 'collection hides push controls');
+  assert.ok(byId('cp_push_note'), 'collection shows explanation');
+});
+
+test('drafts load from and save to the editor bridge', async () => {
+  const saved = [];
+  const extra = {
+    loadDrafts: async () => ({ ok: true, drafts: { product: { source: { title: 'Loaded Title' }, output: {}, notes: {}, campaign: {} } } }),
+    saveDrafts: async (type, draft) => { saved.push({ type, draft }); return { ok: true }; }
+  };
+  const { fill, byId } = studio(extra);
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(byId('cp_title').value, 'Loaded Title');
+  fill('cp_title', 'Edited Title');
+  await new Promise(r => setTimeout(r, 650));
+  assert.ok(saved.some(x => x.type === 'product' && x.draft.source.title === 'Edited Title'));
+});
+
+test('unconfigured provider status never shows a model name', () => {
+  const aiCore = require('./ai-core');
+  const ps = aiCore.providerStatus({});
+  if (ps.source === 'none') {
+    assert.equal(ps.activeProvider, 'rules');
+    assert.equal(ps.minimax.name, '未配置模型');
+    assert.equal(ps.minimax.model, '');
+  }
 });
