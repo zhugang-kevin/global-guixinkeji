@@ -90,7 +90,10 @@ function evaluateMonitor(input, options) {
     } else {
       check('finance', 'pass', 'finance age ' + financeAge.toFixed(1) + 'h');
     }
-    if (finance.dataStatus === 'NO_ORDERS') {
+    if (finance.dataStatus === 'INCOMPLETE' || finance.dataQualityIssues?.length) {
+      check('finance_orders', 'fail', 'incomplete sales report');
+      findings.push(finding('high', 'FINANCE_INCOMPLETE', 'finance', 'Incomplete order scan or amount mismatch; do not use as period totals', now));
+    } else if (finance.dataStatus === 'NO_ORDERS') {
       check('finance_orders', 'info', 'no orders in period');
       knownLimitations.push('NO_ORDERS: no revenue reported for the period');
     } else {

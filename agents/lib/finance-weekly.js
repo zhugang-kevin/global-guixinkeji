@@ -15,6 +15,7 @@ function parseAmountToCents(value) {
   const whole = Number(parts[0]);
   const fraction = Number((parts[1] || '').padEnd(2, '0'));
   const cents = whole * 100 + fraction;
+  if (!Number.isSafeInteger(cents)) fail('MONEY_INVALID', 'amount exceeds exact integer range');
   return negative ? -cents : cents;
 }
 
@@ -46,6 +47,7 @@ function emptyBucket(currency) {
     taxCents: 0,
     refundsCents: 0,
     netSalesCents: 0,
+    netReceiptsCents: 0,
     ordersWithRefunds: 0,
     fulfilledOrders: 0,
     partiallyFulfilledOrders: 0,
@@ -69,19 +71,34 @@ function aggregateOrders(orders, period) {
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) fail('PERIOD_INVALID', 'period is invalid');
   const buckets = new Map();
   const dataQualityIssues = [];
+  const seen = new Set();
   let includedOrderCount = 0;
 
   for (const order of orders) {
+    if (order && (order.test || order.cancelledAt)) continue;
     const createdAt = Date.parse(order && order.createdAt);
     if (!Number.isFinite(createdAt)) {
       dataQualityIssues.push('order missing valid createdAt: ' + String(order && order.id));
       continue;
     }
     if (createdAt < startMs || createdAt >= endMs) continue;
-    const total = money(order, 'currentTotalPriceSet');
+    if (!order.id || seen.has(order.id)) {
+      dataQualityIssues.push('missing or duplicate order id');
+      continue;
+    }
+    seen.add(order.id);
+    // currentTotalPriceSet may already reflect returns. Never subtract a refund from it.
+    const total = money(order, 'totalPriceSet');
     const currency = total.currency;
     if (!currency) {
-      dataQualityIssues.push('order missing shop currency: ' + String(order.id));
+      dataQualityIssues.push('order missing shop currency or original total: ' + String(order.id));
+      continue;
+    }
+    const amounts = ['currentTotalPriceSet', 'currentSubtotalPriceSet', 'currentTotalDiscountsSet',
+      'totalShippingPriceSet', 'currentTotalTaxSet', 'totalRefundedSet'].map(key => money(order, key));
+    const receipts = money(order, 'netPaymentSet');
+    if (amounts.some(x => x.currency !== currency) || (receipts.currency && receipts.currency !== currency)) {
+      dataQualityIssues.push('incomplete or mixed currency: ' + String(order.id));
       continue;
     }
     if (!buckets.has(currency)) buckets.set(currency, emptyBucket(currency));
@@ -89,11 +106,16 @@ function aggregateOrders(orders, period) {
     bucket.orderCount += 1;
     includedOrderCount += 1;
     bucket.grossSalesCents += total.cents;
-    bucket.productSalesCents += money(order, 'currentSubtotalPriceSet').cents;
-    bucket.discountsCents += money(order, 'currentTotalDiscountsSet').cents;
-    bucket.shippingCents += money(order, 'totalShippingPriceSet').cents;
-    bucket.taxCents += money(order, 'currentTotalTaxSet').cents;
-    const refunds = money(order, 'totalRefundedSet').cents;
+    const [, products, discounts, shipping, tax, refunded] = amounts;
+    bucket.productSalesCents += products.cents;
+    bucket.discountsCents += discounts.cents;
+    bucket.shippingCents += shipping.cents;
+    bucket.taxCents += tax.cents;
+    const refunds = refunded.cents;
+    if (!receipts.currency) {
+      bucket.netReceiptsCents = null;
+      dataQualityIssues.push('net payment missing: ' + String(order.id));
+    } else if (bucket.netReceiptsCents !== null) bucket.netReceiptsCents += receipts.cents;
     bucket.refundsCents += refunds;
     if (refunds > 0) bucket.ordersWithRefunds += 1;
     countStatus(bucket.financialStatuses, order.displayFinancialStatus);
@@ -115,6 +137,7 @@ function aggregateOrders(orders, period) {
       refunds: formatCents(bucket.refundsCents),
       netSales: formatCents(net),
       netSalesCents: net,
+      netReceipts: bucket.netReceiptsCents === null ? null : formatCents(bucket.netReceiptsCents),
       grossAov: bucket.orderCount ? formatCents(Math.round(bucket.grossSalesCents / bucket.orderCount)) : '0.00',
       netAov: bucket.orderCount ? formatCents(Math.round(net / bucket.orderCount)) : '0.00'
     });
@@ -122,7 +145,7 @@ function aggregateOrders(orders, period) {
 
   return {
     period: { start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString() },
-    dataStatus: includedOrderCount ? 'ORDERS_PRESENT' : 'NO_ORDERS',
+    dataStatus: dataQualityIssues.length ? 'INCOMPLETE' : includedOrderCount ? 'ORDERS_PRESENT' : 'NO_ORDERS',
     orderCount: includedOrderCount,
     currencies,
     dataQualityIssues
@@ -143,14 +166,19 @@ function renderMarkdown(report) {
   lines.push('- Expenses: `NOT_AVAILABLE`');
   lines.push('- Gross margin / net profit: `NOT_AVAILABLE`');
   lines.push('');
+  if (report.dataQualityIssues.length) {
+    lines.push('## Data quality — incomplete, do not use as a period total');
+    report.dataQualityIssues.forEach(issue => lines.push('- ' + issue));
+    lines.push('');
+  }
   if (!report.currencies.length) {
-    lines.push('No orders were created in this period. No revenue or profit is reported.');
+    lines.push(report.dataStatus === 'NO_ORDERS' ? 'No orders eligible after removing tests and cancellations. No revenue or profit is reported.' : 'No reliable total available.');
     return lines.join('\n') + '\n';
   }
-  lines.push('| Currency | Orders | Gross sales | Discounts | Shipping | Tax | Refunds | Net sales | Gross AOV | Net AOV |');
-  lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+  lines.push('| Currency | Orders | Original total | Discounts | Shipping | Tax | Refunds | Total less refunds | Net payments | Original AOV | After refund AOV |');
+  lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const c of report.currencies) {
-    lines.push('| ' + [c.currency, c.orderCount, c.grossSales, c.discounts, c.shipping, c.tax, c.refunds, c.netSales, c.grossAov, c.netAov].join(' | ') + ' |');
+    lines.push('| ' + [c.currency, c.orderCount, c.grossSales, c.discounts, c.shipping, c.tax, c.refunds, c.netSales, c.netReceipts ?? '—', c.grossAov, c.netAov].join(' | ') + ' |');
   }
   lines.push('');
   lines.push('## Fulfillment');
@@ -159,14 +187,9 @@ function renderMarkdown(report) {
   }
   lines.push('');
   lines.push('## Limits');
-  lines.push('- Revenue fields come from Shopify order money sets.');
+  lines.push('- Cohort by order creation date, excluding cancelled/test orders. Amounts include tax and shipping. These are not Shopify Analytics net product sales or settlement amounts.');
   lines.push('- COGS, operating expenses, refund fees, payment fees and shipping cost are not in this report.');
   lines.push('- No gross margin or net profit is claimed.');
-  if (report.dataQualityIssues.length) {
-    lines.push('');
-    lines.push('## Data quality');
-    for (const issue of report.dataQualityIssues) lines.push('- ' + issue);
-  }
   return lines.join('\n') + '\n';
 }
 
@@ -175,8 +198,13 @@ function buildReport(input) {
   if (!i.shop) fail('SHOP_REQUIRED', 'shop is required');
   const generatedAt = i.generatedAt || new Date().toISOString();
   const aggregated = aggregateOrders(i.orders, { start: i.periodStart, end: i.periodEnd });
+  if (i.truncated) {
+    aggregated.dataQualityIssues.push('PAGE_LIMIT_REACHED: the scan did not cover the requested period.');
+    aggregated.dataStatus = 'INCOMPLETE';
+  }
   const report = Object.assign({
-    schema: 'dorjea.finance-weekly.v1',
+    schema: 'dorjea.finance-weekly.v2',
+    basis: 'created order cohort; grossSales=totalPriceSet; netSales=totalPriceSet minus totalRefundedSet; netReceipts=netPaymentSet',
     generatedAt,
     shop: String(i.shop),
     shopCurrency: i.shopCurrency ? String(i.shopCurrency) : null,

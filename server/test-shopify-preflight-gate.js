@@ -2,9 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const tmp = path.join(__dirname, '.test-preflight-gate-data');
-fs.rmSync(tmp, { recursive: true, force: true });
-process.env.OPC_DATA_DIR = tmp;
+const { dataDir: tmp } = require('./test-isolate');
 require('./test-setup');
 const D = require('./shopify-delivery-core');
 const { server } = require('./platform-api');

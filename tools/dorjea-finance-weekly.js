@@ -20,11 +20,13 @@ query FinanceOrders($cursor: String) {
     pageInfo { hasNextPage endCursor }
     nodes {
       id
-      name
+      test
+      cancelledAt
       createdAt
       displayFinancialStatus
       displayFulfillmentStatus
       currentTotalPriceSet { shopMoney { amount currencyCode } }
+      totalPriceSet { shopMoney { amount currencyCode } }
       currentSubtotalPriceSet { shopMoney { amount currencyCode } }
       currentTotalTaxSet { shopMoney { amount currencyCode } }
       currentTotalDiscountsSet { shopMoney { amount currencyCode } }
@@ -54,11 +56,13 @@ async function fetchOrders(client, periodStart) {
       throw error;
     }
     const payload = json.data && json.data.orders;
-    const nodes = (payload && payload.nodes) || [];
+    if (!Array.isArray(payload?.nodes) || typeof payload.pageInfo?.hasNextPage !== 'boolean') throw new Error('Shopify order page incomplete');
+    const nodes = payload.nodes;
     orders.push(...nodes);
     const oldest = nodes.length ? nodes[nodes.length - 1].createdAt : null;
     if (oldest && Date.parse(oldest) < Date.parse(periodStart)) break;
-    if (!payload || !payload.pageInfo || !payload.pageInfo.hasNextPage) break;
+    if (!payload.pageInfo.hasNextPage) break;
+    if (!nodes.length || !payload.pageInfo.endCursor || cursor === payload.pageInfo.endCursor) throw new Error('Shopify order cursor incomplete');
     cursor = payload.pageInfo.endCursor;
     if (pages === 5) truncated = true;
   }
@@ -83,9 +87,9 @@ async function fetchOrders(client, periodStart) {
     localDate,
     periodStart: start.toISOString(),
     periodEnd: end.toISOString(),
-    orders: fetched.orders
+    orders: fetched.orders,
+    truncated: fetched.truncated
   });
-  if (fetched.truncated) report.dataQualityIssues.push('PAGE_LIMIT_REACHED: more than 1250 recent orders were not scanned');
   report.source = { ordersScanned: fetched.orders.length, pageLimit: 5, pageSize: 250 };
   const date = localDate;
   const outDir = path.join(ROOT, 'docs', '_evidence');
@@ -95,16 +99,17 @@ async function fetchOrders(client, periodStart) {
   fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2) + '\n');
   fs.writeFileSync(mdPath, report.markdown);
   console.log(JSON.stringify({
-    ok: true,
+    ok: report.dataStatus !== 'INCOMPLETE',
     dataStatus: report.dataStatus,
     period: report.period,
     orderCount: report.orderCount,
-    currencies: report.currencies.map((c) => ({ currency: c.currency, grossSales: c.grossSales, netSales: c.netSales, refunds: c.refunds })),
+    currencies: report.currencies.map(c => ({ currency: c.currency, originalOrderTotal: c.grossSales, totalAfterRefunds: c.netSales, netPayments: c.netReceipts, refunds: c.refunds })),
     cogsStatus: report.cogsStatus,
     grossMarginStatus: report.grossMarginStatus,
     jsonPath,
     mdPath
   }, null, 2));
+  if (report.dataStatus === 'INCOMPLETE') process.exitCode = 1;
 })().catch((error) => {
   console.error(JSON.stringify({ ok: false, code: error.code || null, message: String(error.message || error), details: error.details || null }, null, 2));
   process.exit(1);

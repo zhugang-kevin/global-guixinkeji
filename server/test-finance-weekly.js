@@ -27,7 +27,9 @@ function order(overrides) {
     createdAt: o.createdAt || '2026-11-26T10:00:00.000Z',
     displayFinancialStatus: o.financial || 'PAID',
     displayFulfillmentStatus: o.fulfillment || 'UNFULFILLED',
-    currentTotalPriceSet: money(o.total == null ? '1000.00' : o.total),
+    totalPriceSet: money(o.total == null ? '1000.00' : o.total),
+    currentTotalPriceSet: money((Number(o.total ?? 1000) - Number(o.refunds ?? 0)).toFixed(2)),
+    netPaymentSet: money((Number(o.total ?? 1000) - Number(o.refunds ?? 0)).toFixed(2)),
     currentSubtotalPriceSet: money(o.subtotal == null ? '900.00' : o.subtotal),
     currentTotalTaxSet: money(o.tax == null ? '0.00' : o.tax),
     currentTotalDiscountsSet: money(o.discounts == null ? '0.00' : o.discounts),
@@ -113,7 +115,7 @@ ok('never mixes TWD and USD', () => {
     ]
   });
   const usdOrder = order({ id: 'usd', total: '50.00' });
-  usdOrder.currentTotalPriceSet = money('50.00', 'USD');
+  for (const key of Object.keys(usdOrder).filter(k => k.endsWith('Set'))) usdOrder[key].shopMoney.currencyCode = 'USD';
   report.currencies = aggregateOrders([order({ id: 'twd', total: '1000.00' }), usdOrder], period).currencies;
   assert.strictEqual(report.currencies.length, 2);
   const usd = report.currencies.find((c) => c.currency === 'USD');
@@ -124,6 +126,7 @@ console.log('[E. Data quality]');
 ok('flags missing currency instead of guessing', () => {
   const bad = order({ id: 'bad' });
   bad.currentTotalPriceSet = { shopMoney: { amount: '100.00', currencyCode: '' } };
+  bad.totalPriceSet = bad.currentTotalPriceSet;
   const result = aggregateOrders([bad], period);
   assert.strictEqual(result.orderCount, 0);
   assert(result.dataQualityIssues.some((x) => x.includes('missing shop currency')));
