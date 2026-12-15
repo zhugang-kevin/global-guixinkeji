@@ -12,8 +12,6 @@
     elsif page.handle == 'agency'
       assign schema_type = 'Service'
       assign schema_service_type = 'Regional agency'
-    elsif page.handle == 'faq'
-      assign schema_type = 'FAQPage'
     endif
   -%}
   <script type="application/ld+json">
@@ -24,62 +22,15 @@
       "name": {{ page.title | json }},
       "description": {{ page_description | default: page.content | strip_html | truncate: 500 | json }},
       "url": {{ shop.url | append: page.url | json }},
-      "dateModified": {{ page.updated_at | default: page.published_at | default: 'now' | date: '%Y-%m-%d' | json }},
+      {%- if page.updated_at != blank -%}
+        "dateModified": {{ page.updated_at | date: '%Y-%m-%d' | json }},
+      {%- endif -%}
       "author": { "@type": "Organization", "@id": {{ shop.url | append: '/#organization' | json }} },
       "isPartOf": { "@id": {{ shop.url | append: '/#website' | json }} },
       "inLanguage": {{ request.locale.iso_code | json }}
       {%- if schema_service_type != blank -%},
       "provider": { "@id": {{ shop.url | append: '/#organization' | json }} },
       "serviceType": {{ schema_service_type | json }}
-      {%- endif -%}
-      {%- if schema_type == 'FAQPage' -%},
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is DORJEA?",
-          "acceptedAnswer": { "@type": "Answer", "text": "DORJEA is a Tibetan incense house. We work with documented production in Tibet and publish materials, craft and batch details before sale." }
-        },
-        {
-          "@type": "Question",
-          "name": "Is the incense available now?",
-          "acceptedAnswer": { "@type": "Answer", "text": "The first collection is in development. No prices or purchase buttons go live until the real blends, photography and batch details are ready." }
-        },
-        {
-          "@type": "Question",
-          "name": "Is it handmade?",
-          "acceptedAnswer": { "@type": "Answer", "text": "The workshop confirms hand-blended, semi-handmade production. We do not claim pure hand-rolling; the method is stated for each product." }
-        },
-        {
-          "@type": "Question",
-          "name": "Where is it made?",
-          "acceptedAnswer": { "@type": "Answer", "text": "In the Tibet Autonomous Region. The production site and batch records are documented; details are published with each product." }
-        },
-        {
-          "@type": "Question",
-          "name": "Does DORJEA make medical or spiritual claims?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. Incense is sold as scent, material and ritual. DORJEA does not claim cures, luck, protection or guaranteed outcomes." }
-        },
-        {
-          "@type": "Question",
-          "name": "Do you ship worldwide?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Shipping origin, destinations, lead time and duties are not final. They will be stated on the product page and at checkout before the first order." }
-        },
-        {
-          "@type": "Question",
-          "name": "What is the return policy?",
-          "acceptedAnswer": { "@type": "Answer", "text": "The refund policy is published and applies to orders placed through this store. Contact support before returning anything so the return can be logged." }
-        },
-        {
-          "@type": "Question",
-          "name": "Do you offer wholesale?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Wholesale, regional agency and private label are handled on separate pages. Samples and written terms come before any order." }
-        },
-        {
-          "@type": "Question",
-          "name": "Do you guarantee margin or payback?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. DORJEA does not promise fixed margin, payback or guaranteed returns." }
-        }
-      ]
       {%- endif -%}
     }
   </script>

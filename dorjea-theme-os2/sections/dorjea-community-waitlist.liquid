@@ -1,6 +1,7 @@
 {%- if settings.enable_waitlist -%}
   {%- liquid
     assign anchor = section.settings.anchor_id | default: 'Waitlist'
+    assign waitlist_form_id = 'WaitlistForm-' | append: section.id
   -%}
   <section class="dj-waitlist dj-section" id="{{ anchor }}" aria-labelledby="WaitlistTitle-{{ section.id }}">
     <div class="dj-page dj-waitlist__inner">
@@ -15,7 +16,7 @@
       </div>
 
       <div>
-        {%- form 'customer', id: 'WaitlistForm-{{ section.id }}', class: 'dj-waitlist__form-wrap' -%}
+        {%- form 'customer', id: waitlist_form_id, class: 'dj-waitlist__form-wrap' -%}
           <input type="hidden" name="contact[tags]" value="waitlist">
           <label class="visually-hidden" for="WaitlistEmail-{{ section.id }}">Email</label>
           <div class="dj-waitlist__form">
@@ -23,7 +24,7 @@
               id="WaitlistEmail-{{ section.id }}"
               type="email"
               name="contact[email]"
-              value="{{ form.email }}"
+              value="{{ form.email | escape }}"
               placeholder="{{ section.settings.placeholder | escape }}"
               autocomplete="email"
               required

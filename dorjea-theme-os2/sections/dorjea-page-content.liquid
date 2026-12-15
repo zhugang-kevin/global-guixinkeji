@@ -1,5 +1,5 @@
 {%- liquid
-  assign page_updated = page.updated_at | date: '%b %d, %Y'
+  assign journal = blogs['journal']
 -%}
 
 <div class="dj-page-layout">
@@ -13,15 +13,32 @@
   </div>
 
   <aside class="dj-page-aside" aria-label="Page sidebar">
-    <nav class="dj-toc" data-toc aria-label="On this page">
+    <nav class="dj-toc" data-toc aria-label="On this page" hidden>
       <p class="dj-eyebrow">On this page</p>
       <div data-toc-links></div>
     </nav>
 
-    <div class="dj-aside-card">
-      <p class="dj-eyebrow">Page record</p>
-      <p>Last updated {{ page_updated }}. Operated by Jiangxi Guixin Intelligent Technology Co., Ltd.</p>
-    </div>
+    {%- if page.handle == 'journal' -%}
+      <div class="dj-aside-card">
+        <p class="dj-eyebrow">Continue exploring</p>
+        {%- if settings.enable_journal and journal.articles_count > 0 -%}
+          <a class="dj-link dj-link--dark" href="{{ journal.url }}">Read the latest articles →</a>
+        {%- endif -%}
+        {%- if collections['all'].all_products_count > 0 -%}
+          <a class="dj-link dj-link--dark" href="{{ routes.all_products_collection_url }}">View the collection →</a>
+        {%- elsif settings.enable_waitlist -%}
+          <a class="dj-link dj-link--dark" href="{{ routes.all_products_collection_url }}#CollectionGrid">Get release notes →</a>
+        {%- elsif pages['contact'] != blank -%}
+          <a class="dj-link dj-link--dark" href="{{ pages['contact'].url }}">Ask a question →</a>
+        {%- endif -%}
+      </div>
+    {%- elsif page.handle == 'wholesale' and settings.enable_wholesale and pages['contact'] != blank -%}
+      <div class="dj-aside-card">
+        <p class="dj-eyebrow">Wholesale enquiries</p>
+        <p>Tell us your destination, estimated quantity and preferred delivery month. No order is placed.</p>
+        <a class="dj-link dj-link--dark" href="{{ pages['contact'].url }}#contact_form">Discuss a wholesale request →</a>
+      </div>
+    {%- endif -%}
 
     <div class="dj-aside-card dj-aside-card--lapis">
       <p class="dj-eyebrow">The rule</p>

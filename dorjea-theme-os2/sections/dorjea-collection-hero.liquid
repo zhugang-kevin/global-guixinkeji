@@ -1,10 +1,10 @@
 {%- liquid
   assign hero_title = collection.title | default: section.settings.title
-  if section.settings.title_override != blank
+  if section.settings.title_override != blank and collection.handle == 'all' and collection.all_products_count == 0
     assign hero_title = section.settings.title_override
   endif
   assign hero_deck = collection.description | strip_html | truncate: 260
-  if hero_deck == blank
+  if hero_deck == blank and collection.all_products_count == 0
     assign hero_deck = section.settings.deck
   endif
   assign hero_image = collection.image | default: section.settings.image
@@ -21,10 +21,10 @@
       <p class="dj-eyebrow dj-eyebrow--lapis">{{ section.settings.eyebrow | escape }}</p>
       <h1 id="CollectionHeroTitle-{{ section.id }}">
         {{ hero_title | escape }}
-        {%- if section.settings.title_accent != blank -%}<br><em>{{ section.settings.title_accent | escape }}</em>{%- endif -%}
+        {%- if section.settings.title_accent != blank and collection.handle == 'all' and collection.all_products_count == 0 -%}<br><em>{{ section.settings.title_accent | escape }}</em>{%- endif -%}
       </h1>
       {%- if hero_deck != blank -%}
-        <p class="dj-collection-hero__deck">{{ hero_deck }}</p>
+        <p class="dj-collection-hero__deck">{{ hero_deck | escape }}</p>
       {%- endif -%}
       <div class="dj-collection-hero__meta">
         <span>Products<strong>{{ product_count }}</strong></span>
@@ -33,7 +33,9 @@
           <span>{{ section.settings.meta_label | escape }}<strong>{{ section.settings.meta_value | escape }}</strong></span>
         {%- endif -%}
       </div>
-      {%- if section.settings.cta_label != blank -%}
+      {%- if collection.all_products_count == 0 -%}
+        <a class="dj-link dj-link--light" href="#CollectionGrid">{% if settings.enable_waitlist %}Get release notes ↓{% else %}Explore next steps ↓{% endif %}</a>
+      {%- elsif section.settings.cta_label != blank -%}
         <a class="dj-link dj-link--light" href="{{ section.settings.cta_url | default: '#CollectionGrid' }}">{{ section.settings.cta_label | escape }}</a>
       {%- endif -%}
     </div>

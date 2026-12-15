@@ -7,6 +7,7 @@
   assign current_product_id = product.id
 -%}
 
+{%- if grid_collection.products_count > 0 or request.design_mode -%}
 <section class="dj-product-grid dj-product-grid--{{ section.settings.scheme }} dj-section" aria-labelledby="ProductGridTitle-{{ section.id }}">
   <div class="dj-page">
     <div class="dj-section-head">
@@ -34,7 +35,7 @@
           {%- endif -%}
           {% render 'product-card', card_product: card_product %}
         {%- endfor -%}
-      {%- else -%}
+      {%- elsif request.design_mode -%}
         {%- for i in (1..section.settings.products_to_show) -%}
           <article class="product-card product-card--placeholder">
             <div class="product-card__media">{{ 'product-1' | placeholder_svg_tag: 'product-card__placeholder' }}</div>
@@ -49,6 +50,7 @@
     </div>
   </div>
 </section>
+{%- endif -%}
 
 {% schema %}
 {

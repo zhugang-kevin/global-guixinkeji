@@ -11,12 +11,14 @@
   <div class="dj-page-hero__grid">
     <div>
       <p class="dj-eyebrow">{{ section.settings.eyebrow | escape }}</p>
-      <h1 id="PageHeroTitle-{{ section.id }}">{{ page.title }}</h1>
+      <h1 id="PageHeroTitle-{{ section.id }}">{{ page.title | escape }}</h1>
       {%- if intro != blank -%}<p class="dj-page-hero__deck">{{ intro | escape }}</p>{%- endif -%}
     </div>
     <div class="dj-page-hero__note">
       <p class="dj-eyebrow">Page record</p>
-      <p><strong>Last updated:</strong> {{ page.updated_at | date: '%b %d, %Y' }}{% if section.settings.owner != blank %}<br><strong>Owner:</strong> {{ section.settings.owner | escape }}{% endif %}{% if section.settings.status != blank %}<br><strong>Status:</strong> {{ section.settings.status | escape }}{% endif %}</p>
+      {%- if page.updated_at != blank -%}<p><strong>Last updated:</strong> {{ page.updated_at | date: '%b %d, %Y' }}</p>{%- endif -%}
+      {%- if section.settings.owner != blank -%}<p><strong>Owner:</strong> {{ section.settings.owner | escape }}</p>{%- endif -%}
+      {%- if section.settings.status != blank -%}<p><strong>Status:</strong> {{ section.settings.status | escape }}</p>{%- endif -%}
     </div>
   </div>
 </section>

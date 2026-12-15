@@ -94,8 +94,15 @@
     {%- else -%}
       <div class="empty-state">
         <h2>{{ 'cart.general.empty' | t }}</h2>
-        <p>{{ 'cart.general.empty_text' | t }}</p>
-        <a class="button" href="{{ routes.all_products_collection_url }}">{{ 'cart.general.continue_shopping' | t }}</a>
+        {%- if collections['all'].all_products_count > 0 -%}
+          <p>{{ 'cart.general.empty_text' | t }}</p>
+          <a class="button" href="{{ routes.all_products_collection_url }}">{{ 'cart.general.continue_shopping' | t }}</a>
+        {%- elsif settings.enable_waitlist -%}
+          <p>No items are listed yet. Get a note when a collection opens.</p>
+          <a class="button" href="{{ routes.all_products_collection_url }}#CollectionGrid">Get release notes</a>
+        {%- else -%}
+          <a class="button" href="{{ routes.root_url }}">Back to DORJEA</a>
+        {%- endif -%}
       </div>
     {%- endif -%}
   </div>

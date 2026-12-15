@@ -2,6 +2,8 @@
   assign author = article.author | default: 'DORJEA Editorial'
   assign author_role = article.metafields.dorjea.author_role.value | default: 'Editorial'
   assign source_location = article.metafields.dorjea.source_location.value
+  assign source_url = article.metafields.dorjea.source_url.value
+  assign related_product = article.metafields.dorjea.related_product.value
 -%}
 
 <div class="dj-article-layout">
@@ -10,7 +12,7 @@
   </div>
 
   <aside class="dj-article-aside" aria-label="Article sidebar">
-    <nav class="dj-toc" data-toc aria-label="In this article">
+    <nav class="dj-toc" data-toc aria-label="In this article" hidden>
       <p class="dj-eyebrow">In this article</p>
       <div data-toc-links></div>
     </nav>
@@ -23,20 +25,34 @@
       </div>
     </div>
 
-    <div class="dj-aside-card">
+    <div class="dj-aside-card" id="ArticleSources">
       <p class="dj-eyebrow">Evidence</p>
       {%- if source_location != blank -%}
-        <p>Source location: {{ source_location | escape }}. The source list and reviewer are published with the article when supplied.</p>
+        <p>Source location: {{ source_location | escape }}.</p>
+      {%- endif -%}
+      {%- if source_url != blank -%}
+        <a class="dj-link dj-link--dark" href="{{ source_url | escape }}" rel="external">Read the source ↗</a>
       {%- else -%}
         <p>Source list pending. This article does not imply a citation, a laboratory test or an expert endorsement until the source block is supplied.</p>
       {%- endif -%}
-      <a class="dj-link dj-link--dark" href="{{ routes.root_url }}pages/provenance-center">Read our standard</a>
+      {%- if pages['provenance-center'] != blank -%}
+        <a class="dj-link dj-link--dark" href="{{ pages['provenance-center'].url }}">Read our standard</a>
+      {%- endif -%}
     </div>
 
     <div class="dj-aside-card dj-aside-card--lapis">
-      <p class="dj-eyebrow">Product status</p>
-      <p>The first incense collection is in development. No product is on sale until the batch and evidence exist.</p>
-      <a class="dj-link dj-link--light" href="{{ routes.all_products_collection_url }}">See the collection</a>
+      {%- if related_product != blank and related_product.url != blank -%}
+        <p class="dj-eyebrow">In this note</p>
+        <a class="dj-note-product" href="{{ related_product.url }}">
+          {%- if related_product.featured_image != blank -%}
+            {{ related_product.featured_image | image_url: width: 480 | image_tag: loading: 'lazy', widths: '200,320,480', sizes: '96px', alt: '' }}
+          {%- endif -%}
+          <span>{{ related_product.title | escape }}<small>View details →</small></span>
+        </a>
+      {%- else -%}
+        <p class="dj-eyebrow">More field notes</p>
+        <a class="dj-link dj-link--light" href="{{ blog.url }}">Explore {{ blog.title | escape }} →</a>
+      {%- endif -%}
     </div>
   </aside>
 </div>

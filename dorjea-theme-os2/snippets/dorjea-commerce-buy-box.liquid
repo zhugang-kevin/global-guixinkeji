@@ -8,11 +8,11 @@
   {%- if section.settings.eyebrow != blank -%}
     <p class="dj-eyebrow">{{ section.settings.eyebrow | escape }}</p>
   {%- endif -%}
-  <h1 class="dj-buy__title" id="DjProductTitle-{{ section.id }}">{{ product.title }}</h1>
+  <h1 class="dj-buy__title" id="DjProductTitle-{{ section.id }}">{{ product.title | escape }}</h1>
   {%- if description != blank -%}
-    <p class="dj-buy__description">{{ description }}</p>
+    <p class="dj-buy__description">{{ description | escape }}</p>
   {%- endif -%}
-  <div class="dj-buy__price">{% render 'price', product: product, variant: current_variant %}</div>
+  <div class="dj-buy__price" aria-live="polite" aria-atomic="true">{% render 'price', product: product, variant: current_variant %}</div>
   {%- if section.settings.fixture_note != blank -%}
     <p class="dj-buy__fixture">{{ section.settings.fixture_note | escape }}</p>
   {%- endif -%}
@@ -80,12 +80,12 @@
       <div class="product-form__dynamic-checkout" data-dynamic-checkout{% unless current_variant.available %} hidden{% endunless %}>{{ form | payment_button }}</div>
     {%- endif -%}
 
-    <p class="dj-buy__stock" data-stock>
+    <p class="dj-buy__stock" data-stock role="status">
       {%- if current_variant.available -%}{{ 'products.product.in_stock' | t }}{%- else -%}{{ 'products.product.out_of_stock' | t }}{%- endif -%}
     </p>
     {%- if section.settings.show_sku -%}
       <p class="dj-buy__note" data-sku data-sku-label="{{ 'products.product.sku' | t }}">
-        {%- if current_variant.sku != blank -%}{{ 'products.product.sku' | t }}: {{ current_variant.sku }}{%- endif -%}
+        {%- if current_variant.sku != blank -%}{{ 'products.product.sku' | t }}: {{ current_variant.sku | escape }}{%- endif -%}
       </p>
     {%- endif -%}
   {%- endform -%}

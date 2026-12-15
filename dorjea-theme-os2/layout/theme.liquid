@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="no-js" lang="en">
+<html class="no-js" lang="{{ request.locale.iso_code | escape }}">
   <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -26,28 +26,40 @@
 
     <title>
       {%- if request.page_type == 'index' -%}
-        {{ shop.name }} — Tibetan incense and craft
-      {%- elsif request.page_type == 'blog' -%}
-        Journal — {{ shop.name }}
+        {{ shop.name | escape }} — Tibetan incense and craft
       {%- else -%}
-        {{ page_title | default: shop.name }}
-        {%- if current_tags %} &ndash; {{ current_tags | join: ', ' }}{% endif -%}
-        {%- if current_page != 1 %} &ndash; {{ 'general.page' | t: page: current_page }}{% endif -%}
-        {%- unless page_title contains shop.name %} | {{ shop.name }}{% endunless -%}
+        {{ page_title | default: shop.name | escape }}
+        {%- if current_tags %} &ndash; {{ current_tags | join: ', ' | escape }}{% endif -%}
+        {%- if current_page > 1 %} &ndash; {{ 'general.page' | t: page: current_page }}{% endif -%}
+        {%- unless page_title contains shop.name %} | {{ shop.name | escape }}{% endunless -%}
       {%- endif -%}
     </title>
 
-    {%- if request.page_type == 'index' -%}
-      <meta name="description" content="Tibetan incense and craft, with materials, origin and process stated plainly. Evidence is published before sale.">
-    {%- elsif request.page_type == 'blog' -%}
-      <meta name="description" content="Journal notes on Tibetan incense materials, process, craft and safety. No mysticism, no medical claims.">
-    {%- elsif request.page_type == 'policy' -%}
-      <meta name="description" content="{{ page_title | escape }} for {{ shop.name }}. Terms that apply to orders placed through this store.">
-    {%- elsif page_description -%}
-      <meta name="description" content="{{ page_description | escape }}">
+    {%- liquid
+      assign summary = page_description | strip_html | strip
+      if summary == blank
+        case request.page_type
+          when 'article'
+            assign summary = article.excerpt_or_content
+          when 'product'
+            assign summary = product.description
+          when 'collection'
+            assign summary = collection.description
+          when 'blog'
+            assign summary = blog.title | append: ' — Journal notes on materials, craft and care.'
+          when 'index'
+            assign summary = shop.description | default: 'Tibetan incense and craft, with materials, origin and process stated plainly.'
+          when 'policy'
+            assign summary = page_title | append: ' for ' | append: shop.name
+        endcase
+      endif
+      assign summary = summary | strip_html | strip_newlines | strip | truncate: 200
+    -%}
+    {%- if summary != blank -%}
+      <meta name="description" content="{{ summary | escape }}">
     {%- endif -%}
 
-    {% render 'meta-tags' %}
+    {% render 'meta-tags', summary: summary %}
     {{ content_for_header }}
 
     {%- liquid

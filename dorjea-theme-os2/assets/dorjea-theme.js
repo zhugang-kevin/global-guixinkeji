@@ -29,29 +29,32 @@
       element.classList.add('is-visible');
     });
   }, 2500);
+})();
 
+(function () {
+  'use strict';
   // Build a table of contents from article/page headings.
   document.querySelectorAll('[data-toc]').forEach(function (toc) {
-    var layout = toc.closest('.dj-article-layout, .dj-page-layout');
+    var layout = toc.closest('.dj-article-layout') || toc.closest('.dj-page-layout');
     var source = layout ? layout.querySelector('[data-toc-source]') : null;
     var target = toc.querySelector('[data-toc-links]');
-    if (!source || !target) return;
-    var headings = Array.prototype.slice.call(source.querySelectorAll('h2, h3'));
+    if (!source || !target) { toc.hidden = true; return; }
+    var headings = Array.prototype.slice.call(source.querySelectorAll('h2, h3')).filter(function (heading) {
+      return heading.textContent.trim();
+    });
+    toc.hidden = !headings.length;
     headings.forEach(function (heading, index) {
-      if (!heading.id) heading.id = 'section-' + (index + 1);
+      if (!heading.id) {
+        var id = 'section-' + (index + 1);
+        while (document.getElementById(id)) id += '-note';
+        heading.id = id;
+      }
       var link = document.createElement('a');
       link.href = '#' + heading.id;
       link.textContent = heading.textContent.trim();
       if (heading.tagName === 'H3') link.style.paddingLeft = '12px';
       target.appendChild(link);
     });
-    if (!headings.length) {
-      var empty = document.createElement('p');
-      empty.textContent = 'No sections yet.';
-      empty.style.color = 'var(--dj-muted)';
-      empty.style.fontSize = '12px';
-      target.appendChild(empty);
-    }
   });
 
 })();

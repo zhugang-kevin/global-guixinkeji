@@ -131,6 +131,8 @@
     }
 
     function findVariant() {
+      // Shopify still sends options: ["Default Title"] when no selector exists.
+      if (!selects.length && variants.length === 1) return variants[0];
       var selected = selectedOptions();
       for (var i = 0; i < variants.length; i += 1) {
         var options = variants[i].options || [];
@@ -145,22 +147,34 @@
 
     function showMedia(mediaId) {
       if (!mediaId) return;
-      var found = false;
+      if (!mediaItems.some(function (item) { return item.getAttribute('data-media-id') === String(mediaId); })) return;
       mediaItems.forEach(function (item) {
         var active = String(item.getAttribute('data-media-id')) === String(mediaId);
         item.classList.toggle('is-active', active);
-        if (active) found = true;
+        item.setAttribute('aria-hidden', String(!active));
+        if (!active) item.querySelectorAll('video').forEach(function (video) { video.pause(); });
       });
-      if (!found) return;
       thumbs.forEach(function (thumb) {
-        thumb.classList.toggle('is-active', String(thumb.getAttribute('data-media-thumb')) === String(mediaId));
+        var selected = thumb.getAttribute('data-media-thumb') === String(mediaId);
+        thumb.classList.toggle('is-active', selected);
+        thumb.setAttribute('aria-pressed', String(selected));
       });
     }
 
-    function update() {
+    function update(event) {
       var variant = findVariant();
+      // Keep the canonical landing URL on load and preserve attribution on changes.
+      if (event && window.history && window.history.replaceState) {
+        var url = new URL(window.location.href);
+        if (variant) url.searchParams.set('variant', String(variant.id));
+        else url.searchParams.delete('variant');
+        window.history.replaceState(window.history.state, '', url.href);
+      }
       if (!variant) {
-        if (idInput) idInput.value = '';
+        if (idInput) { idInput.value = ''; idInput.disabled = true; }
+        if (priceNode) priceNode.textContent = '';
+        if (compareNode) { compareNode.hidden = true; compareNode.textContent = ''; }
+        if (priceWrap) priceWrap.classList.remove('price--sale');
         if (addButton) addButton.disabled = true;
         if (addButtonText) addButtonText.textContent = unavailableLabel;
         if (dynamicCheckout) dynamicCheckout.hidden = true;
@@ -172,7 +186,7 @@
         return;
       }
 
-      if (idInput) idInput.value = variant.id;
+      if (idInput) { idInput.value = String(variant.id); idInput.disabled = false; }
       if (priceNode) priceNode.textContent = variant.price;
       if (compareNode) {
         if (variant.compare_at_price) {
@@ -200,10 +214,12 @@
 
       showMedia(variant.featured_media_id);
 
-      if (variant.url && window.history && window.history.replaceState) {
-        window.history.replaceState({}, '', variant.url);
-      }
     }
+
+    if (form) form.addEventListener('submit', function (event) {
+      var selection = findVariant();
+      if (!selection || !selection.available) event.preventDefault();
+    });
 
     selects.forEach(function (select) {
       select.addEventListener('change', update);

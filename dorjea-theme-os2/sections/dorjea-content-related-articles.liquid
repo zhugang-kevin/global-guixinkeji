@@ -1,5 +1,9 @@
 {%- liquid
   assign related_blog = blogs[section.settings.blog]
+  if related_blog == blank
+    assign related_blog = blog
+  endif
+  assign shown_count = 0
   assign current_article_id = nil
   if article != blank
     assign current_article_id = article.id
@@ -22,25 +26,30 @@
       <div class="dj-related-grid">
         {%- for related_article in related_blog.articles limit: 6 -%}
           {%- if related_article.id == current_article_id -%}{%- continue -%}{%- endif -%}
-          {%- if forloop.index > section.settings.articles_to_show -%}{%- break -%}{%- endif -%}
+          {%- if shown_count >= section.settings.articles_to_show -%}{%- break -%}{%- endif -%}
+          {%- assign shown_count = shown_count | plus: 1 -%}
           <a class="dj-related-article" href="{{ related_article.url }}">
             <div class="dj-related-article__media">
               {%- if related_article.image != blank -%}
-                {{ related_article.image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 30vw, 100vw', alt: related_article.title }}
+                {{ related_article.image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '450,900', sizes: '(min-width: 990px) 30vw, 100vw', alt: related_article.image.alt }}
               {%- else -%}
-                {{ 'blog-apparel-1' | placeholder_svg_tag: 'article-card__placeholder' }}
+                <span class="dj-note-cover" aria-hidden="true">{{ related_article.tags.first | default: 'Journal' | escape }}</span>
               {%- endif -%}
             </div>
-            <p class="dj-related-article__meta">{{ related_article.tags.first | default: 'Journal' }} · {{ related_article.published_at | date: '%b %d, %Y' }}</p>
-            <h3>{{ related_article.title }}</h3>
-            <p>{{ related_article.excerpt_or_content | strip_html | truncate: 120 }}</p>
+            <p class="dj-related-article__meta">{{ related_article.tags.first | default: 'Journal' | escape }} · {{ related_article.published_at | date: '%b %d, %Y' }}</p>
+            <h3>{{ related_article.title | escape }}</h3>
+            <p>{{ related_article.excerpt_or_content | strip_html | truncate: 120 | escape }}</p>
           </a>
         {%- endfor -%}
       </div>
-    {%- else -%}
+    {%- endif -%}
+    {%- if shown_count == 0 -%}
       <div class="dj-related-empty">
-        <p>The journal index is being rebuilt. Read the current notes and the standard while the article feed is prepared.</p>
-        <a class="dj-link dj-link--light" href="{{ routes.root_url }}pages/journal">Read the Journal</a>
+        {%- if related_blog != blank -%}
+          <a class="dj-link dj-link--light" href="{{ related_blog.url }}">All notes →</a>
+        {%- else -%}
+          <a class="dj-link dj-link--light" href="{{ routes.root_url }}">Return home →</a>
+        {%- endif -%}
       </div>
     {%- endif -%}
   </div>

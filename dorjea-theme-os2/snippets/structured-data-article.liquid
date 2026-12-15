@@ -3,6 +3,14 @@
     {
       "@context": "https://schema.org",
       "@type": "BlogPosting",
+      "@id": {{ canonical_url | append: '#article' | json }},
+      "url": {{ canonical_url | json }},
+      {%- if article.metafields.dorjea.source_url.value != blank -%}
+        "citation": {{ article.metafields.dorjea.source_url.value | json }},
+      {%- endif -%}
+      {%- if article.tags.size > 0 -%}
+        "keywords": {{ article.tags | json }},
+      {%- endif -%}
       "headline": {{ article.title | json }},
       "description": {{ article.excerpt_or_content | strip_html | truncate: 500 | json }},
       {%- if article.image -%}
@@ -11,8 +19,8 @@
       "datePublished": {{ article.published_at | date: '%Y-%m-%dT%H:%M:%S%z' | json }},
       "dateModified": {{ article.updated_at | default: article.published_at | date: '%Y-%m-%dT%H:%M:%S%z' | json }},
       "author": {
-        "@type": "Person",
-        "name": {{ article.author | default: shop.name | json }}
+        "@type": {% if article.author != blank %}"Person"{% else %}"Organization"{% endif %},
+        "name": {{ article.author | default: 'DORJEA Editorial' | json }}
       },
       "publisher": {
         "@type": "Organization",
@@ -21,7 +29,7 @@
       },
       "mainEntityOfPage": {
         "@type": "WebPage",
-        "@id": {{ shop.url | append: article.url | json }}
+        "@id": {{ canonical_url | json }}
       },
       "isPartOf": {
         "@type": "Blog",

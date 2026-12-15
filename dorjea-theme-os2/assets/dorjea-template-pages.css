@@ -63,6 +63,27 @@
 .dj-blog-hero__note p { margin: 0; color: rgba(245, 241, 232, 0.78); font-size: 12px; line-height: 1.7; }
 .dj-blog-hero__note strong { color: var(--dj-cloud); }
 .dj-blog-grid { background: var(--dj-cloud); color: var(--dj-ink); }
+.dj-topics { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: var(--dj-space-6); }
+.dj-topics a { display: inline-flex; align-items: center; padding: 10px 16px; border: 1px solid var(--dj-line); color: var(--dj-maroon); font-size: 14px; }
+.dj-topics a[aria-current], .dj-topics a:hover { color: var(--dj-cloud); background: var(--dj-maroon); }
+.dj-note-cover { display: grid; place-items: center; background: var(--dj-ritual); color: var(--dj-gold-light); font: italic clamp(24px, 3vw, 48px)/1.1 var(--dj-font-display); text-align: center; padding: 20px; aspect-ratio: 4/3; outline: 1px solid var(--dj-gold); outline-offset: -10px; overflow-wrap: anywhere; }
+.dj-article-card--feature .dj-note-cover { aspect-ratio: 16/10; }
+.dj-article-card > *, .dj-article-title, .dj-article-body, .dj-article-aside { min-width: 0; overflow-wrap: anywhere; }
+.dj-article-body img, .dj-article-body video { max-width: 100%; height: auto; }
+.dj-article-body table { display: block; overflow-x: auto; }
+.dj-toc[hidden] { display: none; }
+#ArticleSources { scroll-margin-top: 110px; }
+.dj-note-product { display: flex; align-items: center; gap: var(--dj-space-4); margin-top: 16px; color: var(--dj-cloud); font: 22px/1.2 var(--dj-font-display); }
+.dj-note-product img { width: 36%; height: auto; }
+.dj-note-product small { display: block; margin-top: 12px; color: var(--dj-gold-light); font: 13px/1.4 var(--dj-font-body); }
+.dj-note-product:hover small { text-decoration: underline; }
+@media (min-width: 990px) {
+  .dj-article-aside { max-height: calc(100vh - 120px); overflow-y: auto; }
+}
+@media (max-width: 749px) {
+  .dj-topics { flex-wrap: nowrap; overflow-x: auto; padding: 4px; }
+  .dj-topics a { white-space: nowrap; min-height: 44px; }
+}
 .dj-blog-grid__items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; }
 .dj-article-card { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.8fr); gap: 20px; color: var(--dj-ink); align-items: center; }
 .dj-article-card--feature { grid-column: 1 / -1; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(28px, 4vw, 56px); padding-bottom: 26px; border-bottom: 1px solid var(--dj-line); }

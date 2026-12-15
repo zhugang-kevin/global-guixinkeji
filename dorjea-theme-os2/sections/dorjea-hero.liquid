@@ -26,6 +26,11 @@
     assign primary_url = blank
   endif
   assign secondary_url = section.settings.secondary_cta_url
+  assign hero_form_id = 'HeroWaitlist-' | append: section.id
+  assign show_catalogue = false
+  if request.page_type == 'index' and collections['all'].all_products_count > 0
+    assign show_catalogue = true
+  endif
   if secondary_url contains '/collections/coming-soon' and collections['coming-soon'] == blank
     assign secondary_url = '#ComingSoon'
   endif
@@ -69,15 +74,17 @@
       <p class="dj-hero__sub">{{ hero_subtitle | escape }}</p>
     {%- endif -%}
 
-    {%- if section.settings.show_waitlist_form -%}
+    {%- if show_catalogue -%}
+      <div class="dj-hero__actions"><a class="dj-btn" href="{{ routes.all_products_collection_url }}">View the collection →</a></div>
+    {%- elsif section.settings.show_waitlist_form and settings.enable_waitlist -%}
       <div class="dj-hero__waitlist">
-        {% form 'customer', id: 'HeroWaitlist-{{ section.id }}', class: 'dj-hero__form' %}
-          <input type="hidden" name="contact[tags]" value="newsletter, waitlist">
+        {% form 'customer', id: hero_form_id, class: 'dj-hero__form' %}
+          <input type="hidden" name="contact[tags]" value="waitlist, source-home">
           <label class="visually-hidden" for="HeroWaitlistEmail-{{ section.id }}">{{ section.settings.waitlist_label | escape }}</label>
-          <input id="HeroWaitlistEmail-{{ section.id }}" type="email" name="contact[email]" value="{{ form.email }}" placeholder="{{ section.settings.waitlist_placeholder | escape }}" autocomplete="email" required>
+          <input id="HeroWaitlistEmail-{{ section.id }}" type="email" name="contact[email]" value="{{ form.email | escape }}" placeholder="{{ section.settings.waitlist_placeholder | escape }}" autocomplete="email" required>
           <button type="submit">{{ section.settings.waitlist_button | escape }}</button>
-          {% if form.posted_successfully? %}<p class="dj-hero__form-note">{{ section.settings.waitlist_success | escape }}</p>{% endif %}
-          {% if form.errors %}<p class="dj-hero__form-note">{{ section.settings.waitlist_error | escape }}</p>{% endif %}
+          {% if form.posted_successfully? %}<p role="status" class="dj-hero__form-note">{{ section.settings.waitlist_success | escape }}</p>{% endif %}
+          {% if form.errors %}<div role="alert" class="dj-hero__form-note">{{ form.errors | default_errors }}</div>{% endif %}
         {% endform %}
         {%- if section.settings.waitlist_note != blank -%}
           <p class="dj-hero__form-note">{{ section.settings.waitlist_note | escape }}</p>
@@ -89,8 +96,11 @@
       {%- if section.settings.primary_cta_label != blank and primary_url != blank -%}
         <a class="dj-btn" href="{{ primary_url }}">{{ section.settings.primary_cta_label | escape }}</a>
       {%- endif -%}
-      {%- if section.settings.secondary_cta_label != blank and secondary_url != blank -%}
+      {%- if show_catalogue == false and section.settings.secondary_cta_label != blank and secondary_url != blank -%}
         <a class="dj-link dj-link--light" href="{{ secondary_url }}">{{ section.settings.secondary_cta_label | escape }}</a>
+      {%- endif -%}
+      {%- if request.page_type == 'index' and settings.enable_wholesale and pages['wholesale'] != blank -%}
+        <a class="dj-link dj-link--light" href="{{ pages['wholesale'].url }}">Wholesale enquiries →</a>
       {%- endif -%}
     </div>
 

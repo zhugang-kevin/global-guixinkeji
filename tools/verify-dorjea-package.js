@@ -16,6 +16,7 @@ const BUILD_DATE = String(now.getFullYear()) + String(now.getMonth() + 1).padSta
 const DEPLOYMENT_ENTRY_FILES = [
   'server/platform-api.js',
   'server/package.json',
+  'docs/shopify-taxonomy-subset.json',
   'tools/validate-dorjea-theme.js',
   'tools/verify-dorjea-package.js',
   'tools/dorjea-report-scheduler.js',
@@ -336,10 +337,13 @@ function verify() {
   else console.log('PASS');
 }
 
-try {
-  if (process.argv.includes('--build')) build();
-  verify();
-} catch (error) {
-  console.error('Package consistency FAILED: ' + error.message);
-  process.exitCode = 1;
+module.exports = { readTarGz };
+if (require.main === module) {
+  try {
+    if (process.argv.includes('--build')) build();
+    verify();
+  } catch (error) {
+    console.error('Package consistency FAILED: ' + error.message);
+    process.exitCode = 1;
+  }
 }

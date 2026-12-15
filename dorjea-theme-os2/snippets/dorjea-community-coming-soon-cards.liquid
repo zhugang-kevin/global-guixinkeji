@@ -7,16 +7,19 @@
     <h3>Morning</h3>
     <p>A crisp, clean direction for opening the window, before the day starts.</p>
     <p class="dj-coming-card__caption">Illustrative image — not a batch photograph.</p>
+    {% if settings.enable_waitlist %}
     <div class="dj-coming-card__form-wrap">
       {% form 'customer', id: 'ComingSoonMorning', class: 'dj-coming-form' %}
-        <input type="hidden" name="contact[tags]" value="newsletter, waitlist, morning">
+        <input type="hidden" name="contact[tags]" value="waitlist, source-home, morning">
         <label class="visually-hidden" for="ComingSoonMorningEmail">Email for Morning updates</label>
-        <input id="ComingSoonMorningEmail" type="email" name="contact[email]" value="{{ form.email }}" placeholder="Your email" autocomplete="email" required>
+        <input id="ComingSoonMorningEmail" type="email" name="contact[email]" value="{{ form.email | escape }}" placeholder="Your email" autocomplete="email" required>
         <button type="submit">Notify me</button>
-        {% if form.posted_successfully? %}<p class="dj-form-note success">You are on the Morning list.</p>{% endif %}
-        {% if form.errors %}<p class="dj-form-note">That email does not look right.</p>{% endif %}
+        {% if form.posted_successfully? %}<p role="status" class="dj-form-note success">Thank you. Check your inbox for confirmation.</p>{% endif %}
+        {% if form.errors %}<div role="alert" class="dj-form-note">{{ form.errors | default_errors }}</div>{% endif %}
       {% endform %}
+      <p class="dj-coming-card__caption">Email updates for Morning. Unsubscribe anytime.</p>
     </div>
+    {% endif %}
   </article>
 
   <article class="dj-coming-card">
@@ -27,16 +30,19 @@
     <h3>Stillness</h3>
     <p>A low-smoke, slow direction for reading, writing, or doing nothing at all.</p>
     <p class="dj-coming-card__caption">Illustrative image — not a batch photograph.</p>
+    {% if settings.enable_waitlist %}
     <div class="dj-coming-card__form-wrap">
       {% form 'customer', id: 'ComingSoonStillness', class: 'dj-coming-form' %}
-        <input type="hidden" name="contact[tags]" value="newsletter, waitlist, stillness">
+        <input type="hidden" name="contact[tags]" value="waitlist, source-home, stillness">
         <label class="visually-hidden" for="ComingSoonStillnessEmail">Email for Stillness updates</label>
-        <input id="ComingSoonStillnessEmail" type="email" name="contact[email]" value="{{ form.email }}" placeholder="Your email" autocomplete="email" required>
+        <input id="ComingSoonStillnessEmail" type="email" name="contact[email]" value="{{ form.email | escape }}" placeholder="Your email" autocomplete="email" required>
         <button type="submit">Notify me</button>
-        {% if form.posted_successfully? %}<p class="dj-form-note success">You are on the Stillness list.</p>{% endif %}
-        {% if form.errors %}<p class="dj-form-note">That email does not look right.</p>{% endif %}
+        {% if form.posted_successfully? %}<p role="status" class="dj-form-note success">Thank you. Check your inbox for confirmation.</p>{% endif %}
+        {% if form.errors %}<div role="alert" class="dj-form-note">{{ form.errors | default_errors }}</div>{% endif %}
       {% endform %}
+      <p class="dj-coming-card__caption">Email updates for Stillness. Unsubscribe anytime.</p>
     </div>
+    {% endif %}
   </article>
 
   <article class="dj-coming-card">
@@ -47,15 +53,18 @@
     <h3>Evening</h3>
     <p>A warm, gathering direction for the half hour before sleep.</p>
     <p class="dj-coming-card__caption">Illustrative image — not a batch photograph.</p>
+    {% if settings.enable_waitlist %}
     <div class="dj-coming-card__form-wrap">
       {% form 'customer', id: 'ComingSoonEvening', class: 'dj-coming-form' %}
-        <input type="hidden" name="contact[tags]" value="newsletter, waitlist, evening">
+        <input type="hidden" name="contact[tags]" value="waitlist, source-home, evening">
         <label class="visually-hidden" for="ComingSoonEveningEmail">Email for Evening updates</label>
-        <input id="ComingSoonEveningEmail" type="email" name="contact[email]" value="{{ form.email }}" placeholder="Your email" autocomplete="email" required>
+        <input id="ComingSoonEveningEmail" type="email" name="contact[email]" value="{{ form.email | escape }}" placeholder="Your email" autocomplete="email" required>
         <button type="submit">Notify me</button>
-        {% if form.posted_successfully? %}<p class="dj-form-note success">You are on the Evening list.</p>{% endif %}
-        {% if form.errors %}<p class="dj-form-note">That email does not look right.</p>{% endif %}
+        {% if form.posted_successfully? %}<p role="status" class="dj-form-note success">Thank you. Check your inbox for confirmation.</p>{% endif %}
+        {% if form.errors %}<div role="alert" class="dj-form-note">{{ form.errors | default_errors }}</div>{% endif %}
       {% endform %}
+      <p class="dj-coming-card__caption">Email updates for Evening. Unsubscribe anytime.</p>
     </div>
+    {% endif %}
   </article>
 </div>

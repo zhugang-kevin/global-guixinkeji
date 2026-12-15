@@ -1,0 +1,382 @@
+{
+  "observedAt": "2026-12-15T02:56:20.553Z",
+  "finishedAt": "2026-12-15T02:56:31.516Z",
+  "origin": "https://dorjea.com",
+  "mode": "anonymous-public-get",
+  "stage": "prelaunch",
+  "publicTheme": {
+    "id": 209226465652,
+    "version": "2.0.6",
+    "role": "main"
+  },
+  "exceptions": [
+    "/",
+    "/collections/all",
+    "/pages/journal",
+    "/pages/contact",
+    "/pages/wholesale",
+    "/pages/shipping-returns"
+  ],
+  "notTested": [
+    "theme preview",
+    "form delivery",
+    "cart writes",
+    "checkout",
+    "payments",
+    "orders",
+    "analytics"
+  ],
+  "rows": [
+    {
+      "route": "/",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 4,
+      "contactForm": false,
+      "unresolvedForm": true,
+      "blankDate": false,
+      "waitlist": true,
+      "wholesalePath": false
+    },
+    {
+      "route": "/collections/all",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": false,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": false,
+      "waitlist": false,
+      "wholesalePath": false,
+      "products": 0,
+      "emptyLoop": true
+    },
+    {
+      "route": "/products.json?limit=1",
+      "status": 200,
+      "sampleCount": 0
+    },
+    {
+      "route": "/collections/incense-morning",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": false,
+      "waitlist": false,
+      "wholesalePath": false,
+      "products": 0,
+      "emptyLoop": false
+    },
+    {
+      "route": "/collections/incense-stillness",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": false,
+      "waitlist": false,
+      "wholesalePath": false,
+      "products": 0,
+      "emptyLoop": false
+    },
+    {
+      "route": "/collections/incense-evening",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": false,
+      "waitlist": false,
+      "wholesalePath": false,
+      "products": 0,
+      "emptyLoop": false
+    },
+    {
+      "route": "/pages/journal",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": true,
+      "waitlist": false,
+      "wholesalePath": false
+    },
+    {
+      "route": "/blogs/journal",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": false,
+      "waitlist": false,
+      "wholesalePath": false
+    },
+    {
+      "route": "/blogs/artisan-stories",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": false,
+      "waitlist": false,
+      "wholesalePath": false
+    },
+    {
+      "route": "/pages/contact",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 1,
+      "contactForm": true,
+      "unresolvedForm": false,
+      "blankDate": true,
+      "waitlist": false,
+      "wholesalePath": false
+    },
+    {
+      "route": "/pages/wholesale",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": true,
+      "waitlist": false,
+      "wholesalePath": true
+    },
+    {
+      "route": "/pages/shipping-returns",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": true,
+      "waitlist": false,
+      "wholesalePath": true
+    },
+    {
+      "route": "/cart",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": false,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": false,
+      "waitlist": false,
+      "wholesalePath": false
+    },
+    {
+      "route": "/policies/shipping-policy",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": false,
+      "waitlist": false,
+      "wholesalePath": false
+    },
+    {
+      "route": "/policies/refund-policy",
+      "status": 200,
+      "theme": {
+        "id": 209226465652,
+        "version": "2.0.6",
+        "role": "main"
+      },
+      "main": true,
+      "headingCount": 1,
+      "canonical": true,
+      "description": true,
+      "productLinks": 0,
+      "articleLinks": 0,
+      "signupForms": 0,
+      "contactForm": false,
+      "unresolvedForm": false,
+      "blankDate": false,
+      "waitlist": false,
+      "wholesalePath": false
+    },
+    {
+      "route": "/sitemap_collections_1.xml",
+      "status": 200,
+      "paths": [
+        "/collections/frontpage",
+        "/collections/incense-morning",
+        "/collections/incense-stillness",
+        "/collections/incense-evening"
+      ]
+    },
+    {
+      "route": "/sitemap_blogs_1.xml",
+      "status": 200,
+      "paths": [
+        "/blogs/journal",
+        "/blogs/artisan-stories"
+      ]
+    },
+    {
+      "route": "/sitemap.xml",
+      "status": 200,
+      "paths": [
+        "/sitemap_agentic_discovery.xml",
+        "/sitemap_pages_1.xml",
+        "/sitemap_collections_1.xml",
+        "/sitemap_blogs_1.xml"
+      ]
+    },
+    {
+      "route": "/robots.txt",
+      "status": 200,
+      "isText": true
+    },
+    {
+      "route": "/llms.txt",
+      "status": 200,
+      "isText": true
+    },
+    {
+      "route": "workspace",
+      "status": 200,
+      "outcomes": false,
+      "editorial": false
+    }
+  ]
+}

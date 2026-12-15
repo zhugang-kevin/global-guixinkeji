@@ -17,7 +17,7 @@
         "secondary_cta_url": "/collections/coming-soon",
         "note": "Illustrative imagery. Real batch and workshop photography will replace it when available.",
         "show_waitlist_form": true,
-        "waitlist_note": "First collection and material notes. No advertising list."
+        "waitlist_note": "Get launch and material notes by email. No purchase or reservation. Unsubscribe anytime."
       }
     },
     "brand-mission": {
@@ -114,7 +114,7 @@
       "type": "dorjea-community-coming-soon",
       "settings": {
         "eyebrow": "The collection",
-        "heading": "Three directions, three lists.",
+        "heading": "Morning, Stillness or Evening?",
         "body": "Morning, Stillness and Evening are directions, not live products. Join the list for the direction you want to follow.",
         "note": "Images are illustrative. No price or purchase button goes live until the batch and evidence exist."
       }
@@ -123,16 +123,16 @@
       "type": "dorjea-content-faq",
       "settings": {
         "eyebrow": "Questions",
-        "heading": "Before you join the list.",
-        "body": "The first collection is in development. These are the questions we can answer now.",
+        "heading": "Before you choose.",
+        "body": "Know what a collection note means, and what it does not promise.",
         "enable_schema": true
       },
       "blocks": {
         "home-faq-live": {
           "type": "question",
           "settings": {
-            "question": "Is there a product for sale?",
-            "answer": "<p>No. The first collection is in development. The waitlist is for launch notes, not orders.</p>"
+            "question": "How can I tell what is available?",
+            "answer": "<p>Open the collection to see published items. Check the product page for price and availability. A launch notification is not an order or a reservation.</p>"
           }
         },
         "home-faq-after": {

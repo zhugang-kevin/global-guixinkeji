@@ -210,6 +210,18 @@
   ],
   "article": [
     {
+      "key": "related_product",
+      "name": "Product in this note",
+      "type": "product_reference",
+      "description": "Optional public product discussed in this article."
+    },
+    {
+      "key": "source_url",
+      "name": "Public source",
+      "type": "url",
+      "description": "Public source URL checked by the editor. A link alone does not establish verification."
+    },
+    {
       "key": "author_role",
       "name": "Author role",
       "type": "single_line_text_field",

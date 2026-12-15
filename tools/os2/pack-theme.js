@@ -12,10 +12,14 @@ const schema = JSON.parse(fs.readFileSync(path.join(THEME, 'config/settings_sche
 const version = schema[0].theme_version;
 const zipName = `dorjea-os2-${version}.zip`;
 const zipPath = path.join(OUT_DIR, zipName);
-const manifestPath = path.join(OUT_DIR, 'dorjea-os2.manifest.json');
+const candidate = process.argv.includes('--candidate');
+const manifestPath = path.join(OUT_DIR, candidate ? 'dorjea-os2-' + version + '.manifest.json' : 'dorjea-os2.manifest.json');
 const folders = ['assets', 'config', 'layout', 'locales', 'sections', 'snippets', 'templates'];
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
+if (candidate && (fs.existsSync(zipPath) || fs.existsSync(manifestPath))) {
+  throw new Error('This candidate version already exists. Choose a new theme version.');
+}
 if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
 
 const result = spawnSync('python', ['-m', 'zipfile', '-c', zipPath, ...folders], {

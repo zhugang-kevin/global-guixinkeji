@@ -3,7 +3,10 @@
 
 {%- liquid
   assign words = article.content | strip_html | split: ' ' | size
-  assign read_time = words | divided_by: 200 | ceil
+  assign read_time = words | divided_by: 200.0 | ceil
+  assign published_day = article.published_at | date: '%Y-%m-%d'
+  assign updated_day = article.updated_at | date: '%Y-%m-%d'
+  assign source_url = article.metafields.dorjea.source_url.value
   if read_time < 1
     assign read_time = 1
   endif
@@ -18,14 +21,22 @@
       <a href="{{ routes.root_url }}">DORJEA</a><span aria-hidden="true">/</span><a href="{{ blog.url }}">Journal</a><span aria-hidden="true">/</span><span>{{ category | escape }}</span>
     </nav>
     <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
-    <h1 class="dj-article-title" id="ArticleTitle-{{ section.id }}">{{ article.title }}</h1>
-    <p class="dj-article-deck">{{ article.excerpt_or_content | strip_html | truncate: 260 }}</p>
+    <h1 class="dj-article-title" id="ArticleTitle-{{ section.id }}">{{ article.title | escape }}</h1>
+    {%- if article.excerpt != blank -%}
+      <p class="dj-article-deck">{{ article.excerpt | strip_html | truncate: 260 | escape }}</p>
+    {%- endif -%}
     <div class="dj-article-meta">
       <span>{{ author | escape }}</span>
-      <span>{{ article.published_at | date: '%b %d, %Y' }}</span>
+      <time datetime="{{ published_day }}">{{ article.published_at | date: '%b %d, %Y' }}</time>
+      {%- if article.updated_at != blank and updated_day != published_day -%}
+        <time datetime="{{ updated_day }}">Updated {{ article.updated_at | date: '%b %d, %Y' }}</time>
+      {%- endif -%}
       <span>{{ read_time }} min read</span>
       {%- if source_location != blank -%}
         <span>Source: {{ source_location | escape }}</span>
+      {%- endif -%}
+      {%- if source_url != blank -%}
+        <a class="dj-link dj-link--dark" href="#ArticleSources">View source ↓</a>
       {%- else -%}
         <span class="dj-state dj-state--pending">Source list pending</span>
       {%- endif -%}
@@ -34,10 +45,10 @@
 
   {%- if article.image != blank -%}
     <figure class="dj-article-feature">
-      {{ article.image | image_url: width: 2000 | image_tag: loading: 'eager', widths: '720,1080,1440,1800,2000', sizes: '100vw', alt: article.image.alt | default: article.title }}
+      {{ article.image | image_url: width: 2000 | image_tag: loading: 'eager', widths: '480,720,1080,1440,1800,2000', sizes: '(min-width: 1360px) 1280px, 100vw', alt: article.image.alt }}
       <figcaption>
         <span>{{ section.settings.image_note | escape }}</span>
-        <span>{{ article.image.alt | default: article.title }}</span>
+        <span>{{ article.image.alt | escape }}</span>
       </figcaption>
     </figure>
   {%- endif -%}

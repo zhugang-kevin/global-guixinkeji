@@ -5,7 +5,10 @@
 
 | 状态 | 版本 | 文件 | SHA-256 | 依据 |
 |---|---|---|---|---|
-| **线上（live）** | 2.0.3 | `dorjea-os2-2.0.3.zip` | `e184ef9cf5863b7dd54a0e90dcf7774b65bd3b4e0882a45eb44ac2607d8d9a49` | 2026-12-06 部署记录 |
+| 本地候选，未上传 | 2.1.1 | `dorjea-os2-2.1.1.zip` | `489c40201b70b57c0fd460af7f86cd3541ee397a0b5873e132cd19985036a10d` | 2026-12-15：修复候补表单、空店引导、空日期与问答出处。115 个文件与源码一致，尚未在 Shopify 预览。 |
+| 本地候选，未上传 | 2.1.0 | `dorjea-os2-2.1.0.zip` | `3ba82b66c70057397bd05768764c78814cd21e23b290f72a7e9d6e38fbf155d6` | 2026-12-15：默认规格购买修复、保留推广来源、按主题筛选博客、阅读目录、出处与关联商品、搜索与分享摘要。115 个文件与源码逐字节一致。待真实草稿验收。 |
+| **公开店面观察到的版本** | 2.0.6 | `dorjea-os2-2.0.6.zip` | `2f2c35bd192fed9d59ac3effaf2d7a59b1278a546aeda60e34340335ce458323` | 2026-12-15 公开页面显示 main 209226465652；哈希仅指本地文件，未核对远端源码。 |
+| 历史线上记录 | 2.0.3 | `dorjea-os2-2.0.3.zip` | `e184ef9cf5863b7dd54a0e90dcf7774b65bd3b4e0882a45eb44ac2607d8d9a49` | 2026-12-06 部署记录 |
 | 待上传 | 2.0.5 | `dorjea-os2-2.0.5.zip` | `fe553dabd0f452954e8f20b09a5267f0dd9068e05cff3ec8ba56ff521ec914ef` | 2026-12-08 构建：页脚 Morning/Stillness/Evening 不再全指向 `/collections/all`；115 文件、路径指纹 `98a203d1de2f84a9` 未变；**尚未进 Shopify** |
 | 已作废 | 2.0.4 | `dorjea-os2-2.0.4.zip` | `112a5cd97ed2669b1c9c434a509efa820e82c257c4f7caf7687096da560964d3` | 2026-12-07 构建，修死锚点；因页脚假导航未上传即被 2.0.5 取代（zip 未入库，文件仍在磁盘且哈希已复核） |
 | **回滚点** | 1.5.0 | `dorjea-editorial-1.5.0.zip` | `2b98a0a0bf63a5e3004935909e19415ecc2db2ff56950e4216932ef885517858` | 2026-12-06 记录的上一线上版 |
@@ -20,7 +23,8 @@
 | 历史 | 1.2.0 | `dorjea-editorial-1.2.0.zip` | `e5de723cb83141f150b39fd72628b8754c37900a803c24c86041f5d66d680dbf` | 已被取代 |
 | 历史 | 1.1.3 | `dorjea-editorial-1.1.3.zip` | `cc944b7889e9e50f5e0e53b9e8aa107d24056e682be57c6e83140219105075bf` | 已被取代 |
 
-对应清单：2.0.3 → `dorjea-os2.manifest.json`；1.5.1 → `dorjea-editorial-1.5.1.manifest.json`；1.5.0 → `dorjea-editorial.manifest.json`。
+对应清单：2.1.0 → `dorjea-os2-2.1.0.manifest.json`；2.0.6 → `dorjea-os2-2.0.6.manifest.json`；1.5.1 → `dorjea-editorial-1.5.1.manifest.json`；1.5.0 → `dorjea-editorial.manifest.json`。
+`dorjea-os2.manifest.json` 描述当前本地源码，不是已上线版本证明。2.0.3 的线上记录只反映当时状态。
 
 ## 已知不一致：`dorjea-theme/` 源码树既不是 1.5.0 也不是 1.5.1（2026-12-08 三方实测）
 

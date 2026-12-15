@@ -3,6 +3,7 @@
   assign body = section.settings.body | default: 'Morning, Stillness and Evening are directions, not live products. Join the list for the direction you want to follow.'
 -%}
 
+{%- unless request.page_type == 'index' and collections['all'].all_products_count > 0 -%}
 <section class="dj-coming-section dj-section" id="ComingSoon" aria-labelledby="ComingSoonTitle-{{ section.id }}">
   <div class="dj-page">
     <div class="dj-section-head">
@@ -10,7 +11,7 @@
         <p class="dj-eyebrow dj-eyebrow--dark">{{ section.settings.eyebrow | escape }}</p>
         <h2 class="dj-display" id="ComingSoonTitle-{{ section.id }}">{{ heading | escape }}</h2>
       </div>
-      {%- if body != blank -%}
+      {%- if body != blank and settings.enable_waitlist -%}
         <p class="dj-lede">{{ body | escape }}</p>
       {%- endif -%}
     </div>
@@ -20,6 +21,7 @@
     {%- endif -%}
   </div>
 </section>
+{%- endunless -%}
 
 {% schema %}
 {

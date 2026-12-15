@@ -11,13 +11,27 @@
         {%- endif -%}
       </div>
 
+      {%- if blog.all_tags.size > 0 -%}
+        <nav class="dj-topics" aria-label="Journal topics">
+          <a href="{{ blog.url }}"{% if current_tags == blank %} aria-current="page"{% endif %}>All notes</a>
+          {%- for topic in blog.all_tags -%}
+            <a href="{{ blog.url }}/tagged/{{ topic | handleize }}"{% if current_tags contains topic %} aria-current="page"{% endif %}>{{ topic | escape }}</a>
+          {%- endfor -%}
+        </nav>
+      {%- endif -%}
       {%- paginate blog.articles by 9 -%}
         <div class="dj-blog-grid__items">
           {%- for article in blog.articles -%}
             {%- liquid
               assign category = article.tags.first | default: 'Journal'
               assign words = article.content | strip_html | split: ' ' | size
-              assign read_time = words | divided_by: 200 | ceil
+              assign read_time = words | divided_by: 200.0 | ceil
+              assign loading = 'lazy'
+              assign slot = '(min-width: 990px) 24vw, 100vw'
+              if forloop.first
+                assign loading = 'eager'
+                assign slot = '(min-width: 990px) 54vw, 100vw'
+              endif
               if read_time < 1
                 assign read_time = 1
               endif
@@ -25,27 +39,31 @@
             <article class="dj-article-card{% if forloop.first %} dj-article-card--feature{% endif %}">
               <a class="dj-article-card__media" href="{{ article.url }}" aria-label="{{ article.title | escape }}">
                 {%- if article.image != blank -%}
-                  {{ article.image | image_url: width: 1200 | image_tag: loading: 'lazy', widths: '480,720,960,1200', sizes: '(min-width: 990px) 45vw, 100vw', alt: article.title }}
+                  {{ article.image | image_url: width: 1440 | image_tag: loading: loading, widths: '320,480,720,960,1200,1440', sizes: slot, alt: article.image.alt }}
                 {%- else -%}
-                  {{ 'blog-apparel-1' | placeholder_svg_tag: 'article-card__placeholder' }}
+                  <span class="dj-note-cover" aria-hidden="true">{{ category | escape }}</span>
                 {%- endif -%}
               </a>
               <div>
                 <div class="dj-article-card__meta">
                   <span>{{ category | escape }}</span>
-                  <span>{{ article.published_at | date: '%b %d, %Y' }}</span>
+                  <time datetime="{{ article.published_at | date: '%Y-%m-%d' }}">{{ article.published_at | date: '%b %d, %Y' }}</time>
                   <span>{{ read_time }} min read</span>
                 </div>
-                <h2><a href="{{ article.url }}">{{ article.title }}</a></h2>
-                <p>{{ article.excerpt_or_content | strip_html | truncate: 180 }}</p>
-                <a class="dj-article-card__cta" href="{{ article.url }}">Read the note →</a>
+                <h2><a href="{{ article.url }}">{{ article.title | escape }}</a></h2>
+                <p>{{ article.excerpt_or_content | strip_html | truncate: 180 | escape }}</p>
+                <a class="dj-article-card__cta" href="{{ article.url }}" aria-label="Read: {{ article.title | escape }}">Read the note →</a>
               </div>
             </article>
           {%- endfor -%}
         </div>
-        {% render 'pagination', paginate: paginate %}
+        {%- if paginate.pages > 1 -%}{% render 'pagination', paginate: paginate %}{%- endif -%}
       {%- endpaginate -%}
     </div>
+  </section>
+{%- else -%}
+  <section class="dj-section dj-page"><p>No notes here yet.</p>
+    {%- if current_tags != blank -%}<a class="dj-link dj-link--dark" href="{{ blog.url }}">All notes →</a>{%- endif -%}
   </section>
 {%- endif -%}
 

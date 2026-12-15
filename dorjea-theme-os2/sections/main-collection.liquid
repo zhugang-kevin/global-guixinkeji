@@ -41,6 +41,41 @@
     </header>
     {%- endif -%}
 
+    {%- if collection.all_products_count == 0 and has_active_filters == false and current_tags == blank -%}
+      <div class="dj-release" aria-labelledby="ReleaseTitle-{{ section.id }}">
+        <div>
+          <p class="dj-eyebrow dj-eyebrow--dark">Collection notes</p>
+          <h2 id="ReleaseTitle-{{ section.id }}">No items listed here yet.</h2>
+          {%- if collection.handle != 'all' and collections['all'].all_products_count > 0 -%}
+            <a class="dj-link dj-link--dark" href="{{ routes.all_products_collection_url }}">View other collections →</a>
+          {%- elsif pages['journal'] != blank and settings.enable_journal -%}
+            <a class="dj-link dj-link--dark" href="{{ pages['journal'].url }}">Read the incense guide →</a>
+          {%- endif -%}
+          {%- if settings.enable_wholesale and pages['wholesale'] != blank -%}
+            <a class="dj-link dj-link--dark" href="{{ pages['wholesale'].url }}">Wholesale enquiries →</a>
+          {%- elsif pages['contact'] != blank -%}
+            <a class="dj-link dj-link--dark" href="{{ pages['contact'].url }}">Contact us →</a>
+          {%- endif -%}
+        </div>
+        {%- if settings.enable_waitlist -%}
+          {%- assign release_form = 'Release-' | append: section.id -%}
+          {% form 'customer', id: release_form, class: 'dj-release__form' %}
+            <input type="hidden" name="contact[tags]" value="waitlist, source-collection, interest-{{ collection.handle | escape }}">
+            {%- if form.posted_successfully? -%}
+              <p role="status">Thank you. Check your inbox for any confirmation steps.</p>
+            {%- else -%}
+              <label for="{{ release_form }}-email">Email me when there is a release</label>
+              <div class="dj-release__row">
+                <input type="email" name="contact[email]" id="{{ release_form }}-email" autocomplete="email" required placeholder="Email address" value="{{ form.email | escape }}" aria-describedby="{{ release_form }}-consent">
+                <button type="submit" class="dj-btn dj-btn--maroon">Notify me</button>
+              </div>
+              <p id="{{ release_form }}-consent">By joining, you agree to receive release notes by email. No order or reservation. Unsubscribe anytime.</p>
+              {% if form.errors %}<div role="alert">{{ form.errors | default_errors }}</div>{% endif %}
+            {%- endif -%}
+          {% endform %}
+        {%- endif -%}
+      </div>
+    {%- else -%}
     <div class="collection-page__toolbar">
       <p class="collection-page__count">
         {{ 'collections.product_count' | t: count: collection.products_count }}
@@ -161,12 +196,13 @@
             <div class="empty-state">
               <h2>{{ 'collections.empty' | t }}</h2>
               <p>{{ 'collections.empty_text' | t }}</p>
-              <a class="button" href="{{ routes.all_products_collection_url }}">{{ 'collections.continue_shopping' | t }}</a>
+              <a class="button" href="{{ collection.url }}">{{ 'collections.clear_all' | t }}</a>
             </div>
           {%- endif -%}
         {%- endpaginate -%}
       </div>
     </div>
+    {%- endif -%}
   </div>
 </section>
 

@@ -1,0 +1,586 @@
+{
+  "theme": "DORJEA OS2",
+  "version": "2.0.6",
+  "built_at": "2026-12-08T18:46:23.558Z",
+  "file_count": 115,
+  "zip_bytes": 1856520,
+  "zip_sha256": "2f2c35bd192fed9d59ac3effaf2d7a59b1278a546aeda60e34340335ce458323",
+  "fingerprint": "98a203d1de2f84a9",
+  "files": [
+    {
+      "path": "assets/base.css",
+      "bytes": 42344,
+      "sha256": "31dda6d48283037a9534169f48b94730af982eaace1b6efef3069a6f58be3610"
+    },
+    {
+      "path": "assets/dorjea-components.css",
+      "bytes": 34973,
+      "sha256": "1ba5580c5c5e1826c5b6713725d232b4853670172e12771942d0dd09a73afdfd"
+    },
+    {
+      "path": "assets/dorjea-detail.jpg",
+      "bytes": 43501,
+      "sha256": "dcea8e672ff5def84aa8e8b35d42f92fce9e6a3fe3559dbcf862737174e03536"
+    },
+    {
+      "path": "assets/dorjea-footer.css",
+      "bytes": 6578,
+      "sha256": "cc7157c4ba83a24190b50f2a494b840e8e2639dbe7d58f3a9ea52f5945153d17"
+    },
+    {
+      "path": "assets/dorjea-hero-1200.jpg",
+      "bytes": 147175,
+      "sha256": "62a00565c4c288dfea97c4c5c0241c76e87e70db1f69a7b673e8537477f7d958"
+    },
+    {
+      "path": "assets/dorjea-hero-1280.jpg",
+      "bytes": 165315,
+      "sha256": "48cf616839f23eeed8c46461da5e4799791935df60fe1d089f59fb9fd4c5fe53"
+    },
+    {
+      "path": "assets/dorjea-hero-480.jpg",
+      "bytes": 26831,
+      "sha256": "f79e5d46a65710f4357a5abf7d404f56d7ebf833d91aa50aed01cae2c7c994cf"
+    },
+    {
+      "path": "assets/dorjea-hero-720.jpg",
+      "bytes": 55277,
+      "sha256": "be6a6c0be9a0c2dcdf203368acc8f41efbf08716214ed5ef75e31d4f59879c23"
+    },
+    {
+      "path": "assets/dorjea-hero-960.jpg",
+      "bytes": 97338,
+      "sha256": "f720ae7ba22297ec978bad98beac5c245d7718763311d8032e86766b3f0d64c5"
+    },
+    {
+      "path": "assets/dorjea-hero.jpg",
+      "bytes": 147175,
+      "sha256": "62a00565c4c288dfea97c4c5c0241c76e87e70db1f69a7b673e8537477f7d958"
+    },
+    {
+      "path": "assets/dorjea-juniper.jpg",
+      "bytes": 105704,
+      "sha256": "51b89f47c8b33d0467450ba03e78ba8736108a62f856aef961d642bc553fab8c"
+    },
+    {
+      "path": "assets/dorjea-logo-512.png",
+      "bytes": 11379,
+      "sha256": "ec696997840efeb5b506fc3a2b89646486e5d25493c25c61d19e599a231bdc15"
+    },
+    {
+      "path": "assets/dorjea-og-1200x630.jpg",
+      "bytes": 90307,
+      "sha256": "1a39913226db8e56d499dcc07dbdb7a5dc1c90457d3e08761436a1c7d8f53681"
+    },
+    {
+      "path": "assets/dorjea-potala-1280.jpg",
+      "bytes": 199236,
+      "sha256": "6cf6c9f3853cc928e272f8e3ac8cdf801767604c1a1b642041afd094dfabb10c"
+    },
+    {
+      "path": "assets/dorjea-potala-960.jpg",
+      "bytes": 127477,
+      "sha256": "43a8512e4e2079391c6788aaf4a34e4d3eae2aa38d5a23cd739a5fcfd397ba64"
+    },
+    {
+      "path": "assets/dorjea-potala.jpg",
+      "bytes": 276091,
+      "sha256": "5c86ec947780bb6b4efd729c1c3220d66b13260fc66131662d3c61600b16d5b9"
+    },
+    {
+      "path": "assets/dorjea-smoke.jpg",
+      "bytes": 43501,
+      "sha256": "dcea8e672ff5def84aa8e8b35d42f92fce9e6a3fe3559dbcf862737174e03536"
+    },
+    {
+      "path": "assets/dorjea-template-pages.css",
+      "bytes": 17423,
+      "sha256": "17babe250be7894f001abd70049600f3e02e8f4f3347e7b686a3fec90dc623cf"
+    },
+    {
+      "path": "assets/dorjea-theme.js",
+      "bytes": 1950,
+      "sha256": "167d3bb23143f9d942013c70a8f5a032406bc791eacd6b4fe717a0f9209bc768"
+    },
+    {
+      "path": "assets/dorjea-tibet.jpg",
+      "bytes": 211088,
+      "sha256": "9b7438bd8a0759991887cf617087b0d02f32b6ef11d70a6e9b9c5256b13ea3a6"
+    },
+    {
+      "path": "assets/dorjea-tokens.css",
+      "bytes": 1475,
+      "sha256": "f42a1a254da3200b7fd618f595a1c723fab93e30fabce7b4209fba2930e983f2"
+    },
+    {
+      "path": "assets/theme.js",
+      "bytes": 9275,
+      "sha256": "71eece0de8d0eb02990c4180b61e9a575fd56ce58450b82be1cb444a74ff45e4"
+    },
+    {
+      "path": "config/settings_data.json",
+      "bytes": 1697,
+      "sha256": "cedf9ead194bb144adf9884b2cf88ece0398a00cdac1031a7aafa43da4c060bb"
+    },
+    {
+      "path": "config/settings_schema.json",
+      "bytes": 7330,
+      "sha256": "412f157995e2049359415e68fb3a59f8e1372275f3a666ee39a6cce4756b8d9b"
+    },
+    {
+      "path": "layout/password.liquid",
+      "bytes": 1926,
+      "sha256": "87f24dc9d0dc7f2f11e036c27b748f9f5d2d156f27a9734cb9f71c3a2145b8fa"
+    },
+    {
+      "path": "layout/theme.liquid",
+      "bytes": 6163,
+      "sha256": "dee5dd0dbfd50de18f55e582bf2713b7f23d317f57ceca6d06b3f934b7532e9f"
+    },
+    {
+      "path": "locales/en.default.json",
+      "bytes": 6937,
+      "sha256": "77d32e05ad21ea0d826ce1521698df890cb9a0132c2141af6414ea2fb3d2460c"
+    },
+    {
+      "path": "sections/announcement-bar.liquid",
+      "bytes": 1243,
+      "sha256": "a222c52b4f65ac4d06a22fc71c66569c4b97bfbf0d480157861ab14c2f91a64a"
+    },
+    {
+      "path": "sections/contact-form.liquid",
+      "bytes": 2801,
+      "sha256": "bc848aa68f4d233118715ba15d4bc5f9119de4eacd2d51617cec2f70d76299c8"
+    },
+    {
+      "path": "sections/dorjea-article-content.liquid",
+      "bytes": 1962,
+      "sha256": "c58bb247d2ab42ca12e237380e45a055bbdfdb71e8f60db7585990e1b296571d"
+    },
+    {
+      "path": "sections/dorjea-article-hero.liquid",
+      "bytes": 2437,
+      "sha256": "6f54ff877f6ab577202410abb53b9d654a93f47d190eec838cc455c5f2b6b3e5"
+    },
+    {
+      "path": "sections/dorjea-artisan-card.liquid",
+      "bytes": 4625,
+      "sha256": "3c8b5e9241edfe4b330da22af058fffe381a1691ef278c73842c7be22abffefd"
+    },
+    {
+      "path": "sections/dorjea-blog-grid.liquid",
+      "bytes": 2920,
+      "sha256": "67ca3a6a38b0ba608c9a38e844c7284a5185169416b004bb098e8712144a0c27"
+    },
+    {
+      "path": "sections/dorjea-blog-hero.liquid",
+      "bytes": 1875,
+      "sha256": "b1ef546bf0bcd458a73394ecc08ee9323abb8ea72ea1e8617a8299eb5c17fc7c"
+    },
+    {
+      "path": "sections/dorjea-collection-hero.liquid",
+      "bytes": 3714,
+      "sha256": "e318ab0c8a79c452a7d34c42bf54ca84a484e94c592261f01755150c52c9ca4f"
+    },
+    {
+      "path": "sections/dorjea-commerce-cart-trust.liquid",
+      "bytes": 2292,
+      "sha256": "cada43ce2b601b214f155995d0c402eafb034a2ad587ae2cad0b6cf0523e5aa8"
+    },
+    {
+      "path": "sections/dorjea-commerce-product-grid.liquid",
+      "bytes": 3951,
+      "sha256": "abd2e9df3b9dd81f07e418ae9710c2c0063b173316c8f9e10d1e3d29262be56d"
+    },
+    {
+      "path": "sections/dorjea-commerce-upsell.liquid",
+      "bytes": 3079,
+      "sha256": "fc680e62cc25e728d8355902758b4f3cb0378c8daf1b8b37fe1a008517231d5e"
+    },
+    {
+      "path": "sections/dorjea-community-coming-soon.liquid",
+      "bytes": 1695,
+      "sha256": "1897ce2036b2c247078127cd973118d70df330ed2de9668df06d7b4aed0fd86e"
+    },
+    {
+      "path": "sections/dorjea-community-waitlist.liquid",
+      "bytes": 3178,
+      "sha256": "0bd1e09ec7f7c6394ce623e0ad306ce7837782fb2a8c7c1e621705f2c250601a"
+    },
+    {
+      "path": "sections/dorjea-content-faq.liquid",
+      "bytes": 3316,
+      "sha256": "c658f420d45afe89307e44547dd47bab716055204b157539068683c3ef64c92f"
+    },
+    {
+      "path": "sections/dorjea-content-related-articles.liquid",
+      "bytes": 2989,
+      "sha256": "6336ee28eec25565e31f7e27ee9e076d75b20ef02f714c112441bbfb590eef62"
+    },
+    {
+      "path": "sections/dorjea-content-ritual-guide.liquid",
+      "bytes": 3379,
+      "sha256": "ccc756d4c972f67eef01aca5952336053e319d329879d44f20e22b42fa34bb54"
+    },
+    {
+      "path": "sections/dorjea-cta.liquid",
+      "bytes": 2341,
+      "sha256": "449d7a693b78a3c7a6d06b308a661f871680094d354af0f4fac7e5c817655147"
+    },
+    {
+      "path": "sections/dorjea-footer.liquid",
+      "bytes": 7702,
+      "sha256": "15bd7caea320bea4f794451b78c7b365104a9089ed1c75ced0fb6430a1b83c80"
+    },
+    {
+      "path": "sections/dorjea-hero.liquid",
+      "bytes": 8200,
+      "sha256": "42481a9ec85547dde0a08576a63c888d70742dda92d89668e47419650a58a8a7"
+    },
+    {
+      "path": "sections/dorjea-mission.liquid",
+      "bytes": 2265,
+      "sha256": "89665772952a5f947baa0d96e94344966bcf8ad19d71f694c02ffa124ca4c8a5"
+    },
+    {
+      "path": "sections/dorjea-page-content.liquid",
+      "bytes": 1286,
+      "sha256": "df1034f6b10f8137ce3c9f6e0e750fdeb09fd4a4a4d536a37f9f60e82a0d69dd"
+    },
+    {
+      "path": "sections/dorjea-page-hero.liquid",
+      "bytes": 1519,
+      "sha256": "39d617b3bd2c011f4f5303524e07bffaed5504ed03ee56bdeb5af24bfe0eabb1"
+    },
+    {
+      "path": "sections/dorjea-product-main.liquid",
+      "bytes": 6670,
+      "sha256": "35ebebbc15eaecd6d7c7647ecae44590c2ac8db962545b86a31133828b94721a"
+    },
+    {
+      "path": "sections/dorjea-product-specs.liquid",
+      "bytes": 3341,
+      "sha256": "6bf0316706dc5597d13f428dc3c3278474b323722ec38b3ebbad0833e66955d0"
+    },
+    {
+      "path": "sections/dorjea-trust-evidence-gallery.liquid",
+      "bytes": 7403,
+      "sha256": "fe43f436a21ceecdee7f260853d349987349c1082b288c18283656d0a52ae76f"
+    },
+    {
+      "path": "sections/dorjea-trust-provenance-timeline.liquid",
+      "bytes": 5109,
+      "sha256": "b249cd0646cf99e792d233675073f1f0783a3c62d5bb1a6022abfab8a5715e37"
+    },
+    {
+      "path": "sections/dorjea-trust-verification-index.liquid",
+      "bytes": 9719,
+      "sha256": "ea3cddc4fca855e1c9c5b43b7ec3dc533802a5e113f07d5d9f03b0e26ac9d419"
+    },
+    {
+      "path": "sections/dorjea-values.liquid",
+      "bytes": 3353,
+      "sha256": "bbd429e88935124c9889b9188e8d5293be11bf19ccf26f75b54f885781d73641"
+    },
+    {
+      "path": "sections/header.liquid",
+      "bytes": 5565,
+      "sha256": "890da06d1f7ebf77699d228dea772bec0fe6605be98af9e91e6d415c0a6ae800"
+    },
+    {
+      "path": "sections/main-404.liquid",
+      "bytes": 408,
+      "sha256": "be69a08369e32a7d84bdef50f9d4993bb8730d77c9058b0ff90d167cbd27fdfe"
+    },
+    {
+      "path": "sections/main-article.liquid",
+      "bytes": 2835,
+      "sha256": "39a96b48cef0fd81b611c3a5de9cf3825476949a148e68280e5cc2a579d604ba"
+    },
+    {
+      "path": "sections/main-blog.liquid",
+      "bytes": 1764,
+      "sha256": "8bf9e8b34acb1cf1b128c8f350ddb70e396c230e3a46e633119b4bc211b7b2b9"
+    },
+    {
+      "path": "sections/main-cart.liquid",
+      "bytes": 4864,
+      "sha256": "03e01f11fce5855a2064f4f44cfff0c4add9ca2e8e9cd490e6bf8fe25ac7fe61"
+    },
+    {
+      "path": "sections/main-collection.liquid",
+      "bytes": 8531,
+      "sha256": "a3df26e7eabadc82962a3a71fa536e6a28a1efdb366f8e98420f36807dc78199"
+    },
+    {
+      "path": "sections/main-list-collections.liquid",
+      "bytes": 1514,
+      "sha256": "7163a7722923600771945d1d26d198b221785b61d1517c4c37c047ec32afd18f"
+    },
+    {
+      "path": "sections/main-page.liquid",
+      "bytes": 899,
+      "sha256": "1d526841c226aa66aa672e182673e25b458c0852104ef3a9d9172e82c4eba867"
+    },
+    {
+      "path": "sections/main-search.liquid",
+      "bytes": 2243,
+      "sha256": "fd6c88ae4a5c19502ed62cf3c65852f7a734950618f8d8273511c03a783c5a22"
+    },
+    {
+      "path": "snippets/address-fields.liquid",
+      "bytes": 3205,
+      "sha256": "ae7d85ef2fcbb7d21bf96fe2cf02eb8e09dce58fdb730869cec9f653b0d0a276"
+    },
+    {
+      "path": "snippets/breadcrumbs.liquid",
+      "bytes": 1270,
+      "sha256": "ebfca6d130fc948c698cfaee3e5e7ca74c6b0f0728879a46e9ec9ed1e5e17b7a"
+    },
+    {
+      "path": "snippets/dorjea-commerce-buy-box.liquid",
+      "bytes": 4578,
+      "sha256": "b1e2bc9396edd499edb5044bf55b14eb0aa354eca1d836afd393ee64e0a627d1"
+    },
+    {
+      "path": "snippets/dorjea-community-coming-soon-cards.liquid",
+      "bytes": 3897,
+      "sha256": "d608a0882c3d78446a9ed4cb232c7a7cc7c4ecc88d2539d376758a26f4e258b0"
+    },
+    {
+      "path": "snippets/dorjea-trust-summary.liquid",
+      "bytes": 4447,
+      "sha256": "71213166ab6f8f4041ddb762356b7dba71badd9b372bb3f6d9c7fc8b0a4f8597"
+    },
+    {
+      "path": "snippets/icon.liquid",
+      "bytes": 4638,
+      "sha256": "038a94f23ad9ffde111b52317302cc040fa9a4624208ad1b3071b36a0db86d07"
+    },
+    {
+      "path": "snippets/meta-tags.liquid",
+      "bytes": 5071,
+      "sha256": "0dd75d4167ae31e5d3113e7a3c78fccbd98a5a8f10e9f61d5753d506ea54b494"
+    },
+    {
+      "path": "snippets/pagination.liquid",
+      "bytes": 1216,
+      "sha256": "85c9f31ccc046969d10c3776d515f899552ff254559a869082545e6a246f0c4e"
+    },
+    {
+      "path": "snippets/price.liquid",
+      "bytes": 1236,
+      "sha256": "b86d5899eee6fed8a54027e76f853cf025b60dcd881ae7a16325f0ca79e83be9"
+    },
+    {
+      "path": "snippets/product-card.liquid",
+      "bytes": 2307,
+      "sha256": "e074b3d979c104658972c1f0938b09f378a37f27ffa9f975689ae9636a3e735d"
+    },
+    {
+      "path": "snippets/structured-data-article.liquid",
+      "bytes": 1241,
+      "sha256": "74217e3573e9435b4bc7579ec5fe18159c1251a16f5b6b14405267f603a3f532"
+    },
+    {
+      "path": "snippets/structured-data-blog.liquid",
+      "bytes": 562,
+      "sha256": "196c450823712650487ced0e4dfe88f39922f3cd00d54fd21a623a3e4ba6ec7f"
+    },
+    {
+      "path": "snippets/structured-data-breadcrumb.liquid",
+      "bytes": 1998,
+      "sha256": "290cdc3d867b5e3be0fb42e23312790b16a487e4b39535fb4f5486b83f40083f"
+    },
+    {
+      "path": "snippets/structured-data-collection.liquid",
+      "bytes": 1096,
+      "sha256": "87d4025981e30f5edbcff969df38bbcb04e5465e636cc9b62b4ca63cd2ad4166"
+    },
+    {
+      "path": "snippets/structured-data-page.liquid",
+      "bytes": 4256,
+      "sha256": "0adf769fcaa152dd7d87642a1348b7c6d8fb3b109367983bbb9cdbabbaf6bc12"
+    },
+    {
+      "path": "snippets/structured-data-product.liquid",
+      "bytes": 4125,
+      "sha256": "abea04cfc484b54eebb6acd51f0d1a6c5fb46a18084114658843efa40f001a00"
+    },
+    {
+      "path": "templates/404.json",
+      "bytes": 112,
+      "sha256": "a8a6801178c25343694f28def1a42d7dbfa3446023b084fcf1d965608e773a2e"
+    },
+    {
+      "path": "templates/article.education.json",
+      "bytes": 2783,
+      "sha256": "c22af943fcad03e92722ad3f666c0404f8eb0725f3f95d97b54d3562258575c2"
+    },
+    {
+      "path": "templates/article.founder.json",
+      "bytes": 2779,
+      "sha256": "a62cbc8906374995d907b85d30bdd9528956b7850e50becd312710eb65175985"
+    },
+    {
+      "path": "templates/article.json",
+      "bytes": 2783,
+      "sha256": "c22af943fcad03e92722ad3f666c0404f8eb0725f3f95d97b54d3562258575c2"
+    },
+    {
+      "path": "templates/article.story.json",
+      "bytes": 2759,
+      "sha256": "2ed8c8eaa7c769d54e59ce2e49a80152eee672d677e7ea864767ab3f8628dd83"
+    },
+    {
+      "path": "templates/blog.json",
+      "bytes": 1307,
+      "sha256": "9d9152a3c76a6166b4a5544ea53ae7d87d97459b0afab0e7f46f2763934ae15c"
+    },
+    {
+      "path": "templates/cart.json",
+      "bytes": 1754,
+      "sha256": "5d499ae6ab11421b2e8266b82e436bf08aa22cc51d189e64f6eae1745de7d689"
+    },
+    {
+      "path": "templates/collection.campaign.json",
+      "bytes": 3259,
+      "sha256": "fa71943ec053cac417a732703450bcef556d9c72eca5cacb2baf3ce8ad92ad60"
+    },
+    {
+      "path": "templates/collection.coming-soon.json",
+      "bytes": 3134,
+      "sha256": "efaf4228d260339c3e69229b4f0be9497529d65bceeafd42d66df38d3b81b999"
+    },
+    {
+      "path": "templates/collection.cultural.json",
+      "bytes": 3326,
+      "sha256": "b633d8988c413cc29220b299a4feee1b83ad5012836eb082c5ac4568940f81e7"
+    },
+    {
+      "path": "templates/collection.incense.json",
+      "bytes": 3385,
+      "sha256": "77d358b354608eda59feb68437f7b6c297b96fa4ecb9c095ff0115cd8b4d814b"
+    },
+    {
+      "path": "templates/collection.json",
+      "bytes": 3385,
+      "sha256": "77d358b354608eda59feb68437f7b6c297b96fa4ecb9c095ff0115cd8b4d814b"
+    },
+    {
+      "path": "templates/customers/account.liquid",
+      "bytes": 2292,
+      "sha256": "b6394b02e3883a1ec0519cf6ff5c2b04d2d795c172045f145e3cd0c79bbb9398"
+    },
+    {
+      "path": "templates/customers/activate_account.liquid",
+      "bytes": 1256,
+      "sha256": "1bc9a6d64d27d4ad80aece3ca495644becbe7aad296a201a27a1fb39178e9eb0"
+    },
+    {
+      "path": "templates/customers/addresses.liquid",
+      "bytes": 3187,
+      "sha256": "c9860c3189782227e413745491b6a0d83c6aefa0a63411500850341e61335750"
+    },
+    {
+      "path": "templates/customers/login.liquid",
+      "bytes": 1457,
+      "sha256": "e66738ce3ab7759f60edb6ff37648fa0f891a19338743bdf80c029a5a6d96bf4"
+    },
+    {
+      "path": "templates/customers/order.liquid",
+      "bytes": 3025,
+      "sha256": "812cc45fb5d47b7b6b90b2ea30c82a36512c0506edc73db9558150949ff14e6c"
+    },
+    {
+      "path": "templates/customers/recover_customer_password.liquid",
+      "bytes": 1283,
+      "sha256": "36163da3cd2fd4c2fef401ea3bcb9c714b524ab1ca38aa07c011ca8068627849"
+    },
+    {
+      "path": "templates/customers/register.liquid",
+      "bytes": 2043,
+      "sha256": "e91a72db97752833de0fc23a8ba51eb028a6752dc5a43a48d1449e6e85c83f45"
+    },
+    {
+      "path": "templates/customers/reset_password.liquid",
+      "bytes": 1233,
+      "sha256": "0fb5bfce476103cb87763225f85f8088b849aab1805c286dc767f02dd1acf203"
+    },
+    {
+      "path": "templates/gift_card.liquid",
+      "bytes": 784,
+      "sha256": "25dadcc4df63339c6c273cb95fd6b07b006c227f009b26fdfa5967c6bad2c322"
+    },
+    {
+      "path": "templates/index.json",
+      "bytes": 6456,
+      "sha256": "e7732973a85630ac787a4a559e4edb80565603604fd47775911f91b919ec682c"
+    },
+    {
+      "path": "templates/list-collections.json",
+      "bytes": 125,
+      "sha256": "fad55bdc22c2e90f7a2736e0db9d3e7e17ed8c4cd0f65282d9c9ce58f512f96b"
+    },
+    {
+      "path": "templates/llms.txt.liquid",
+      "bytes": 1341,
+      "sha256": "fb4a923bf5b547236df042a8eb494c6d506bcd5d1e11dfb5f6415c73e16e9b1d"
+    },
+    {
+      "path": "templates/page.contact.json",
+      "bytes": 1132,
+      "sha256": "32f07bceafb44c78066a2e462f3c9cb682b6bb58dfa3db319e2d20be4541f4da"
+    },
+    {
+      "path": "templates/page.heritage.json",
+      "bytes": 3123,
+      "sha256": "adc4b5db5d2955be0f784610f61ba8303600f0924a23f1385c6e60ca468a23d4"
+    },
+    {
+      "path": "templates/page.json",
+      "bytes": 1215,
+      "sha256": "2e2fee2fa9bea4e47239af699bb3032ee93927264ba02f6ef1151a4a99ace39d"
+    },
+    {
+      "path": "templates/page.provenance.json",
+      "bytes": 2718,
+      "sha256": "9c5c3a56e18f2dee0b0a0f4cce072f0013138d66aec1c25bd19be7124cebebd1"
+    },
+    {
+      "path": "templates/page.standard.json",
+      "bytes": 1215,
+      "sha256": "2e2fee2fa9bea4e47239af699bb3032ee93927264ba02f6ef1151a4a99ace39d"
+    },
+    {
+      "path": "templates/page.wholesale.json",
+      "bytes": 2699,
+      "sha256": "a793f372d4122c1c395302afd286657ff7ca9ae5ec0beb260f439fd83e9ec7bc"
+    },
+    {
+      "path": "templates/password.liquid",
+      "bytes": 874,
+      "sha256": "f4fb52a916b8095ecdfda1405ca99cc7d139c9e5d8afeaf1e7c8437968815c53"
+    },
+    {
+      "path": "templates/product.incense.json",
+      "bytes": 7894,
+      "sha256": "6762770afd1ec8510eacd71fedfa29940da5074beed1473a54698df79f5fdcdb"
+    },
+    {
+      "path": "templates/product.json",
+      "bytes": 7894,
+      "sha256": "6762770afd1ec8510eacd71fedfa29940da5074beed1473a54698df79f5fdcdb"
+    },
+    {
+      "path": "templates/robots.txt.liquid",
+      "bytes": 384,
+      "sha256": "0a3e2f29e206733efaed3d889f0ae3df709825240fc3e7d190f01a0a3feb9736"
+    },
+    {
+      "path": "templates/search.json",
+      "bytes": 115,
+      "sha256": "928f047af2d006a9e3e9d872461673483c1bdb720a702c3117ad016cc8d31196"
+    }
+  ]
+}
