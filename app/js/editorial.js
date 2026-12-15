@@ -6,7 +6,7 @@
   const esc = OPC.esc;
   const el = id => document.getElementById(id);
   const clean = value => String(value || '').trim();
-  const modes = { product: '商品页', article: '博客文章' };
+  const modes = { product: '商品页', collection: '集合页', article: '博客文章' };
   const fields = {
     title: ['标题', '让读者一眼认出主题', 2],
     excerpt: ['摘要', '一两句话，说明能解决什么问题', 3],
@@ -15,9 +15,9 @@
     meta_title: ['搜索标题', '突出核心词，避免重复品牌名', 2],
     meta_description: ['搜索描述', '给出这页独有的细节，不要堆关键词', 3],
     alt_text: ['图片说明', '只描述看得见的内容，建议不超过 125 字符', 2],
-    category: ['商品分类', '按 Shopify 分类表匹配，无法确定时请人工选择', 2]
+    category: ['分类', '按 Shopify 分类表匹配；无法确定时请人工选择', 2]
   };
-  const keys = kind => Object.keys(fields).filter(k => kind === 'product' || k !== 'category');
+  const keys = kind => Object.keys(fields).filter(k => kind !== 'article' || k !== 'category');
   const emptyDraft = () => ({ source: {}, output: {}, notes: {}, campaign: {}, revision: 0, status: '', origin: '' });
   const blankBlog = () => ({ shop: '', rows: [], next: null, filter: 'all', loaded: false, request: 0 });
   let kind, drafts, owner, blog, bridge, task, editor;
@@ -28,7 +28,7 @@
     editor = null;
     kind = 'product';
     owner = null;
-    drafts = { product: emptyDraft(), article: emptyDraft() };
+    drafts = { product: emptyDraft(), collection: emptyDraft(), article: emptyDraft() };
     blog = blankBlog();
   }
   reset();
@@ -52,12 +52,16 @@
     return `<header class="ed-head"><div><small>SHOPIFY &nbsp; / &nbsp; CONTENT</small>
       <h1>${title}</h1><p>${subtitle}</p></div><div class="ed-actions">${actions}</div></header>`;
   }
-  function sources(article) {
+  function sources(kind) {
+    const article = kind === 'article';
+    const collection = kind === 'collection';
+    const titleLabel = article ? '文章主题' : (collection ? '集合名称' : '商品名称');
+    const titleHint = article ? '例如：如何选合适的香插' : (collection ? '例如：Morning Incense 晨间香' : '例如：黄铜香插');
     return [
-      ['title', article ? '文章主题' : '商品名称', article ? '例如：如何选合适的香插' : '例如：黄铜香插'],
+      ['title', titleLabel, titleHint],
       ['audience', '目标读者', '例如：第一次选购的用户'],
       ['desc', '已知事实', '粘贴可核对的规格、记录或原文。不要填写隐私信息。', 4],
-      ...(article ? [] : [['material', '材质', '已确认的材质'], ['craft', '工艺', '实际制作方式'],
+      ...(article || collection ? [] : [['material', '材质', '已确认的材质'], ['craft', '工艺', '实际制作方式'],
         ['measurements', '规格', '尺寸、重量与单位'], ['use', '使用场景', '适合的场景或使用限制']]),
       ['question', '买家最关心的问题', '例如：底座的直径是多少？'],
       ['alt_hint', '图片里有什么', '颜色、外观、数量和构图'],
@@ -81,7 +85,7 @@
     ensureUser();
     editor = host;
     const d = drafts[kind];
-    const spec = sources(kind === 'article');
+    const spec = sources(kind);
     host.innerHTML = `<div class="ed" id="cp_workspace">
       ${heading('内容工场', '从资料到英文草稿。这里只生成和检查内容，不会覆盖店铺。', button('商品库', 'go.listings') + button('博客库', 'go.blog'))}
       <div class="ed-bar"><div class="ed-tabs">${tabs(modes, kind, 'act.copy.type')}</div>
