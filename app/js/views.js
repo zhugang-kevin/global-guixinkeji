@@ -148,7 +148,7 @@
   function viewDash(host) {
     host.innerHTML = pageHead('仪表盘',
       '先看下一步该做什么；做完的会打勾。所有状态都来自你的真实数据。',
-      btn('运行台', 'go.console', 'ghost') + btn('内容工场', 'go.copy', 'teal'));
+      btn('学习与问答', 'go.support', 'ghost') + btn('内容工场', 'go.copy', 'teal'));
 
     host.appendChild(el('div', '<div class="trade-hero" id="dash_hero"><div class="th-main"><small>下一步</small><h2 id="dash_next_title">读取中…</h2><p id="dash_next_desc"></p><div class="th-meta" id="dash_meta"></div></div>' +
       '<div class="th-side" id="dash_next_cta"></div></div>'));
@@ -166,7 +166,7 @@
       '</div>'));
 
     host.appendChild(el('div', '<div class="card" style="margin-top:14px"><header><h2>快捷入口</h2></header><div class="body"><div class="dash-links">' +
-      [['我的商品', 'listings'], ['内容工场', 'copy'], ['博客', 'blog'], ['文案润色', 'ai'], ['我的店铺', 'stores'], ['建店交付', 'delivery'], ['增长工作台', 'growth'], ['运行台（状态+费用）', 'console']]
+      [['我的商品', 'listings'], ['内容工场', 'copy'], ['博客', 'blog'], ['文案润色', 'ai'], ['我的店铺', 'stores'], ['建店交付', 'delivery'], ['增长工作台', 'growth'], ['学习与问答', 'support']]
         .map(function (p) { return '<button type="button" class="dash-link" data-act="go.' + p[1] + '"><span>' + OPC.esc(p[0]) + '</span><b>→</b></button>'; }).join('') +
       '</div></div></div>'));
 
@@ -254,8 +254,8 @@
         }
       } else {
         if (heroT) heroT.textContent = '开店流程全部完成';
-        if (heroD) heroD.textContent = '继续保持：到运行台看系统在做什么、费用花在哪。';
-        if (heroC) heroC.innerHTML = btn('打开运行台', 'go.console', 'primary');
+        if (heroD) heroD.textContent = '继续保持：用内容工场继续写，或到学习与问答看看下一步怎么优化。';
+        if (heroC) heroC.innerHTML = btn('打开内容工场', 'go.copy', 'primary');
       }
 
       var stepsBox = document.getElementById('dash_steps');

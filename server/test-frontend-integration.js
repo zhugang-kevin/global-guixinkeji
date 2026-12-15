@@ -173,6 +173,7 @@ function mountShell(doc) {
   const kpiText = kpis ? kpis.textContent : '';
   const kpiFlat = kpiText.replace(/\s+/g, '');
   ok('KPI 区真实渲染进 DOM', kpiText.length > 0, kpiText.slice(0, 80));
+  ok('商家仪表盘不引导到平台专属页面', !/go\.console/.test(doc.getElementById('content').innerHTML));
   ok('商品数量来自服务端（=1，非写死的 12）', /我的商品1/.test(kpiFlat), kpiFlat.slice(0, 120));
   ok('结算单数来自后端（=1）', /结算单1/.test(kpiFlat), kpiFlat.slice(0, 120));
   ok('回款金额来自后端（250×7.2=1800）', /¥1,800/.test(kpiText), kpiText.slice(0, 160));

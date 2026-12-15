@@ -696,7 +696,34 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/auth/login') {
       const b = await readBody(req);
       const loginCfg = security.config();
-      const r = await auth.login(b, clientKey(req), { requireEmailVerified: loginCfg.emailVerificationRequired && loginCfg.emailConfigured });
+      let r = await auth.login(b, clientKey(req), { requireEmailVerified: loginCfg.emailVerificationRequired && loginCfg.emailConfigured });
+      // 本地账号表里没有该邮箱时，回退到统一账号密码校验（仅信任共享密钥的服务端调用）。
+      if (!r.ok && r.code === 'AUTH') {
+        const loginEmail = String(b.email || b.username || '').trim();
+        if (loginEmail.indexOf('@') > 0 && SSO_SECRET && IDENTITY_URL) {
+          try {
+            const ir = await fetch(IDENTITY_URL + '/api/sso/password-login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-SSO-Secret': SSO_SECRET },
+              body: JSON.stringify({ email: loginEmail, password: String(b.password || '') }),
+              signal: AbortSignal.timeout(5000)
+            });
+            const idata = await ir.json().catch(() => ({}));
+            if (ir.ok && idata.ok && idata.user && idata.user.email) {
+              r = auth.ssoLogin({
+                email: idata.user.email,
+                displayName: idata.user.name,
+                dataOwner: idata.user.dataOwner,
+                role: idata.user.role
+              });
+            } else if (idata && idata.code === 'NOT_ENTITLED') {
+              r = { ok: false, code: 'NOT_ENTITLED', msg: idata.error || '外贸系统还没有对你开通，请联系平台负责人开通后再试' };
+            } else if (idata && idata.code === 'MUST_CHANGE_PASSWORD') {
+              r = { ok: false, code: 'MUST_CHANGE_PASSWORD', msg: idata.error || '请先在门户修改临时密码，再进入业务系统' };
+            }
+          } catch (e) { /* 统一账号中心不可达时保持凭据错误 */ }
+        }
+      }
       obs.counter('login.' + (r.ok ? 'ok' : (r.code || 'fail')));
       if (r.ok) obs.log('info', 'auth.login', { username: b.username });
       // 错误码 → 状态码：401 凭据错误 / 403 未激活或已过期 / 429 被限流
