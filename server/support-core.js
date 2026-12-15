@@ -361,12 +361,12 @@ const SCRIPTS = {
   },
   TYPE_UNSUPPORTED: {
     scene: '暂不支持这种内容',
-    reply: '内容工场目前支持商品页和博客文章。请切换到合适的类型后重试。',
-    steps: ['选择商品页或博客文章', '检查字段'], escalate: false
+    reply: '内容工场目前支持商品页、集合页和博客文章。请切换到合适的类型后重试。',
+    steps: ['选择商品页、集合页或博客文章', '检查字段'], escalate: false
   },
   FIELD_UNSUPPORTED: {
     scene: '当前内容类型没有这个字段',
-    reply: '请确认正在编辑商品还是文章。例如商品分类仅适用于商品页，不适用于博客文章。',
+    reply: '请确认正在编辑的类型。例如分类字段适用于商品页与集合页，不适用于博客文章。',
     steps: ['确认内容类型', '选择页面列出的字段'], escalate: false
   },
   MODE_UNSUPPORTED: {
@@ -384,6 +384,41 @@ const SCRIPTS = {
     reply: '这个功能需要你自己的第三方模型 Key。请登录规芯门户 →「模型接入」录入并测试通过后再使用；平台不会用共用 Key 兜底。',
     steps: ['打开规芯门户', '选择对应系统与服务商', '填入自己的 Key 并点测试', '测试通过后回到本系统重试'],
     escalate: false
+  },
+  DRAFT_REQUIRED: {
+    scene: '保存草稿时没有拿到草稿内容',
+    reply: '这次没有收到要保存的草稿内容。请刷新页面后重新编辑；反复失败请把操作步骤发给平台支持。',
+    steps: ['刷新页面', '重新填写并等待自动保存'], escalate: false
+  },
+  TOO_LARGE: {
+    scene: '草稿超过大小上限',
+    reply: '这份草稿超过了 200KB 上限，保存被拒绝。请精简内容，或先下载审稿包再清空重写。',
+    steps: ['下载审稿包保留内容', '精简正文后重试'], escalate: false
+  },
+  COLLECTION_NO_DRAFT: {
+    scene: '集合没有 Shopify 草稿状态',
+    reply: 'Shopify 集合没有草稿状态，推送后可能直接对访客可见，所以本功能只推送商品与文章草稿。请到 Shopify 后台手动创建集合。',
+    steps: ['复制集合文案', '到 Shopify 后台创建集合'], escalate: false
+  },
+  TITLE_REQUIRED: {
+    scene: '推送草稿前缺少标题',
+    reply: '推送草稿前请先写好或生成标题；标题为空时无法在 Shopify 新建草稿。',
+    steps: ['填写或生成标题', '再次推送'], escalate: false
+  },
+  CONTENT_REQUIRED: {
+    scene: '推送草稿前缺少正文',
+    reply: '推送草稿前请先写好或生成正文；正文为空时无法在 Shopify 新建草稿。',
+    steps: ['填写或生成正文', '再次推送'], escalate: false
+  },
+  SHOPIFY_USER_ERROR: {
+    scene: 'Shopify 拒绝了这条草稿请求',
+    reply: 'Shopify 返回了业务错误（例如标题冲突、权限不足）。请查看提示里的具体原因，在 Shopify 后台修正后重试。',
+    steps: ['阅读错误提示', '到 Shopify 后台核对', '必要时联系平台支持'], escalate: true
+  },
+  BLOG_NOT_FOUND: {
+    scene: '店铺还没有博客栏目',
+    reply: '店铺里没有博客栏目，无法创建文章草稿。请先在 Shopify 后台内容里创建 blog（如 journal），再回来推送。',
+    steps: ['打开 Shopify 后台 → 内容 → 博客文章', '创建博客栏目', '回来重新推送'], escalate: false
   },
   SSO_NOT_CONFIGURED: {
     scene: '统一登录未配置',

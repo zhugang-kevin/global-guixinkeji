@@ -217,6 +217,11 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/shopify/jobs/replay', { limit: 1, dryRun: true });
   setValid('POST', '/api/shopify/reconcile', { owner: 'branch@example.com', dryRun: true });
   setValid('GET', '/api/shopify/publications', null);
+  setValid('GET', '/api/shopify/blog/articles', null);
+  setValid('POST', '/api/copy/generate', { type: 'product', field: 'category', source: { title: 'Incense sticks' } });
+  setValid('GET', '/api/copy/drafts', null);
+  setValid('POST', '/api/copy/drafts', { type: 'product', draft: { source: { title: 'Incense sticks' }, output: {} } });
+  setValid('POST', '/api/copy/push-draft', { type: 'product', shop: 'branch-test.myshopify.com', fields: { title: 'Incense sticks', content: 'A short line.' } });
   setValid('POST', '/api/shopify/queue', { listingId: 'NO-SUCH-LISTING' });
   setValid('GET', '/api/shopify/delivery', null);
   setValid('POST', '/api/shopify/delivery', { clientName: 'Branch Delivery ' + Date.now() });
@@ -839,6 +844,148 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     ok('已知契约响应缺字段时按定义拒绝', ctKnownRes.ok === false && ctKnownRes.errors.length >= 1);
   }
 
+  section('C2 Shopify 内容生产与文章只读查询');
+  {
+    const copy = require('./copy-engine');
+    const blog = require('./shopify-blog');
+    const source = { title: 'Round brass holder', desc: 'The base measures 8 cm.', question: 'How wide is the base?' };
+    const model = text => ({ callModel: async () => ({ ok: true, text, model: 'offline' }) });
+    const base = { type: 'article', field: 'answer', mode: 'write', source };
+    const answer = await copy.generate(base, model('The round brass holder has a base 8 cm wide.'));
+    ok('回答包含原始规格', answer.ok && answer.text.includes('8 cm') && !answer.warnings.length);
+    const invented = await copy.generate(base, model('The base is 80 cm wide.'));
+    ok('新增规格拦截且没有返回正文', invented.code === 'REDLINE_BLOCKED' && !invented.text);
+    const blocked = await copy.generate(base, model('Certified and guaranteed.'));
+    ok('多项禁用承诺都会提示', blocked.hits.length >= 2);
+    const prompt = copy.buildPrompt({ ...base, mode: 'polish', source: { ...source, existing: answer.text } });
+    ok('润色以原文和读者问题为准', prompt.includes(answer.text) && prompt.includes(source.question));
+    ok('残缺的响应不会被拿去发布', !copy.parseModelText('{"text":') && copy.parseModelText('{"text":"ok"}') === 'ok');
+    ok('图像说明能检出文件名', copy.altWarnings('IMG_001.JPG').length > 0);
+    const category = await request('POST', '/api/copy/generate', { type: 'product', field: 'category', source: { title: 'Incense sticks' } }, TENANT);
+    ok('真实分类请求只查注册表', category.status === 200 && category.body.provider === 'rules' && category.body.costCny === 0);
+    const noShop = await request('GET', '/api/shopify/blog/articles', null, TENANT);
+    ok('域名缺失在读取前拦截', noShop.status === 400 && noShop.body.ok === false);
+    const options = {
+      owner: 'branch-reader', shopDomain: 'journal-test.myshopify.com',
+      vaultResolve: async () => ({}),
+      clientFactory: () => ({ request: async () => ({ status: 200, json: { data: {
+        shop: { primaryDomain: { url: 'https://shop.example' } },
+        articles: { pageInfo: { hasNextPage: false }, nodes: [
+          { id: 'gid://shopify/Article/1', blog: { handle: 'journal' }, handle: 'sizes', isPublished: true,
+            summary: 'Holder sizes', body: '<h2>Dimensions</h2><p>Compare <a href="/products/test">sizes</a></p>', image: { altText: 'Round base' } },
+          { id: 'gid://shopify/Article/2', blog: { handle: 'journal' }, handle: 'draft', isPublished: false }
+        ] }
+      } } }) })
+    };
+    const page = await blog.listArticles(options);
+    ok('博客按发布状态统计，草稿不产生公开网址', page.counts.published === 1 && page.counts.hidden === 1 &&
+      page.articles.some(a => a.isPublished && !a.issues.length) && page.articles.some(a => !a.publicUrl && a.issues.length));
+    ok('重复查询命中缓存，刷新时重读', (await blog.listArticles(options)).cached && !(await blog.listArticles({ ...options, noCache: true })).cached);
+    blog.clearCache();
+  }
+  section('C2 原图建品 · 真实 HTTP，离线模型与店铺');
+  {
+    const keys = require('./ai-key');
+    const vision = require('./photo-workflow');
+    const media = require('./photo-media');
+    const oldResolve = keys.resolveAiKey, oldPost = aiCore.httpPostJson;
+    const image = 'data:image/jpeg;base64,' + Buffer.from([255,216,255,192,0,11,8,2,128,2,128,1,1,17,0,255,218,0,8,1,1,0,0,63,0,1,255,217]).toString('base64');
+    const output = {
+      type: 'Round Tray', title: 'Round Tray with Blue Rim',
+      desc: 'This round tray has a blue rim and a shallow profile with a central circular motif.',
+      tags: ['round','blue','tray','rim','circle','motif','pattern','border','shallow','blue rim'],
+      alts: ['Round blue tray with circular motif'], article: 'How to compare tray profiles',
+      bullets: ['A circular outline defines the visible outer perimeter of the tray.',
+        'Blue colouring covers the narrow raised edge around the central area.',
+        'A simple motif is visible near the middle of the round surface.',
+        'The side view of the tray shows a low profile with a raised border.',
+        'A narrow band of colour follows the curve along the outside edge.']
+    };
+    const config = { provider: 'deepseek', model: 'deepseek-flash', apiKey: 'offline-branch-model' };
+    const input = { type: 'product', field: 'photo_bundle', source: { size: '10 cm', inventory: 4, priceUsd: '24.99', sku: 'TRAY-1', material: 'clay', craft: 'fired' },
+      consent: 'deepseek/deepseek-flash', photos: [image, image] };
+    let requests = 0;
+    try {
+      keys.resolveAiKey = async () => config;
+      aiCore.httpPostJson = async () => {
+        requests++;
+        return { ok: true, json: { choices: [{ message: { content: JSON.stringify(output) } }], usage: { prompt_tokens: 105, completion_tokens: 82 } } };
+      };
+      const generate = data => request('POST', '/api/copy/generate', { ...input, ...data }, SA);
+      const refused = await generate({ consent: null });
+      ok('没有会话授权不传图', refused.status === 409 && !requests);
+      const invalid = await generate({ photos: ['not a file'] });
+      ok('无效图片在计费前被拒绝', invalid.status === 400 && !requests);
+      const draft = await generate({});
+      ok('原图去重后只生成一次且不回传图像或凭据', draft.status === 200 && requests === 1 &&
+        draft.body.review?.ok && draft.body.draft?.shopifyImages.length === 1 && !/data:image|offline-branch/.test(draft.raw), draft.body.msg);
+      if (draft.body.draft) {
+        const raw = { ...draft.body.draft, photoFiles: [image], storeId: SHOP_STORE, status: 'listed' };
+        const saved = await request('POST', '/api/listing/save', raw, SA);
+        const L = saved.body.listing;
+        ok('真实保存只会得到草稿，不把图片写入清单', L?.status === 'draft' && !saved.raw.includes('data:image'), saved.body.msg);
+        if (L) {
+          const again = await request('POST', '/api/listing/save', raw, SA);
+          ok('重复上传不重复建品', again.body.unchanged && again.body.listing.id === L.id);
+          const reused = await generate({ storeId: SHOP_STORE });
+          ok('跨页面重复识别应在付费前复用本店原稿', reused.body.reused && reused.body.costCny === 0 && requests === 1);
+          const wrongShop = await generate({ storeId: 'nonexistent-store' });
+          ok('不存在的目标店铺在计费前停止', wrongShop.status === 409 && requests === 1);
+          const conflict = await generate({ storeId: SHOP_STORE, source: { ...input.source, inventory: 0 } });
+          ok('完整商品库存不被再次选图覆盖', conflict.status === 409 && requests === 1);
+          const direct = await request('POST', '/api/listing/update', { id: L.id, status: 'listed' }, SA);
+          ok('不能通过修改本地状态代替真实签收上架', direct.body.ok === false);
+          const store = require('./store-core').get(L.storeId, L.owner);
+          ok('店铺目标变化使自动化失效', vision.matches(L, store) && !vision.matches(L, { ...store, shopifyAutoPublish: false }));
+          const target = require('./shopify-auto').resolveConfig(L, store);
+          const product = target.product;
+          const upload = require('./shopify-upload');
+          const productInput = upload.buildInput(product);
+          ok('交付含签收的图片、搜索文案、单规格和库存追踪', !upload.validate(product).length &&
+            productInput.seo.description === L.desc && productInput.productOptions[0].name === 'Title' &&
+            productInput.variants[0].inventoryItem.tracked && productInput.files.length === 1);
+          const targetStub = { url: 'https://branch-test.myshopify.com/admin/tmp/files', resourceUrl: 'https://branch-test.myshopify.com/tmp/1.jpg', parameters: [{ name: 'key', value: 'tmp/1.jpg' }] };
+          const localClient = { shopDomain: store.shopifyDomain, request: async () => ({ json: { data: {
+            stagedUploadsCreate: { userErrors: [], stagedTargets: [targetStub] }
+          } } }) };
+          let sends = 0;
+          const options = { listingId: L.id, checkApproval: () => true, fetchImpl: async (_url, opts) => {
+            sends++;
+            return { ok: opts.body.get('file').type === 'image/jpeg' && opts.redirect === 'error' };
+          } };
+          const staged = await media.stage(L.owner, product, localClient, options);
+          ok('签收队列的图片文件与说明一一对应', staged[0].alt === L.shopifyImages[0].alt && sends === 1);
+          const expired = await media.stage(L.owner, product, localClient, { ...options, checkApproval: () => false }).catch(() => null);
+          ok('签收已撤销时不向暂存服务提交图片', expired === null && sends === 1);
+          targetStub.url = 'https://example.com/other';
+          const rejected = await media.stage(L.owner, product, localClient, options).catch(() => null);
+          ok('不向无关目标发送原图', rejected === null && sends === 1);
+          const synced = require('./shopify-sync').applyProduct(L.owner, store.shopifyDomain, { id: 91721, handle: L.shopifyHandle, status: 'draft' });
+          ok('回传同一商品不重复建品', synced.action === 'remote-only' && synced.listingId === L.id);
+          const submit = await request('POST', '/api/listing/signoff/submit', { listingId: L.id, reviewer: 'branch_tenant' }, SA);
+          ok('合格的图片草稿自动送审但不自动签收', submit.body.status?.deliveryLocked, submit.body.msg);
+          if (submit.body.status) {
+            const preview = await request('GET', '/api/listing/signoff/inbox?preview=' + submit.body.status.recordId, null, TENANT);
+            ok('指派的审稿人能核对媒体副本与价格', preview.status === 200 && preview.body.photos?.[0] === image && preview.body.snapshot?.priceUsd === 24.99);
+            const reusedAfterSubmit = await generate({ storeId: SHOP_STORE });
+            ok('已有送审记录的稿件不重复送审', reusedAfterSubmit.body.alreadySubmitted === true);
+          }
+          const removed = await request('POST', '/api/listing/remove', { id: L.id }, SA);
+          ok('删除草稿后不再提供审稿图片', removed.body.ok && !require('./listing-core').get(L.id, L.owner));
+        }
+      }
+      const missing = await generate({ source: {} });
+      ok('图片不能生成价格、库存或签收', missing.body.review?.ok === false && !missing.body.draft?.priceUsd);
+      const denied = await vision.generate({ ...input, keyCfg: { ...config, model: 'text-only' } });
+      ok('非识图模型不接受图片', denied.code === 'KEY_REQUIRED');
+      const client = shop => ({ request: async () => ({ json: { data: { shop } } }) });
+      ok('空政策、非美元、政策读取失败均阻断', !!(await media.checkStore(client({ currencyCode: 'USD', shopPolicies: [] }))) &&
+        !!(await media.checkStore(client({ currencyCode: 'TWD', shopPolicies: [] }))) && !!(await media.checkStore(client(null))));
+    } finally {
+      keys.resolveAiKey = oldResolve;
+      aiCore.httpPostJson = oldPost;
+    }
+  }
   section('C2 静态前端与旧版确认链接');
   const staticIndex = await request('GET', '/');
   ok('根路径静态前端可访问', staticIndex.status === 200 && /外贸系统/.test(staticIndex.raw));

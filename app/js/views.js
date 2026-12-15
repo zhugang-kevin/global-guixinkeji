@@ -147,7 +147,7 @@
 
   function viewDash(host) {
     host.innerHTML = pageHead('仪表盘',
-      '先看下一步该做什么；做完的会打勾。所有状态都来自你的真实数据，不写死。',
+      '先看下一步该做什么；做完的会打勾。所有状态都来自你的真实数据。',
       btn('运行台', 'go.console', 'ghost') + btn('内容工场', 'go.copy', 'teal'));
 
     host.appendChild(el('div', '<div class="trade-hero" id="dash_hero"><div class="th-main"><small>下一步</small><h2 id="dash_next_title">读取中…</h2><p id="dash_next_desc"></p><div class="th-meta" id="dash_meta"></div></div>' +
@@ -310,7 +310,7 @@
       kpi('模型状态', '—', '读取中…') + kpi('AI 累计花费', '—', '读取中…') + kpi('已处理请求', '—', '读取中…') + kpi('系统运行', '—', '读取中…') + '</div>'));
 
     host.appendChild(el('div', '<div class="card" style="margin-top:14px"><header><h2>AI 模型与费用</h2></header><div class="body" id="con_ai">正在读取…</div></div>'));
-    host.appendChild(el('div', '<div class="card"><header><h2>最近 AI 调用</h2></header><div class="body tight" id="con_runs"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>最近 AI 使用记录</h2></header><div class="body tight" id="con_runs"></div></div>'));
     host.appendChild(el('div', '<div class="card"><header><h2>系统最近收到的请求</h2><span class="desc">真实请求日志（最近 30 条）</span></header><div class="body tight" id="con_reqs"></div></div>'));
 
     loadConsole();
@@ -340,7 +340,7 @@
       if (kh) kh.innerHTML =
         kpi('模型状态', keyOk ? ((st.minimax && st.minimax.name) || st.activeProvider) : '未接通',
           keyOk ? ('模型 ' + ((st.minimax && st.minimax.model) || '—')) : '去门户「模型接入」配置', keyOk ? '' : 'todo') +
-        kpi('AI 累计花费', fmtMoney(counted ? costSum : null), counted ? ('按记录合计（' + counted + ' 条有成本）') : '没有带费用的调用记录', 'money') +
+        kpi('AI 累计花费', fmtMoney(counted ? costSum : null), counted ? ('按记录合计（' + counted + ' 条有成本）') : '没有带费用的使用记录', 'money') +
         kpi('已处理请求', totalReq || '—', '服务启动以来累计') +
         kpi('系统运行', isFinite(upDays) ? (upDays >= 1 ? upDays.toFixed(1) + ' 天' : Math.max(1, Math.round(upMs / 3600000)) + ' 小时') : '—', '自服务启动');
 
@@ -350,7 +350,7 @@
         rows += '<div class="con-line"><span class="k">状态</span><span class="v">' + (keyOk ? '<span class="pill ok">已接通</span>' : '<span class="pill warn">未接通</span>') + '</span></div>';
         rows += '<div class="con-line"><span class="k">服务商 / 模型</span><span class="v">' + OPC.esc((st.minimax && st.minimax.name) || st.activeProvider || '—') + ' / ' + OPC.esc((st.minimax && st.minimax.model) || '—') + '</span></div>';
         rows += '<div class="con-line"><span class="k">凭证来源</span><span class="v">' + (st.source === 'key-vault' ? '规芯门户 Key 金库（你自己的 Key）' : (st.source === 'env' ? '本地测试环境变量' : '无')) + '</span></div>';
-        rows += '<div class="con-line"><span class="k">用量记录</span><span class="v">' + runs.length + ' 次调用 · 合计 ' + tokens + ' tokens</span></div>';
+        rows += '<div class="con-line"><span class="k">用量记录</span><span class="v">' + runs.length + ' 次使用 · 合计 ' + tokens + ' tokens</span></div>';
         if (!keyOk) rows += '<div class="alert warn" style="margin-top:8px">还没有接通你自己的模型 Key（DeepSeek 等）。请到 <a href="https://guixinkeji.cn/portal.html" target="_blank" rel="noopener">规芯门户「模型接入」</a> 录入并测试后，回到这里即可使用。</div>';
         rows += '<p class="hint" style="margin-top:8px">' + OPC.esc(st.note || '') + '</p>';
         aiBox.innerHTML = rows;
@@ -359,7 +359,7 @@
       var runsBox = document.getElementById('con_runs');
       if (runsBox) {
         T.mountTable(runsBox, {
-          id: 'con-runs', rows: runs, emptyText: '还没有 AI 调用记录。在内容工场或文案润色里用一次，这里就会出现。',
+          id: 'con-runs', rows: runs, emptyText: '还没有 AI 使用记录。在内容工场或文案润色里用一次，这里就会出现。',
           searchPlaceholder: '搜服务商或模型…',
           columns: [
             { key: 'createdAt', label: '时间', render: function (x) { return '<span class="mono">' + OPC.esc(OPC.fmtDateTime ? OPC.fmtDateTime(x.createdAt) : String(x.createdAt || '').slice(0, 19)) + '</span>'; } },
