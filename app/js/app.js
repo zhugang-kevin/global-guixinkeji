@@ -18,6 +18,7 @@
     if (app) app.classList.remove('hidden');
     if (OPC.realtime) OPC.realtime.start();
 
+    if (Shell.rebuildNav) Shell.rebuildNav();
     Shell.updateTopbar();
     Shell.paintConn(OPC.isConnected());
 

@@ -139,8 +139,8 @@ function mountShell(doc) {
   const navItems = doc.querySelectorAll('#nav [data-view]');
   ok('导航项由 JS 真实渲染进 DOM（≥13 个模块）', navItems.length >= 13, 'got ' + navItems.length);
   const viewIds = navItems.map(n => n.getAttribute('data-view'));
-  ok('导航覆盖全部业务模块', ['dash', 'factory', 'settlement', 'customs', 'logistics', 'admin', 'eco', 'rpa', 'nodes', 'ai', 'changes', 'support', 'listings']
-    .every(v => viewIds.indexOf(v) >= 0), viewIds.join(','));
+  ok('登录前导航覆盖全部业务模块且不含平台管理', ['dash', 'factory', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'nodes', 'ai', 'changes', 'support', 'listings']
+    .every(v => viewIds.indexOf(v) >= 0) && viewIds.indexOf('admin') < 0, viewIds.join(','));
 
   console.log('\n[C] 后端连通性（曾因 CORS 缺失静默降级）');
   const apiOk = await sb.OPC.checkApi();
@@ -338,7 +338,8 @@ function mountShell(doc) {
   ok('深圳页面渲染出询价/兼容条件/变更影响',
     !!doc.getElementById('fs_inq') && !!doc.getElementById('fs_quote') && !!doc.getElementById('fs_impact'));
 
-  // 越权：普通用户不能进超级管理台
+  // 越权：普通用户不能进超级管理台，导航也不应出现该入口
+  ok('普通用户导航不含平台管理入口', !doc.querySelector('[data-view="admin"]'));
   sb.OPCShell.navigate('admin');
   await new Promise(r => setTimeout(r, 60));
   ok('普通用户访问超管视图被拒绝（留在原视图）',

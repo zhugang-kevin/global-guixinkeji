@@ -82,8 +82,8 @@ test('online configuration: missing local mail routes to unified signup before c
   assert.equal(p.requests.includes('/api/auth/captcha'), false);
   p.tab('login');
   assert.equal(p.get('portal_login').getAttribute('href'), 'https://guixinkeji.cn/login.html?from=global');
-  assert.ok(p.get('login_pwd'), 'legacy login remains available');
-  assert.ok(p.doc.querySelector('details #login_pwd'), 'legacy form must not invite accidental entry of a portal password');
+  assert.ok(p.get('login_pwd'), 'standalone login form is shown by default');
+  assert.ok(!p.doc.querySelector('details #login_pwd'), 'standalone login is not hidden inside a disclosure');
   p.tab('reset');
   assert.equal(p.get('portal_reset').getAttribute('href'), 'https://guixinkeji.cn/forgot.html?from=global');
   await until(() => p.get('rs_pwd'), '旧账号重置入口');

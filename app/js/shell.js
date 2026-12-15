@@ -57,6 +57,13 @@
     VIEWS.forEach(function (g) { g.items.forEach(function (v) { out.push(v); }); });
     return out;
   }
+  function visibleToUser(v, u) {
+    return !v.superadmin || !!(u && u.role === 'superadmin');
+  }
+  function visibleViews() {
+    var u = OPC.session.user();
+    return allViews().filter(function (v) { return visibleToUser(v, u); });
+  }
   function findView(id) {
     var hit = null;
     VIEWS.forEach(function (g) {
@@ -107,8 +114,11 @@
     var html = '<div class="nav-brand"><div class="mark"><img data-brand-logo src="' + OPC.esc(b.logo || '/assets/logo-300.png') + '" alt=""></div><div class="txt">' +
       '<b>' + OPC.esc(b.title) + '</b><span data-company-name>' + OPC.esc(co) + '</span></div></div>';
     html += '<div class="nav-scroll">';
+    var nu = OPC.session.user();
     VIEWS.forEach(function (g) {
-      var cur = g.items.some(function (v) { return v.id === state.view; });
+      var items = g.items.filter(function (v) { return visibleToUser(v, nu); });
+      if (!items.length) return;
+      var cur = items.some(function (v) { return v.id === state.view; });
       var open = !g.collapsed || cur;
       if (g.collapsed) {
         html += '<div class="nav-group collapsible" data-navgroup="' + OPC.esc(g.group) + '">' +
@@ -118,7 +128,7 @@
       } else {
         html += '<div class="nav-group"><div class="nav-group-title">' + OPC.esc(g.group) + '</div><div class="nav-group-items">';
       }
-      g.items.forEach(function (v) {
+      items.forEach(function (v) {
         html += '<button type="button" class="nav-item" data-view="' + OPC.esc(v.id) + '" title="' +
           OPC.esc(v.label + '（' + (v.key ? 'Ctrl+' + v.key : '无快捷键') + '）') + '">' +
           '<span class="ico">' + v.icon + '</span><span class="lbl">' + OPC.esc(v.label) + '</span>' +
@@ -341,6 +351,7 @@
     if (global.OPCViews && global.OPCViews.onLogout) global.OPCViews.onLogout();
     if (els.app) els.app.classList.add('hidden');
     if (els.content) els.content.innerHTML = '';
+    buildNav();
     setStatus([]);
     updateTopbar();
     if (global.OPCAuth) {
@@ -411,7 +422,7 @@
     var input = back.querySelector('input');
     var list = back.querySelector('.list');
 
-    var actions = allViews().map(function (v) {
+    var actions = visibleViews().map(function (v) {
       return { label: v.label, group: '去哪儿', icon: v.icon, run: function () { navigate(v.id); } };
     });
     actions.push({ label: '检查系统状态', group: '操作', icon: '◉', run: refreshConn });

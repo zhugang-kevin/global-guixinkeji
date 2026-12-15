@@ -353,14 +353,13 @@
     if ((tab === 'register' || (tab === 'reset' && !officialSite)) && waitingForConfig(body, tab)) return;
     if (tab === 'login') {
       body.innerHTML =
-        portalEntry('login') +
-        (officialSite ? '<p class="auth-intro">新用户请先<a href="' + portal + 'register.html?from=global">注册规芯账号</a>，注册后直接进入免费体验。</p>' +
-          '<details class="auth-intro"><summary>我用的是原外贸账号</summary>' : '') +
         '<div class="field"><label for="login_user">邮箱或账号</label><input id="login_user" type="text" autocomplete="username" placeholder="注册时使用的邮箱或账号"></div>' +
         '<div class="field" style="margin-top:10px"><label for="login_pwd">密码</label><input id="login_pwd" type="password" autocomplete="current-password" placeholder="输入密码"></div>' +
         '<div class="btnrow" style="margin-top:14px"><button type="button" class="btn submit" id="btn_login">登 录</button></div>' +
         '<div id="login_msg" role="alert" class="alert" style="display:none;margin-top:10px"></div>' +
-        (officialSite ? '</details>' : '');
+        (officialSite
+          ? '<p class="auth-intro">还没有账号？<a href="' + portal + 'register.html?from=global">注册规芯账号</a>；也可以用<a class="btn-link" id="portal_login" href="' + portal + 'login.html?from=global">规芯统一账号登录 →</a></p>'
+          : '');
       document.getElementById('btn_login').addEventListener('click', doLogin);
       var pwd = document.getElementById('login_pwd');
       pwd.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
