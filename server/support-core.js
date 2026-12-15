@@ -334,6 +334,51 @@ const SCRIPTS = {
     steps: ['核对承运商与服务名是否与费率卡一致', '必要时导入新报价'],
     escalate: false
   },
+  SOURCE_REQUIRED: {
+    scene: '没有可用的写作资料',
+    reply: '请在内容工场填写主题或已知事实，例如材质、尺寸、适用场景。问题和读者类型不能当作事实，系统没有调用模型。',
+    steps: ['补充可核对的资料', '重新生成目标字段'], escalate: false
+  },
+  QUESTION_REQUIRED: {
+    scene: '没有填写买家问题',
+    reply: '请把买家最关心的一个问题填进资料区，再补上可以回答这个问题的依据，然后生成问答。',
+    steps: ['填写买家问题和依据', '生成并核对答案'], escalate: false
+  },
+  VISUAL_REQUIRED: {
+    scene: '缺少图片线索',
+    reply: '请先描述图片里能看到的颜色、物体和构图。图片说明不应根据商品名称猜测画面。',
+    steps: ['对照原图填写线索', '生成后再次对照原图'], escalate: false
+  },
+  PREPAYMENT_STAGE_BLOCKED: {
+    scene: '真实店铺验收未获授权或已过期',
+    reply: '本次操作没有联系真实店铺。请让项目负责人核对四项验收记录、目标店铺和授权期限，授权生效后再继续。',
+    steps: ['打开店铺交付项目', '核对验收记录和授权日期', '让负责人确认后重试'], escalate: true
+  },
+  EXISTING_REQUIRED: {
+    scene: '没有可润色的原文',
+    reply: '润色需要原文。请把原文贴到要修改的字段，或先生成一版，再点润色。',
+    steps: ['填写对应字段的原文', '再次润色'], escalate: false
+  },
+  TYPE_UNSUPPORTED: {
+    scene: '暂不支持这种内容',
+    reply: '内容工场目前支持商品页和博客文章。请切换到合适的类型后重试。',
+    steps: ['选择商品页或博客文章', '检查字段'], escalate: false
+  },
+  FIELD_UNSUPPORTED: {
+    scene: '当前内容类型没有这个字段',
+    reply: '请确认正在编辑商品还是文章。例如商品分类仅适用于商品页，不适用于博客文章。',
+    steps: ['确认内容类型', '选择页面列出的字段'], escalate: false
+  },
+  MODE_UNSUPPORTED: {
+    scene: '写作方式无法识别',
+    reply: '请使用生成或润色。批量补齐只处理空白字段，不会修改已有文字。',
+    steps: ['选择生成或润色', '问题持续时联系平台支持'], escalate: false
+  },
+  MODEL_FAILED: {
+    scene: '写作模型调用失败',
+    reply: '写作服务暂时没有返回结果。请先下载审稿包保留已完成的内容，再到规芯门户检查模型接入、余额和可用性。不要把密钥发给客服。',
+    steps: ['下载审稿包', '检查模型接入', '只重试未完成的字段'], escalate: true
+  },
   KEY_REQUIRED: {
     scene: '客户还没有录入自己的模型 Key',
     reply: '这个功能需要你自己的第三方模型 Key。请登录规芯门户 →「模型接入」录入并测试通过后再使用；平台不会用共用 Key 兜底。',
@@ -1209,6 +1254,15 @@ const SCRIPT_LABELS = {
   SHOPIFY_JOB_RUNNING: '商品正在上传 Shopify',
   NOT_IMPLEMENTED: '这项功能还没做好',
   NO_CREDENTIAL: '对外对接还没开通',
+  SOURCE_REQUIRED: '请填写写作资料',
+  VISUAL_REQUIRED: '请补充图片线索',
+  PREPAYMENT_STAGE_BLOCKED: '店铺验收授权未生效',
+  QUESTION_REQUIRED: '请先填写买家问题',
+  EXISTING_REQUIRED: '请先填写要润色的文字',
+  TYPE_UNSUPPORTED: '内容类型暂不支持',
+  FIELD_UNSUPPORTED: '这一项不适用于当前内容',
+  MODE_UNSUPPORTED: '请选择生成或润色',
+  MODEL_FAILED: '写作服务没有返回结果',
   KEY_REQUIRED: '还没填自己的模型 Key',
   ACCOUNT_UNVERIFIED: '收款账户还没验证',
   PLAN_LIMIT_STORES: '店铺数已到套餐上限',

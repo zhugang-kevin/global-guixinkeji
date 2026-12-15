@@ -168,7 +168,7 @@ class Element extends Node {
   closest(sel) {
     let n = this;
     while (n && n.nodeType === 1) {
-      if (matches(n, sel)) return n;
+      if (match(n, sel)) return n;
       n = n.parentNode;
     }
     return null;

@@ -67,6 +67,7 @@ const rpa = require('./rpa-core');
 const ai = require('./ai-core');
 const aiKey = require('./ai-key');
 const copyEngine = require('./copy-engine');
+const photoWorkflow = require('./photo-workflow');
 const usageClient = require('./usage-client');
 require('./ecosystem-bootstrap').bootstrap();
 
@@ -1381,7 +1382,7 @@ const requestHandler = async (req, res) => {
       try { shopDomain = shopifyCore.normalizeShopDomain(url.searchParams.get('shop') || ''); }
       catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID_SHOP_DOMAIN', msg: '请先填写店铺域名，例如 xxx.myshopify.com。' }); }
       try {
-        const out = await shopifyBlog.listArticles({ owner: ctxBase.owner, shopDomain, noCache: url.searchParams.get('fresh') === '1' });
+        const out = await shopifyBlog.listArticles({ owner: ctxBase.owner, shopDomain, after: url.searchParams.get('after'), noCache: url.searchParams.get('fresh') === '1' });
         return send(res, 200, out);
       } catch (e) {
         const m = String(e && e.message || '');
@@ -1420,6 +1421,7 @@ const requestHandler = async (req, res) => {
       const b = await readBody(req);
       const preSource = listing.get(String(b.listingId || ''), ctxBase.owner);
       if (!preSource) return send(res, 404, { ok: false, code: 'NOT_FOUND' });
+      if (preSource.source === photoWorkflow.sourceName) return send(res, 409, { ok: false, code: 'USE_SHOPIFY_QUEUE', msg: '原图商品只能按签收时核对的店铺和图片自动提交' });
       if (preSource.platform !== 'Shopify') return send(res, 400, { ok: false, code: 'NOT_SHOPIFY' });
       let shopDomain;
       try { shopDomain = shopifyCore.normalizeShopDomain(b.shopDomain); }
@@ -1874,7 +1876,7 @@ const requestHandler = async (req, res) => {
           const chk = core.scanRedline([b.title, b.desc, b.type, b.material, b.craft, b.story].join(' '));
           if (chk.block) return { ok: false, code: 'BLOCKED', msg: core.suggestionFor(chk.hits), hits: chk.hits };
           const norm = semantic.normalize('listing', b);
-          return listing.add(norm, ctxBase.owner);
+          return listing.add(norm, ctxBase.owner, norm.source === photoWorkflow.sourceName ? rulepacks.packForOwner(ctxBase.owner).pack : null);
         },
         refOf: (r) => (r.listing ? r.listing.id : null),
         eventPayload: (b) => ({ title: b.title })
@@ -1883,7 +1885,12 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/listing/update') {
       return doWrite(req, res, url, {
         contractId: 'listing.update',
-        handler: (b) => listing.update(b.id, semantic.normalize('listing', b), scope),
+        handler: (b) => {
+          if (listing.get(b.id, scope)?.source === photoWorkflow.sourceName) {
+            return { ok: false, code: 'INVALID', msg: '请从原图建品补齐资料，不能手动更改上架状态' };
+          }
+          return listing.update(b.id, semantic.normalize('listing', b), scope);
+        },
         refOf: (r) => (r.listing ? r.listing.id : null)
       });
     }
@@ -1926,6 +1933,10 @@ const requestHandler = async (req, res) => {
     if (req.method === 'GET' && p === '/api/listing/signoff/inbox') {
       const s0 = auth.requireSession(getToken(req));
       if (!s0.ok) return send(res, 401, s0);
+      if (url.searchParams.has('preview')) {
+        const result = signoff.preview(url.searchParams.get('preview'), s0.session.username, s0.session.role === 'superadmin');
+        return result ? send(res, 200, { ok: true, ...result }) : send(res, 404, { ok: false, code: 'NOT_FOUND', msg: '审稿内容不可用或已经变化' });
+      }
       return send(res, 200, { ok: true, records: signoff.inbox(s0.session.username) });
     }
     if (req.method === 'GET' && p === '/api/listing/signoff/pending-owner') {
@@ -1946,6 +1957,7 @@ const requestHandler = async (req, res) => {
           const owner = ctx.owner;
           let source = null, listingId = '';
           if (b.listing && typeof b.listing === 'object') {
+            if (b.listing.source === photoWorkflow.sourceName) return { ok: false, code: 'INVALID', msg: '原图商品请使用已存的商品提交审稿' };
             source = b.listing;
             listingId = b.listing.id || b.listingId || '';
           } else if (b.listingId) {
@@ -1957,6 +1969,12 @@ const requestHandler = async (req, res) => {
           }
           const rp = rulepacks.packForOwner(owner);
           const snap = review.deliverySnapshot(source);
+          if (source.source === photoWorkflow.sourceName) {
+            const store = storeCore.get(source.storeId, owner);
+            if (!photoWorkflow.matches(source, store)) return { ok: false, code: 'SHOPIFY_STORE_MISMATCH', msg: '店铺设置已变更，请重新核对' };
+            const target = shopifyAuto.resolveConfig(source, store);
+            if (!target.ok) return target;
+          }
           if (!snap.title) return { ok: false, code: 'INVALID', msg: '标题不能为空' };
           const chk = rulepacks.scanText(rp.pack, [snap.title, snap.desc, snap.tags.join(' ')].join('\n'));
           if (chk.block) {
@@ -2516,14 +2534,19 @@ const requestHandler = async (req, res) => {
     }
 
     // ============================================================
-    // 内容工场：标题/正文/摘要/SEO/分类/Alt 的生成与润色（产品先行）
+    // 内容工场：商品和文章只生成候选稿，不写入店铺。
     // ============================================================
     if (req.method === 'POST' && p === '/api/copy/generate') {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
       const b = await readBody(req);
-      const keyCfg = await aiKey.resolveAiKey(ctxBase.owner);
-      const rr = await copyEngine.generate({
+      const keyCfg = b.field === 'category' ? null : await aiKey.resolveAiKey(ctxBase.owner);
+      const photo = b.type === 'product' && b.field === 'photo_bundle';
+      const rr = photo ? await photoWorkflow.generate({
+        owner: ctxBase.owner, keyCfg, pack: rulepacks.packForOwner(ctxBase.owner).pack,
+        source: b.source || {}, photos: b.photos, consent: b.consent, storeId: b.storeId
+      }) : await copyEngine.generate({
         owner: ctxBase.owner,
+        pack: rulepacks.packForOwner(ctxBase.owner).pack,
         type: b.type,
         field: b.field,
         mode: b.mode,
@@ -2538,8 +2561,11 @@ const requestHandler = async (req, res) => {
           ok: rr.ok, code: rr.code || null, aiVerified: rr.aiVerified === true,
         });
       } catch (e) { /* 留痕失败不影响结果 */ }
-      if (rr.aiVerified) {
+      if (rr.aiVerified || (photo && rr.usage)) {
         try {
+          if (photo) ai.recordRun({ owner: ctxBase.owner, actor: ctxBase.actor, provider: rr.provider,
+            model: rr.model, aiVerified: rr.aiVerified === true, usage: rr.usage, costCny: rr.costCny,
+            kind: 'photo_bundle', rejected: rr.ok ? null : rr.code });
           usageClient.reportUsage({
             owner: ctxBase.owner, system: ssoAppKeyOf(req), kind: 'llm',
             provider: rr.provider, model: rr.model,
@@ -2548,7 +2574,8 @@ const requestHandler = async (req, res) => {
           });
         } catch (e) { /* 上报失败不影响写作结果 */ }
       }
-      const codeMap = { TYPE_UNSUPPORTED: 400, FIELD_UNSUPPORTED: 400, MODE_UNSUPPORTED: 400, EXISTING_REQUIRED: 400, KEY_REQUIRED: 409, REDLINE_BLOCKED: 422 };
+      const codeMap = { INVALID: 400, CONFIRM_REQUIRED: 409, EXISTS: 409, SHOPIFY_STORE_REQUIRED: 409, TYPE_UNSUPPORTED: 400, FIELD_UNSUPPORTED: 400, MODE_UNSUPPORTED: 400, EXISTING_REQUIRED: 400,
+        SOURCE_REQUIRED: 400, VISUAL_REQUIRED: 400, QUESTION_REQUIRED: 400, KEY_REQUIRED: 409, REDLINE_BLOCKED: 422 };
       return send(res, rr.ok ? 200 : (codeMap[rr.code] || 502), rr);
     }
 

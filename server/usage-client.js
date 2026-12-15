@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const IDENTITY_URL = String(process.env.IDENTITY_URL || 'https://guixinkeji.cn').replace(/\/+$/, '');
 const SSO_SECRET = process.env.SSO_SECRET || '';
-const QUEUE = path.join(process.env.DATA_DIR || path.join(__dirname, 'data'), 'usage-outbox.json');
+const QUEUE = path.join(process.env.OPC_DATA_DIR || process.env.DATA_DIR || path.join(__dirname, 'data'), 'usage-outbox.json');
 
 function loadQueue() { try { const a = JSON.parse(fs.readFileSync(QUEUE, 'utf8')); return Array.isArray(a) ? a : []; } catch { return []; } }
 function saveQueue(a) {

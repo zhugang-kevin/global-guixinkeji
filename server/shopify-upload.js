@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const store = require('./store');
 const core = require('./shopify-core');
+const media = require('./photo-media');
 const FILE = 'shopify_uploads.json';
 const MUTATION = `mutation Upload($identifier: ProductSetIdentifiers!, $input: ProductSetInput!) {
   productSet(identifier: $identifier, input: $input, synchronous: true) {
@@ -38,7 +39,12 @@ function validate(raw) {
       }
     }
   }
+  if (p.photo && !p.images?.length) errors.push('原图商品缺少图片');
   for (const f of p.images || []) {
+    if (p.photo) {
+      if (!media.ref(f.url) || !f.alt) errors.push('原图或图片说明缺失');
+      continue;
+    }
     try { const u = new URL(f.url); if (u.protocol !== 'https:' || !u.hostname) throw Error(); }
     catch { errors.push('图片必须使用可供 Shopify 读取的 HTTPS URL'); }
   }
@@ -73,6 +79,15 @@ function buildInput(p) {
   };
   if (!input.productOptions.length) delete input.productOptions;
   if (!input.files.length) delete input.files;
+  if (p.photo) {
+    input.seo = p.seo;
+    // Single-SKU photo workflow: explicitly couple options and variants in
+    // productSet and deny overselling when the supplied stock runs out.
+    input.productOptions = [{ name: 'Title', position: 1, values: [{ name: 'Default Title' }] }];
+    input.variants[0].optionValues = [{ optionName: 'Title', name: 'Default Title' }];
+    input.variants[0].inventoryItem = { tracked: true, requiresShipping: true };
+    input.variants[0].inventoryPolicy = 'DENY';
+  }
   return input;
 }
 function digest(v) { return crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex'); }
@@ -94,6 +109,11 @@ async function upload(owner, shopDomain, product, client, options) {
     return { ok: false, code: 'LIVE_CHANGE_REVIEW_REQUIRED', record: previous, msg: '此商品已在线销售；修改会影响买家看到的版本，请先走独立变更审核' };
   }
   const previousHash = previous && previous.hash;
+  if (product.photo) {
+    if (!options?.listingId || !options.checkApproval?.()) return { ok: false, code: 'APPROVAL_EXPIRED', msg: '签收已失效，停止上传' };
+    const reason = await media.checkStore(client);
+    if (reason) return { ok: false, code: 'UPLOAD_INVALID', msg: reason, record: { status: 'manual_review' } };
+  }
   const previousId = previous && previous.shopifyId;
   const record = previous || {};
   Object.assign(record, { key, owner, shopDomain: shop, handle: input.handle, hash, status: 'started', at: new Date().toISOString() });
@@ -108,6 +128,10 @@ async function upload(owner, shopDomain, product, client, options) {
       const e = Error('Shopify Handle 指向不同商品，拒绝覆盖'); e.code = 'HANDLE_CONFLICT'; throw e;
     }
     if (!out || (previousId && previousHash !== hash)) {
+      if (product.photo) {
+        input.files = await media.stage(owner, product, client, options);
+        if (!options.checkApproval()) return { ok: false, code: 'APPROVAL_EXPIRED', record: { status: 'approval_expired' } };
+      }
       const response = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query: MUTATION, variables: { identifier: { handle: input.handle }, input } }) });
       const body = response.json || {}, payload = body.data && body.data.productSet;
       if (body.errors || !payload || (payload.userErrors || []).length || !payload.product || !payload.product.id) {
@@ -128,7 +152,8 @@ async function upload(owner, shopDomain, product, client, options) {
       }
       return true;
     });
-    const mediaMatch = remoteMedia.length >= (input.files || []).length && remoteMedia.every(m => m.status === 'READY');
+    const mediaMatch = remoteMedia.length >= (input.files || []).length && remoteMedia.every(m => m.status === 'READY') &&
+      (!product.photo || (remoteMedia.length === input.files.length && remoteMedia.every((m, i) => m.alt === input.files[i].alt)));
     if (!mediaMatch && remoteMedia.some(m => m.status === 'UPLOADED' || m.status === 'PROCESSING')) {
       Object.assign(record, { status: 'awaiting_media', shopifyId: out.id, updatedAt: new Date().toISOString() });
       store.save(FILE, all);
@@ -170,7 +195,7 @@ async function upload(owner, shopDomain, product, client, options) {
   } catch (e) {
     const credentialError = e.code === 'SHOPIFY_HTTP_ERROR' && (e.status === 401 || e.status === 403);
     const status = e.code === 'HANDLE_CONFLICT' ? 'manual_review' : (credentialError ? 'credential_error' : 'needs_reconciliation');
-    Object.assign(record, { status, error: credentialError ? 'Shopify 凭证失效或缺少权限' : e.message, details: e.details || null, failedAt: new Date().toISOString() });
+    Object.assign(record, { status, error: credentialError ? 'Shopify 凭证失效或缺少权限' : e.message, details: product.photo ? null : e.details || null, failedAt: new Date().toISOString() });
     if (typeof record.error === 'string') record.error = record.error.slice(0, 300);
     store.save(FILE, all);
     return { ok: false, code: e.code || 'SHOPIFY_UPLOAD_UNCERTAIN', record, msg: credentialError ? 'Shopify 凭证失效或缺少权限，上传已暂停' : (e.code === 'HANDLE_CONFLICT' ? e.message : '可能已有远端草稿；核对 Shopify 后再重试') };

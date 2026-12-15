@@ -91,7 +91,7 @@ function shapeOf(v) {
 // 旧实现把完整请求体做 SHA-256 后写链：一旦写操作含密码，链里就永久留下一份
 // 可离线爆破的快速哈希 —— 这是真实的安全缺陷，不是"只保留结构"。
 // 现在先脱敏再哈希，只保留「该字段存在且是字符串」这一结构事实，并显式列出被脱敏的键名。
-const SENSITIVE_KEY = /(pass(word)?|pwd|token|secret|api[_-]?key|credential|authorization|private)/i;
+const SENSITIVE_KEY = /(pass(word)?|pwd|token|secret|api[_-]?key|credential|authorization|private|photoFiles)/i;
 function redact(value, depth) {
   if (depth > 8) return '[deep]';
   if (Array.isArray(value)) return value.map(v => redact(v, depth + 1));

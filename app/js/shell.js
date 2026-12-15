@@ -18,48 +18,40 @@
      视图注册表：导航结构 = 真实可用模块，不做装饰
      --------------------------------------------------------- */
   var VIEWS = [
-    { group: '起步', items: [
-      { id: 'dash',       icon: '◧', label: '我的生意',     key: '1', desc: '今天的进度、该做的事、钱和货的现状' },
-      { id: 'select',     icon: '◎', label: '选品诊断',     key: '',  desc: '先算清楚这个品值不值得做' },
-      { id: 'preflight', icon: '◇', label: '出海预评估', key: '', desc: '产品能不能做出海项目：货源、成本、合规一起看' }
+    { group: '总览', items: [
+      { id: 'dash',       icon: '◧', label: '仪表盘',       key: '1', desc: '做到哪一步、下一步做什么' },
+      { id: 'console',    icon: '◉', label: '运行台',       key: '',  desc: '系统在干嘛、AI 用了哪个模型、花了多少钱' }
     ]},
-    { group: '商品与文案', items: [
-      { id: 'stores',     icon: '⌂', label: '我的店铺',     key: '',  desc: '一个平台可以有多家店，商品、订单、销量按店算' },
+    { group: '商品与内容', items: [
       { id: 'listings',   icon: '▤', label: '我的商品',     key: '2', desc: '所有商品的存放、改价与上架' },
+      { id: 'copy',       icon: '✎', label: '内容工场',     key: '',  desc: '原图建品、商品与博客草稿、搜索预览、问答和推广复盘' },
+      { id: 'blog',       icon: '▦', label: '博客',         key: '',  desc: '筛选店铺文章，找出值得补充的内容' },
       { id: 'factory',    icon: '✦', label: '写商品介绍',   key: '3', desc: '把中文产品写成外国人看得懂的介绍' },
       { id: 'ai',         icon: '◆', label: '文案润色',     key: '4', desc: '让 AI 帮你改写，改了什么都有记录' }
     ]},
-    { group: '内容与博客', items: [
-      { id: 'copy',       icon: '✎', label: '内容工场',     key: '',  desc: '标题/正文/摘要/SEO/分类/Alt 的生成与润色（产品先行）' },
-      { id: 'blog',       icon: '▦', label: '博客',         key: '',  desc: '店铺文章一览：已发布/隐藏、时间、直达 Shopify 后台' }
-    ]},
-    { group: '独立站交付', items: [
-      { id: 'delivery', icon: '◫', label: '建店交付', key: '', desc: '客户需求、自动检查、页面生成、上线门禁' }
-    ]},
-    { group: '商品流程', items: [
-      { id: 'growth',     icon: '↗', label: '增长工作台', key: '', desc: '今天先做哪条咨询、哪款商品、哪份内容' },
-      { id: 'flowYiwu',   icon: '⇄', label: '义乌：报价流程', key: '', desc: '商品档案 → 混装询价 → 配置报价 → 买方确认' },
-      { id: 'flowShenzhen', icon: '⌁', label: '深圳：规格确认', key: '', desc: '商品规格 → 询价拆解 → 兼容条件 → 变更影响' }
-    ]},
-    { group: '发货与出口', items: [
+    { group: '贸易与履约', items: [
+      { id: 'stores',     icon: '⌂', label: '我的店铺',     key: '',  desc: '一个平台可以有多家店，商品、订单、销量按店算' },
+      { id: 'delivery',   icon: '◫', label: '建店交付',     key: '',  desc: '客户需求、自动检查、页面生成、上线门禁' },
+      { id: 'growth',     icon: '↗', label: '增长工作台',   key: '',  desc: '今天先做哪条咨询、哪款商品、哪份内容' },
       { id: 'logistics',  icon: '⇄', label: '发货与物流',   key: '5', desc: '算运费、记单号、查货到哪了' },
-      { id: 'customs',    icon: '▣', label: '出口报关',     key: '6', desc: '把货合法送出中国需要的单据' }
-    ]},
-    { group: '收款', items: [
+      { id: 'customs',    icon: '▣', label: '出口报关',     key: '6', desc: '把货合法送出中国需要的单据' },
       { id: 'settlement', icon: '¥', label: '收款与结汇',   key: '7', desc: '国外收到的钱，怎么变成人民币' }
     ]},
-    { group: '生意记录', items: [
+    { group: '更多工具', collapsed: true, items: [
+      { id: 'select',     icon: '◎', label: '选品诊断',     key: '',  desc: '先算清楚这个品值不值得做' },
+      { id: 'preflight',  icon: '◇', label: '出海预评估',   key: '',  desc: '产品能不能做出海项目：货源、成本、合规一起看' },
+      { id: 'flowYiwu',   icon: '⇄', label: '义乌：报价流程', key: '', desc: '商品档案 → 混装询价 → 配置报价 → 买方确认' },
+      { id: 'flowShenzhen', icon: '⌁', label: '深圳：规格确认', key: '', desc: '商品规格 → 询价拆解 → 兼容条件 → 变更影响' },
       { id: 'nodes',      icon: '⇅', label: '生意上下游',   key: '8', desc: '货源、商品、成交、回款一条线看清' },
       { id: 'rpa',        icon: '⚙', label: '自动跟单',     key: '9', desc: '一次设置，自动走完发货到结算' },
       { id: 'changes',    icon: '✎', label: '操作记录',     key: '',  desc: '谁在什么时候改了什么，事后查得到' },
-      { id: 'eco',        icon: '◈', label: '经营数据体检', key: '0', desc: '数据是否完整、有没有出错' }
+      { id: 'eco',        icon: '◈', label: '经营数据体检', key: '0', desc: '数据是否完整、有没有出错' },
+      { id: 'support',    icon: '?', label: '学习与问答',   key: '',  desc: '怎么做生意，遇到问题怎么解决' }
     ]},
-    { group: '学习与管理', items: [
-      { id: 'support',    icon: '?', label: '学习与问答',   key: '', desc: '怎么做生意，遇到问题怎么解决' },
-      { id: 'admin',      icon: '★', label: '平台管理',     key: '', desc: '开通账号、收款方式（仅平台负责人）', superadmin: true }
+    { group: '平台管理', items: [
+      { id: 'admin',      icon: '★', label: '平台管理',     key: '',  desc: '开通账号、收款方式（仅平台负责人）', superadmin: true }
     ]}
   ];
-
   function allViews() {
     var out = [];
     VIEWS.forEach(function (g) { g.items.forEach(function (v) { out.push(v); }); });
@@ -116,14 +108,23 @@
       '<b>' + OPC.esc(b.title) + '</b><span data-company-name>' + OPC.esc(co) + '</span></div></div>';
     html += '<div class="nav-scroll">';
     VIEWS.forEach(function (g) {
-      html += '<div class="nav-group"><div class="nav-group-title">' + OPC.esc(g.group) + '</div>';
+      var cur = g.items.some(function (v) { return v.id === state.view; });
+      var open = !g.collapsed || cur;
+      if (g.collapsed) {
+        html += '<div class="nav-group collapsible" data-navgroup="' + OPC.esc(g.group) + '">' +
+          '<button type="button" class="nav-group-title nav-group-toggle" data-toggle-group="' + OPC.esc(g.group) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+          OPC.esc(g.group) + '<span class="chev">' + (open ? '▾' : '▸') + '</span></button>' +
+          '<div class="nav-group-items"' + (open ? '' : ' hidden') + '>';
+      } else {
+        html += '<div class="nav-group"><div class="nav-group-title">' + OPC.esc(g.group) + '</div><div class="nav-group-items">';
+      }
       g.items.forEach(function (v) {
         html += '<button type="button" class="nav-item" data-view="' + OPC.esc(v.id) + '" title="' +
           OPC.esc(v.label + '（' + (v.key ? 'Ctrl+' + v.key : '无快捷键') + '）') + '">' +
           '<span class="ico">' + v.icon + '</span><span class="lbl">' + OPC.esc(v.label) + '</span>' +
           (v.key ? '<span class="kbd-hint">⌃' + v.key + '</span>' : '') + '</button>';
       });
-      html += '</div>';
+      html += '</div></div>';
     });
     html += '</div>';
     html += '<div class="nav-foot">' +
@@ -136,8 +137,37 @@
     host.querySelectorAll('[data-view]').forEach(function (b) {
       b.addEventListener('click', function () { navigate(b.getAttribute('data-view')); });
     });
+    host.querySelectorAll('[data-toggle-group]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var wrap = b.parentElement;
+        var items = wrap && wrap.querySelector('.nav-group-items');
+        if (!items) return;
+        var willOpen = items.hasAttribute('hidden');
+        if (willOpen) items.removeAttribute('hidden'); else items.setAttribute('hidden', '');
+        var chev = b.querySelector('.chev');
+        if (chev) chev.textContent = willOpen ? '▾' : '▸';
+        b.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+    });
     var tg = host.querySelector('#nav_toggle');
     if (tg) tg.addEventListener('click', toggleNav);
+  }
+
+  function ensureGroupOpen(viewId) {
+    for (var i = 0; i < VIEWS.length; i++) {
+      var g = VIEWS[i];
+      if (!g.collapsed) continue;
+      if (!g.items.some(function (v) { return v.id === viewId; })) continue;
+      var wrap = els.nav && els.nav.querySelector('[data-navgroup="' + g.group + '"]');
+      if (!wrap) return;
+      var items = wrap.querySelector('.nav-group-items');
+      if (items && items.hasAttribute('hidden')) {
+        items.removeAttribute('hidden');
+        var b = wrap.querySelector('.nav-group-toggle');
+        if (b) { b.setAttribute('aria-expanded', 'true'); var c = b.querySelector('.chev'); if (c) c.textContent = '▾'; }
+      }
+      return;
+    }
   }
 
   function toggleNav() {
@@ -173,6 +203,7 @@
     }
     state.view = viewId;
     OPC.lsSet('opc.view', viewId);
+    ensureGroupOpen(viewId);
     markActive(viewId);
     var fn = state.renderers[viewId];
     var host = els.content;

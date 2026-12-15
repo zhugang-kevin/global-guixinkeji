@@ -47,7 +47,7 @@ const PROVIDER_META = {
   minimax: { label: 'MiniMax 大模型', base: 'https://api.minimax.io/v1', model: 'MiniMax-Text-01' },
   siliconflow: { label: '硅基流动 SiliconFlow', base: 'https://api.siliconflow.cn/v1', model: '' },
   stepfun: { label: '阶跃星辰 StepFun', base: 'https://api.stepfun.com/v1', model: 'step-2-16k' },
-  deepseek: { label: 'DeepSeek', base: 'https://api.deepseek.com', model: 'deepseek-chat' },
+  deepseek: { label: 'DeepSeek', base: 'https://api.deepseek.com', model: 'deepseek-flash' },
   qwen: { label: '通义千问', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
   glm: { label: '智谱 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
   kimi: { label: 'Kimi / Moonshot', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k' },

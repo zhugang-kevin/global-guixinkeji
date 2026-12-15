@@ -139,38 +139,38 @@
   }
 
   /* =========================================================
-     页面 1：我的生意（首页）
+     页面 1：仪表盘（贸易导向：做到哪一步 / 下一步做什么）
      ========================================================= */
+  function safeGet(path) {
+    return OPC.apiGet(path).then(function (r) { return r; }).catch(function () { return null; });
+  }
+
   function viewDash(host) {
-    host.innerHTML = pageHead('我的生意',
-      '这里是你生意的全貌：有多少商品、卖出去多少钱、货走到哪一步。数字都来自你自己的记录。',
-      btn('写第一个商品介绍', 'go.factory', 'primary') + btn('看我的商品', 'go.listings', 'ghost'));
+    host.innerHTML = pageHead('仪表盘',
+      '先看下一步该做什么；做完的会打勾。所有状态都来自你的真实数据，不写死。',
+      btn('运行台', 'go.console', 'ghost') + btn('内容工场', 'go.copy', 'teal'));
 
-    var kpiHost = document.createElement('div');
-    kpiHost.className = 'grid g4';
-    kpiHost.id = 'dash_kpis';
-    kpiHost.innerHTML = kpi('我的商品', '—', '读取中…') + kpi('结算单', '—', '读取中…') +
-      kpi('累计回款', '—', '读取中…') + kpi('报关 / 待发', '—', '读取中…');
-    host.appendChild(kpiHost);
+    host.appendChild(el('div', '<div class="trade-hero" id="dash_hero"><div class="th-main"><small>下一步</small><h2 id="dash_next_title">读取中…</h2><p id="dash_next_desc"></p></div>' +
+      '<div class="th-side" id="dash_next_cta"></div></div>'));
 
-    host.appendChild(el('div', '<div class="card"><header><h2>你现在走到哪一步</h2>' +
-      '<span class="desc">按顺序做，做完会自动打勾</span></header>' +
-      '<div class="body"><div class="onboard" id="dash_onboard">正在读取进度…</div></div></div>'));
+    host.appendChild(el('div', '<div class="trade-steps" id="dash_steps"></div>'));
 
-    host.appendChild(el('div', '<div class="card"><header><h2>能不能卖 · 服务期</h2></header><div class="body" id="dash_state"></div></div>'));
-    host.appendChild(el('div', '<div class="card"><header><h2>我的商品（最近 10 个）</h2>' +
-      '<div class="tools">' + btn('查看全部', 'go.listings', 'ghost sm') + '</div></header>' +
-      '<div class="body" id="dash_listings"></div></div>'));
-    host.appendChild(el('div', '<div class="card"><header><h2>接下来可以做什么</h2></header><div class="body">' +
-      '<div class="row">' +
-      [['收款与结汇', 'settlement'], ['出口报关（跨境电商 9610）', 'customs'], ['发货与物流', 'logistics'],
-       ['生意上下游', 'nodes'], ['自动跟单', 'rpa'], ['文案润色', 'ai']].map(function (p) {
-        return '<button type="button" class="btn ghost" data-act="go.' + p[1] + '">' + OPC.esc(p[0]) + '</button>';
-      }).join('') + '</div></div></div>'));
+    host.appendChild(el('div', '<div class="grid g4" id="dash_kpis" style="margin-top:14px">' +
+      kpi('我的商品', '—', '读取中…') + kpi('结算单', '—', '读取中…') +
+      kpi('累计回款', '—', '读取中…') + kpi('报关 / 待发', '—', '读取中…') + '</div>'));
+
+    host.appendChild(el('div', '<div class="grid g2" style="margin-top:14px">' +
+      '<div class="card"><header><h2>已完成</h2><span class="desc" id="dash_done_n"></span></header><div class="body" id="dash_done"></div></div>' +
+      '<div class="card"><header><h2>还差这些</h2><span class="desc" id="dash_todo_n"></span></header><div class="body" id="dash_todo"></div></div>' +
+      '</div>'));
+
+    host.appendChild(el('div', '<div class="card" style="margin-top:14px"><header><h2>快捷入口</h2></header><div class="body"><div class="dash-links">' +
+      [['我的商品', 'listings'], ['内容工场', 'copy'], ['博客', 'blog'], ['文案润色', 'ai'], ['我的店铺', 'stores'], ['建店交付', 'delivery'], ['增长工作台', 'growth'], ['运行台（状态+费用）', 'console']]
+        .map(function (p) { return '<button type="button" class="dash-link" data-act="go.' + p[1] + '"><span>' + OPC.esc(p[0]) + '</span><b>→</b></button>'; }).join('') +
+      '</div></div></div>'));
 
     host.appendChild(el('div', '<div class="company-foot" id="dash_company"></div>'));
     loadDashCompany();
-
     loadDash();
   }
 
@@ -198,85 +198,184 @@
 
   function loadDash() {
     var u = OPC.session.user();
-    var st = document.getElementById('dash_state');
-    if (st) {
-      var days = (u && u.expiresAt) ? Math.ceil((new Date(u.expiresAt) - new Date()) / 86400000) : null;
-      var cls = days !== null && days <= 30 ? 'warn' : 'ok';
-      st.innerHTML = '<div class="alert ' + cls + '">' +
-        '<span class="ico">🛡</span><div>每个商品在写成外文介绍前，系统会先检查有没有不能卖的内容（宗教类、濒危动植物等），命中就不生成。' +
-        (u && u.expiresAt
-          ? '服务到期日 <b>' + OPC.fmtDate(u.expiresAt) + '</b>（还剩 ' + days + ' 天）' +
-            (days <= 30 ? '，快到期了，记得找平台负责人续期。' : '。')
-          : ' 当前账号为长期有效。') +
-        '</div></div>';
-    }
+    Promise.all([
+      safeGet('/api/dashboard/kpi'),
+      safeGet('/api/stores'),
+      safeGet('/api/ai/status'),
+      safeGet('/api/shopify/delivery')
+    ]).then(function (all) {
+      var kres = all[0] || {}, sres = all[1] || {}, ares = all[2] || {}, dres = all[3] || {};
+      var k = kres.kpi || {};
+      var stores = (sres.stores || []);
+      var aiStatus = ares.status || {};
+      var runs = ares.runs || [];
+      var keyOk = ares.key_required === false && (aiStatus.activeProvider || 'rules') !== 'rules';
+      var deliveries = (dres.list || []);
+      var steps = [
+        { n: '开通店铺', d: '至少建一家自己的店铺，商品和订单才有归属', done: stores.length > 0, view: 'stores', extra: stores.length ? ('已开 ' + stores.length + ' 家') : '' },
+        { n: '添加第一个商品', d: '把要卖的东西录进系统', done: (k.listingsTotal || 0) > 0, view: 'listings', extra: (k.listingsTotal || 0) > 0 ? ((k.listingsTotal || 0) + ' 个商品') : '' },
+        { n: '写好英文介绍', d: '用内容工场或文案润色生成 / 润色英文文案', done: runs.length > 0, view: 'copy', extra: runs.length ? ('已有 ' + runs.length + ' 条 AI 记录') : '' },
+        { n: '接通 AI 模型', d: '在规芯门户「模型接入」录入并测试你自己的模型 Key（BYOK）', done: keyOk, view: 'ai', extra: keyOk ? ('当前：' + ((aiStatus.minimax && aiStatus.minimax.name) || aiStatus.activeProvider)) : '未接通' },
+        { n: '建店交付', d: '独立站需求、自动检查与上线门禁', done: deliveries.length > 0, view: 'delivery', extra: deliveries.length ? ('已有 ' + deliveries.length + ' 个项目') : '' },
+        { n: '记第一笔回款', d: '钱到账后记一笔，系统算出能拿到多少人民币', done: (k.settlements || 0) > 0, view: 'settlement', extra: (k.settlements || 0) > 0 ? ((k.settlements || 0) + ' 笔') : '' },
+        { n: '走第一票报关', d: '货合法送出中国需要的单据', done: (k.customsBatches || 0) > 0, view: 'customs', extra: (k.customsBatches || 0) > 0 ? ((k.customsBatches || 0) + ' 票') : '' },
+        { n: '发第一单货', d: '记单号、算运费、查货到哪了', done: (k.shipments || 0) > 0, view: 'logistics', extra: (k.shipments || 0) > 0 ? ((k.shipments || 0) + ' 单') : '' }
+      ];
+      var done = steps.filter(function (s) { return s.done; });
+      var todo = steps.filter(function (s) { return !s.done; });
+      var next = todo[0] || null;
 
-    OPC.guard(OPC.apiGet('/api/dashboard/kpi')).then(function (res) {
-      if (!res) return;
-      var d = res.kpi || {};
-      var kh = document.getElementById('dash_kpis');
-      if (kh) {
-        kh.innerHTML =
-          kpi('我的商品', d.listingsTotal || 0,
-            '在卖 ' + ((d.listingsByStatus || {}).listed || 0) + ' · 草稿 ' + ((d.listingsByStatus || {}).draft || 0)) +
-          kpi('结算单', d.settlements || 0, '累计 ' + (d.settlements || 0) + ' 笔') +
-          kpi('累计回款', '¥' + Math.round(d.cnyNet || 0).toLocaleString('zh-CN'), '国外回款换成人民币后的净额', 'money') +
-          kpi('报关 / 待发', (d.customsBatches || 0) + ' / ' + (d.pendingShipments || 0), '已报关单数 / 待发货数',
-            (d.pendingShipments || 0) > 0 ? 'todo' : '');
+      var heroT = document.getElementById('dash_next_title');
+      var heroD = document.getElementById('dash_next_desc');
+      var heroC = document.getElementById('dash_next_cta');
+      if (next) {
+        if (heroT) heroT.textContent = next.n;
+        if (heroD) heroD.textContent = next.d;
+        if (heroC) heroC.innerHTML = btn('去完成 →', 'go.' + next.view, 'primary');
+      } else {
+        if (heroT) heroT.textContent = '开店流程全部完成';
+        if (heroD) heroD.textContent = '继续保持：到运行台看系统在做什么、费用花在哪。';
+        if (heroC) heroC.innerHTML = btn('打开运行台', 'go.console', 'primary');
       }
-      Shell.setStatus([
-        { k: '当前', v: '我的生意' },
-        { k: '账号', v: (u && u.username) || '-' },
-        { k: '商品', v: String(d.listingsTotal || 0) },
-        { k: '结算单', v: String(d.settlements || 0) }
-      ]);
-      renderOnboard(d);
-    });
 
-    OPC.guard(OPC.apiGet('/api/listing/list')).then(function (res) {
-      if (!res) return;
-      var rows = (res.listings || []).slice(0, 10);
-      var box = document.getElementById('dash_listings');
-      if (!box) return;
-      box.innerHTML = rows.length
-        ? '<div class="table-wrap"><table class="dt"><thead><tr><th>商品名</th><th>是什么</th><th class="num">售价（美元）</th><th>状态</th><th>建立</th></tr></thead><tbody>' +
-          rows.map(function (l) {
-            return '<tr><td class="strong">' + OPC.esc(l.title) + '</td><td>' + OPC.esc(l.type || '—') + '</td>' +
-              '<td class="num">' + (l.price === null || l.price === undefined ? '—' : '$' + l.price) + '</td>' +
-              '<td>' + statusPill(l.status) + '</td><td class="mono">' + OPC.esc(String(l.createdAt || '').slice(0, 10)) + '</td></tr>';
-          }).join('') + '</tbody></table></div>'
-        : '<div class="alert info">还没有商品。去「写商品介绍」把你的第一件产品写出来，两分钟就能看到英文介绍。</div>';
+      var stepsBox = document.getElementById('dash_steps');
+      if (stepsBox) {
+        stepsBox.innerHTML = steps.map(function (s, i) {
+          return '<button type="button" class="step-card ' + (s.done ? 'done' : (s === next ? 'next' : 'todo')) + '" data-act="go.' + s.view + '">' +
+            '<span class="step-no">' + (s.done ? '✓' : (i + 1)) + '</span>' +
+            '<span class="step-t">' + OPC.esc(s.n) + '</span>' +
+            '<span class="pill ' + (s.done ? 'ok' : (s === next ? 'warn' : '')) + '">' + (s.done ? '已完成' : (s === next ? '下一步' : '待办')) + '</span>' +
+            '<span class="step-d">' + OPC.esc(s.extra || s.d) + '</span>' +
+            '<span class="step-go">' + (s.done ? '查看 →' : '去做 →') + '</span>' +
+            '</button>';
+        }).join('');
+      }
+
+      var kh = document.getElementById('dash_kpis');
+      if (kh) kh.innerHTML =
+        kpi('我的商品', k.listingsTotal || 0, '在卖 ' + ((k.listingsByStatus || {}).listed || 0) + ' · 草稿 ' + ((k.listingsByStatus || {}).draft || 0)) +
+        kpi('结算单', k.settlements || 0, '累计 ' + (k.settlements || 0) + ' 笔') +
+        kpi('累计回款', '¥' + Math.round(k.cnyNet || 0).toLocaleString('zh-CN'), '国外回款换成人民币后的净额', 'money') +
+        kpi('报关 / 待发', (k.customsBatches || 0) + ' / ' + (k.pendingShipments || 0), '已报关单数 / 待发货数', (k.pendingShipments || 0) > 0 ? 'todo' : '');
+
+      var dn = document.getElementById('dash_done'), dt = document.getElementById('dash_todo');
+      if (dn) dn.innerHTML = done.length
+        ? done.map(function (s) { return '<div class="dash-row done"><span class="tick">✓</span><b>' + OPC.esc(s.n) + '</b><span class="sub">' + OPC.esc(s.extra || '') + '</span><button type="button" class="btn ghost sm" data-act="go.' + s.view + '">查看</button></div>'; }).join('')
+        : '<p class="hint">还没完成任何一步。从上面的「下一步」开始。</p>';
+      if (dt) dt.innerHTML = todo.length
+        ? todo.map(function (s) { return '<div class="dash-row todo"><span class="tick">○</span><b>' + OPC.esc(s.n) + '</b><span class="sub">' + OPC.esc(s.d) + '</span><button type="button" class="btn ghost sm" data-act="go.' + s.view + '">去做 →</button></div>'; }).join('')
+        : '<p class="hint">全部完成。有新任务时这里会出现提醒。</p>';
+      var dnn = document.getElementById('dash_done_n'), dtn = document.getElementById('dash_todo_n');
+      if (dnn) dnn.textContent = done.length + ' 步';
+      if (dtn) dtn.textContent = todo.length + ' 步';
+
+      Shell.setStatus([
+        { k: '当前', v: '仪表盘' },
+        { k: '账号', v: (u && u.username) || '-' },
+        { k: '商品', v: String(k.listingsTotal || 0) },
+        { k: '结算单', v: String(k.settlements || 0) }
+      ]);
     });
   }
 
-  /* 新手进度：完全由真实数据判定，不写死勾选状态 */
-  function renderOnboard(d) {
-    var box = document.getElementById('dash_onboard');
-    if (!box) return;
-    var hasListing = (d.listingsTotal || 0) > 0;
-    var hasSettle = (d.settlements || 0) > 0;
-    var hasCustoms = (d.customsBatches || 0) > 0;
-    var steps = [
-      { n: '第一步', t: '写出第一个商品', d: '把中文的产品信息填进去，系统写成外国人看得懂的英文介绍。', done: hasListing, act: 'go.factory', btn: '去写商品' },
-      { n: '第二步', t: '记一笔真实回款', d: '卖出去的钱到账后记下来，系统算出手上能拿到多少人民币。', done: hasSettle, act: 'go.settlement', btn: '去记回款' },
-      { n: '第三步', t: '走一票出口报关', d: '把货合法送出中国要用的单据，先建一票看看到底要填什么。', done: hasCustoms, act: 'go.customs', btn: '去建报关' },
-      { n: '第四步', t: '看清整条生意链', d: '货源、商品、成交、回款连起来看；哪一段断了，系统会直接指出来。', done: hasListing && hasSettle, act: 'go.nodes', btn: '看生意链条' }
-    ];
-    var marked = false;
-    var html = '';
-    steps.forEach(function (s) {
-      var cls = s.done ? 'done' : (marked ? '' : 'now');
-      if (!s.done && !marked) marked = true;
-      html += '<div class="onboard-step ' + cls + '">' +
-        '<div class="onboard-n">' + (s.done ? '✓ ' : '') + s.n + '</div>' +
-        '<div class="onboard-t">' + OPC.esc(s.t) + '</div>' +
-        '<div class="onboard-d">' + OPC.esc(s.d) + '</div>' +
-        (cls === 'now'
-          ? '<button type="button" class="btn ghost sm" data-act="' + s.act + '">' + OPC.esc(s.btn) + '</button>'
-          : '') +
-        '</div>';
+  /* =========================================================
+     运行台：系统在干嘛 + AI 费用（全部来自真实记录）
+     ========================================================= */
+  function fmtMoney(n) {
+    if (n === null || n === undefined || isNaN(Number(n))) return '—';
+    var v = Number(n);
+    if (v === 0) return '¥0';
+    return '¥' + (v < 1 ? v.toFixed(4) : v.toFixed(2));
+  }
+
+  function viewConsole(host) {
+    host.innerHTML = pageHead('运行台',
+      '系统现在在干嘛、AI 用了哪个模型、花了多少钱。数字全部来自真实运行记录；没接通就如实显示未接通。',
+      btn('刷新', 'act.console.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="grid g4" id="con_kpis">' +
+      kpi('模型状态', '—', '读取中…') + kpi('AI 累计花费', '—', '读取中…') + kpi('已处理请求', '—', '读取中…') + kpi('系统运行', '—', '读取中…') + '</div>'));
+
+    host.appendChild(el('div', '<div class="card" style="margin-top:14px"><header><h2>AI 模型与费用</h2></header><div class="body" id="con_ai">正在读取…</div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>最近 AI 调用</h2></header><div class="body tight" id="con_runs"></div></div>'));
+    host.appendChild(el('div', '<div class="card"><header><h2>系统最近收到的请求</h2><span class="desc">真实请求日志（最近 30 条）</span></header><div class="body tight" id="con_reqs"></div></div>'));
+
+    loadConsole();
+  }
+
+  function loadConsole() {
+    Promise.all([safeGet('/api/ai/status'), safeGet('/api/system/health'), safeGet('/api/system/requests?n=30')]).then(function (all) {
+      var a = all[0] || {}, h = all[1] || {}, r = all[2] || {};
+      var st = a.status || {};
+      var runs = a.runs || [];
+      var keyOk = a.key_required === false && (st.activeProvider || 'rules') !== 'rules';
+      var obs = h.observability || {};
+      var counters = obs.counters || {};
+      var totalReq = 0;
+      for (var k in counters) if (k.indexOf('http.') === 0) totalReq += (counters[k] || 0);
+      var upMs = NaN;
+      try { upMs = new Date(obs.ts || Date.now()) - new Date(obs.startedAt || 0); } catch (e) { /* ignore */ }
+      var upDays = (isFinite(upMs) && upMs > 0) ? (upMs / 86400000) : NaN;
+      var costSum = 0, tokens = 0, counted = 0;
+      runs.forEach(function (x) {
+        if (typeof x.costCny === 'number') { costSum += x.costCny; counted += 1; }
+        var u = x.usage || {};
+        var tk = (typeof u.totalTokens === 'number') ? u.totalTokens : ((u.promptTokens || 0) + (u.completionTokens || 0));
+        if (tk) tokens += tk;
+      });
+      var kh = document.getElementById('con_kpis');
+      if (kh) kh.innerHTML =
+        kpi('模型状态', keyOk ? ((st.minimax && st.minimax.name) || st.activeProvider) : '未接通',
+          keyOk ? ('模型 ' + ((st.minimax && st.minimax.model) || '—')) : '去门户「模型接入」配置', keyOk ? '' : 'todo') +
+        kpi('AI 累计花费', fmtMoney(counted ? costSum : null), counted ? ('按记录合计（' + counted + ' 条有成本）') : '没有带费用的调用记录', 'money') +
+        kpi('已处理请求', totalReq || '—', '服务启动以来累计') +
+        kpi('系统运行', isFinite(upDays) ? (upDays >= 1 ? upDays.toFixed(1) + ' 天' : Math.max(1, Math.round(upMs / 3600000)) + ' 小时') : '—', '自服务启动');
+
+      var aiBox = document.getElementById('con_ai');
+      if (aiBox) {
+        var rows = '';
+        rows += '<div class="con-line"><span class="k">状态</span><span class="v">' + (keyOk ? '<span class="pill ok">已接通</span>' : '<span class="pill warn">未接通</span>') + '</span></div>';
+        rows += '<div class="con-line"><span class="k">服务商 / 模型</span><span class="v">' + OPC.esc((st.minimax && st.minimax.name) || st.activeProvider || '—') + ' / ' + OPC.esc((st.minimax && st.minimax.model) || '—') + '</span></div>';
+        rows += '<div class="con-line"><span class="k">凭证来源</span><span class="v">' + (st.source === 'key-vault' ? '规芯门户 Key 金库（你自己的 Key）' : (st.source === 'env' ? '本地测试环境变量' : '无')) + '</span></div>';
+        rows += '<div class="con-line"><span class="k">用量记录</span><span class="v">' + runs.length + ' 次调用 · 合计 ' + tokens + ' tokens</span></div>';
+        if (!keyOk) rows += '<div class="alert warn" style="margin-top:8px">还没有接通你自己的模型 Key（DeepSeek 等）。请到 <a href="https://guixinkeji.cn/portal.html" target="_blank" rel="noopener">规芯门户「模型接入」</a> 录入并测试后，回到这里即可使用。</div>';
+        rows += '<p class="hint" style="margin-top:8px">' + OPC.esc(st.note || '') + '</p>';
+        aiBox.innerHTML = rows;
+      }
+
+      var runsBox = document.getElementById('con_runs');
+      if (runsBox) {
+        T.mountTable(runsBox, {
+          id: 'con-runs', rows: runs, emptyText: '还没有 AI 调用记录。在内容工场或文案润色里用一次，这里就会出现。',
+          searchPlaceholder: '搜服务商或模型…',
+          columns: [
+            { key: 'createdAt', label: '时间', render: function (x) { return '<span class="mono">' + OPC.esc(OPC.fmtDateTime ? OPC.fmtDateTime(x.createdAt) : String(x.createdAt || '').slice(0, 19)) + '</span>'; } },
+            { key: 'kind', label: '用途', render: function (x) { return OPC.esc(x.kind === 'copy' ? (x.type + ' / ' + x.field + ' / ' + x.mode) : (x.listingId ? '商品 ' + x.listingId : '—')); } },
+            { key: 'provider', label: '服务商', render: function (x) { return OPC.esc(x.provider || '—'); } },
+            { key: 'model', label: '模型', render: function (x) { return OPC.esc(x.model || '—'); } },
+            { key: 'aiVerified', label: '真用 AI', render: function (x) { return x.aiVerified ? '<span class="pill ok">是</span>' : '<span class="pill">否</span>'; } },
+            { key: 'tokens', label: 'Tokens', align: 'num', render: function (x) { var u = x.usage || {}; var tk = (typeof u.totalTokens === 'number') ? u.totalTokens : ((u.promptTokens || 0) + (u.completionTokens || 0)); return tk ? String(tk) : '—'; } },
+            { key: 'costCny', label: '费用', align: 'num', render: function (x) { return fmtMoney(x.costCny); } }
+          ]
+        });
+      }
+
+      var reqBox = document.getElementById('con_reqs');
+      if (reqBox) {
+        var reqs = (r.requests || []).slice().reverse();
+        T.mountTable(reqBox, {
+          id: 'con-reqs', rows: reqs, emptyText: '还没有请求记录。',
+          searchPlaceholder: '搜路径…',
+          columns: [
+            { key: 'ts', label: '时间', render: function (x) { return '<span class="mono">' + OPC.esc(String(x.ts || '').replace('T', ' ').slice(0, 19)) + '</span>'; } },
+            { key: 'method', label: '方法', render: function (x) { return '<span class="mono">' + OPC.esc(x.method) + '</span>'; } },
+            { key: 'path', label: '路径', render: function (x) { return '<span class="mono">' + OPC.esc(x.path) + '</span>'; } },
+            { key: 'status', label: '状态', render: function (x) { return '<span class="pill ' + (x.status < 300 ? 'ok' : (x.status < 400 ? 'info' : (x.status < 500 ? 'warn' : 'no'))) + '">' + OPC.esc(x.status) + '</span>'; } },
+            { key: 'ms', label: '耗时(ms)', align: 'num' }
+          ]
+        });
+      }
     });
-    box.innerHTML = html;
   }
 
   /* =========================================================
@@ -307,7 +406,7 @@
       field('操作', '<div class="row">' + btn('按这个筛', 'act.listings.filter', 'teal') + btn('清空条件', 'act.listings.reset', 'ghost') + '</div>', '', 2) +
       '</div>' +
       '<div class="hint" id="lst_hint" style="margin-top:8px">Shopify 商品需双签后提交真实刊登任务；其余平台的“上架”是本地台账状态。</div>' +
-      '</div><div class="body tight" id="lst_tbl"></div></div>' +
+      '</div><div id="lst_priorities"></div><div class="body tight" id="lst_tbl"></div></div>' +
       '<div class="card"><header><h2>Shopify 刊登任务</h2></header><div class="body" id="sh_jobs">正在读取…</div></div>'));
 
     loadListings();
@@ -363,8 +462,12 @@
       S.listings.rows = rows;
       var box = document.getElementById('lst_tbl');
       if (!box) return;
+      var priorities = document.getElementById('lst_priorities');
+      if (priorities) priorities.innerHTML = S.listings.filter.sort === 'sales' && global.OPCEditorial
+        ? global.OPCEditorial.reviewQueue(rows) : '';
       T.mountTable(box, {
-        id: 'listings',
+        id: S.listings.filter.sort === 'sales' ? 'listings-sales' : 'listings',
+        keepOrder: true,
         rows: rows,
         emptyText: '这个条件下没有商品',
         searchPlaceholder: '搜商品名、店铺、平台或标签…',
@@ -383,6 +486,7 @@
           {
             key: '_act', label: '操作', sortable: false, align: 'right', render: function (r) {
               return (!r.storeId ? btn('归店', 'act.listing.store', 'ghost sm', r.id) : '') +
+                btn('优化文案', 'act.copy.listing', 'ghost sm', r.id) +
                 btn(r.platform === 'Shopify' ? '上传 Shopify' : '上架', 'act.listing.publish', 'teal sm', r.id) +
                 btn('删除', 'act.listing.remove', 'danger sm', r.id);
             }
@@ -427,6 +531,7 @@
       field('Shopify 店铺域名（Shopify 店才填）', input('st_shop_domain', 'xxx.myshopify.com')) +
       field('Shopify 销售渠道（点读取）', input('st_shop_pub', 'gid://shopify/Publication/…') + btn('读取', 'act.store.pubs_new', 'ghost sm') + '<div id="st_shop_channels" class="hint"></div>') +
       field('Shopify 库存地点（可选）', input('st_shop_loc', 'gid://shopify/Location/…')) +
+      field('Shopify 最终签收后', '<select id="st_shop_mode"><option value="draft">仅上传草稿（试运行）</option><option value="publish">上传并对买家发布</option></select>') +
       field('主要卖给哪个国家（可以不填）', input('st_country', 'US')) +
       field('哪天开的（可以不填）', '<input id="st_opened" type="date">') +
       field('备注（可以不填）', input('st_note', '例如：公司主体 / 站点'), '', 2) +
@@ -831,6 +936,7 @@
   }
 
   function signoffRow(r, actions) {
+    if (r.photo) actions = btn('查看原图与发布目标', 'act.signoff.photo', 'ghost sm', r.id) + (actions || '');
     var who = '审稿人：' + (r.reviewer ? r.reviewer.username : '未签') +
       ' · 负责人：' + (r.ownerSign ? r.ownerSign.username : '未签');
     return '<div class="row" style="justify-content:space-between;align-items:flex-start;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
@@ -2330,13 +2436,25 @@
 
   function registerActions() {
     var A = function (name, fn) { OPC.on(name, fn); };
-    A('act.blog.load', function () { loadBlog(false); });
-    A('act.blog.refresh', function () { loadBlog(true); });
-    A('act.copy.gen', function (field) { runCopy(field, 'write'); });
-    A('act.copy.polish', function (field) { runCopy(field, 'polish'); });
+    A('go.growth', function () { Shell.navigate('growth'); });
+    A('act.listings.bySales', function () {
+      T.saveState('listings-sales', {});
+      S.listings.filter = { storeId: '', platform: 'Shopify', status: '', from: '', to: '', sort: 'sales' };
+      Shell.navigate('listings');
+    });
+    A('act.listing.orders', function (id) {
+      var row = S.listings.rows.find(function (r) { return String(r.id) === id; });
+      if (!row) return;
+      S.stores.filter = { storeId: row.storeId || '', platform: row.platform || '', orderStatus: '', from: '', to: '', sort: 'date' };
+      Shell.navigate('stores');
+    });
+    if (global.OPCEditorial) global.OPCEditorial.install({
+      navigate: Shell.navigate, download: hoDownload,
+      listing: function (id) { return S.listings.rows.find(function (r) { return String(r.id) === id; }); }
+    });
 
     /* 导航 */
-    ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash']
+    ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash', 'console', 'copy', 'blog']
       .forEach(function (id) { A('go.' + id, function () { Shell.navigate(id); }); });
 
     /* 规则切换（按当前登录账号，服务端不信任请求体里的身份） */
@@ -2465,6 +2583,7 @@
 
     /* 审稿与签收 */
     A('act.signoff.reload', loadSignoff);
+    A('act.signoff.photo', function (id) { global.OPCPhoto.inspect(id); });
     A('act.signoff.submit', function () {
       submitSignoff(OPC.value('sgn_listing'), null);
     });
@@ -2513,7 +2632,7 @@
     A('act.signoff.owner_sign', function (arg) {
       OPC.confirmDialog({
         title: '项目负责人签收',
-        message: '你确认这一版可以对外交付？签收后如果内容再改，签字会自动失效，必须重新审、重新签。',
+        message: '确认已核对这一版的图片、售价、库存和目标店铺？Shopify 商品签收后会自动上传，已开启发布的店铺会对买家公开。内容再改需重新审核。',
         okText: '确认签收'
       }).then(function (yes) {
         if (!yes) return;
@@ -2578,6 +2697,7 @@
         shopUrl: OPC.value('st_url'), country: OPC.value('st_country'),
         shopifyDomain: OPC.value('st_shop_domain'), shopifyPublicationId: OPC.value('st_shop_pub'),
         shopifyLocationId: OPC.value('st_shop_loc'),
+        shopifyAutoPublish: OPC.value('st_shop_mode') === 'publish',
         openedAt: OPC.value('st_opened'), note: OPC.value('st_note')
       };
       OPC.guard(OPC.apiPost('/api/stores/add', body)).then(function (res) {
@@ -2585,6 +2705,7 @@
         var box = document.getElementById('st_msg');
         if (box) { box.classList.remove('hidden'); box.className = 'alert ok'; box.innerHTML = '店铺已建好：' + OPC.esc(res.store.name); }
         OPC.toastOk('店铺已建好：' + res.store.name);
+        var mode = document.getElementById('st_shop_mode'); if (mode) mode.value = 'draft';
         ['st_name', 'st_url', 'st_country', 'st_opened', 'st_note', 'st_shop_domain', 'st_shop_pub', 'st_shop_loc'].forEach(function (id) { var e = document.getElementById(id); if (e) e.value = ''; });
         loadStores();
       });
@@ -2612,6 +2733,8 @@
           field('Shopify 店铺域名', '<input id="ss_domain" value="' + OPC.esc(s.shopifyDomain || '') + '" placeholder="xxx.myshopify.com">') +
           field('销售渠道', '<input id="ss_pub" value="' + OPC.esc(s.shopifyPublicationId || '') + '" placeholder="gid://shopify/Publication/…">' + btn('读取渠道', 'act.store.pubs', 'ghost sm') + '<div id="ss_channels" class="hint"></div>') +
           field('库存地点（可选）', '<input id="ss_loc" value="' + OPC.esc(s.shopifyLocationId || '') + '" placeholder="gid://shopify/Location/…">', '', 2) +
+          field('最终签收后', '<select id="ss_mode"><option value="draft">仅上传草稿（试运行）</option><option value="publish"' +
+            (s.shopifyAutoPublish !== false ? ' selected' : '') + '>上传并对买家发布</option></select>', '', 2) +
           '</div>' +
           '<div class="hint" style="margin-top:6px">税率和运费属于 Shopify 店铺设置，商品资料只同步“是否可税”和库存；请在 Shopify 后台设置税率与运费模板。</div>' +
           '<div class="row" style="margin-top:8px">' + btn('启用订单/商品实时同步', 'act.store.webhook', 'ghost sm') + '</div>' +
@@ -2622,7 +2745,8 @@
             id: s.id,
             shopifyDomain: OPC.value('ss_domain'),
             shopifyPublicationId: OPC.value('ss_pub'),
-            shopifyLocationId: OPC.value('ss_loc')
+            shopifyLocationId: OPC.value('ss_loc'),
+            shopifyAutoPublish: OPC.value('ss_mode') === 'publish'
           }).then(function (res) {
             if (!res || !res.ok) return;
             h.close(); OPC.toastOk('上架设置已保存'); loadStores();
@@ -3920,6 +4044,7 @@
      --------------------------------------------------------- */
   function viewGrowth(host) {
     host.innerHTML = pageHead('增长工作台', '每天先看：哪条咨询要回、哪份报价要跟、哪个商品有真实需求。没有数据的项不编造。', '') +
+      '<div id="growth_outcomes"></div>' +
       card('今日待办', '来自本系统已导入的询价、报价和咨询。', '<div id="gr_today" class="hint">读取中…</div>') +
       card('需求信号', '只分析你导入的询价、搜索词和客服问题，不是全网数据。', '<textarea id="gr_inq_text" rows="3" placeholder="每行一条真实询盘，如：红色收纳盒 300 件 FOB US"></textarea><div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="gr_analyze">分析需求</button></div><div id="gr_sig" class="hint" style="margin-top:8px"></div>') +
       card('内容配方与发布', '同一商品事实生成可编辑图文；标记已发布必须有链接/凭证。', '<div class="form-grid c3">' +
@@ -3941,6 +4066,7 @@
         field('客户称呼', input('gr_buyer', '如：义乌客户')) + field('超时小时', input('gr_due', '4', 'number')) +
         field('咨询内容', '<textarea id="gr_text" rows="2" placeholder="买方原话"></textarea>', '', 2) +
         '</div><div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="gr_add_inq">加入接力箱</button></div><div id="gr_inq_list" class="hint" style="margin-top:8px"></div>');
+    if (global.OPCOutcomes) global.OPCOutcomes.mount(document.getElementById('growth_outcomes'), hoDownload);
     flowLoadProducts('gr');
     function refreshToday() {
       OPC.apiGet('/api/growth/today').then(function (r) {
@@ -4041,7 +4167,7 @@
         periodStart: document.getElementById('gr_eco_from').value, periodEnd: document.getElementById('gr_eco_to').value,
       }).then(function (r) {
         var out = document.getElementById('gr_eco_out');
-        out.innerHTML = r && r.ok ? '<span style="color:#15803d">已记录：' + OPC.esc(r.economics.kind) + '，利润 ¥' + OPC.esc(r.economics.profitCny) + '</span>' : '<span style="color:#b3261e">记录失败</span>';
+          out.innerHTML = r && r.ok ? '<span>已记账，按已填项目估算的收支差额 ¥' + OPC.esc(r.economics.profitCny) + '，不代表完整利润。</span>' : '<span style="color:#b3261e">记录失败</span>';
       }).catch(function (e) { OPC.toastErr('经营账记录失败：' + (e && e.message || e)); });
     };
     refreshToday(); refreshRecipes(); refreshInquiries();
@@ -4256,150 +4382,8 @@
     loadDelivery();
   }
 
-  function viewBlog(host) {
-    host.innerHTML = pageHead('博客',
-      '店铺文章一览：哪些已发布、哪些还是隐藏草稿、最近什么时候改的。平台只读展示；写稿、发布、删除仍在 Shopify 后台完成。');
-
-    host.appendChild(el('div', '<div class="card"><header><h2>店铺</h2></header><div class="body">' +
-      '<div class="form-grid">' +
-      field('店铺域名', input('blog_shop', '例如 n6x12s-7p.myshopify.com'), '需先在规芯门户录入该店铺的 Shopify 凭据并通过验证') +
-      field('操作', '<div class="row">' + btn('读取文章', 'act.blog.load', 'teal') + btn('强制刷新', 'act.blog.refresh', 'ghost') + '</div>', '', 2) +
-      '</div><div id="blog_kpis" class="row" style="margin-top:10px;flex-wrap:wrap;gap:10px"></div>' +
-      '<div id="blog_msg" class="hidden" style="margin-top:8px"></div></div></div>'));
-
-    host.appendChild(el('div', '<div class="card"><header><h2>文章</h2></header><div class="body tight" id="blog_tbl"></div></div>'));
-
-    var inp = document.getElementById('blog_shop');
-    if (inp) inp.value = localStorage.getItem('opc.blog.shop') || '';
-    loadBlog(false);
-  }
-
-  function loadBlog(force) {
-    var inp = document.getElementById('blog_shop');
-    var shop = ((inp && inp.value) || '').trim();
-    var box = document.getElementById('blog_tbl');
-    var kh = document.getElementById('blog_kpis');
-    var msg = document.getElementById('blog_msg');
-    if (!shop) {
-      if (box) box.innerHTML = '<p class="hint">先在上面填店铺域名，再点「读取文章」。凭据由门户的 Shopify 连接提供，平台不保存明文令牌。</p>';
-      return;
-    }
-    localStorage.setItem('opc.blog.shop', shop);
-    if (msg) msg.className = 'hidden';
-    if (kh) kh.innerHTML = '';
-    if (box) box.innerHTML = '<p class="hint">正在读取…</p>';
-    OPC.apiGet('/api/shopify/blog/articles?shop=' + encodeURIComponent(shop) + (force ? '&fresh=1' : '')).then(function (r) {
-      if (!r || r.ok === false) return;
-      var c = r.counts || {};
-      if (kh) kh.innerHTML =
-        kpi('文章', c.total || 0, '含隐藏草稿', '') +
-        kpi('已发布', c.published || 0, '公开可见', '') +
-        kpi('隐藏', c.hidden || 0, '还没对外', '');
-      T.mountTable(box, {
-        id: 'blog', rows: r.articles || [], emptyText: '这个店铺还没有文章。可以让系统生成草稿，或直接在 Shopify 后台写。',
-        searchPlaceholder: '搜标题或 handle…',
-        columns: [
-          {
-            key: 'title', label: '标题', render: function (x) {
-              return '<b>' + OPC.esc(x.title) + '</b><div class="hint mono">' + OPC.esc(x.blogHandle) + '/' + OPC.esc(x.handle) + '</div>';
-            }
-          },
-          { key: 'isPublished', label: '状态', render: function (x) { return x.isPublished ? '<span class="pill ok">已发布</span>' : '<span class="pill warn">隐藏</span>'; } },
-          { key: 'createdAt', label: '创建', render: function (x) { return x.createdAt ? '<span class="mono">' + OPC.esc(OPC.fmtDateTime(x.createdAt)) + '</span>' : '—'; } },
-          { key: 'publishedAt', label: '发布', render: function (x) { return x.publishedAt ? '<span class="mono">' + OPC.esc(OPC.fmtDateTime(x.publishedAt)) + '</span>' : '<span class="muted">未发布</span>'; } },
-          {
-            key: '_act', label: '操作', sortable: false, align: 'right', render: function (x) {
-              var a = '<a class="btn ghost sm" href="' + OPC.esc(x.adminUrl) + '" target="_blank" rel="noopener">在 Shopify 开源文列表</a>';
-              var b = x.publicUrl ? ' <a class="btn ghost sm" href="' + OPC.esc(x.publicUrl) + '" target="_blank" rel="noopener">看页面</a>' : '';
-              return a + b;
-            }
-          }
-        ]
-      });
-    }).catch(function (e) {
-      if (box) box.innerHTML = '<p class="hint">读取失败。</p>';
-      if (msg) {
-        msg.className = '';
-        msg.innerHTML = '<span class="pill warn">读取失败</span> ' + OPC.esc(e && (e.msg || e.message) ? (e.msg || e.message) : '请稍后重试');
-      }
-    });
-  }
-
-  var COPY_FIELDS = [
-    { id: 'title', label: '商品标题', hint: '10–70 字符；核心词前置，不堆砌', rows: 2 },
-    { id: 'content', label: '商品正文', hint: '只写已给事实；不编造认证/产地/价格/库存', rows: 7 },
-    { id: 'excerpt', label: '商品摘要', hint: '40–200 字符；卡片与列表文案', rows: 2 },
-    { id: 'meta_title', label: 'SEO 标题', hint: '约 60 字符 + 可选 | DORJEA 后缀', rows: 2 },
-    { id: 'meta_description', label: 'SEO 描述', hint: '120–160 字符；Swap Test：换成同类商品仍成立则不合格', rows: 3 },
-    { id: 'category', label: '商品分类', hint: '只能从分类注册表匹配；匹配不到就留空并说明', rows: 2 },
-    { id: 'alt_text', label: '图片 Alt', hint: '≤125 字符；描述图中可见内容，禁文件名/泛化词', rows: 2 }
-  ];
-
-  function copyVal(id) {
-    var el = document.getElementById(id);
-    return el ? String(el.value || '').trim() : '';
-  }
-
-  function viewCopy(host) {
-    var rows = COPY_FIELDS.map(function (f) {
-      return '<div class="card" style="margin-bottom:10px"><header><h2 style="font-size:14px">' + OPC.esc(f.label) +
-        ' <span class="hint" style="font-weight:400">' + OPC.esc(f.hint) + '</span></h2></header>' +
-        '<div class="body">' +
-        '<div class="row" style="gap:6px;margin-bottom:8px">' +
-        btn('生成', 'act.copy.gen', 'teal sm', f.id) + btn('润色', 'act.copy.polish', 'ghost sm', f.id) +
-        '<span class="hint" id="cp_badge_' + f.id + '"></span></div>' +
-        '<textarea id="cp_out_' + f.id + '" rows="' + f.rows + '" style="width:100%" placeholder="结果会出现在这里，可直接改；红灯=被规则拦下"></textarea>' +
-        '<div id="cp_warn_' + f.id + '" style="margin-top:6px"></div>' +
-        '</div></div>';
-    }).join('');
-
-    host.innerHTML = pageHead('内容工场',
-      '标题、正文、摘要、SEO 标题/描述、分类、图片 Alt 的生成与润色。AI 结果会先过红线与禁用宣称检查；被拦截的不会冒充结果。润色优先用各字段框里现有文字。') +
-      '<div class="card"><header><h2>源资料（AI 只根据这里的事实写）</h2></header><div class="body">' +
-      '<div class="form-grid">' +
-      field('商品标题', input('cp_title', '例如：Tibetan incense sticks')) +
-      field('商品描述', input('cp_desc', '材质/工艺/用途/尺寸，越具体越好')) +
-      field('材质', input('cp_material', '例如：juniper, sandalwood')) +
-      field('工艺', input('cp_craft', '例如：hand-blended, semi-handmade')) +
-      field('用途/场景', input('cp_use', '例如：morning ritual, meditation')) +
-      field('Alt 线索（图片里能看到什么）', input('cp_alt_hint', '例如：brass holder, three crimson sticks', '', 2), '', 2) +
-      '</div><p class="hint" style="margin-top:8px">模型凭证走规芯门户「模型接入」（BYOK）；没配 Key 时引擎会明确报错，不会用规则模板冒充 AI。</p></div></div>' +
-      rows;
-  }
-
-  function runCopy(field, mode) {
-    var source = {
-      title: copyVal('cp_title'), desc: copyVal('cp_desc'), material: copyVal('cp_material'),
-      craft: copyVal('cp_craft'), use: copyVal('cp_use'), alt_hint: copyVal('cp_alt_hint')
-    };
-    var out = document.getElementById('cp_out_' + field);
-    var badge = document.getElementById('cp_badge_' + field);
-    var warn = document.getElementById('cp_warn_' + field);
-    source.existing = out && out.value.trim() ? out.value.trim() : '';
-    if (mode === 'polish' && !source.existing) {
-      OPC.toastWarn('润色需要现成文字：先在该字段框里贴入或先生成一版');
-      return;
-    }
-    if (badge) badge.innerHTML = '处理中…';
-    if (warn) warn.innerHTML = '';
-    OPC.apiPost('/api/copy/generate', { type: 'product', field: field, mode: mode, source: source }).then(function (r) {
-      if (!r || r.ok === false) return;
-      if (out && r.text) out.value = r.text;
-      if (field === 'category' && Array.isArray(r.candidates) && r.candidates.length) {
-        if (warn) warn.innerHTML = '<span class="pill info">候选</span> ' + r.candidates.map(OPC.esc).join(' ｜ ') + (r.reason ? ' <span class="hint">' + OPC.esc(r.reason) + '</span>' : '');
-      } else if (warn) {
-        warn.innerHTML = (r.warnings || []).map(function (w) { return '<span class="pill warn">' + OPC.esc(w) + '</span>'; }).join(' ');
-      }
-      if (badge) {
-        badge.innerHTML = r.aiVerified
-          ? '<span class="pill ok">AI · ' + OPC.esc(r.model || '') + '</span> <span class="hint">成本 ¥' + (r.costCny === null || r.costCny === undefined ? '—' : r.costCny) + '</span>'
-          : '<span class="pill info">规则匹配</span>';
-      }
-    }).catch(function (e) {
-      if (badge) badge.innerHTML = '';
-      if (warn) warn.innerHTML = '<span class="pill no">失败</span> ' + OPC.esc(e && (e.msg || e.message) ? (e.msg || e.message) : '请稍后重试');
-    });
-  }
+  function viewBlog(host) { global.OPCEditorial.viewBlog(host); }
+  function viewCopy(host) { global.OPCEditorial.viewCopy(host); }
 
   function install() {
     Shell.register('delivery', viewDelivery);
@@ -4409,6 +4393,7 @@
     Shell.register('growth', viewGrowth);
     Shell.register('flowShenzhen', viewFlowShenzhen);
     Shell.register('dash', viewDash);
+    Shell.register('console', viewConsole);
     Shell.register('stores', viewStores);
     Shell.register('listings', viewListings);
     Shell.register('factory', viewFactory);
@@ -4429,7 +4414,11 @@
 
   global.OPCViews = {
     install: install,
-    onLogout: function () { S.factory.batch = []; S.factory.lastSingle = null; },
+    onLogout: function () {
+      S.factory.batch = []; S.factory.lastSingle = null; S.listings.rows = [];
+      if (global.OPCEditorial) global.OPCEditorial.reset();
+      if (global.OPCOutcomes) global.OPCOutcomes.reset();
+    },
     state: S
   };
 })(typeof window !== 'undefined' ? window : globalThis);

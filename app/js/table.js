@@ -54,7 +54,7 @@
     var rows = opts.rows || [];
     var st = loadState(id);
     var q = st.q || '';
-    var sortKey = st.sortKey || (cols[0] && cols[0].sortable !== false ? cols[0].key : null);
+    var sortKey = st.sortKey || (!opts.keepOrder && cols[0] && cols[0].sortable !== false ? cols[0].key : null);
     var sortDir = st.sortDir || 'asc';
     var page = st.page || 1;
     var pageSize = st.pageSize || opts.pageSize || 25;

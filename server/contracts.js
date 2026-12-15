@@ -159,6 +159,7 @@ define({
     bullets: A('string'), facts: O(false), untranslated: A('object'), missing: A('object'),
     price: N(false), priceUsd: N(false), weightKg: N(false),
     destCountry: S(false), toCountry: S(false), status: S(false), source: S(false), supplyId: S(false),
+    shopifyHandle: S(false), shopifySku: S(false), shopifyVariants: A('object'), shopifyImages: A('object'), photoFiles: A('string'),
     storeId: S(false), platform: S(false)
   },
   response: { required: ['ok', 'listing'] }

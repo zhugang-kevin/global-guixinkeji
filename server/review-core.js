@@ -348,7 +348,14 @@ function deliverySnapshot(l) {
     craft: clean(f.craft || o.craft),
     use: clean(f.use || o.use),
     region: clean(f.region || o.region),
-    type: clean(f.type || o.type)
+    type: clean(f.type || o.type),
+    // Only the new workflow includes these keys. Preserve legacy fingerprints.
+    ...(o.source === 'merchant-photos' ? {
+      source: o.source, storeId: clean(o.storeId), photoTarget: o.photoTarget || null,
+      shopifySku: clean(o.shopifySku), shopifyHandle: clean(o.shopifyHandle),
+      shopifyImages: o.shopifyImages || [], shopifyVariants: o.shopifyVariants || [],
+      facts: { category: clean(f.category), article: clean(f.article) }
+    } : {})
   };
 }
 

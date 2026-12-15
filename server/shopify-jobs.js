@@ -40,6 +40,11 @@ async function processOne(job, deps) {
   try {
     const source = listing.get(current.listingId, current.owner);
     const approval = source && signoff.statusFor(current.owner, source, current.listingId);
+    const photoAuthorized = () => require('./photo-workflow').authorized(current.owner, current.shopDomain);
+    if (source?.source === 'merchant-photos' && (!current.product.photo || !photoAuthorized())) {
+      current.status = 'manual_review'; current.lastError = '需要核对真实店铺授权';
+      current.updatedAt = new Date().toISOString(); save(rows); return publicJob(current);
+    }
     if (!source || source.platform !== 'Shopify' || !approval || approval.deliveryLocked || approval.contentHash !== current.contentHash) {
       current.status = 'approval_expired'; current.lastError = 'Listing 已变更或双签失效，必须重新批准';
       current.updatedAt = new Date().toISOString(); save(rows); return publicJob(current);
@@ -47,8 +52,11 @@ async function processOne(job, deps) {
     const credentials = await (d.resolve || vault.resolve)(current.owner, current.shopDomain);
     const client = (d.createClient || createClient)({ shopDomain: current.shopDomain, accessToken: credentials.accessToken });
     const result = await (d.upload || upload.upload)(current.owner, current.shopDomain, current.product, client, {
+      listingId: current.listingId,
       checkApproval: () => {
         const latest = listing.get(current.listingId, current.owner);
+        if (latest?.source === 'merchant-photos' &&
+            (!photoAuthorized() || !require('./photo-workflow').matches(latest, require('./store-core').get(latest.storeId, current.owner)))) return false;
         const status = latest && latest.platform === 'Shopify' && signoff.statusFor(current.owner, latest, current.listingId);
         return !!(status && !status.deliveryLocked && status.contentHash === current.contentHash);
       }

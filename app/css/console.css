@@ -1,0 +1,87 @@
+/* ============================================================
+   console.css — 仪表盘（贸易流程步骤）与运行台（状态+费用）
+   与 app.css 的卡片/按钮/胶囊同一套配色与圆角。
+   ============================================================ */
+
+.trade-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: linear-gradient(135deg, #0e6f66 0%, #0d9488 100%);
+  color: #fff;
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+}
+.trade-hero .th-main small { display: block; font-size: 11px; letter-spacing: .08em; opacity: .85; }
+.trade-hero .th-main h2 { margin: 4px 0; font-size: 20px; }
+.trade-hero .th-main p { margin: 0; opacity: .92; font-size: 13px; }
+.trade-hero .th-side { flex: none; }
+.trade-hero .th-side .btn.primary { background: #fff; color: var(--brand-ink); border-color: #fff; }
+
+.trade-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.step-card {
+  text-align: left;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "no t pill" "d d d" "go go go";
+  gap: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color .15s, box-shadow .15s;
+}
+.step-card:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgba(13, 148, 136, .12); }
+.step-card .step-no {
+  grid-area: no;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--surface-3);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: var(--ink-2);
+}
+.step-card .step-t { grid-area: t; font-weight: 700; font-size: 13px; }
+.step-card .pill { grid-area: pill; justify-self: end; }
+.step-card .step-d { grid-area: d; font-size: 12px; color: var(--ink-3); }
+.step-card .step-go { grid-area: go; font-size: 12px; font-weight: 700; color: var(--accent-ink); }
+.step-card.done { background: var(--ok-soft); border-color: #bfe3cd; }
+.step-card.done .step-no { background: var(--ok); color: #fff; }
+.step-card.next { border-color: var(--warn); box-shadow: 0 0 0 2px rgba(180, 83, 9, .12); }
+.step-card.next .step-no { background: var(--warn); color: #fff; }
+
+.dash-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.dash-row:last-child { border-bottom: 0; }
+.dash-row .tick { width: 18px; text-align: center; font-weight: 700; }
+.dash-row.done .tick { color: var(--ok); }
+.dash-row.todo .tick { color: var(--ink-3); }
+.dash-row .sub { color: var(--ink-3); font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.dash-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.dash-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface-2);
+  cursor: pointer; font: inherit; font-size: 13px; color: var(--ink);
+}
+.dash-link:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+.dash-link b { color: var(--accent-ink); }
+
+.con-line { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.con-line:last-of-type { border-bottom: 0; }
+.con-line .k { width: 110px; color: var(--ink-3); flex: none; }
+.con-line .v { flex: 1; }
+
+.nav-group-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; background: none; border: 0; cursor: pointer; font: inherit; }
+.nav-group-toggle .chev { opacity: .5; font-size: 10px; }
+
+@media (max-width: 1100px) {
+  .trade-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

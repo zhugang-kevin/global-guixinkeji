@@ -42,6 +42,10 @@ function resolveConfig(listing, store) {
   const L = listing || {}, S = store || {};
   if (S.platform !== 'Shopify') return { ok: false, code: 'SHOPIFY_STORE_REQUIRED', msg: '商品必须归到 Shopify 店铺' };
   if (S.status !== 'active') return { ok: false, code: 'SHOPIFY_STORE_REQUIRED', msg: '店铺不在营业中，不能自动上架' };
+  const photo = L.source === 'merchant-photos';
+  if (photo && (!require('./photo-workflow').matches(L, S) || !require('./review-core').check(L).ok)) {
+    return { ok: false, code: 'REVIEW_NOT_PASSED', msg: '商品资料或店铺设置已变化，需要重新核对' };
+  }
   let shopDomain;
   try { shopDomain = core.normalizeShopDomain(S.shopifyDomain || S.shopUrl || ''); }
   catch (e) { return { ok: false, code: 'SHOPIFY_DOMAIN_REQUIRED', msg: '请先在店铺设置里填 Shopify 域名（xxx.myshopify.com）' }; }
@@ -85,6 +89,12 @@ function resolveConfig(listing, store) {
     autoPublish: S.shopifyAutoPublish !== false,
     publicationId
   };
+  if (photo) {
+    const escape = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    product.photo = true;
+    product.seo = { title: L.title, description: L.desc };
+    product.descriptionHtml = '<p>' + escape(L.desc) + '</p><ul>' + L.bullets.map(x => '<li>' + escape(x) + '</li>').join('') + '</ul>';
+  }
   return { ok: true, shopDomain, publicationId, locationId, handle, sku, product };
 }
 
@@ -103,12 +113,15 @@ async function autoEnqueue(owner, listingId, deps) {
   if (!store) return { ok: false, code: 'SHOPIFY_STORE_REQUIRED', msg: '商品还没有归到 Shopify 店铺' };
   const cfg = resolveConfig(L, store);
   if (!cfg.ok) return cfg;
+  if (cfg.product.photo && !require('./photo-workflow').authorized(owner, cfg.shopDomain)) {
+    return { ok: false, code: 'PREPAYMENT_STAGE_BLOCKED', msg: '该店尚未授权真实店铺验收。授权生效后，可重新提交已签收的商品。' };
+  }
 
   const patch = {};
   if (!L.shopifyHandle) patch.shopifyHandle = cfg.handle;
   if (!L.shopifySku) patch.shopifySku = cfg.sku;
   if (!Array.isArray(L.shopifyVariants) || !L.shopifyVariants.length) patch.shopifyVariants = cfg.product.variants;
-  if (Object.keys(patch).length) d.listing.update(L.id, patch, owner);
+  if (Object.keys(patch).length && !cfg.product.photo) d.listing.update(L.id, patch, owner);
 
   const result = d.jobs.enqueue(owner, L.id, cfg.shopDomain, cfg.product, prepared.approval.contentHash);
   if (!result || !result.ok) return result || { ok: false, code: 'SHOPIFY_ENQUEUE_FAILED' };

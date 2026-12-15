@@ -195,9 +195,20 @@ function ownerSignBy(actor, recordId, note) {
 
 function publicRecord(rec) {
   return Object.assign(
+    rec.snapshot?.source === 'merchant-photos' ? { photo: true } : {},
     { id: rec.id, owner: rec.owner, listingId: rec.listingId, title: rec.title, updatedAt: rec.updatedAt },
     statusOfRecord(rec, rec.contentHash)
   );
+}
+
+function preview(id, actor, admin) {
+  const rec = loadAll().find(x => x.id === id);
+  if (!rec || rec.snapshot?.source !== 'merchant-photos' || !actor ||
+      (!admin && actor !== rec.owner && actor !== rec.reviewerUser) || snapshotHash(rec) !== rec.contentHash) return null;
+  const L = require('./listing-core').get(rec.listingId, rec.owner);
+  if (!L || review.contentHash(L) !== rec.contentHash) return null;
+  try { return { snapshot: rec.snapshot, photos: require('./photo-media').preview(L) }; }
+  catch (_) { return null; }
 }
 
 function list(owner, limit) {
@@ -241,5 +252,5 @@ function summarize(owner) {
 
 module.exports = {
   FILE, statusFor, submit, reviewBy, ownerSignBy,
-  list, inbox, pendingOwner, summarize, statusOfRecord
+  list, inbox, pendingOwner, summarize, statusOfRecord, preview
 };

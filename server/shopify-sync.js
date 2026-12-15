@@ -77,10 +77,10 @@ function applyProduct(owner, shopDomain, payload) {
   const images = imageMap(p);
   const first = variants[0] || {};
   const list = listingCore.list(owner);
-  const existing = list.find(l =>
+  const existing = list.find(l => l.storeId === store.id && (
     (l.facts && String(l.facts.shopifyProductId || '') === remoteId) ||
-    (l.storeId === store.id && l.shopifyHandle === String(p.handle || ''))
-  );
+    (p.handle && l.shopifyHandle === String(p.handle))
+  ));
   const facts = {
     shopifyProductId: remoteId,
     shopifyStatus: String(p.status || ''),

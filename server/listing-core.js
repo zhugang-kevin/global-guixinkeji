@@ -11,6 +11,8 @@ const store = require('./store');
 const review = require('./review-core');
 const platforms = require('./platforms');
 const storeCore = require('./store-core');
+const photos = require('./photo-workflow');
+const media = require('./photo-media');
 const FILE = 'listings.json';
 
 const ALL = '*';                 // ALL = 跨租户视图（仅平台主）
@@ -44,7 +46,7 @@ function normalizeVariants(v) {
       sku: cleanStr(o.sku),
       price: cleanStr(o.price),
       optionValues: Array.isArray(o.optionValues) ? o.optionValues.map(y => ({ optionName: cleanStr(y && y.optionName), name: cleanStr(y && y.name) })).filter(y => y.optionName && y.name) : [],
-      inventoryQuantity: Number.isFinite(Number(o.inventoryQuantity)) ? Number(o.inventoryQuantity) : null,
+      inventoryQuantity: o.inventoryQuantity != null && o.inventoryQuantity !== '' && Number.isFinite(Number(o.inventoryQuantity)) ? Number(o.inventoryQuantity) : null,
       taxable: o.taxable !== false,
       requiresShipping: o.requiresShipping !== false
     };
@@ -75,12 +77,22 @@ function list(owner, filter) {
 }
 
 // 保存 Listing（生成后可入库）。blocked=true 时拒绝保存（红线命中不得上架）
-function add(rec, owner) {
+function add(rec, owner, pack) {
   rec = rec || {};
   if (!rec.title || !String(rec.title).trim()) return { ok: false, code: 'INVALID', msg: 'title 必填' };
   if (rec.blocked) return { ok: false, code: 'BLOCKED', msg: rec.reason || '命中红线，不得保存' };
   const own = resolveOwnership(rec, owner);
   if (!own.ok) return own;
+  const fromPhotos = rec.source === photos.sourceName;
+  const files = rec.photoFiles;
+  if (fromPhotos) {
+    const shop = own.storeId && storeCore.get(own.storeId, owner);
+    if (!owner || owner === ALL || !shop || shop.platform !== 'Shopify' || shop.status !== 'active') {
+      return { ok: false, code: 'SHOPIFY_STORE_REQUIRED', msg: '请选择营业中的 Shopify 店铺' };
+    }
+    try { rec = photos.normalizeDraft(rec, shop, pack); }
+    catch (_) { return { ok: false, code: 'INVALID', msg: '图片或文稿与待存商品不一致，请核对后再试' }; }
+  }
   // 语义层规范字段：priceUsd 为准，price 为兼容别名
   const priceVal = rec.priceUsd !== undefined && rec.priceUsd !== null && rec.priceUsd !== '' ? Number(rec.priceUsd) : (rec.price === undefined || rec.price === '' ? null : Number(rec.price));
   const r = {
@@ -118,8 +130,31 @@ function add(rec, owner) {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
+  const arr = loadAll();
+  if (fromPhotos) {
+    r.photoTarget = rec.photoTarget;
+    const existing = arr.find(x => x.owner === owner && x.storeId === own.storeId && x.source === photos.sourceName &&
+      (x.shopifySku === r.shopifySku || x.shopifyImages.some(a => r.shopifyImages.some(b => b.url === a.url))));
+    if (existing) {
+      if (review.contentHash(existing) === review.contentHash(r)) return { ok: true, listing: existing, unchanged: true };
+      // A matching feed can complete an unsigned, incomplete draft. Never
+      // silently replace another SKU or a listing already ready for review.
+      const targetOnly = review.contentHash({ ...existing, photoTarget: r.photoTarget }) === review.contentHash(r);
+      if (existing.status !== 'draft' || require('./signoff-core').statusFor(owner, existing, existing.id).recordId ||
+          (!targetOnly && review.check(existing).ok) ||
+          existing.shopifyImages.map(x => x.url).join() !== r.shopifyImages.map(x => x.url).join() ||
+          (!existing.shopifySku.startsWith('IMG-') && existing.shopifySku !== r.shopifySku)) {
+        return { ok: false, code: 'EXISTS', msg: '该店已有相同图片或货号，未覆盖原商品' };
+      }
+      r.id = existing.id;
+      r.createdAt = existing.createdAt;
+      arr.splice(arr.indexOf(existing), 1);
+    }
+    try { media.persist(r, files); }
+    catch (_) { return { ok: false, code: 'INVALID', msg: '无法保存商品图片，请检查图片与存储空间' }; }
+  }
   r.contentHash = review.contentHash(r);
-  const arr = loadAll(); arr.push(r); saveAll(arr);
+  arr.push(r); saveAll(arr);
   return { ok: true, listing: r };
 }
 
@@ -135,6 +170,15 @@ function update(id, patch, owner) {
   if (i < 0) return { ok: false, code: 'NOT_FOUND', msg: 'Listing 不存在' };
   if (!canAccess(arr[i], owner)) return { ok: false, code: 'FORBIDDEN', msg: '无权操作他人 Listing' };
   const r = arr[i];
+  if (r.source === photos.sourceName) {
+    if (Object.keys(patch).some(k => !['id','status','seoScore','changeContextId','facts'].includes(k))) {
+      return { ok: false, code: 'INVALID', msg: '请从原图建品补齐资料，避免文案、图片和库存错位' };
+    }
+    if (patch.facts) {
+      const remoteKeys = ['shopifyProductId', 'shopifyStatus', 'shopifyUpdatedAt', 'shopifyImportedAt'];
+      patch = { ...patch, facts: Object.fromEntries(Object.entries(patch.facts).filter(([k]) => remoteKeys.includes(k))) };
+    }
+  }
   if (patch.title !== undefined) {
     if (!String(patch.title).trim()) return { ok: false, code: 'INVALID', msg: 'title 不能为空' };
     r.title = String(patch.title).trim();
@@ -184,7 +228,8 @@ function remove(id, owner) {
   const i = arr.findIndex(x => x.id === id);
   if (i < 0) return { ok: false, code: 'NOT_FOUND', msg: 'Listing 不存在' };
   if (!canAccess(arr[i], owner)) return { ok: false, code: 'FORBIDDEN', msg: '无权删除他人 Listing' };
-  arr.splice(i, 1); saveAll(arr);
+  const removed = arr.splice(i, 1)[0]; saveAll(arr);
+  if (removed.source === photos.sourceName) media.remove(removed);
   return { ok: true };
 }
 
