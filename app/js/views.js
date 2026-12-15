@@ -199,12 +199,14 @@
 
   function loadDash() {
     var u = OPC.session.user();
+    var target = document.getElementById('dash_hero');
     Promise.all([
       safeGet('/api/dashboard/kpi'),
       safeGet('/api/stores'),
       safeGet('/api/ai/status'),
       safeGet('/api/shopify/delivery')
     ]).then(function (all) {
+      if (!target || target !== document.getElementById('dash_hero')) return;
       var kres = all[0] || {}, sres = all[1] || {}, ares = all[2] || {}, dres = all[3] || {};
       var k = kres.kpi || {};
       var stores = (sres.stores || []);
@@ -244,7 +246,12 @@
       if (next) {
         if (heroT) heroT.textContent = next.n;
         if (heroD) heroD.textContent = next.d;
-        if (heroC) heroC.innerHTML = btn('去完成 →', 'go.' + next.view, 'primary');
+        if (heroC) {
+          heroC.innerHTML = btn('去完成 →', 'go.' + next.view, 'primary') +
+            (!stores.length && global.OPCExperience ? '<button type="button" class="btn ghost" id="dash_try">先用样品试一遍</button>' : '');
+          var demo = heroC.querySelector('#dash_try');
+          if (demo) demo.addEventListener('click', global.OPCExperience.open);
+        }
       } else {
         if (heroT) heroT.textContent = '开店流程全部完成';
         if (heroD) heroD.textContent = '继续保持：到运行台看系统在做什么、费用花在哪。';
@@ -976,16 +983,21 @@
   }
 
   function loadSignoff() {
-    if (!document.getElementById('sgn_summary')) return;
+    var summary = document.getElementById('sgn_summary');
+    if (!summary) return;
+    var session = OPC.session.get();
+    function current() {
+      return session === OPC.session.get() && summary === document.getElementById('sgn_summary');
+    }
     loadSignoffListings();
     var savedReviewer = OPC.lsGet('opc.reviewer') || '';
     var inp = document.getElementById('sgn_reviewer');
     if (inp && !inp.value) inp.value = savedReviewer;
 
     OPC.guard(OPC.apiGet('/api/listing/signoff/list')).then(function (res) {
-      if (!res) return null;
+      if (!res || !current()) return null;
       var sum = res.summary || {};
-      document.getElementById('sgn_summary').innerHTML =
+      summary.innerHTML =
         '<b>我的签收单：</b>已验收 ' + (sum.signed || 0) +
         ' · 待审稿 ' + (sum.reviewPending || 0) +
         ' · 待负责人签收 ' + (sum.ownerPending || 0) +
@@ -994,9 +1006,9 @@
       document.getElementById('sgn_mine').innerHTML = '<b>签收记录（' + mine.length + '）</b>' +
         (mine.length ? mine.map(function (r) { return signoffRow(r, ''); }).join('')
           : '<div class="hint">还没有提交过。先在下面「我的商品」里存好，再在这里选商品、填审稿人账号提交。</div>');
-      return OPC.apiGet('/api/listing/signoff/inbox');
+      return OPC.guard(OPC.apiGet('/api/listing/signoff/inbox'));
     }).then(function (res) {
-      if (!res) return null;
+      if (!res || !current()) return null;
       var recs = res.records || [];
       var inbox = document.getElementById('sgn_inbox');
       if (inbox) {
@@ -1011,8 +1023,9 @@
         if (ownerBox) ownerBox.innerHTML = '';
         return null;
       }
-      return OPC.apiGet('/api/listing/signoff/pending-owner');
+      return OPC.guard(OPC.apiGet('/api/listing/signoff/pending-owner'));
     }).then(function (res) {
+      if (!current()) return;
       var box = document.getElementById('sgn_owner');
       if (!box) return;
       if (!res) { box.innerHTML = ''; return; }

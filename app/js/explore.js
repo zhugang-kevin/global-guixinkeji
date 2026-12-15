@@ -15,7 +15,7 @@
     if (global.OPC && OPC.apiBase) return OPC.apiBase();
     return '';
   }
-  function esc(s) { return global.OPC ? OPC.esc(s) : String(s == null ? '' : s); }
+  var esc = global.OPC.esc;
 
   function call(method, path, body, token) {
     var headers = {};
@@ -346,11 +346,11 @@
       '<button type="button" class="btn ghost" id="ex_cancel">返回</button></div>';
     if (!S.token) {
       document.getElementById('ex_account').innerHTML =
-        '<div class="alert warn" style="margin-top:10px"><b>提交需求需要一个免费账号</b>（不收费，只用于把线索归属到你）。' +
-        '已有账号可直接登录；没有就填一个账号密码，系统会免费注册。</div>' +
+        '<div class="alert warn" style="margin-top:10px"><b>提交需求需要原外贸账号。</b>' +
+        '规芯统一账号请使用<a href="https://guixinkeji.cn/contact.html" target="_blank" rel="noopener">官方咨询</a>，不要在这里填写统一账号密码。</div>' +
         '<div class="form-grid c2">' +
         field('账号（≥3 字符）', input('ex_user', '如：dali_fang')) +
-        field('密码（≥6 位）', input('ex_pwd', '设置登录密码', 'password')) +
+        field('密码', input('ex_pwd', '原外贸账号密码', 'password')) +
         '</div>';
     }
     bind();
@@ -450,13 +450,8 @@
   function ensureToken() {
     if (S.token) return Promise.resolve(S.token);
     var u = val('ex_user'), p = val('ex_pwd');
-    if (!u || !p) return Promise.reject(new Error('请填写账号与密码（免费注册）'));
-    return call('POST', '/api/auth/register', { username: u, password: p, displayName: u })
-      .catch(function (e) {
-        // 已存在（USER_EXISTS）也继续尝试免费登录；密码错会在这里被后面的 free-login 拦住
-        if (e.code !== 'USER_EXISTS' && e.code !== 'INVALID') throw e;
-      })
-      .then(function () { return call('POST', '/api/auth/free-login', { username: u, password: p }); })
+    if (!u || !p) return Promise.reject(new Error('请填写原外贸账号与密码'));
+    return call('POST', '/api/auth/free-login', { username: u, password: p })
       .then(function (r) { S.token = r.token; return S.token; });
   }
 

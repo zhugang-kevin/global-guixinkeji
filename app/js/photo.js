@@ -261,5 +261,5 @@
         actions: [{ label: '关闭', kind: 'ghost' }] });
     });
   }
-  root.OPCPhoto = { mount, match, groups, reset, inspect };
+  root.OPCPhoto = { mount, match, groups, reset, inspect, prepare };
 })(window);

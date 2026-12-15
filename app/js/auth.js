@@ -9,6 +9,20 @@
   var securityInfo = null;
   var legalInfo = null;
   var captchaState = {};   // kind -> {id, svg}
+  var configFailed = false;
+  var officialSite = location.hostname === 'global.guixinkeji.cn';
+  var portal = 'https://guixinkeji.cn/';
+
+  function openExperience() {
+    if (global.OPCExperience) global.OPCExperience.open();
+    else OPC.toastWarn('体验页面未能加载，请刷新后重试。');
+  }
+  function portalEntry(action) {
+    if (!officialSite) return '';
+    var path = { register: 'register.html?from=global', login: 'login.html?from=global', reset: 'forgot.html?from=global' };
+    var label = { register: '注册规芯账号，进入体验 →', login: '用规芯账号登录 →', reset: '找回规芯账号密码 →' };
+    return '<a class="btn primary" id="portal_' + action + '" href="' + portal + path[action] + '">' + label[action] + '</a>';
+  }
 
   /**
    * 渲染登录外壳。
@@ -36,15 +50,16 @@
       '<p class="lead" data-tagline="slogan">' + OPC.esc(tg.slogan) + '</p>' +
       '</div></div>' +
       '<div class="auth-start">' +
-      '<div class="auth-start-t">先免费诊断：我的东西能不能卖到国外？</div>' +
-      '<div class="auth-start-d">不用注册、不用付钱。填你能确定的资料，先拿到：①能不能做 ②还缺什么 ③卖一单赚不赚 ④要办哪些资质；缺的资料会明确标「待确认」。</div>' +
-      '<button type="button" class="btn primary lg" id="btn_explore">开始免费诊断</button>' +
+      '<div class="auth-start-t">从一件商品，看懂 Shopify 自动化</div>' +
+      '<div class="auth-start-d">先用样品看英文商品页、搜索摘要、买家问答和博客选题。改一改售价，算算每单能留下多少钱。</div>' +
+      '<button type="button" class="btn primary lg" id="btn_try">免费体验自动化</button>' +
+      '<button type="button" class="btn ghost" id="btn_explore">诊断我的商品能否出海</button>' +
       '</div>' +
       '<div class="auth-tabs" id="auth_tabs">' +
       '<button type="button" data-tab="login" class="active">登录</button>' +
       '<button type="button" data-tab="register">注册</button>' +
       '<button type="button" data-tab="reset">找回密码</button>' +
-      (pending ? '<button type="button" data-tab="pending">等待开通</button>' : '') +
+      '<button type="button" data-tab="pending" hidden>等待开通</button>' +
       '</div>' +
       '<div id="auth_body"></div>' +
       '<div id="auth_firstrun" style="margin-top:14px"></div>' +
@@ -67,12 +82,15 @@
     tabs.querySelectorAll('[data-tab]').forEach(function (b) {
       b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); });
     });
+    document.getElementById('btn_try').addEventListener('click', openExperience);
     var exBtn = document.getElementById('btn_explore');
     if (exBtn) exBtn.addEventListener('click', function () {
       if (global.OPCExplore) global.OPCExplore.open();
       else OPC.toastErr('诊断页面没有打开，请刷新后重试');
     });
-    showTab(pending ? 'pending' : 'login');
+    var verifying = OPC.session.verifying();
+    if (verifying) showVerifyEmail(verifying);
+    else showTab(pending ? 'pending' : 'login');
     loadFirstRun();
     loadSecurityInfo();
   }
@@ -134,13 +152,43 @@
   }
 
   function loadSecurityInfo() {
-    OPC.apiGet('/api/config/public', { auth: false }).then(function (c) {
-      securityInfo = (c && c.security) || { captchaRequired: false };
+    configFailed = false;
+    OPC.loadPublicBrand().then(function (c) {
+      if (!c || !c.security || typeof c.security.captchaRequired !== 'boolean' ||
+          typeof c.security.emailVerificationRequired !== 'boolean' || typeof c.security.publicMode !== 'boolean') {
+        throw Error('注册配置不完整');
+      }
+      securityInfo = c.security;
       legalInfo = (c && c.legal) || null;
       if (OPC.applyLegal && legalInfo) OPC.applyLegal(legalInfo);
       renderLegal();
-      ['reg', 'rs'].forEach(prepareCaptcha);
-    }).catch(function () { securityInfo = { captchaRequired: false }; });
+    }).catch(function () {
+      configFailed = true;
+    }).then(function () {
+      // 只更新加载占位，不打断已在登录、验证或填写资料的用户。
+      var waiting = document.getElementById('auth_wait');
+      if (waiting) {
+        var legacy = document.getElementById('legacy_reset');
+        if (legacy) renderReset(legacy);
+        else showTab(waiting.getAttribute('data-for'));
+      }
+    });
+  }
+  function waitingForConfig(body, tab) {
+    if (securityInfo) return false;
+    body.innerHTML = '<div id="auth_wait" role="status" data-for="' + tab + '">' +
+      (configFailed ? '暂时连不上账号服务。请检查网络后重试。' : '正在连接账号服务…') + '</div>' +
+      (configFailed ? '<button type="button" class="btn ghost" id="reg_retry">重新连接</button>' : '');
+    var retry = document.getElementById('reg_retry');
+    if (retry) retry.addEventListener('click', function () {
+      loadSecurityInfo();
+      waitingForConfig(body, tab);
+    });
+    return true;
+  }
+  function showPortalSignup(body) {
+    body.innerHTML = '<p class="auth-intro">用规芯统一账号注册，完成后直接进入免费体验。不必绑定店铺或付款。连接真实店铺与发布商品需另行开通。</p>' +
+      portalEntry('register') + '<p class="auth-intro">已经有规芯账号？<a href="' + portal + 'login.html?from=global">直接登录</a></p>';
   }
   function captchaHtml(kind) {
     return '<div class="field" id="' + kind + '_captcha_wrap" style="display:none;margin-top:10px">' +
@@ -156,14 +204,18 @@
     wrap.style.display = '';
     var btn = wrap.querySelector('[data-captcha]');
     if (btn) btn.onclick = function () { refreshCaptcha(kind); };
-    if (!captchaState[kind]) refreshCaptcha(kind);
+    refreshCaptcha(kind);
   }
   function refreshCaptcha(kind) {
     var img = document.getElementById(kind + '_captcha_img');
     var ans = document.getElementById(kind + '_captcha_answer');
+    if (!img) return;
+    if (ans) ans.value = '';
+    var generation = img._generation = (img._generation || 0) + 1;
     delete captchaState[kind];
     if (img) { img.classList.remove('slider'); img.textContent = '正在出题…'; }
     OPC.apiGet('/api/auth/captcha', { auth: false }).then(function (r) {
+      if (document.getElementById(kind + '_captcha_img') !== img || generation !== img._generation) return;
       if (!r || !r.id || (!r.svg && !r.bg)) { if (img) img.textContent = '验证码加载失败，请点「换一题」'; return; }
       var box = document.getElementById(kind + '_captcha_img');
       if (!box) return;
@@ -191,7 +243,7 @@
         if (ans) ans.style.display = '';
         box.innerHTML = r.svg;
       }
-    }).catch(function () { if (img) img.textContent = '验证码加载失败，请点「换一题」'; });
+    }).catch(function () { if (generation === img._generation) img.textContent = '验证码加载失败，请点「换一题」'; });
   }
   function captchaPayload(kind) {
     if (!securityInfo || !securityInfo.captchaRequired) return {};
@@ -205,37 +257,53 @@
     if (!ans) return null;
     return { captchaId: st.id, captchaAnswer: ans };
   }
-  function showVerifyEmail(box, email, note) {
-    if (!box) return;
-    box.style.display = 'block';
-    box.className = 'alert info';
+  function showVerifyEmail(email, note) {
+    OPC.session.setVerifying(email);
+    showTab('verify');
+    var box = document.getElementById('auth_body');
     box.innerHTML = '<b>还差一步：验证邮箱</b>' +
-      '<div style="margin-top:6px">' + OPC.esc(note || '验证码已发到邮箱，请查收。') + '</div>' +
+      '<div class="auth-intro">' + OPC.esc(email) + '<br>' + OPC.esc(note || '请填写邮件中的验证码。如果没有收到，可以重新发送。') + '</div>' +
       '<div class="row" style="margin-top:10px;align-items:flex-end">' +
-      '<div class="field" style="flex:1"><label>6 位验证码</label><input id="email_code" inputmode="numeric" maxlength="6" placeholder="邮箱里那 6 个数字"></div>' +
+      '<div class="field" style="flex:1"><label for="email_code">6 位验证码</label><input id="email_code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="邮箱里那 6 个数字"></div>' +
       '<button type="button" class="btn teal" id="btn_email_verify">验证邮箱</button></div>' +
       '<div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" id="btn_email_resend">没收到，再发一次</button>' +
-      '<span class="hint" style="margin-left:8px">验证后再等平台负责人开通。</span></div>' +
-      '<div id="email_msg" class="alert" style="display:none;margin-top:8px"></div>';
-    var em = email || OPC.value('reg_user') || OPC.value('rs_email') || '';
-    document.getElementById('btn_email_verify').addEventListener('click', function () {
+      '<button type="button" class="btn ghost sm" id="btn_email_back">用其他账号登录</button></div>' +
+      '<div id="email_msg" role="status" class="alert" style="display:none;margin-top:8px"></div>';
+    var verify = document.getElementById('btn_email_verify');
+    var resend = document.getElementById('btn_email_resend');
+    function current() { return document.getElementById('btn_email_verify') === verify; }
+    function busy(b) { verify.disabled = resend.disabled = b; }
+    document.getElementById('btn_email_back').addEventListener('click', function () { showTab('login'); });
+    document.getElementById('email_code').addEventListener('keydown', function (e) { if (e.key === 'Enter') verify.click(); });
+    verify.addEventListener('click', function () {
+      if (verify.disabled) return;
       var code = OPC.value('email_code');
       if (!/^\d{6}$/.test(code)) { emailMsg('验证码是 6 位数字', 'warn'); return; }
-      OPC.apiPost('/api/auth/email/verify', { email: em, code: code }).then(function () {
-        emailMsg('邮箱验证好了。等平台负责人开通后就能登录。', 'ok');
-        setTimeout(function () { showTab('pending'); }, 900);
-      }).catch(function (e) { emailMsg(OPC.explain(e.code, e.msg), 'danger'); });
+      busy(true);
+      OPC.apiPost('/api/auth/email/verify', { email: email, code: code }).then(function (r) {
+        if (!current()) return;
+        if (!r || !r.ok) { emailMsg('没有确认验证结果，请重试。', 'warn'); return; }
+        enterPreview(email);
+      }).catch(function (e) { emailMsg(OPC.explain(e.code, e.msg), 'danger'); }).finally(function () { busy(false); });
     });
-    document.getElementById('btn_email_resend').addEventListener('click', function () {
-      OPC.apiPost('/api/auth/email/resend', { email: em }).then(function (r) {
-        emailMsg((r && r.note) || '如果这个邮箱已注册，验证码会再发一次。', 'info');
-      }).catch(function (e) { emailMsg(OPC.explain(e.code, e.msg), 'danger'); });
+    resend.addEventListener('click', function () {
+      if (resend.disabled) return;
+      busy(true);
+      OPC.apiPost('/api/auth/email/resend', { email: email }).then(function (r) {
+        emailMsg((r && r.note) || '没有确认发送结果，请稍后重试。', r && r.delivered ? 'info' : 'warn');
+      }).catch(function (e) { emailMsg(OPC.explain(e.code, e.msg), 'danger'); }).finally(function () { busy(false); });
     });
     function emailMsg(t, k) {
+      if (!current()) return;
       var m = document.getElementById('email_msg');
       if (!m) return;
       m.style.display = 'block'; m.className = 'alert ' + (k || 'info'); m.textContent = t;
     }
+  }
+  function enterPreview(email) {
+    OPC.session.setPending(email);
+    showTab('pending');
+    openExperience();
   }
   function showMfaPanel(box, mfaToken) {
     if (!box) return;
@@ -268,36 +336,59 @@
     // 自足性：外壳可能尚未渲染（首次进入 / 异步探活后才进入），此时先补渲染，
     // 避免"调用方必须先 renderAuth"这种隐式前置条件导致空指针。
     if (!document.getElementById('auth_body')) renderAuth();
+    if (tab !== 'verify' && OPC.session.verifying()) OPC.session.setPending('');
     var tabsEl = document.getElementById('auth_tabs');
     if (tabsEl) {
       tabsEl.querySelectorAll('[data-tab]').forEach(function (b) {
-        b.classList.toggle('active', b.getAttribute('data-tab') === tab);
+        var key = b.getAttribute('data-tab');
+        if (key === 'pending') b.hidden = !OPC.session.pending();
+        b.classList.toggle('active', key === (tab === 'verify' ? 'register' : tab));
       });
     }
     var body = document.getElementById('auth_body');
     if (!body) return;
+    if (tab === 'verify') return;
+    // 官网新账号唯一入口为统一门户，外贸本地邮件或配置异常也不应阻断注册。
+    if (tab === 'register' && officialSite) { showPortalSignup(body); return; }
+    if ((tab === 'register' || (tab === 'reset' && !officialSite)) && waitingForConfig(body, tab)) return;
     if (tab === 'login') {
       body.innerHTML =
-        '<div class="field"><label>邮箱</label><input id="login_user" type="email" autocomplete="username" placeholder="你注册时用的邮箱"></div>' +
-        '<div class="field" style="margin-top:10px"><label>密码</label><input id="login_pwd" type="password" autocomplete="current-password" placeholder="输入密码"></div>' +
+        portalEntry('login') +
+        (officialSite ? '<p class="auth-intro">新用户请先<a href="' + portal + 'register.html?from=global">注册规芯账号</a>，注册后直接进入免费体验。</p>' +
+          '<details class="auth-intro"><summary>我用的是原外贸账号</summary>' : '') +
+        '<div class="field"><label for="login_user">邮箱或账号</label><input id="login_user" type="text" autocomplete="username" placeholder="注册时使用的邮箱或账号"></div>' +
+        '<div class="field" style="margin-top:10px"><label for="login_pwd">密码</label><input id="login_pwd" type="password" autocomplete="current-password" placeholder="输入密码"></div>' +
         '<div class="btnrow" style="margin-top:14px"><button type="button" class="btn submit" id="btn_login">登 录</button></div>' +
-        '<div id="login_msg" class="alert" style="display:none;margin-top:10px"></div>';
+        '<div id="login_msg" role="alert" class="alert" style="display:none;margin-top:10px"></div>' +
+        (officialSite ? '</details>' : '');
       document.getElementById('btn_login').addEventListener('click', doLogin);
       var pwd = document.getElementById('login_pwd');
       pwd.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+    } else if (tab === 'experience') {
+      body.innerHTML = '<strong>免费体验区</strong>' +
+        '<p class="auth-intro">可以反复换样品、检查原图和试算成本。样品不会保存到店铺。需要连接自己的 Shopify 店铺？请从规芯门户查看外贸服务的开通状态。</p>' +
+        '<a class="btn primary" id="experience_portal" href="' + portal + 'portal.html">查看我的规芯门户 →</a>';
     } else if (tab === 'register') {
+      if ((securityInfo.publicMode || securityInfo.emailVerificationRequired) && !securityInfo.emailConfigured) {
+        body.innerHTML = '<div class="alert warn">暂时无法发送验证邮件，请联系平台负责人开通账号。你仍然可以免费体验自动化。</div>' + portalEntry('register');
+        return;
+      }
       body.innerHTML =
-        '<div class="field"><label>邮箱</label><input id="reg_user" type="email" autocomplete="username" placeholder="常用的那个，以后登录和找回密码都用它"></div>' +
-        '<div class="field" style="margin-top:10px"><label>密码（至少 6 位）</label><input id="reg_pwd" type="password" autocomplete="new-password" placeholder="自己想一个，别用生日"></div>' +
-        '<div class="field" style="margin-top:10px"><label>店铺名（可以不填）</label><input id="reg_name" placeholder="例如：小林手作"></div>' +
+        '<div class="field"><label for="reg_user">邮箱</label><input id="reg_user" type="email" autocomplete="username" placeholder="用于登录和找回密码"></div>' +
+        '<div class="field" style="margin-top:10px"><label for="reg_pwd">密码（至少 6 位）</label><input id="reg_pwd" type="password" autocomplete="new-password" maxlength="200" placeholder="自己想一个，别用生日"></div>' +
+        '<div class="field" style="margin-top:10px"><label for="reg_name">店铺名（可以不填）</label><input id="reg_name" type="text" placeholder="例如：小林手作"></div>' +
         captchaHtml('reg') +
         '<div class="btnrow" style="margin-top:14px"><button type="button" class="btn submit" id="btn_reg">注 册</button></div>' +
-        '<div id="reg_msg" class="alert" style="display:none;margin-top:10px"></div>';
+        '<div id="reg_msg" role="alert" class="alert" style="display:none;margin-top:10px"></div>';
       document.getElementById('btn_reg').addEventListener('click', doRegister);
       document.getElementById('reg_pwd').addEventListener('keydown', function (e) { if (e.key === 'Enter') doRegister(); });
       prepareCaptcha('reg');
     } else if (tab === 'reset') {
-      renderReset();
+      if (!officialSite) { renderReset(body); return; }
+      body.innerHTML = portalEntry('reset') +
+        '<details class="auth-intro"><summary>重置原外贸账号密码</summary><div id="legacy_reset"></div></details>';
+      var reset = document.getElementById('legacy_reset');
+      renderReset(reset);
     } else {
       body.innerHTML = '<div id="pending_box"></div>';
       renderPending();
@@ -311,9 +402,8 @@
      真实流程是：填邮箱 → 系统生成 6 位码存在本机 → 平台负责人转达 →
      用户填码设新密码。界面把这件事讲明白，不让人干等一封不会来的邮件。
      --------------------------------------------------------- */
-  function renderReset() {
-    var body = document.getElementById('auth_body');
-    if (!body) return;
+  function renderReset(body) {
+    if (waitingForConfig(body, 'reset')) return;
     body.innerHTML =
       '<div class="field"><label>你的邮箱</label>' +
       '<input id="rs_email" type="email" autocomplete="username" placeholder="注册时用的那个邮箱"></div>' +
@@ -334,7 +424,12 @@
       '<button type="button" class="btn ghost" id="btn_rs_back">回到登录</button></div>';
 
     document.getElementById('btn_rs_back').addEventListener('click', function () { showTab('login'); });
-    prepareCaptcha('rs');
+    if (officialSite) {
+      if (body.parentNode.open) prepareCaptcha('rs');
+      body.parentNode.addEventListener('toggle', function () {
+        if (body.parentNode.open) prepareCaptcha('rs');
+      });
+    } else prepareCaptcha('rs');
 
     document.getElementById('btn_rs_request').addEventListener('click', function () {
       var em = document.getElementById('rs_email').value.trim();
@@ -342,13 +437,20 @@
       if (!em) { showResetMsg('先填你的邮箱', 'warn'); return; }
       var cap = captchaPayload('rs');
       if (cap === null) { showResetMsg('请先完成人机验证', 'warn'); return; }
+      var request = document.getElementById('btn_rs_request');
+      if (request.disabled) return;
+      request.disabled = true;
       OPC.apiPost('/api/auth/password-reset/request', Object.assign({ email: em }, cap))
         .then(function (r) {
           tip.style.display = 'block';
           tip.className = 'alert info';
           tip.innerHTML = OPC.esc((r && r.note) || '如果这个邮箱已经注册，重置码已经生成。请联系平台负责人拿码。');
         })
-        .catch(function (e) { showResetMsg(OPC.explain(e.code, e.msg), 'danger'); });
+        .catch(function (e) { if (document.getElementById('btn_rs_request') === request) showResetMsg(OPC.explain(e.code, e.msg), 'danger'); })
+        .finally(function () {
+          request.disabled = false;
+          if (document.getElementById('btn_rs_request') === request) prepareCaptcha('rs');
+        });
     });
 
     document.getElementById('btn_rs_confirm').addEventListener('click', function () {
@@ -376,23 +478,31 @@
   }
 
   function doLogin() {
+    var btn = document.getElementById('btn_login');
+    if (!btn || btn.disabled) return;
     var msg = document.getElementById('login_msg');
     msg.style.display = 'none';
     var u = document.getElementById('login_user').value.trim();
     var p = document.getElementById('login_pwd').value;
     if (!u || !p) { msg.style.display = 'block'; msg.className = 'alert warn'; msg.textContent = '邮箱和密码都要填'; return; }
+    btn.disabled = true;
     OPC.apiPost('/api/auth/login', { email: u, password: p }).then(function (res) {
+      if (document.getElementById('btn_login') !== btn) return;
+      if (!res || !res.ok || !res.user || !res.token) throw { msg: '没有确认登录结果，请重试。' };
+      document.getElementById('login_pwd').value = '';
       OPC.session.set(res.token, res.user);
       OPC.session.setPending('');
       if (res.mfa_setup_required) { location.href = '/mfa-setup.html'; return; }
       global.OPCApp.enterApp();
     }).catch(function (e) {
+      if (document.getElementById('btn_login') !== btn) return;
       if (e.code === 'MFA_REQUIRED' && e.data && e.data.mfaToken) {
+        document.getElementById('login_pwd').value = '';
         showMfaPanel(msg, e.data.mfaToken);
         return;
       }
       if (e.code === 'EMAIL_NOT_VERIFIED') {
-        showVerifyEmail(msg, u, e.msg || '邮箱还没验证，请先收验证码完成验证。');
+        showVerifyEmail((e.data && e.data.email) || u, e.msg || '邮箱还没验证，请先收验证码完成验证。');
         return;
       }
       if (e.code === 'NOT_AUTHORIZED' || e.code === 'EXPIRED') {
@@ -403,10 +513,12 @@
       msg.style.display = 'block';
       msg.className = 'alert danger';
       msg.textContent = OPC.explain(e.code, e.msg);
-    });
+    }).finally(function () { btn.disabled = false; });
   }
 
   function doRegister() {
+    var btn = document.getElementById('btn_reg');
+    if (!btn || btn.disabled || !securityInfo) return;
     var msg = document.getElementById('reg_msg');
     msg.style.display = 'none';
     var u = document.getElementById('reg_user').value.trim();
@@ -414,20 +526,41 @@
     var n = document.getElementById('reg_name').value.trim();
     if (!u || !p) { msg.style.display = 'block'; msg.className = 'alert warn'; msg.textContent = '邮箱和密码都要填'; return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u)) { msg.style.display = 'block'; msg.className = 'alert warn'; msg.textContent = '邮箱格式不对，检查一下 @ 和后面的域名'; return; }
+    if (p.length < 6 || p.length > 200) { msg.style.display = 'block'; msg.className = 'alert warn'; msg.textContent = '请使用 6–200 位密码'; return; }
     var cap = captchaPayload('reg');
     if (cap === null) { msg.style.display = 'block'; msg.className = 'alert warn'; msg.textContent = '请先完成人机验证'; return; }
+    btn.disabled = true;
+    btn.textContent = '正在创建账号…';
     OPC.apiPost('/api/auth/register', Object.assign({ email: u, password: p, displayName: n }, cap)).then(function (res) {
-      OPC.session.setPending(u);
+      if (document.getElementById('btn_reg') !== btn) return;
+      if (!res || !res.ok || !res.user) throw { msg: '没有确认注册结果，请重试。' };
       if (res && res.verificationRequired) {
-        showVerifyEmail(msg, u, res.verificationNote || '验证码已发到邮箱，请查收。');
+        showVerifyEmail(u, res.verificationNote);
         return;
       }
-      showTab('pending');
-      OPC.toastOk('注册好了。按下面的方式开通后就能开始用。');
+      enterPreview(u);
     }).catch(function (e) {
+      if (document.getElementById('btn_reg') !== btn) return;
       msg.style.display = 'block';
       msg.className = 'alert danger';
       msg.textContent = OPC.explain(e.code, e.msg);
+      if (e.code === 'EXISTS') {
+        var login = document.createElement('button');
+        login.type = 'button';
+        login.className = 'btn ghost';
+        login.id = 'reg_login';
+        login.textContent = '用这个账号登录';
+        login.addEventListener('click', function () {
+          showTab('login');
+          document.getElementById('login_user').value = u;
+          document.getElementById('login_pwd').focus();
+        });
+        msg.appendChild(login);
+      }
+      prepareCaptcha('reg');
+    }).finally(function () {
+      btn.disabled = false;
+      btn.textContent = '注 册';
     });
   }
 
@@ -436,7 +569,9 @@
     var box = document.getElementById('pending_box');
     if (!box) return;
     box.innerHTML =
-      '<div class="alert info"><div>账号「<b>' + OPC.esc(u || '—') + '</b>」已经建好，还差最后一步：开通。</div></div>' +
+      '<div class="alert info">账号「<b>' + OPC.esc(u || '—') + '</b>」尚未开通正式服务。先用样品体验，不会改动店铺。</div>' +
+      '<button type="button" class="btn primary" id="pending_try">免费体验自动化</button>' +
+      '<details class="auth-intro"><summary>如何开通正式服务？</summary>' +
       '<div class="open-steps">' +
       '<div class="ostep"><span class="n">1</span><div class="obody">' +
       '<b>到规芯门户查看对公账户</b>' +
@@ -454,7 +589,9 @@
       '<div class="hint">负责人核对后为你开通，开通后就能用全部功能；你的商品和账目只有你自己看得到。</div>' +
       '<div class="btnrow" style="margin-top:8px"><button type="button" class="btn teal sm" id="btn_back_login">去登录</button></div>' +
       '</div></div>' +
-      '</div>';
+      '</div></details><button type="button" class="btn ghost" id="pending_login">已开通？返回登录</button>';
+    document.getElementById('pending_try').addEventListener('click', openExperience);
+    document.getElementById('pending_login').addEventListener('click', function () { showTab('login'); });
     var bl = document.getElementById('btn_back_login');
     if (bl) bl.addEventListener('click', function () { showTab('login'); });
     var cp = document.getElementById('btn_copy_account');

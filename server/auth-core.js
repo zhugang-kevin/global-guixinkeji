@@ -575,7 +575,8 @@ function daysLeft(u) {
 // ============================================================
 async function registerUser({ username, email, password, displayName }) {
   const em = normalizeEmail(email);
-  let uname = (username || '').trim();
+  if (email && !em) return { ok: false, code: 'INVALID', msg: '邮箱格式不正确' };
+  let uname = String(username || '').trim();
 
   // 邮箱优先：填了邮箱就把邮箱当账号名，用户只需记住一个东西
   if (em && !uname) uname = em;
@@ -586,16 +587,17 @@ async function registerUser({ username, email, password, displayName }) {
   if (String(password).length > 200) return { ok: false, code: 'INVALID', msg: '密码过长' };
   if (uname.length < 3) return { ok: false, code: 'INVALID', msg: '邮箱或账号至少 3 个字符' };
 
+  // 哈希期间别的请求可能已经保存了新账号；读取、判重和写入之间不能再 await。
+  const pwdHash = await hashPassword(password);
   const users = loadUsers();
   const low = uname.toLowerCase();
   if (users.find(u => String(u.username || '').toLowerCase() === low)) {
     return { ok: false, code: 'EXISTS', msg: '这个邮箱或账号已经注册过了，直接登录即可' };
   }
-  if (em && users.find(u => u.email && u.email === em)) {
+  if (em && users.find(u => String(u.email || '').toLowerCase() === em)) {
     return { ok: false, code: 'EXISTS', msg: '这个邮箱已经注册过了，直接登录即可' };
   }
 
-  const pwdHash = await hashPassword(password);
   const u = {
     username: uname, email: em || '',
     displayName: displayName || (em ? em.split('@')[0] : uname),

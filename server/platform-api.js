@@ -741,7 +741,7 @@ const requestHandler = async (req, res) => {
       return send(res, 200, {
         ok: true,
         delivered: !!r.delivered,
-        note: r.delivered ? '验证码已发出，请查收邮箱。' : (r.note || '如果这个邮箱已注册且未验证，验证码会发到邮箱。')
+        note: r.delivered ? '验证码已发出，请查收邮箱。' : (r.note || '未能确认发出验证码。请稍后重试或联系平台负责人。')
       });
     }
 

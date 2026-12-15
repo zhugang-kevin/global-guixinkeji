@@ -24,7 +24,7 @@ const { createSandbox } = require('./mini-dom');
 
 const APP_HTML = path.join(__dirname, '..', 'app', 'index.html');
 const APP_JS_DIR = path.join(__dirname, '..', 'app', 'js');
-const APP_JS_FILES = ['core.js', 'table.js', 'shell.js', 'views.js', 'auth.js', 'app.js'];
+const APP_JS_FILES = ['core.js', 'table.js', 'shell.js', 'outcomes.js', 'photo.js', 'editorial.js', 'experience.js', 'views.js', 'explore.js', 'auth.js', 'app.js'];
 const PORT = 3996;
 const API_PORT = 3995;
 const API_BASE = 'http://127.0.0.1:' + API_PORT;
@@ -121,7 +121,7 @@ function mountShell(doc) {
       break;
     }
   }
-  ok('前端 6 个脚本在沙箱中依次执行无异常', bootErr === null, bootErr);
+  ok('前端脚本在沙箱中依次执行无异常', bootErr === null, bootErr);
   if (bootErr) { server.close(); console.log(`\n结果：通过 ${pass} / 失败 ${fail}`); process.exit(1); }
 
   console.log('\n[B] 桌面外壳结构（真实 DOM 树，非字符串断言）');
@@ -367,6 +367,19 @@ function mountShell(doc) {
   ok('商品库渲染出分页器', /data-tbl-page=/.test(lstHtml));
   ok('商品库提供发布与删除动作（data-act，不内联拼接）',
     /data-act="act\.listing\.publish"/.test(lstHtml) && /data-act="act\.listing\.remove"/.test(lstHtml));
+  const editCopy = doc.querySelector('[data-act="act.copy.listing"]');
+  if (editCopy) editCopy.click();
+  ok('商品副本进入内容工场，保留原始标题', !!el('cp_title') && /Tibetan Wool Shawl/.test(el('cp_title').value));
+  const cat = await login('/api/copy/generate', {
+    type: 'product', field: 'category', source: { title: 'Juniper incense sticks' }
+  }, U);
+  ok('内容工场分类走真实离线规则，不依赖付费模型', cat.status === 200 && cat.body.provider === 'rules' && /Incense/.test(cat.body.text));
+  sb.OPCShell.navigate('blog');
+  ok('博客入口连接只读文章列表', !!el('blog_shop') && !!el('blog_tbl'));
+  sb.OPCShell.navigate('copy');
+  ok('本次登录的编辑内容不因导航丢失', !!el('cp_title') && /Tibetan Wool Shawl/.test(el('cp_title').value));
+  sb.OPCShell.navigate('growth');
+  ok('增长工作台能记录两个周期并独立分析成交和候补', !!el('oc_previous_gross') && !!el('oc_current_joined') && !!el('oc_current_purchased'));
 
   console.log('\n[N] 审稿 → 负责人签收：前端能发起，服务端说的算');
   await login('/api/auth/register', { username: 'reviewer', password: 'pass123', displayName: '独立审稿人' });
@@ -457,11 +470,11 @@ function mountShell(doc) {
   sb._storage['opc_user'] = JSON.stringify(adminLogin2.body.user);
   sb.OPCShell.logout();
   await waitFor(() => {
-    const e = doc.getElementById('btn_login');
-    return !!e;
+    return !sb.OPC.session.get() && !!doc.getElementById('btn_login') &&
+      !doc.getElementById('auth').classList.contains('hidden');
   }, 4000, '退出后回到登录页');
   ok('退出登录后本地令牌已清除', !sb._storage['opc_token']);
-  ok('退出登录后显示登录层', !!doc.getElementById('btn_login'));
+  ok('退出登录后显示登录层', !!doc.getElementById('btn_login') && !doc.getElementById('auth').classList.contains('hidden'));
   ok('退出登录后隐藏工作台', (doc.getElementById('app') || {}).className
     ? /hidden/.test(doc.getElementById('app').className) : false,
     (doc.getElementById('app') || {}).className);

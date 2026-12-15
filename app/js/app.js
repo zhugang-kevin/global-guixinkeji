@@ -16,6 +16,7 @@
     var app = document.getElementById('app');
     if (auth) auth.classList.add('hidden');
     if (app) app.classList.remove('hidden');
+    if (OPC.realtime) OPC.realtime.start();
 
     Shell.updateTopbar();
     Shell.paintConn(OPC.isConnected());
@@ -61,15 +62,10 @@
       userAvatar: document.getElementById('user_avatar')
     });
 
-    // 品牌与标语来自公开配置：登录页还没会话，也要显示正确名字
-    if (OPC.loadPublicBrand) OPC.loadPublicBrand();
-
     // 会话失效 → 回登录页（不静默失败）
     OPC.setUnauthorizedHandler(function (code, msg) {
       OPC.toastWarn('会话已失效（' + (code || '') + '）：' + (msg || '请重新登录'));
-      if (global.OPCAuth) global.OPCAuth.renderAuth();
-      var app = document.getElementById('app');
-      if (app) app.classList.add('hidden');
+      Shell.showLogin();
     });
 
     // 统一账号票据：从规芯门户跳进来时，用一次性票据换本地会话。
@@ -99,16 +95,25 @@
     // 把已输入的内容全部抹掉（真实缺陷，不是测试问题）。
     var hasSession = !!(OPC.session.get() && OPC.session.user());
     if (hasSession) {
+      // 登录页会一起读取品牌与注册方式。直接恢复工作台时才单独读取。
+      if (OPC.loadPublicBrand) OPC.loadPublicBrand();
       enterApp();
     } else if (global.OPCAuth) {
       global.OPCAuth.renderAuth();
+    }
+
+    // 公开体验只打开本地样例，不代表登录成功或已开通。
+    if (location.hash === '#experience' && global.OPCExperience) {
+      if (!hasSession && !OPC.session.pending() && !OPC.session.verifying()) global.OPCAuth.showTab('experience');
+      history.replaceState(null, '', location.pathname + location.search);
+      global.OPCExperience.open();
     }
 
     OPC.checkApi().then(function (ok) {
       Shell.paintConn(ok);
       if (!ok) {
         OPC.toastWarn('系统还没启动：请先打开主程序，再刷新这个窗口。');
-      } else if (!hasSession && global.OPCAuth) {
+      } else if (!hasSession && !OPC.session.get() && global.OPCAuth) {
         // 探活成功：仅刷新连接状态，不重绘登录表单（避免抹掉用户输入）
         global.OPCAuth.renderAuth(true);
       }

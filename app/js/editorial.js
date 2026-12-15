@@ -558,5 +558,5 @@
       </div>`).join('')}</div></section>`;
   }
 
-  global.OPCEditorial = { install, viewCopy, viewBlog, reset, campaignUrl, performance, netText, opportunities, reviewQueue };
+  global.OPCEditorial = { install, viewCopy, viewBlog, reset, campaignUrl, performance, netText, opportunities, reviewQueue, checks };
 })(window);

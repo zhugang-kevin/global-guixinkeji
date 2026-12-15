@@ -37,6 +37,8 @@
       try {
         global.sessionStorage.setItem('opc_token', token);
         global.sessionStorage.setItem('opc_user', JSON.stringify(user));
+        global.sessionStorage.removeItem('opc_verifying');
+        global.sessionStorage.removeItem('opc_pending');
       } catch (e) { }
     },
     clear: function () {
@@ -44,13 +46,27 @@
         global.sessionStorage.removeItem('opc_token');
         global.sessionStorage.removeItem('opc_user');
         global.sessionStorage.removeItem('opc_pending');
+        global.sessionStorage.removeItem('opc_verifying');
       } catch (e) { }
     },
     user: function () {
       try { return JSON.parse(global.sessionStorage.getItem('opc_user') || 'null'); } catch (e) { return null; }
     },
     pending: function () { try { return global.sessionStorage.getItem('opc_pending') || ''; } catch (e) { return ''; } },
-    setPending: function (u) { try { global.sessionStorage.setItem('opc_pending', u); } catch (e) { } }
+    setPending: function (u) {
+      try {
+        global.sessionStorage.removeItem('opc_verifying');
+        if (u) global.sessionStorage.setItem('opc_pending', u);
+        else global.sessionStorage.removeItem('opc_pending');
+      } catch (e) { }
+    },
+    verifying: function () { try { return global.sessionStorage.getItem('opc_verifying') || ''; } catch (e) { return ''; } },
+    setVerifying: function (email) {
+      try {
+        global.sessionStorage.removeItem('opc_pending');
+        global.sessionStorage.setItem('opc_verifying', email);
+      } catch (e) { }
+    }
   };
 
   /* ---------------------------------------------------------
@@ -326,7 +342,7 @@
           // 只有"带着令牌却收到 401"才是会话失效。
           // 登录接口本身返回 401（账号或密码错误）时并没有会话可失效，
           // 不应弹"会话已失效"并抹掉登录页状态。
-          if (res.status === 401 && token) {
+          if (res.status === 401 && token && opts.auth !== false && token === session.get()) {
             session.clear();
             if (onUnauthorized) onUnauthorized(code, msg);
           }
@@ -472,7 +488,7 @@
   }
 
   function rtTick() {
-    if (document.hidden) return;
+    if (!rt.started || document.hidden) return;
     var token = session.get();
     if (!token) return;
     global.fetch(API_BASE + '/api/system/rev', {
@@ -481,13 +497,14 @@
     }).then(function (r) {
       // 这个轮询同时是授权复查：门户撤销授权后，这里会先拿到 401/403。
       // 刷新一次让用户回到登录页/门禁页，而不是停在一个已经无权的界面上。
+      if (!rt.started || token !== session.get()) return null;
       if (r.status === 401 || r.status === 403) {
         if (!rt.kicked) { rt.kicked = true; global.location.reload(); }
         return null;
       }
       return r.ok ? r.json() : null;
     }).then(function (j) {
-      if (!j || !j.ok) return;
+      if (!j || !j.ok || !rt.started || token !== session.get()) return;
       if (rt.rev === null) { rt.rev = j.rev; return; }
       if (j.rev === rt.rev) return;
       rt.rev = j.rev;
@@ -505,6 +522,8 @@
     rt.kicked = false;
     rtTick();
     if (typeof setInterval === 'function') rt.timer = setInterval(rtTick, 8000);
+    if (rt.bound) return;
+    rt.bound = true;
     if (document && document.addEventListener) {
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) rtTick();

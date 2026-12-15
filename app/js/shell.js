@@ -334,6 +334,21 @@
     });
   }
 
+  function showLogin() {
+    if (OPC.realtime) OPC.realtime.stop();
+    state.view = 'dash';
+    OPC.lsSet('opc.view', 'dash');
+    if (global.OPCViews && global.OPCViews.onLogout) global.OPCViews.onLogout();
+    if (els.app) els.app.classList.add('hidden');
+    if (els.content) els.content.innerHTML = '';
+    setStatus([]);
+    updateTopbar();
+    if (global.OPCAuth) {
+      global.OPCAuth.renderAuth();
+      global.OPCAuth.showTab('login');
+    }
+  }
+
   function logout() {
     // 会话是持久化的（服务端落盘 + 12h 滑动续期），
     // 所以退出必须**显式通知服务端吊销令牌**，否则令牌在服务端仍然有效，
@@ -341,16 +356,8 @@
     var p = OPC.apiPost('/api/auth/logout', {})
       .catch(function () { return null; });     // 后端不可达时也要能退出
     p.then(function () {
-      if (OPC.realtime) OPC.realtime.stop();
       OPC.session.clear();
-      OPC.lsSet('opc.view', 'dash');
-      if (global.OPCViews && global.OPCViews.onLogout) global.OPCViews.onLogout();
-      var app = document.getElementById('app');
-      if (app) app.classList.add('hidden');
-      // 历史缺陷：这里写的是 global.renderAuth，但真正的全局是 OPCAuth.renderAuth
-      // → 退出登录后停在应用外壳里，既回不到登录页也没有会话（死胡同）。
-      // 还要切到「登录」页签：否则可能停在**上一个用户**的待激活页上。
-      if (global.OPCAuth) global.OPCAuth.showTab('login');
+      showLogin();
     });
   }
 
@@ -359,6 +366,7 @@
      --------------------------------------------------------- */
   function bindGlobalKeys() {
     document.addEventListener('keydown', function (e) {
+      if (!OPC.session.get()) return;
       var tag = (e.target && e.target.tagName || '').toLowerCase();
       var typing = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
 
@@ -474,7 +482,7 @@
     updateTopbar: updateTopbar, paintConn: paintConn, refreshConn: refreshConn,
     rebuildNav: buildNav,
     openCommand: openCommand, openPasswordModal: openPasswordModal, setStatus: setStatus, register: register,
-    logout: logout, toggleNav: toggleNav,
+    logout: logout, showLogin: showLogin, toggleNav: toggleNav,
     state: state
   };
 })(typeof window !== 'undefined' ? window : globalThis);
