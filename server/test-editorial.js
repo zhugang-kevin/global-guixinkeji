@@ -365,6 +365,7 @@ test('draft push creates Shopify drafts only: product DRAFT, article hidden, col
   assert.match(p.adminUrl, /admin\.shopify\.com\/store\/editorial-test\/products\/555/);
   const pv = calls.find(x => /productCreate/.test(x.query)).variables.input;
   assert.equal(pv.status, 'DRAFT');
+  assert.match(pushDraft.PRODUCT_MUTATION, /ProductCreateInput!/, 'productCreate input type matches the 2026-10 schema');
   assert.match(pv.descriptionHtml, /<h2>Details<\/h2>/);
   assert.equal(pv.seo.title, 'MT');
   calls.length = 0;

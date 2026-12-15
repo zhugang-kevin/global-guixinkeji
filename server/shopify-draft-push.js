@@ -23,7 +23,7 @@ function numericId(gid) {
   return m ? m[1] : '';
 }
 
-const PRODUCT_MUTATION = 'mutation DraftProduct($input: ProductInput!) { productCreate(product: $input) { product { id handle title status } userErrors { field message } } }';
+const PRODUCT_MUTATION = 'mutation DraftProduct($input: ProductCreateInput!) { productCreate(product: $input) { product { id handle title status } userErrors { field message } } }';
 const BLOGS_QUERY = 'query { shop { name } blogs(first: 10) { nodes { id handle title } } }';
 const ARTICLE_MUTATION = 'mutation DraftArticle($article: ArticleCreateInput!) { articleCreate(article: $article) { article { id handle title isPublished blog { handle } } userErrors { field message } } }';
 
