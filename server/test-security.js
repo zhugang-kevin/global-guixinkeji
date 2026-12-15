@@ -158,8 +158,8 @@ async function main() {
     delete process.env.OPC_CAPTCHA;
   }
 
-  // 公网模式：拼图验证真实走 HTTP 链路（没有邮件网关时应停在 EMAIL_NOT_CONFIGURED，
-  // 而不是 CAPTCHA_INVALID，证明拼图已经通过）
+  // 公网模式：拼图验证真实走 HTTP 链路；未配置邮件网关时仍允许注册，
+  // 但账号保持未开通状态，登录后只能先走免费体验。
   delete process.env.OPC_CAPTCHA;
   process.env.OPC_PUBLIC_MODE = '1';
   try {
@@ -171,8 +171,11 @@ async function main() {
       email: 'public-slider@example.com', password: 'public-slider-pwd',
       captchaId: sc.body.id, captchaAnswer: sx
     });
-    ok(pubReg.status === 503 && pubReg.body.code === 'EMAIL_NOT_CONFIGURED',
-      '公网拼图通过后，因未配置邮件网关而诚实关闭自助注册', pubReg.status + ':' + pubReg.body.code);
+    ok(pubReg.status === 200 && pubReg.body.ok === true && !pubReg.body.verificationRequired,
+      '公网拼图通过后可注册（未开邮箱时不发验证码、不谎称验证）', pubReg.status + ':' + (pubReg.body.code || pubReg.body.ok));
+    const pubLogin = await request('POST', '/api/auth/login', { email: 'public-slider@example.com', password: 'public-slider-pwd' });
+    ok(pubLogin.body.ok === false && pubLogin.body.code === 'NOT_AUTHORIZED',
+      '未开通的新账号只能停在待开通状态，不能直接进工作台', pubLogin.body.code);
   } finally {
     delete process.env.OPC_PUBLIC_MODE;
   }

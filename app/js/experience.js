@@ -18,14 +18,22 @@
       answer: 'This mug has a removable cover, not a sealed travel lid. Keep it upright on a desk or table.',
       alt: 'Blue ceramic mug next to its matching lid on a table',
       article: 'Desk mug or travel mug? A guide to choosing the right lid', price: '24', cost: '16'
+    },
+    {
+      name: '手工香薰蜡烛', title: 'Hand-Poured Soy Wax Candle with Cedarwood',
+      fact: 'A hand-poured soy wax candle in a clear glass jar, scented with cedarwood and a light note of orange peel.',
+      question: 'How long does one candle burn?',
+      answer: 'The listed burn time is about 35 hours when the wick is trimmed to 5 mm before each use and the candle is kept away from draughts.',
+      alt: 'Clear glass jar candle with a wooden lid beside it on a plain table',
+      article: 'How to make a soy candle last longer: trimming, storage and safety', price: '28', cost: '15'
     }
   ];
   const money = value => /^\d{1,9}(\.\d{1,2})?$/.test(value) ? Math.round(Number(value) * 100) : null;
 
-  function open() {
+  function open(focus) {
     if (document.getElementById('try_result')) return;
     const modal = OPC.openModal({
-      title: 'Shopify 自动化体验', wide: true, footer: false,
+      title: '外贸自动化样品体验', wide: true, footer: false,
       body: `<div class="try-top"><div><strong id="try_name"></strong>
         <div>虚构样品 · 本机演练，不调用模型，不写入店铺</div></div>
         <button id="try_next" class="btn ghost" type="button">换一个样品</button></div>
@@ -135,6 +143,21 @@
       }
     });
     choose(0);
+    if (focus === 'margin') {
+      const priceEl = get('price');
+      if (priceEl) {
+        if (priceEl.scrollIntoView) priceEl.scrollIntoView({ block: 'center' });
+        if (priceEl.focus) priceEl.focus();
+      }
+    } else if (focus === 'photo') {
+      const fileEl = get('file');
+      const det = fileEl && fileEl.closest ? fileEl.closest('details') : null;
+      if (det) det.open = true;
+      if (fileEl && fileEl.scrollIntoView) fileEl.scrollIntoView({ block: 'center' });
+    } else if (focus === 'copy') {
+      const titleEl = get('title');
+      if (titleEl && titleEl.focus) titleEl.focus();
+    }
   }
   root.OPCExperience = { open };
 })(window);

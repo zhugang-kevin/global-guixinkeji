@@ -71,31 +71,35 @@ async function register(p, email) {
   p.fill('reg_pwd', password);
   p.click('btn_reg');
 }
-test('online configuration: missing local mail routes to unified signup before collecting personal data', async () => {
+test('official site: standalone login and registration stay on site without a mail gateway', async () => {
   process.env.OPC_PUBLIC_MODE = '1';
+  process.env.OPC_EMAIL_ENDPOINT = '';
+  process.env.OPC_EMAIL_KEY = '';
+  process.env.OPC_EMAIL_FROM = '';
   const p = page({ publicSite: true });
   p.tab('register');
-  await until(() => p.get('portal_register'), '统一注册入口');
-  assert.equal(p.get('portal_register').getAttribute('href'), 'https://guixinkeji.cn/register.html?from=global');
-  // On a failed assertion never serialize a whole DOM with cyclic parent links.
-  assert.ok(!p.get('reg_pwd'));
-  assert.equal(p.requests.includes('/api/auth/captcha'), false);
+  await until(() => p.get('btn_reg') && p.get('reg_user') && p.get('reg_pwd'), '外贸站注册表单');
+  assert.ok(!p.get('portal_register'), '注册不再跳门户');
+  await until(() => p.get('reg_note') && /邮箱验证暂未开启/.test(p.get('reg_note').textContent), '未开邮箱提示');
+  await until(() => p.get('reg_captcha_img') && (p.get('reg_captcha_img').innerHTML || '').length > 0, '人机验证');
   p.tab('login');
   assert.equal(p.get('portal_login').getAttribute('href'), 'https://guixinkeji.cn/login.html?from=global');
-  assert.ok(p.get('login_pwd'), 'standalone login form is shown by default');
-  assert.ok(!p.doc.querySelector('details #login_pwd'), 'standalone login is not hidden inside a disclosure');
+  assert.ok(p.get('login_pwd'), '独立登录表单默认可见');
+  assert.ok(p.get('login_user'), '账号输入框默认可见');
+  assert.ok(!p.doc.querySelector('details #login_pwd'), '独立登录不在折叠区');
+  assert.ok(p.get('exp_copy') && p.get('exp_margin') && p.get('exp_photo') && p.get('exp_explore'), '公开体验区四个入口可见');
   p.tab('reset');
   assert.equal(p.get('portal_reset').getAttribute('href'), 'https://guixinkeji.cn/forgot.html?from=global');
   await until(() => p.get('rs_pwd'), '旧账号重置入口');
   assert.ok(p.doc.querySelector('details #rs_pwd'));
 });
-test('public registration is immediately reachable even while the local service is unavailable', async () => {
+test('official site registration form shows a retry instead of jumping to the portal when config is unavailable', async () => {
   const p = page({ publicSite: true, intercept: r => r === '/api/config/public' ? new Response('{}', { status: 503 }) : null });
   p.tab('register');
-  assert.ok(p.get('portal_register'));
-  assert.ok(!p.get('auth_wait'));
-  assert.ok(!p.get('reg_pwd'));
+  await until(() => p.get('reg_retry'), '重试按钮');
+  assert.ok(!p.get('portal_register'));
   assert.ok(!p.get('btn_reg'));
+  assert.ok(p.get('btn_try'));
   p.click('btn_try');
   assert.ok(p.get('try_result'));
 });
@@ -306,7 +310,7 @@ test('local validation, duplicate email recovery and switching back to a new cha
   w.tab('register');
   await until(() => /当前题目 3/.test(w.get('reg_captcha_img').textContent), '不沿用旧题目');
 });
-test('slow public health response cannot bring the login layer back over a dashboard', async () => {
+test('platform account lands on the platform backend only, and slow health cannot bring the login layer back', async () => {
   let release;
   const first = new Promise(resolve => { release = resolve; });
   let probes = 0;
@@ -314,7 +318,11 @@ test('slow public health response cannot bring the login layer back over a dashb
   p.fill('login_user', 'superadmin');
   p.fill('login_pwd', process.env.SUPERADMIN_PWD);
   p.click('btn_login');
-  await until(() => !!p.w.OPC.session.get() && p.get('dash_next_title'), '登录工作台');
+  await until(() => !!p.w.OPC.session.get() && !!p.get('admin_users'), '登录平台管理后台');
+  assert.equal(p.get('page_title').textContent, '平台管理');
+  assert.ok(p.doc.querySelector('[data-view="admin"]'), '平台账号导航包含平台管理');
+  assert.ok(!p.doc.querySelector('[data-view="dash"]'), '平台账号导航不混入商家视图');
+  assert.ok(!p.doc.querySelector('[data-view="listings"]'), '平台账号导航不混入商家商品视图');
   release(Response.json({ ok: true }));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(p.get('auth').classList.contains('hidden'), true);

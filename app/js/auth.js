@@ -13,9 +13,13 @@
   var officialSite = location.hostname === 'global.guixinkeji.cn';
   var portal = 'https://guixinkeji.cn/';
 
-  function openExperience() {
-    if (global.OPCExperience) global.OPCExperience.open();
+  function openExperience(focus) {
+    if (global.OPCExperience) global.OPCExperience.open(focus);
     else OPC.toastWarn('体验页面未能加载，请刷新后重试。');
+  }
+  function openExplore() {
+    if (global.OPCExplore) global.OPCExplore.open();
+    else OPC.toastErr('诊断页面没有打开，请刷新后重试');
   }
   function portalEntry(action) {
     if (!officialSite) return '';
@@ -50,10 +54,16 @@
       '<p class="lead" data-tagline="slogan">' + OPC.esc(tg.slogan) + '</p>' +
       '</div></div>' +
       '<div class="auth-start">' +
-      '<div class="auth-start-t">从一件商品，看懂 Shopify 自动化</div>' +
-      '<div class="auth-start-d">先用样品看英文商品页、搜索摘要、买家问答和博客选题。改一改售价，算算每单能留下多少钱。</div>' +
-      '<button type="button" class="btn primary lg" id="btn_try">免费体验自动化</button>' +
-      '<button type="button" class="btn ghost" id="btn_explore">诊断我的商品能否出海</button>' +
+      '<div class="auth-start-t">公开体验区 · 不用注册</div>' +
+      '<div class="auth-start-d">用虚构样品直接试：看英文商品页与文案检查、改售价算单件贡献、试算省下的工时、检查原图，还可以做一次出海可行性诊断。不会写入任何店铺。</div>' +
+      '<div class="exp-cards">' +
+      '<button type="button" class="exp-card" id="exp_copy"><b>英文商品页与文案</b><span>标题、搜索摘要、买家问答、自动检查和博客选题</span></button>' +
+      '<button type="button" class="exp-card" id="exp_margin"><b>单件贡献与工时试算</b><span>改售价和成本看每单留下多少，算算自动化能省多少工时</span></button>' +
+      '<button type="button" class="exp-card" id="exp_photo"><b>商品原图本机检查</b><span>看尺寸是否合适并压成白底图，图片只在本机处理、不上传</span></button>' +
+      '<button type="button" class="exp-card" id="exp_explore"><b>出海可行性诊断</b><span>先看能不能做、还缺什么，以及成本与合规清单</span></button>' +
+      '</div>' +
+      '<div class="btnrow" style="margin-top:12px"><button type="button" class="btn primary lg" id="btn_try">打开样品体验</button>' +
+      '<button type="button" class="btn ghost" id="btn_explore">诊断我的商品能否出海</button></div>' +
       '</div>' +
       '<div class="auth-tabs" id="auth_tabs">' +
       '<button type="button" data-tab="login" class="active">登录</button>' +
@@ -82,12 +92,15 @@
     tabs.querySelectorAll('[data-tab]').forEach(function (b) {
       b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); });
     });
-    document.getElementById('btn_try').addEventListener('click', openExperience);
+    document.getElementById('btn_try').addEventListener('click', function () { openExperience(); });
     var exBtn = document.getElementById('btn_explore');
-    if (exBtn) exBtn.addEventListener('click', function () {
-      if (global.OPCExplore) global.OPCExplore.open();
-      else OPC.toastErr('诊断页面没有打开，请刷新后重试');
+    if (exBtn) exBtn.addEventListener('click', openExplore);
+    [['exp_copy', 'copy'], ['exp_margin', 'margin'], ['exp_photo', 'photo']].forEach(function (pair) {
+      var card = document.getElementById(pair[0]);
+      if (card) card.addEventListener('click', function () { openExperience(pair[1]); });
     });
+    var exCard = document.getElementById('exp_explore');
+    if (exCard) exCard.addEventListener('click', openExplore);
     var verifying = OPC.session.verifying();
     if (verifying) showVerifyEmail(verifying);
     else showTab(pending ? 'pending' : 'login');
@@ -348,8 +361,6 @@
     var body = document.getElementById('auth_body');
     if (!body) return;
     if (tab === 'verify') return;
-    // 官网新账号唯一入口为统一门户，外贸本地邮件或配置异常也不应阻断注册。
-    if (tab === 'register' && officialSite) { showPortalSignup(body); return; }
     if ((tab === 'register' || (tab === 'reset' && !officialSite)) && waitingForConfig(body, tab)) return;
     if (tab === 'login') {
       body.innerHTML =
@@ -368,14 +379,13 @@
         '<p class="auth-intro">可以反复换样品、检查原图和试算成本。样品不会保存到店铺。需要连接自己的 Shopify 店铺？请从规芯门户查看外贸服务的开通状态。</p>' +
         '<a class="btn primary" id="experience_portal" href="' + portal + 'portal.html">查看我的规芯门户 →</a>';
     } else if (tab === 'register') {
-      if ((securityInfo.publicMode || securityInfo.emailVerificationRequired) && !securityInfo.emailConfigured) {
-        body.innerHTML = '<div class="alert warn">暂时无法发送验证邮件，请联系平台负责人开通账号。你仍然可以免费体验自动化。</div>' + portalEntry('register');
-        return;
-      }
       body.innerHTML =
         '<div class="field"><label for="reg_user">邮箱</label><input id="reg_user" type="email" autocomplete="username" placeholder="用于登录和找回密码"></div>' +
         '<div class="field" style="margin-top:10px"><label for="reg_pwd">密码（至少 6 位）</label><input id="reg_pwd" type="password" autocomplete="new-password" maxlength="200" placeholder="自己想一个，别用生日"></div>' +
         '<div class="field" style="margin-top:10px"><label for="reg_name">店铺名（可以不填）</label><input id="reg_name" type="text" placeholder="例如：小林手作"></div>' +
+        (officialSite && securityInfo && !securityInfo.emailConfigured
+          ? '<p class="auth-intro" id="reg_note">邮箱验证暂未开启：提交后账号进入待开通状态，平台负责人核对后即可开通正式服务；未开通前可以先免费体验。</p>'
+          : '') +
         captchaHtml('reg') +
         '<div class="btnrow" style="margin-top:14px"><button type="button" class="btn submit" id="btn_reg">注 册</button></div>' +
         '<div id="reg_msg" role="alert" class="alert" style="display:none;margin-top:10px"></div>';

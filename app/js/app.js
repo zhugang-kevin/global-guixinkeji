@@ -22,11 +22,11 @@
     Shell.updateTopbar();
     Shell.paintConn(OPC.isConnected());
 
-    var start = Shell.state.view || 'dash';
     var u = OPC.session.user();
-    // 超级管理员专属视图：非超管回落到仪表盘
-    var v = Shell.findView(start);
-    if (!v || (v.superadmin && (!u || u.role !== 'superadmin'))) start = 'dash';
+    var isPlatform = !!(u && u.role === 'superadmin');
+    var start = Shell.state.view || (isPlatform ? 'admin' : 'dash');
+    // 商家工作台与平台管理后台彻底分开：进错角色的视图时回到各自首页
+    if (!Shell.canSeeView || !Shell.canSeeView(start)) start = isPlatform ? 'admin' : 'dash';
     Shell.navigate(start);
 
     // 规则包品牌 / 覆盖率：默认包文案与静态 HTML 完全一致，切包后由运行时驱动。

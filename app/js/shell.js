@@ -20,7 +20,7 @@
   var VIEWS = [
     { group: '总览', items: [
       { id: 'dash',       icon: '◧', label: '仪表盘',       key: '1', desc: '做到哪一步、下一步做什么' },
-      { id: 'console',    icon: '◉', label: '运行台',       key: '',  desc: '系统在干嘛、AI 用了哪个模型、花了多少钱' }
+      { id: 'console',    icon: '◉', label: '运行台',       key: '',  desc: '系统在干嘛、AI 用了哪个模型、花了多少钱', platform: true }
     ]},
     { group: '商品与内容', items: [
       { id: 'listings',   icon: '▤', label: '我的商品',     key: '2', desc: '所有商品的存放、改价与上架' },
@@ -44,12 +44,12 @@
       { id: 'flowShenzhen', icon: '⌁', label: '深圳：规格确认', key: '', desc: '商品规格 → 询价拆解 → 兼容条件 → 变更影响' },
       { id: 'nodes',      icon: '⇅', label: '生意上下游',   key: '8', desc: '货源、商品、成交、回款一条线看清' },
       { id: 'rpa',        icon: '⚙', label: '自动跟单',     key: '9', desc: '一次设置，自动走完发货到结算' },
-      { id: 'changes',    icon: '✎', label: '操作记录',     key: '',  desc: '谁在什么时候改了什么，事后查得到' },
-      { id: 'eco',        icon: '◈', label: '经营数据体检', key: '0', desc: '数据是否完整、有没有出错' },
+      { id: 'changes',    icon: '✎', label: '操作记录',     key: '',  desc: '谁在什么时候改了什么，事后查得到', platform: true },
+      { id: 'eco',        icon: '◈', label: '经营数据体检', key: '0', desc: '数据是否完整、有没有出错', platform: true },
       { id: 'support',    icon: '?', label: '学习与问答',   key: '',  desc: '怎么做生意，遇到问题怎么解决' }
     ]},
     { group: '平台管理', items: [
-      { id: 'admin',      icon: '★', label: '平台管理',     key: '',  desc: '开通账号、收款方式（仅平台负责人）', superadmin: true }
+      { id: 'admin',      icon: '★', label: '平台管理',     key: '',  desc: '开通账号、收款方式（仅平台负责人）', superadmin: true, platform: true }
     ]}
   ];
   function allViews() {
@@ -58,11 +58,16 @@
     return out;
   }
   function visibleToUser(v, u) {
-    return !v.superadmin || !!(u && u.role === 'superadmin');
+    var platformUser = !!(u && u.role === 'superadmin');
+    return platformUser ? !!v.platform : !v.platform;
   }
   function visibleViews() {
     var u = OPC.session.user();
     return allViews().filter(function (v) { return visibleToUser(v, u); });
+  }
+  function canSeeView(id) {
+    var v = findView(id);
+    return !!(v && visibleToUser(v, OPC.session.user()));
   }
   function findView(id) {
     var hit = null;
@@ -207,8 +212,8 @@
     var v = findView(viewId);
     if (!v) return;
     var u = OPC.session.user();
-    if (v.superadmin && (!u || u.role !== 'superadmin')) {
-      OPC.toastWarn('这个页面只有平台负责人能进');
+    if (!visibleToUser(v, u)) {
+      OPC.toastWarn(v.platform ? '这个页面只有平台负责人能进' : '这个页面在商家账号里使用');
       return;
     }
     state.view = viewId;
@@ -492,6 +497,7 @@
     mount: mount, navigate: navigate, markActive: markActive, refresh: refresh,
     updateTopbar: updateTopbar, paintConn: paintConn, refreshConn: refreshConn,
     rebuildNav: buildNav,
+    canSeeView: canSeeView,
     openCommand: openCommand, openPasswordModal: openPasswordModal, setStatus: setStatus, register: register,
     logout: logout, showLogin: showLogin, toggleNav: toggleNav,
     state: state

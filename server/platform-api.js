@@ -675,22 +675,16 @@ const requestHandler = async (req, res) => {
         if (!cap.ok) return send(res, 400, cap);
       }
       if (cfg.publicMode) {
-        // 公网自助注册必须留下真实邮箱；没配邮件网关时宁可关闭自助注册，
-        // 也不让账号在无人核验的情况下直接进入待开通队列。
+        // 公网自助注册必须留下真实邮箱；未配置邮件网关时不发验证邮件，
+        // 账号以未开通状态进入待开通队列，由平台负责人核对后开通。
         if (!String(b.email || '').trim()) return send(res, 400, { ok: false, code: 'EMAIL_REQUIRED', msg: '公网注册必须填写邮箱' });
-        if (!cfg.emailConfigured) {
-          return send(res, 503, {
-            ok: false, code: 'EMAIL_NOT_CONFIGURED',
-            msg: '公网自助注册暂未开放：平台还没配置邮件网关，无法验证邮箱。请联系平台负责人代建账号。'
-          });
-        }
       }
       const r = await auth.registerUser(b);
       if (r.ok) {
         obs.counter('write.ok.auth.register');
         obs.log('info', 'auth.registered', { username: r.user.username });
         hc.append('auth', 'register', { username: r.user.username });
-        if (r.user && r.user.email && (cfg.emailVerificationRequired || cfg.emailConfigured)) {
+        if (r.user && r.user.email && cfg.emailConfigured && (cfg.emailVerificationRequired || cfg.emailConfigured)) {
           const sent = await auth.requestEmailVerification(r.user.email);
           r.verificationRequired = true;
           r.delivered = !!sent.delivered;
@@ -701,7 +695,8 @@ const requestHandler = async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/auth/login') {
       const b = await readBody(req);
-      const r = await auth.login(b, clientKey(req), { requireEmailVerified: security.config().emailVerificationRequired });
+      const loginCfg = security.config();
+      const r = await auth.login(b, clientKey(req), { requireEmailVerified: loginCfg.emailVerificationRequired && loginCfg.emailConfigured });
       obs.counter('login.' + (r.ok ? 'ok' : (r.code || 'fail')));
       if (r.ok) obs.log('info', 'auth.login', { username: b.username });
       // 错误码 → 状态码：401 凭据错误 / 403 未激活或已过期 / 429 被限流
@@ -976,8 +971,10 @@ const requestHandler = async (req, res) => {
       if (!sa.ok) return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '存储巡检仅超级管理员可访问' });
       return send(res, 200, { ok: true, integrity: store.integrity(), health: store.health() });
     }
-    // 最近的真实请求（内存环形缓冲，不落盘）
+    // 最近的真实请求（内存环形缓冲，不落盘）—— 全站运维视图，仅平台负责人可读
     if (req.method === 'GET' && p === '/api/system/requests') {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, { ok: false, code: sa.code || 'FORBIDDEN', msg: '请求日志仅平台负责人可查看' });
       const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('n') || '50', 10) || 50));
       return send(res, 200, { ok: true, requests: requestLog.slice(-limit), total: requestLog.length });
     }
@@ -2819,7 +2816,7 @@ if (require.main === module) {
     if (ALLOWED_ORIGINS.length) console.log('  CORS 白名单：' + ALLOWED_ORIGINS.join(', '));
     else console.log('  CORS：未配置白名单（默认宽松，桌面单机适用）');
     if (secCfg.publicMode && !secCfg.emailConfigured) {
-      console.log('  ⚠ 公网模式未配置邮件网关：自助注册会关闭，只能由平台负责人代建账号。');
+      console.log('  ⚠ 公网模式未配置邮件网关：自助注册不发送邮箱验证码，新账号需平台负责人核对后开通。');
     }
   });
 }

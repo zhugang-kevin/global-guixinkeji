@@ -876,6 +876,13 @@ body { font-size: 13.5px; line-height: 1.6; }
   line-height: 1.75; margin: 6px 0 15px;
 }
 .auth-start .btn { width: 100%; justify-content: center; }
+.exp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 2px 0 4px; }
+.exp-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 10px 11px; border: 1px solid #cfe4e0; border-radius: 10px; background: #fff; color: var(--ink); cursor: pointer; font: inherit; }
+.exp-card:hover { border-color: var(--accent); background: #f6fcfb; }
+.exp-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.exp-card b { font-size: 12.5px; color: var(--accent-ink); }
+.exp-card span { font-size: 11.5px; line-height: 1.55; color: var(--ink-2); }
+@media (max-width: 560px) { .exp-cards { grid-template-columns: minmax(0, 1fr); } }
 
 /* —— 首次启动凭据：像一张要抄下来的卡片，不是技术说明 —— */
 .auth-firstrun {
