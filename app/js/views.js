@@ -150,9 +150,10 @@
       '先看下一步该做什么；做完的会打勾。所有状态都来自你的真实数据，不写死。',
       btn('运行台', 'go.console', 'ghost') + btn('内容工场', 'go.copy', 'teal'));
 
-    host.appendChild(el('div', '<div class="trade-hero" id="dash_hero"><div class="th-main"><small>下一步</small><h2 id="dash_next_title">读取中…</h2><p id="dash_next_desc"></p></div>' +
+    host.appendChild(el('div', '<div class="trade-hero" id="dash_hero"><div class="th-main"><small>下一步</small><h2 id="dash_next_title">读取中…</h2><p id="dash_next_desc"></p><div class="th-meta" id="dash_meta"></div></div>' +
       '<div class="th-side" id="dash_next_cta"></div></div>'));
 
+    host.appendChild(el('div', '<div class="trade-progress" id="dash_progress"></div>'));
     host.appendChild(el('div', '<div class="trade-steps" id="dash_steps"></div>'));
 
     host.appendChild(el('div', '<div class="grid g4" id="dash_kpis" style="margin-top:14px">' +
@@ -224,6 +225,18 @@
       var done = steps.filter(function (s) { return s.done; });
       var todo = steps.filter(function (s) { return !s.done; });
       var next = todo[0] || null;
+
+      var pr = document.getElementById('dash_progress');
+      if (pr) {
+        var pct = Math.round((done.length / steps.length) * 100);
+        pr.innerHTML = '<div class="tp-bar"><span style="width:' + pct + '%"></span></div><span class="tp-label">已完成 ' + done.length + ' / ' + steps.length + ' 步</span>';
+      }
+      var metaEl = document.getElementById('dash_meta');
+      if (metaEl) {
+        var uname = (u && (u.displayName || u.username)) || '你';
+        var days = (u && u.expiresAt) ? Math.ceil((new Date(u.expiresAt) - new Date()) / 86400000) : null;
+        metaEl.textContent = uname + ' · ' + (days === null ? '服务长期有效' : ('服务到期 ' + OPC.fmtDate(u.expiresAt) + '（剩 ' + days + ' 天）'));
+      }
 
       var heroT = document.getElementById('dash_next_title');
       var heroD = document.getElementById('dash_next_desc');
@@ -2436,6 +2449,7 @@
 
   function registerActions() {
     var A = function (name, fn) { OPC.on(name, fn); };
+    A('act.console.reload', function () { loadConsole(); });
     A('go.growth', function () { Shell.navigate('growth'); });
     A('act.listings.bySales', function () {
       T.saveState('listings-sales', {});

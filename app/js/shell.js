@@ -240,6 +240,7 @@
     if (!els.nav) return;
     els.nav.querySelectorAll('[data-view]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-view') === viewId);
+      if (b.getAttribute('data-view') === viewId) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
   }
 
