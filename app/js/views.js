@@ -1338,11 +1338,15 @@
       if (sum) {
         var byc = res.byCurrency || {};
         var lines = [];
-        for (var k in byc) lines.push(OPC.esc(k) + '：' + byc[k].count + ' 单 / 净额 ' + byc[k].netForeign + ' / 人民币 ¥' + Math.round(byc[k].cnyNet * 100) / 100);
+        var cnyTotal = 0;
+        for (var k in byc) {
+          cnyTotal += Number(byc[k].cnyNet || 0);
+          lines.push(OPC.esc(k) + '：' + byc[k].count + ' 单 / 净额 ' + byc[k].netForeign + ' / 人民币 ¥' + Math.round(byc[k].cnyNet * 100) / 100);
+        }
         sum.innerHTML = '<div class="grid g3">' +
           kpi('回款笔数', res.total || 0, '你这个账号的全部记录') +
           kpi('收过几种钱', Object.keys(byc).length, lines.join('；') || '还没有记录') +
-          kpi('到手人民币', '¥' + Math.round((res.cnyNetTotal || 0)).toLocaleString('zh-CN'), '扣完各种费用、换成人民币后的净额', 'money') +
+          kpi('到手人民币', '¥' + Math.round(cnyTotal).toLocaleString('zh-CN'), '扣完各种费用、换成人民币后的净额', 'money') +
           '</div>';
       }
       var box = document.getElementById('se_tbl');
@@ -3150,11 +3154,18 @@
     /* 收款 */
     A('act.settlement.reload', loadSettlements);
     A('act.settlement.add', function () {
+      function numOrUndef(id) { var v = OPC.value(id); return v === '' ? undefined : Number(v); }
+      var gross = numOrUndef('se_gross');
+      var fx = numOrUndef('se_fx');
+      if (gross === undefined || !Number.isFinite(gross) || fx === undefined || !Number.isFinite(fx) || fx <= 0) {
+        OPC.toastWarn('请填写卖了多少（外币）和换人民币的汇率，且都要是数字');
+        return;
+      }
       var body = {
         storeId: OPC.value('se_store') || '',
         platform: OPC.value('se_plat'), currency: OPC.value('se_cur') || 'USD', date: OPC.value('se_date'),
-        grossAmount: OPC.value('se_gross'), platformFee: OPC.value('se_pf'), paymentProvider: OPC.value('se_prov'),
-        providerFee: OPC.value('se_prf'), fxRate: OPC.value('se_fx'), fxFee: OPC.value('se_fxf'),
+        grossAmount: gross, platformFee: numOrUndef('se_pf'), paymentProvider: OPC.value('se_prov'),
+        providerFee: numOrUndef('se_prf'), fxRate: fx, fxFee: numOrUndef('se_fxf'),
         domesticAccount: OPC.value('se_acct'), note: OPC.value('se_note')
       };
       OPC.guard(OPC.apiPost('/api/settlement/add', body)).then(function (res) {
@@ -3189,8 +3200,10 @@
       });
     });
     A('act.pp.preview', function () {
-      var csv = OPC.value('pp_csv'), fx = OPC.value('pp_fx');
-      if (!csv || !fx) { OPC.toastWarn('请先粘贴对账单内容，并填上换人民币的汇率'); return; }
+      var csv = OPC.value('pp_csv'), fxRaw = OPC.value('pp_fx');
+      var fx = fxRaw === '' ? NaN : Number(fxRaw);
+      if (!csv || !fxRaw) { OPC.toastWarn('请先粘贴对账单内容，并填上换人民币的汇率'); return; }
+      if (!Number.isFinite(fx) || fx <= 0) { OPC.toastWarn('换人民币的汇率要填大于 0 的数字'); return; }
       OPC.guard(OPC.apiPostCtx('/api/settlement/pingpong/import', {
         csv: csv, fxRate: fx, platform: OPC.value('pp_plat'), dryRun: true
       }, '导入对账单（先预览）')).then(function (res) {
@@ -3205,8 +3218,10 @@
       });
     });
     A('act.pp.import', function () {
-      var csv = OPC.value('pp_csv'), fx = OPC.value('pp_fx');
-      if (!csv || !fx) { OPC.toastWarn('请先粘贴对账单内容，并填上换人民币的汇率'); return; }
+      var csv = OPC.value('pp_csv'), fxRaw = OPC.value('pp_fx');
+      var fx = fxRaw === '' ? NaN : Number(fxRaw);
+      if (!csv || !fxRaw) { OPC.toastWarn('请先粘贴对账单内容，并填上换人民币的汇率'); return; }
+      if (!Number.isFinite(fx) || fx <= 0) { OPC.toastWarn('换人民币的汇率要填大于 0 的数字'); return; }
       OPC.guard(OPC.apiPostCtx('/api/settlement/pingpong/import', {
         csv: csv, fxRate: fx, platform: OPC.value('pp_plat')
       }, '导入对账单')).then(function (res) {
@@ -3297,10 +3312,16 @@
       });
     });
     A('act.logistics.add', function () {
+      var wRaw = OPC.value('lo_w2');
+      var w = wRaw === '' ? NaN : Number(wRaw);
+      if (!Number.isFinite(w) || w <= 0) { OPC.toastWarn('请填写重量（kg），要大于 0'); return; }
+      var vRaw = OPC.value('lo_val');
+      var declared = vRaw === '' ? undefined : Number(vRaw);
+      if (declared !== undefined && (!Number.isFinite(declared) || declared < 0)) { OPC.toastWarn('报关价值（美元）要填写非负数字'); return; }
       OPC.guard(OPC.apiPost('/api/logistics/add', {
-        carrier: OPC.value('lo_c2'), service: OPC.value('lo_s2'), weightKg: OPC.value('lo_w2'),
+        carrier: OPC.value('lo_c2'), service: OPC.value('lo_s2'), weightKg: w,
         toCountry: OPC.value('lo_country2'), toName: OPC.value('lo_name'), orderNo: OPC.value('lo_order'),
-        declaredValueUsd: OPC.value('lo_val'), fromWh: OPC.value('lo_wh')
+        declaredValueUsd: declared, fromWh: OPC.value('lo_wh')
       })).then(function (res) {
         if (!res) return;
         OPC.toastOk('运单建好了：' + res.shipment.id + '，运费 ¥' + res.shipment.costCny);
@@ -3497,10 +3518,16 @@
 
     A('act.admin.savecfg', function () {
       var sc = document.getElementById('cfg_strict');
-      var body = {
-        paymentQrUrl: OPC.value('cfg_qr'), paymentNote: OPC.value('cfg_note'),
-        priceCny: OPC.value('cfg_price'), periodMonths: OPC.value('cfg_months')
-      };
+      var body = { paymentQrUrl: OPC.value('cfg_qr'), paymentNote: OPC.value('cfg_note') };
+      var pRaw = OPC.value('cfg_price'), mRaw = OPC.value('cfg_months');
+      if (pRaw !== '') {
+        if (!Number.isFinite(Number(pRaw)) || Number(pRaw) < 0) { OPC.toastWarn('价格要填非负数字，或留空'); return; }
+        body.priceCny = Number(pRaw);
+      }
+      if (mRaw !== '') {
+        if (!Number.isFinite(Number(mRaw)) || Number(mRaw) <= 0) { OPC.toastWarn('周期月数要填大于 0 的数字，或留空'); return; }
+        body.periodMonths = Number(mRaw);
+      }
       if (sc) body.strictChangeContext = !!sc.checked;
       OPC.guard(OPC.apiPost('/api/admin/config', body)).then(function (res) {
         if (!res) return;
@@ -3965,11 +3992,11 @@
       var productId = document.getElementById('fy_product').value;
       if (!productId) { OPC.toastWarn('先建商品档案'); return; }
       var items = [];
-      var rq = OPC.num(document.getElementById('fy_qty_red').value); if (rq > 0) items.push({ skuId: 'red', color: '红', qty: rq });
-      var bq = OPC.num(document.getElementById('fy_qty_blue').value); if (bq > 0) items.push({ skuId: 'blue', color: '蓝', qty: bq });
+      var rq = OPC.num('fy_qty_red'); if (rq > 0) items.push({ skuId: 'red', color: '红', qty: rq });
+      var bq = OPC.num('fy_qty_blue'); if (bq > 0) items.push({ skuId: 'blue', color: '蓝', qty: bq });
       OPC.apiPost('/api/flow/inquiries', {
         productId: productId, items: items, mix: document.getElementById('fy_mix').checked,
-        cartonQty: OPC.num(document.getElementById('fy_carton').value), moq: OPC.num(document.getElementById('fy_moq').value),
+        cartonQty: OPC.num('fy_carton'), moq: OPC.num('fy_moq'),
         incoterm: document.getElementById('fy_incoterm').value, destination: document.getElementById('fy_dest').value, currency: document.getElementById('fy_currency').value,
       }).then(function (r) {
         var out = document.getElementById('fy_inq_out');
@@ -3985,7 +4012,7 @@
       if (!productId || !st.inquiryId) { OPC.toastWarn('先拆解询价'); return; }
       OPC.apiPost('/api/flow/quotes', {
         productId: productId, inquiryId: st.inquiryId,
-        pricing: { unitPrice: OPC.num(document.getElementById('fy_price').value), packagingFeePerUnit: OPC.num(document.getElementById('fy_pack').value), cartonQty: OPC.num(document.getElementById('fy_carton').value), moq: OPC.num(document.getElementById('fy_moq').value), currency: document.getElementById('fy_currency').value, validDays: OPC.num(document.getElementById('fy_days').value) },
+        pricing: { unitPrice: OPC.num('fy_price'), packagingFeePerUnit: OPC.num('fy_pack'), cartonQty: OPC.num('fy_carton'), moq: OPC.num('fy_moq'), currency: document.getElementById('fy_currency').value, validDays: OPC.num('fy_days') },
         compatibility: [{ key: '颜色', confirmed: true }],
       }).then(function (r) {
         var out = document.getElementById('fy_quote_out');
@@ -4029,8 +4056,8 @@
       var productId = document.getElementById('fs_product').value;
       if (!productId) { OPC.toastWarn('先建商品档案'); return; }
       OPC.apiPost('/api/flow/inquiries', {
-        productId: productId, items: [{ skuId: 'm1', qty: OPC.num(document.getElementById('fs_qty').value) }],
-        cartonQty: OPC.num(document.getElementById('fs_carton').value), moq: OPC.num(document.getElementById('fs_moq').value),
+        productId: productId, items: [{ skuId: 'm1', qty: OPC.num('fs_qty') }],
+        cartonQty: OPC.num('fs_carton'), moq: OPC.num('fs_moq'),
         incoterm: document.getElementById('fs_incoterm').value, destination: document.getElementById('fs_dest').value, currency: document.getElementById('fs_currency').value,
       }).then(function (r) {
         var out = document.getElementById('fs_inq_out');
@@ -4045,7 +4072,7 @@
       if (!productId || !st.inquiryId) { OPC.toastWarn('先拆解询价'); return; }
       OPC.apiPost('/api/flow/quotes', {
         productId: productId, inquiryId: st.inquiryId,
-        pricing: { unitPrice: OPC.num(document.getElementById('fs_price').value), packagingFeePerUnit: OPC.num(document.getElementById('fs_pack').value), cartonQty: OPC.num(document.getElementById('fs_carton').value), moq: OPC.num(document.getElementById('fs_moq').value), currency: document.getElementById('fs_currency').value, validDays: OPC.num(document.getElementById('fs_days').value) },
+        pricing: { unitPrice: OPC.num('fs_price'), packagingFeePerUnit: OPC.num('fs_pack'), cartonQty: OPC.num('fs_carton'), moq: OPC.num('fs_moq'), currency: document.getElementById('fs_currency').value, validDays: OPC.num('fs_days') },
         compatibility: [{ key: '输出电压 220V', confirmed: document.getElementById('fs_compat').checked }],
       }).then(function (r) {
         var out = document.getElementById('fs_quote_out');
@@ -4165,7 +4192,7 @@
     document.getElementById('gr_add_inq').onclick = function () {
       var text = (document.getElementById('gr_text').value || '').trim();
       if (!text) { OPC.toastWarn('先填咨询内容'); return; }
-      OPC.apiPost('/api/growth/inquiries', { productId: document.getElementById('gr_product').value || null, buyer: document.getElementById('gr_buyer').value, text: text, source: 'manual', dueHours: OPC.num(document.getElementById('gr_due').value) }).then(function (r) {
+      OPC.apiPost('/api/growth/inquiries', { productId: document.getElementById('gr_product').value || null, buyer: document.getElementById('gr_buyer').value, text: text, source: 'manual', dueHours: OPC.num('gr_due') }).then(function (r) {
         if (!r || !r.ok) { OPC.toastWarn((r && (r.code || r.msg)) || '加入失败'); return; }
         document.getElementById('gr_text').value = '';
         refreshInquiries(); refreshToday();
@@ -4191,8 +4218,8 @@
     document.getElementById('gr_eco').onclick = function () {
       OPC.apiPost('/api/growth/economics', {
         productId: document.getElementById('gr_product').value || null, channel: document.getElementById('gr_channel').value,
-        revenueCny: OPC.num(document.getElementById('gr_eco_rev').value), cogsCny: OPC.num(document.getElementById('gr_eco_cogs').value),
-        adCny: OPC.num(document.getElementById('gr_eco_ad').value), source: document.getElementById('gr_eco_src').value,
+        revenueCny: OPC.num('gr_eco_rev'), cogsCny: OPC.num('gr_eco_cogs'),
+        adCny: OPC.num('gr_eco_ad'), source: document.getElementById('gr_eco_src').value,
         periodStart: document.getElementById('gr_eco_from').value, periodEnd: document.getElementById('gr_eco_to').value,
       }).then(function (r) {
         var out = document.getElementById('gr_eco_out');
@@ -4224,20 +4251,20 @@
         category: document.getElementById('pf_category').value,
         destCountry: document.getElementById('pf_dest').value,
         platform: document.getElementById('pf_platform').value,
-        budgetCny: OPC.num(document.getElementById('pf_budget').value),
-        hoursPerWeek: OPC.num(document.getElementById('pf_hours').value),
+        budgetCny: OPC.num('pf_budget'),
+        hoursPerWeek: OPC.num('pf_hours'),
         hasSupply: document.getElementById('pf_supply').checked,
         hasEntity: document.getElementById('pf_entity').checked,
-        priceUsd: OPC.num(document.getElementById('pf_price').value),
-        factoryPriceCny: OPC.num(document.getElementById('pf_factory').value),
-        freightCny: OPC.num(document.getElementById('pf_freight').value),
-        packagingCny: OPC.num(document.getElementById('pf_pack').value),
-        fxRate: OPC.num(document.getElementById('pf_fx').value),
-        platformFeeRate: OPC.num(document.getElementById('pf_pf').value),
-        paymentFeeRate: OPC.num(document.getElementById('pf_prf').value),
-        adCnyPerOrder: OPC.num(document.getElementById('pf_ad').value),
-        returnRate: OPC.num(document.getElementById('pf_return').value),
-        targetMarginRate: OPC.num(document.getElementById('pf_target').value),
+        priceUsd: OPC.num('pf_price'),
+        factoryPriceCny: OPC.num('pf_factory'),
+        freightCny: OPC.num('pf_freight'),
+        packagingCny: OPC.num('pf_pack'),
+        fxRate: OPC.num('pf_fx'),
+        platformFeeRate: OPC.num('pf_pf'),
+        paymentFeeRate: OPC.num('pf_prf'),
+        adCnyPerOrder: OPC.num('pf_ad'),
+        returnRate: OPC.num('pf_return'),
+        targetMarginRate: OPC.num('pf_target'),
         certifications: certs,
       };
       if (!body.category) { OPC.toastWarn('先填产品/品类'); return; }

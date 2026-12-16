@@ -142,6 +142,9 @@ function mountShell(doc) {
   ok('登录前导航只含商家视图，不含平台管理入口', ['dash', 'factory', 'settlement', 'customs', 'logistics', 'rpa', 'nodes', 'ai', 'support', 'listings']
     .every(v => viewIds.indexOf(v) >= 0) && ['admin', 'console', 'changes', 'eco'].every(v => viewIds.indexOf(v) < 0), viewIds.join(','));
 
+  const viewsSrc = fs.readFileSync(path.join(APP_JS_DIR, 'views.js'), 'utf8');
+  ok('不存在把输入值传给按 id 取数函数的误用', viewsSrc.indexOf('OPC.num(document.getElementById') < 0);
+
   console.log('\n[C] 后端连通性（曾因 CORS 缺失静默降级）');
   const apiOk = await sb.OPC.checkApi();
   ok('checkApi() 判定后端已连接', apiOk === true);
