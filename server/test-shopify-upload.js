@@ -31,6 +31,8 @@ function mock(opts) {
   ok(upload.validate(product).length === 0);
   ok(/product\s*\{[^}]*\btitle\b/.test(upload.MUTATION));
   ok(upload.validate({ ...product, approved: false }).length > 0);
+  const defaultInput = upload.buildInput(product);
+  ok(defaultInput.productOptions.length === 1 && defaultInput.productOptions[0].name === 'Title' && defaultInput.variants[0].optionValues[0].name === 'Default Title', '无选项单变体自动补 Default Title，满足 productSet 契约');
   ok(upload.validate({ ...product, images: [{ url: 'http://example.com/a.jpg' }] }).length > 0);
   const a = mock();
   let r = await upload.upload('merchant@example.com', a.client.shopDomain, product, a.client);

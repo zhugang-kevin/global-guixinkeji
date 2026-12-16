@@ -54,16 +54,20 @@ function validate(raw) {
 }
 function buildInput(p) {
   const options = p.options || [];
+  const defaultTitleOnly = options.length === 0;
   const input = {
     title: cleanText(p.title), handle: cleanText(p.handle), status: 'DRAFT',
     descriptionHtml: cleanText(p.descriptionHtml),
     vendor: cleanText(p.vendor), productType: cleanText(p.productType),
     tags: Array.isArray(p.tags) ? p.tags.map(cleanText).filter(Boolean) : [],
-    productOptions: options.map((o, i) => ({ name: cleanText(o.name), position: i + 1, values: (o.values || []).map(v => ({ name: cleanText(v) })) })),
+    productOptions: defaultTitleOnly
+      ? [{ name: 'Title', position: 1, values: [{ name: 'Default Title' }] }]
+      : options.map((o, i) => ({ name: cleanText(o.name), position: i + 1, values: (o.values || []).map(v => ({ name: cleanText(v) })) })),
     variants: p.variants.map(v => {
+      const optionValues = (v.optionValues || []).map(x => ({ optionName: cleanText(x.optionName), name: cleanText(x.name) }));
       const out = {
         sku: cleanText(v.sku), price: cleanText(v.price),
-        optionValues: (v.optionValues || []).map(x => ({ optionName: cleanText(x.optionName), name: cleanText(x.name) }))
+        optionValues: optionValues.length ? optionValues : (defaultTitleOnly ? [{ optionName: 'Title', name: 'Default Title' }] : [])
       };
       if (v.taxable !== undefined) out.taxable = v.taxable !== false;
       if (Array.isArray(v.inventoryQuantities) && v.inventoryQuantities.length) {
@@ -77,7 +81,6 @@ function buildInput(p) {
     }),
     files: (p.images || []).map(f => ({ originalSource: cleanText(f.url), alt: cleanText(f.alt), contentType: 'IMAGE' })),
   };
-  if (!input.productOptions.length) delete input.productOptions;
   if (!input.files.length) delete input.files;
   if (p.photo) {
     input.seo = p.seo;
