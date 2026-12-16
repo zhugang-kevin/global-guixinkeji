@@ -209,6 +209,7 @@ test('activated account with an empty store enters the dashboard, logs out visib
     p.fill('login_pwd', password);
     p.click('btn_login');
     await until(() => p.get('dash_next_title')?.textContent === '开通店铺', '首个店铺引导');
+    assert.equal(p.get('page_title').textContent, '仪表盘');
     assert.equal(p.get('app').classList.contains('hidden'), false);
     assert.equal(p.get('auth').classList.contains('hidden'), true);
     assert.ok(p.get('dash_try'));

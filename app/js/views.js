@@ -3908,7 +3908,7 @@
         return '<option value="' + OPC.esc(p.id) + '">' + OPC.esc(p.name) + '（' + OPC.esc(p.version || 1) + ' 版）</option>';
       }).join('') : '<option value="">还没有商品档案</option>';
       if (cb) cb(list);
-    }).catch(function (e) { OPC.toastErr('读取商品失败：' + (e && e.message || e)); });
+    }).catch(function (e) { OPC.toastErr('读取商品失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
   }
   function flowBindCreate(prefix) {
     var b = document.querySelector('[data-flow="create"][data-prefix="' + prefix + '"]');
@@ -3923,7 +3923,7 @@
         if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">未保存：' + OPC.esc((r && (r.code || r.msg)) || '') + '</span>'; return; }
         out.innerHTML = '<span style="color:#15803d">已保存商品档案：' + OPC.esc(r.product.name) + '（' + OPC.esc(r.product.id) + '）</span>';
         flowLoadProducts(prefix);
-      }).catch(function (e) { OPC.toastErr('保存失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('保存失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
   }
   function flowCreateProductHtml(prefix, skuHint, factHint) {
@@ -3978,7 +3978,7 @@
         out.innerHTML = '<b>' + OPC.esc(r.inquiry.status) + '</b> · 缺 ' + (r.inquiry.missing || []).length + ' 项 · 冲突 ' + (r.inquiry.conflicts || []).length + ' 项<br>' +
           (r.inquiry.conflicts || []).map(function (x) { return '冲突：' + OPC.esc(x); }).join('<br>') +
           (r.inquiry.questions || []).map(function (x) { return '<br>待确认：' + OPC.esc(x); }).join('');
-      }).catch(function (e) { OPC.toastErr('询价失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('询价失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('fy_quote').onclick = function () {
       var productId = document.getElementById('fy_product').value;
@@ -3996,7 +3996,7 @@
           '<div style="margin-top:8px"><button type="button" class="btn" id="fy_pdf">打印 / 另存 PDF</button>' + (r.quote.confirmUrl ? ' <button type="button" class="btn" id="fy_link">复制买方确认链接</button>' : '') + '</div>';
         var pb = document.getElementById('fy_pdf'); if (pb) pb.onclick = function () { flowPrintQuote(r.quote); };
         var lb = document.getElementById('fy_link'); if (lb) lb.onclick = function () { var u = location.origin + (r.quote.confirmUrl || ''); if (!u) { OPC.toastWarn('未生成确认链接'); return; } if (navigator.clipboard) navigator.clipboard.writeText(u).then(function(){OPC.toastOk('确认链接已复制');}).catch(function(){window.prompt('复制这个链接给买方：',u);}); else window.prompt('复制这个链接给买方：',u); };
-      }).catch(function (e) { OPC.toastErr('报价失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('报价失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('fy_ack').onclick = function () {
       if (!st.quoteId) { OPC.toastWarn('先生成报价'); return; }
@@ -4005,7 +4005,7 @@
           var out = document.getElementById('fy_ack_out');
           out.innerHTML = r && r.ok ? '<span style="color:#15803d">已记录：' + OPC.esc(r.record.decision) + ' · ' + OPC.esc(r.next || '') + '</span><div style="margin-top:8px"><button type="button" class="btn" id="fy_evidence">下载交付证据包</button></div>' : '<span style="color:#b3261e">记录失败</span>';
           var eb = document.getElementById('fy_evidence'); if (eb) eb.onclick = function () { flowDownloadJson('交付证据包-' + r.record.quoteId + '.json', { quoteId: r.record.quoteId, quoteVersion: r.record.quoteVersion, buyer: r.record.buyer, decision: r.record.decision, acceptedAt: r.record.acceptedAt, evidence: r.record.evidence, pack: r.record.evidencePack }); };
-        }).catch(function (e) { OPC.toastErr('确认失败：' + (e && e.message || e)); });
+        }).catch(function (e) { OPC.toastErr('确认失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
   }
 
@@ -4038,7 +4038,7 @@
         st.inquiryId = r.inquiry.id;
         out.innerHTML = '<b>' + OPC.esc(r.inquiry.status) + '</b> · 缺 ' + (r.inquiry.missing || []).length + ' 项 · 冲突 ' + (r.inquiry.conflicts || []).length + ' 项<br>' +
           (r.inquiry.questions || []).map(function (x) { return '待确认：' + OPC.esc(x); }).join('<br>');
-      }).catch(function (e) { OPC.toastErr('询价失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('询价失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('fs_quote').onclick = function () {
       var productId = document.getElementById('fs_product').value;
@@ -4053,7 +4053,7 @@
         st.quoteId = r.quote.quoteId;
         out.innerHTML = '<b>' + OPC.esc(r.quote.status) + '</b> · 未确认兼容条件：' + OPC.esc((r.quote.unconfirmed_compatibility || []).join('、') || '无') + '<div style="margin-top:8px"><button type="button" class="btn" id="fs_pdf">打印 / 另存 PDF</button></div>';
         var pb = document.getElementById('fs_pdf'); if (pb) pb.onclick = function () { flowPrintQuote(r.quote); };
-      }).catch(function (e) { OPC.toastErr('报价失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('报价失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('fs_impact').onclick = function () {
       var productId = document.getElementById('fs_product').value;
@@ -4064,7 +4064,7 @@
           if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">变更影响读取失败</span>'; return; }
           out.innerHTML = '受影响 ' + OPC.esc(r.impact.affected.length) + ' 项：<br>' +
             (r.impact.affected || []).map(function (x) { return OPC.esc(x.type + ' ' + x.id + ' → ' + x.action); }).join('<br>');
-        }).catch(function (e) { OPC.toastErr('变更影响失败：' + (e && e.message || e)); });
+        }).catch(function (e) { OPC.toastErr('变更影响失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
   }
 
@@ -4133,7 +4133,7 @@
         if (!r || !r.ok) { out.textContent = '分析失败'; return; }
         out.innerHTML = (r.signals || []).length ? r.signals.map(function (s) { return '· ' + OPC.esc(s.topic) + '：' + s.count + ' 次' + (s.missing.length ? '；缺：' + OPC.esc(s.missing.join('、')) : ''); }).join('<br>') : OPC.esc(r.note || '样本不足');
         refreshToday();
-      }).catch(function (e) { OPC.toastErr('分析失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('分析失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('gr_recipe').onclick = function () {
       var productId = document.getElementById('gr_product').value;
@@ -4143,7 +4143,7 @@
         if (!r || !r.ok) { out.innerHTML = '<span style="color:#b3261e">生成失败：' + OPC.esc((r && (r.code || r.msg)) || '') + '</span>'; return; }
         out.innerHTML = '<b>' + OPC.esc(r.recipe.title) + '</b><br>' + OPC.esc(r.recipe.body).replace(/\n/g, '<br>') + (r.recipe.missing.length ? '<br><span style="color:#8A5A00">缺：' + OPC.esc(r.recipe.missing.join('、')) + '</span>' : '');
         refreshRecipes();
-      }).catch(function (e) { OPC.toastErr('生成失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('生成失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('gr_publish').onclick = function () {
       var recipeId = document.getElementById('gr_recipe_sel').value;
@@ -4152,7 +4152,7 @@
         var out = document.getElementById('gr_pub_out');
         out.innerHTML = r && r.ok ? '<span style="color:#15803d">已记录发布：' + OPC.esc(r.task.publishedAt || '') + '</span>' : '<span style="color:#b3261e">' + OPC.esc((r && (r.code || r.msg)) || '记录失败') + '</span>';
         refreshToday();
-      }).catch(function (e) { OPC.toastErr('发布记录失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('发布记录失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('gr_funnel').onclick = function () {
       var productId = document.getElementById('gr_product').value;
@@ -4160,7 +4160,7 @@
         var out = document.getElementById('gr_funnel_out'); if (!r || !r.ok) { out.textContent = '读取失败'; return; }
         var c = r.counts || {};
         out.innerHTML = '曝光 ' + (c.impression || 0) + ' · 点击 ' + (c.click || 0) + ' · 咨询 ' + (c.inquiry || 0) + ' · 报价 ' + (c.quote || 0) + ' · 接受 ' + (c.accepted || 0) + ' · 订单 ' + (c.order || 0) + '<br>' + OPC.esc(r.note || '');
-      }).catch(function (e) { OPC.toastErr('效果链读取失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('效果链读取失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('gr_add_inq').onclick = function () {
       var text = (document.getElementById('gr_text').value || '').trim();
@@ -4170,7 +4170,7 @@
         document.getElementById('gr_text').value = '';
         refreshInquiries(); refreshToday();
         if (r.deduped) OPC.toastWarn('已有相同询盘，未重复创建');
-      }).catch(function (e) { OPC.toastErr('加入失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('加入失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('gr_exp').onclick = function () {
       var a = document.getElementById('gr_exp_a').value, b2 = document.getElementById('gr_exp_b').value;
@@ -4178,7 +4178,7 @@
       OPC.apiPost('/api/growth/experiments', { name: document.getElementById('gr_exp_name').value, variants: [{ label: 'A', recipeId: a }, { label: 'B', recipeId: b2 }] }).then(function (r) {
         var out = document.getElementById('gr_exp_out');
         out.innerHTML = r && r.ok ? '<span style="color:#15803d">实验已创建；样本不足时不下结论</span>' : '<span style="color:#b3261e">创建失败</span>';
-      }).catch(function (e) { OPC.toastErr('实验创建失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('实验创建失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('gr_fu').onclick = function () {
       var q = document.getElementById('gr_fu_inq').value;
@@ -4186,7 +4186,7 @@
       OPC.apiPost('/api/growth/followups', { inquiryId: q, reason: document.getElementById('gr_fu_reason').value, dueAt: document.getElementById('gr_fu_due').value }).then(function (r) {
         var out = document.getElementById('gr_fu_out');
         out.innerHTML = r && r.ok ? '<span style="color:#15803d">回访已创建：' + OPC.esc(r.followup.dueAt || '') + '</span>' : '<span style="color:#b3261e">创建失败</span>';
-      }).catch(function (e) { OPC.toastErr('回访创建失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('回访创建失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     document.getElementById('gr_eco').onclick = function () {
       OPC.apiPost('/api/growth/economics', {
@@ -4197,7 +4197,7 @@
       }).then(function (r) {
         var out = document.getElementById('gr_eco_out');
           out.innerHTML = r && r.ok ? '<span>已记账，按已填项目估算的收支差额 ¥' + OPC.esc(r.economics.profitCny) + '，不代表完整利润。</span>' : '<span style="color:#b3261e">记录失败</span>';
-      }).catch(function (e) { OPC.toastErr('经营账记录失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('经营账记录失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
     refreshToday(); refreshRecipes(); refreshInquiries();
   }
@@ -4253,7 +4253,7 @@
         h += '<div style="margin-top:8px"><b>下一步：</b><br>' + (r.nextSteps || []).map(function (x) { return '· ' + OPC.esc(x); }).join('<br>') + '</div>';
         h += '<div class="hint" style="margin-top:8px">' + OPC.esc((r.limits || []).join('；')) + '</div>';
         out.innerHTML = h;
-      }).catch(function (e) { OPC.toastErr('评估失败：' + (e && e.message || e)); });
+      }).catch(function (e) { OPC.toastErr('评估失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
   }
 

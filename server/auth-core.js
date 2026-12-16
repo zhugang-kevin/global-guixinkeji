@@ -1217,9 +1217,18 @@ async function checkSsoEntitlement(token, appKey) {
   if (!s) return { ok: true }; // 交给业务鉴权返回 401，避免把过期会话误报成 403
   // 同一套应用两个域名：global=外贸系统，ecom=出海帮，按域名分别向门户复查。
   const app = appKey === 'ecom' ? 'ecom' : 'global';
-  // 优先用会话里的邮箱；旧会话没带标记时，用账号名（统一账号就是邮箱）。
-  const ssoEmail = s.ssoEmail || (String(s.username || '').indexOf('@') > 0 ? s.username : '');
-  if (!ssoEmail) return { ok: true }; // 手机号等本地账号保持原样，作为未绑定过渡。
+  // 只有通过统一账号票据进入的会话才向门户复查授权。
+  // 本地注册账号即使账号名是邮箱（注册邮箱即账号名），也不能按门户授权判定。
+  const ssoEmail = (function () {
+    if (s.ssoEmail) return normalizeEmail(s.ssoEmail);
+    const uname = String(s.username || '');
+    if (uname.indexOf('@') <= 0) return '';
+    try {
+      const u = findUserByIdentifier(loadUsers(), uname);
+      return (u && (u.authProvider === 'sso' || u.ssoManaged)) ? normalizeEmail(u.email || uname) : '';
+    } catch (e) { return ''; }
+  })();
+  if (!ssoEmail) return { ok: true }; // 本地账号按本地授权状态管理，不查门户。
   if (!SSO_SECRET) {
     return process.env.NODE_ENV === 'production'
       ? { ok: false, code: 'SSO_NOT_CONFIGURED', msg: '统一授权未配置，已拒绝访问，请联系管理员' }

@@ -233,7 +233,7 @@
       fn(host);
     } catch (e) {
       host.innerHTML = '<div class="card"><div class="body"><div class="alert danger">这个页面显示出了问题：' +
-        OPC.esc(e && e.message ? e.message : String(e)) + '　请刷新页面重试；一直这样请联系平台负责人。</div></div></div>';
+        OPC.esc(e && (e.msg || e.message) ? (e.msg || e.message) : String(e)) + '　请刷新页面重试；一直这样请联系平台负责人。</div></div></div>';
       OPC.toastErr('页面显示异常');
     }
     if (!opts || !opts.silent) updateTopbar();
@@ -246,7 +246,7 @@
     try { fn(host); return true; }
     catch (e) {
       host.innerHTML = '<div class="card"><div class="body"><div class="alert danger">这个页面显示出了问题：' +
-        OPC.esc(e && e.message ? e.message : String(e)) + '　请刷新页面重试；一直这样请联系平台负责人。</div></div></div>';
+        OPC.esc(e && (e.msg || e.message) ? (e.msg || e.message) : String(e)) + '　请刷新页面重试；一直这样请联系平台负责人。</div></div></div>';
       return false;
     }
   }

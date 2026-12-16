@@ -549,7 +549,7 @@
     var fn = handlers[act];
     if (!fn) { toastWarn('未注册的操作：' + act); return; }
     try { fn(payload, evt); }
-    catch (e) { toastErr('操作执行异常：' + (e && e.message ? e.message : e)); }
+    catch (e) { toastErr('操作执行异常：' + (e && (e.msg || e.message) ? (e.msg || e.message) : String(e))); }
   }
   function bindDelegates(root) {
     (root || document).addEventListener('click', function (e) {
@@ -657,7 +657,8 @@
     try {
       document.title = currentBrand.fullTitle || currentBrand.title;
       var t = document.getElementById('page_title');
-      if (t) t.textContent = currentBrand.title;
+      // 登录后 page_title 是当前视图名，不能被晚到的品牌配置覆盖成产品名
+      if (t && !session.get()) t.textContent = currentBrand.title;
       // 登录页已经渲染出来时，品牌配置可能才到 —— 直接改标题文字，不重绘表单
       var hs = document.querySelectorAll('[data-brand-title]');
       for (var k = 0; k < hs.length; k++) hs[k].textContent = currentBrand.title;
