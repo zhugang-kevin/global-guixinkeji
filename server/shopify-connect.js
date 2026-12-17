@@ -81,9 +81,22 @@ async function registerStoreWebhooks(shop, accessToken, opts) {
   return shopifyWebhook.registerWebhooks({ client, callbackUrl, topics: o.webhookTopics });
 }
 
+function shopBoundOwner(shop) {
+  const target = String(shop || '').toLowerCase();
+  if (!target) return '';
+  const hit = storeCore.list('*').find(s => s && String(s.shopifyDomain || '').toLowerCase() === target);
+  return hit ? String(hit.owner || '') : '';
+}
+
 async function connectFromCode(opts) {
   const o = opts || {};
   const cfg = o.cfg || oauth.config();
+  try {
+    const conflictOwner = shopBoundOwner(oauth.normalizeShop(o.shop));
+    if (conflictOwner && conflictOwner !== String(o.email || '').trim()) {
+      return { ok: false, code: 'SHOPIFY_SHOP_ALREADY_BOUND', status: 409, msg: '该 Shopify 店铺已绑定到其他账号，不能重复绑定' };
+    }
+  } catch (e) { /* 域名格式由 exchangeCode 前的校验统一处理 */ }
   let token;
   try { token = await oauth.exchangeCode(o.shop, o.code, cfg, o.fetchImpl); }
   catch (e) { return { ok: false, code: e.code || 'SHOPIFY_TOKEN_EXCHANGE_FAILED', msg: e.message || 'Shopify 授权换取 Token 失败' }; }
@@ -105,6 +118,10 @@ function bindStore(input) {
   const shop = oauth.normalizeShop(o.shop);
   const meta = o.meta || {};
   const autoPublish = o.autoPublish !== false;
+  const conflictOwner = shopBoundOwner(shop);
+  if (conflictOwner && conflictOwner !== owner) {
+    return { ok: false, code: 'SHOPIFY_SHOP_ALREADY_BOUND', status: 409, msg: '该 Shopify 店铺已绑定到其他账号，不能重复绑定' };
+  }
   const existing = storeCore.list(owner).find(s => String(s.shopifyDomain || '').toLowerCase() === shop);
   const patch = {
     shopifyDomain: shop,
@@ -142,9 +159,19 @@ function createPendingInstall(input) {
   cleanupPending();
   const o = input || {};
   const id = require('crypto').randomBytes(24).toString('hex');
+  const shop = oauth.normalizeShop(o.shop);
+  const srcToken = o.token && typeof o.token === 'object' ? o.token : null;
+  const token = srcToken ? {
+    shop,
+    accessToken: String(srcToken.accessToken || ''),
+    refreshToken: String(srcToken.refreshToken || ''),
+    scope: String(srcToken.scope || ''),
+    expiresIn: Number(srcToken.expiresIn) || 0,
+    refreshTokenExpiresIn: Number(srcToken.refreshTokenExpiresIn) || 0
+  } : null;
   pendingInstalls.set(id, {
-    shop: oauth.normalizeShop(o.shop),
-    token: o.token || null,
+    shop,
+    token,
     storeName: String(o.storeName || '').trim().slice(0, 80),
     createdAt: Date.now()
   });
@@ -157,28 +184,31 @@ function getPendingInstall(id) {
   return item || null;
 }
 
-function completePendingInstall(input) {
+async function completePendingInstall(input) {
   const o = input || {};
   const item = getPendingInstall(o.installId);
   if (!item || !item.token) return { ok: false, code: 'INSTALL_EXPIRED', status: 404, msg: 'Shopify 安装授权已过期，请重新从 Shopify 授权进入' };
   const owner = String(o.owner || '').trim();
   if (!owner) return { ok: false, code: 'OWNER_REQUIRED', status: 401, msg: '请先登录后再完成 Shopify 店铺绑定' };
   const cfg = o.cfg || oauth.config();
+  const conflictOwner = shopBoundOwner(item.shop);
+  if (conflictOwner && conflictOwner !== owner) {
+    return { ok: false, code: 'SHOPIFY_SHOP_ALREADY_BOUND', status: 409, msg: '该 Shopify 店铺已绑定到其他账号，不能重复绑定' };
+  }
   const token = item.token;
-  const save = saveVault(owner, item.shop, token, cfg, o);
+  const save = await saveVault(owner, item.shop, token, cfg, o);
   if (!save.ok) return save;
-  return fetchShopMeta(item.shop, token.accessToken, cfg.apiVersion, o.fetchImpl).then(async function (meta) {
-    if (!meta.ok) return meta;
-    const bound = bindStore({ owner, shop: item.shop, meta, storeName: item.storeName || ('Shopify 店铺 ' + item.shop), autoPublish: true });
-    if (!bound.ok) return bound;
-    pendingInstalls.delete(String(o.installId));
-    let webhooks = null;
-    if (o.autoRegisterWebhooks !== false) {
-      try { webhooks = await registerStoreWebhooks(item.shop, token.accessToken, o); }
-      catch (e) { webhooks = { ok: false, code: 'SHOPIFY_WEBHOOK_REGISTER_FAILED', msg: String(e.message || e) }; }
-    }
-    return { ok: true, shop: item.shop, store: bound.store, created: bound.created, meta, webhooks };
-  });
+  const meta = await fetchShopMeta(item.shop, token.accessToken, cfg.apiVersion, o.fetchImpl);
+  if (!meta.ok) return meta;
+  const bound = bindStore({ owner, shop: item.shop, meta, storeName: item.storeName || ('Shopify 店铺 ' + item.shop), autoPublish: true });
+  if (!bound.ok) return bound;
+  pendingInstalls.delete(String(o.installId));
+  let webhooks = null;
+  if (o.autoRegisterWebhooks !== false) {
+    try { webhooks = await registerStoreWebhooks(item.shop, token.accessToken, o); }
+    catch (e) { webhooks = { ok: false, code: 'SHOPIFY_WEBHOOK_REGISTER_FAILED', msg: String(e.message || e) }; }
+  }
+  return { ok: true, shop: item.shop, store: bound.store, created: bound.created, meta, webhooks };
 }
 
 module.exports = { saveVault, fetchShopMeta, connectFromCode, bindStore, createPendingInstall, getPendingInstall, completePendingInstall, registerStoreWebhooks, PENDING_TTL_MS };

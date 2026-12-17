@@ -82,7 +82,8 @@ function llms() {
   if (sites.length) {
     lines.push('## Official website templates');
     for (const s of sites) {
-      lines.push('- [' + (s.name || s.slug) + '](' + BASE_URL + '/site/' + s.slug + '): ' + (s.summary || s.industry || 'Brand official website template') + '.');
+      const desc = String(s.summary || s.industry || 'Brand official website template').replace(/[.\s]+$/, '');
+      lines.push('- [' + (s.name || s.slug) + '](' + BASE_URL + '/site/' + s.slug + '): ' + desc + '.');
     }
     lines.push('');
   }
