@@ -4153,6 +4153,15 @@
     host.innerHTML = pageHead('增长工作台', '每天先看：哪条咨询要回、哪份报价要跟、哪个商品有真实需求。没有数据的项不编造。', '') +
       '<div id="growth_outcomes"></div>' +
       card('今日待办', '来自本系统已导入的询价、报价和咨询。', '<div id="gr_today" class="hint">读取中…</div>') +
+      card('30 天营收任务看板', '目标 → 订单/访问要求 → 投放前后贡献 → 每日实际与门禁；超贡献预算或非所有者提交必须审批。', '<div class="form-grid c3">' +
+        field('任务名称', input('gr_m_name', '30 天营收任务')) + field('开始日期', input('gr_m_start', new Date().toISOString().slice(0, 10), 'date')) + field('天数', input('gr_m_days', '30', 'number')) +
+        field('目标营收 USD', input('gr_m_rev', '1000000', 'number')) + field('客单价 AOV', input('gr_m_aov', '150', 'number')) + field('转化率 %', input('gr_m_cvr', '2', 'number')) +
+        field('毛利率 %', input('gr_m_gm', '35', 'number')) + field('其他变动成本 %', input('gr_m_other', '5', 'number')) + field('计划广告预算 USD', input('gr_m_ad', '180000', 'number')) +
+        '</div><div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="gr_m_save">保存/提交计划</button></div>' +
+        '<div class="form-grid c3" style="margin-top:12px">' + field('实际日期', input('gr_m_date', new Date().toISOString().slice(0, 10), 'date')) + field('访问数', input('gr_m_visits', '0', 'number')) + field('订单数', input('gr_m_orders', '0', 'number')) +
+        field('当日营收 USD', input('gr_m_revenue', '0', 'number')) + field('当日广告花费 USD', input('gr_m_adspend', '0', 'number')) + field('备注', input('gr_m_note', '如：Meta 首日')) +
+        '</div><div class="row" style="margin-top:8px"><button type="button" class="btn" id="gr_m_daily">记录当日实际</button><button type="button" class="btn" id="gr_m_refresh">刷新看板</button></div>' +
+        '<div id="gr_m_out" class="hint" style="margin-top:10px">读取中…</div>') +
       card('需求信号', '只分析你导入的询价、搜索词和客服问题，不是全网数据。', '<textarea id="gr_inq_text" rows="3" placeholder="每行一条真实询盘，如：红色收纳盒 300 件 FOB US"></textarea><div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="gr_analyze">分析需求</button></div><div id="gr_sig" class="hint" style="margin-top:8px"></div>') +
       card('内容配方与发布', '同一商品事实生成可编辑图文；标记已发布必须有链接/凭证。', '<div class="form-grid c3">' +
         '<label>商品<select id="gr_product"></select></label>' +
@@ -4204,6 +4213,58 @@
         }).join('') : '还没有咨询。';
       }).catch(function () {});
     }
+    function refreshMission() {
+      var out = document.getElementById('gr_m_out'); if (!out) return;
+      OPC.apiGet('/api/growth/mission').then(function (r) {
+        if (!out || !r || !r.ok) { out.textContent = '读取失败'; return; }
+        var p = r.plan, m = r.metrics, d = r.dashboard;
+        if (!p) { out.innerHTML = '还没有计划；先填写上方目标与成本假设并保存。'; return; }
+        var html = '<div style="margin-bottom:6px"><b>' + OPC.esc(p.name) + '</b> · 状态：<b>' + OPC.esc(p.status) + '</b> · ' + OPC.esc(p.startDate) + ' · ' + OPC.esc(p.days) + ' 天</div>';
+        if (m) html += '目标 $' + OPC.esc(m.targetRevenue) + ' · 需订单 ' + OPC.esc(m.ordersRequired) + ' · 需访问 ' + OPC.esc(m.visitsRequired) + ' · 每日 $' + OPC.esc(m.requiredDailyRevenue) + ' / ' + OPC.esc(m.ordersPerDay) + ' 单<br>投放前贡献 $' + OPC.esc(m.contributionBeforeAd) + ' · 投放后贡献 $' + OPC.esc(m.contributionAfterAd) + ' · 盈亏平衡 ROAS ' + OPC.esc(m.breakEvenRoas === null ? '—' : m.breakEvenRoas) + ' · 单均贡献上限 $' + OPC.esc(m.maxCacPerOrder === null ? '—' : m.maxCacPerOrder);
+        if (m && m.warnings && m.warnings.length) html += '<br><span style="color:#b3261e">⚠ ' + m.warnings.map(function (w) { return OPC.esc(w.msg); }).join('；') + '</span>';
+        if (r.pending_plan && r.pending_plan.id !== p.id) html += '<div style="margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:6px">待审批计划：<b>' + OPC.esc(r.pending_plan.name) + '</b> <button type="button" class="btn" data-mission-approve="' + OPC.esc(r.pending_plan.id) + '">批准</button> <button type="button" class="btn" data-mission-reject="' + OPC.esc(r.pending_plan.id) + '">驳回</button></div>';
+        if (p.status === 'pending_approval') html += '<div style="margin-top:8px">当前计划待审批：<button type="button" class="btn" data-mission-approve="' + OPC.esc(p.id) + '">批准</button> <button type="button" class="btn" data-mission-reject="' + OPC.esc(p.id) + '">驳回</button></div>';
+        if (d) {
+          html += '<div style="margin-top:8px">看板：<b>' + OPC.esc(d.status) + '</b> · 已录 ' + OPC.esc(d.actual.daysRecorded) + ' 天 · 营收 $' + OPC.esc(d.actual.revenue) + ' / 进度目标 $' + OPC.esc(d.targetToDate) + ' (' + (d.pacePct === null ? '—' : OPC.esc(d.pacePct) + '%') + ')<br>订单 ' + OPC.esc(d.actual.orders) + ' · 访问 ' + OPC.esc(d.actual.visits) + ' · CAC ' + (d.actual.cac === null ? '—' : '$' + OPC.esc(d.actual.cac)) + ' · ROAS ' + (d.actual.roas === null ? '—' : OPC.esc(d.actual.roas)) + ' · 投放后贡献 $' + OPC.esc(d.actual.contribution) + '</div>';
+          if (d.alerts && d.alerts.length) html += '<div style="color:#b3261e">' + d.alerts.map(function (a) { return '· ' + OPC.esc(a.msg); }).join('<br>') + '</div>';
+          html += '<div style="margin-top:4px">门禁：' + d.gates.map(function (g) { return OPC.esc(g.label) + ' ' + (g.ok === null ? '—' : (g.ok ? '✓' : '✗')); }).join(' · ') + '</div>';
+        }
+        out.innerHTML = html;
+      }).catch(function () { if (out) out.textContent = '读取失败'; });
+    }
+    var missionOut = document.getElementById('gr_m_out');
+    if (missionOut) missionOut.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-mission-approve],[data-mission-reject]'); if (!btn) return;
+      var approve = btn.hasAttribute('data-mission-approve');
+      var planId = btn.getAttribute(approve ? 'data-mission-approve' : 'data-mission-reject');
+      OPC.apiPost('/api/growth/mission/approve', { planId: planId, decision: approve ? 'approve' : 'reject', note: '' }).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '审批失败'); return; }
+        refreshMission();
+      }).catch(function (e2) { OPC.toastErr('审批失败：' + (e2 && (e2.msg || e2.message) || '请稍后重试')); });
+    });
+    document.getElementById('gr_m_save').onclick = function () {
+      var body = {
+        name: document.getElementById('gr_m_name').value, startDate: document.getElementById('gr_m_start').value,
+        days: OPC.num('gr_m_days'), targetRevenue: OPC.num('gr_m_rev'), aov: OPC.num('gr_m_aov'),
+        conversionRatePct: OPC.num('gr_m_cvr'), grossMarginPct: OPC.num('gr_m_gm'),
+        otherVariablePct: OPC.num('gr_m_other'), plannedAdSpend: OPC.num('gr_m_ad')
+      };
+      OPC.apiPost('/api/growth/mission/plan', body).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '计划保存失败'); return; }
+        OPC.toastWarn(r.plan.status === 'pending_approval' ? '计划已提交，等待数据所有者审批' : '计划已生效');
+        refreshMission();
+      }).catch(function (e) { OPC.toastErr('计划保存失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
+    };
+    document.getElementById('gr_m_daily').onclick = function () {
+      OPC.apiPost('/api/growth/mission/daily', {
+        date: document.getElementById('gr_m_date').value, visits: OPC.num('gr_m_visits'), orders: OPC.num('gr_m_orders'),
+        revenue: OPC.num('gr_m_revenue'), adSpend: OPC.num('gr_m_adspend'), note: document.getElementById('gr_m_note').value
+      }).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '记录失败'); return; }
+        refreshMission();
+      }).catch(function (e) { OPC.toastErr('记录失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
+    };
+    document.getElementById('gr_m_refresh').onclick = refreshMission;
     document.getElementById('gr_analyze').onclick = function () {
       var lines = (document.getElementById('gr_inq_text').value || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
       OPC.apiPost('/api/growth/signals/analyze', { inquiries: lines.map(function (t) { return { text: t, source: 'manual', missing: [] }; }) }).then(function (r) {
@@ -4277,7 +4338,7 @@
           out.innerHTML = r && r.ok ? '<span>已记账，按已填项目估算的收支差额 ¥' + OPC.esc(r.economics.profitCny) + '，不代表完整利润。</span>' : '<span style="color:#b3261e">记录失败</span>';
       }).catch(function (e) { OPC.toastErr('经营账记录失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
-    refreshToday(); refreshRecipes(); refreshInquiries();
+    refreshToday(); refreshRecipes(); refreshInquiries(); refreshMission();
   }
 
   function viewPreflight(host) {

@@ -2,9 +2,10 @@
 "use strict";
 const store = require('./store');
 const core = require('./growth-core');
+const mission = require('./growth-mission');
 const flow = require('./flow-service');
 const FILE = 'growth.json';
-function empty() { return { signals: [], recipes: [], publishes: [], events: [], inquiries: [], experiments: [], followups: [], economics: [], batches: [] }; }
+function empty() { return { signals: [], recipes: [], publishes: [], events: [], inquiries: [], experiments: [], followups: [], economics: [], batches: [], missionPlans: [], missionDaily: [], missionApprovals: [] }; }
 function load() { const d = store.load(FILE, empty()); return Object.assign(empty(), d && typeof d === 'object' ? d : {}); }
 function save(d) { store.save(FILE, d); return d; }
 function mine(list, owner) { return (list || []).filter((x) => x.owner === owner); }
@@ -159,4 +160,144 @@ function today(owner) {
   };
 }
 
-module.exports = { analyze, listSignals, createRecipe, listRecipes, publish, listPublishes, addEvent, listEvents, funnel, addInquiry, listInquiries, updateInquiry, createExperiment, listExperiments, experimentSummary, createFollowup, listFollowups, updateFollowup, addEconomics, listEconomics, createBatch, listBatches, acceptBatchTask, today };
+function getMission(owner, opts) {
+  const d = load();
+  const plans = mine(d.missionPlans, owner).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const active = plans.find((p) => p.status === 'active') || null;
+  const pending = plans.find((p) => p.status === 'pending_approval') || null;
+  const plan = active || pending || plans[0] || null;
+  const allDaily = plan ? mine(d.missionDaily, owner).filter((x) => x.planId === plan.id).sort((a, b) => String(a.date).localeCompare(String(b.date))) : [];
+  const approvals = mine(d.missionApprovals, owner).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return {
+    ok: true,
+    plan,
+    metrics: plan ? mission.metrics(plan) : null,
+    dashboard: plan ? mission.dashboard(plan, allDaily, opts && opts.today) : null,
+    daily: allDaily.slice(-90),
+    pending_plan: active ? pending : null,
+    history: plans.slice(0, 12).map((p) => ({ id: p.id, name: p.name, status: p.status, startDate: p.startDate, days: p.days, targetRevenue: p.targetRevenue, proposedBy: p.proposedBy, approvedBy: p.approvedBy, createdAt: p.createdAt })),
+    approvals: approvals.slice(0, 20),
+    note: plan ? '计划与看板按当前账号数据计算；没有实际录入的日期不补零冒充。' : '还没有营收任务计划；先设定目标、客单价、转化率与成本假设。'
+  };
+}
+
+function saveMissionPlan(owner, input, ctx) {
+  const r = mission.sanitizePlan(input);
+  if (!r.ok) return r;
+  const m = mission.metrics(r.plan);
+  const c = ctx || {};
+  const role = String(c.role || 'owner');
+  const actor = String(c.actor || owner);
+  const canApprove = role === 'owner' || role === 'admin';
+  const needsApproval = m.warnings.length > 0 || !canApprove;
+  const now = new Date().toISOString();
+  const d = load();
+  const existing = mine(d.missionPlans, owner);
+  if (!needsApproval) {
+    for (const p of existing) if (p.status === 'active' || p.status === 'pending_approval') p.status = 'archived';
+  }
+  const rec = stamp({
+    id: 'mp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
+    ...r.plan,
+    status: needsApproval ? 'pending_approval' : 'active',
+    proposedBy: actor,
+    approvedBy: needsApproval ? null : actor,
+    approvedAt: needsApproval ? null : now,
+    warnings: m.warnings.map((w) => w.code),
+    note: String(input.note || '').slice(0, 500)
+  }, owner);
+  const row = Object.assign({}, rec);
+  d.missionPlans = (d.missionPlans || []).concat([row]);
+  let approval = null;
+  if (needsApproval) {
+    approval = stamp({
+      id: 'map-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 4),
+      planId: row.id,
+      type: 'mission_plan',
+      status: 'pending',
+      requestedBy: actor,
+      reason: m.warnings.length ? m.warnings.map((w) => w.msg).join('；') : '非所有者提交计划，需要数据所有者审批'
+    }, owner);
+    d.missionApprovals = (d.missionApprovals || []).concat([approval]);
+  }
+  save(d);
+  return { ok: true, plan: row, metrics: m, needsApproval, approval };
+}
+
+function decideMissionPlan(owner, input, ctx) {
+  const c = ctx || {};
+  const role = String(c.role || 'owner');
+  if (role !== 'owner' && role !== 'admin') return { ok: false, code: 'FORBIDDEN', status: 403, msg: '只有数据所有者或管理员可以审批营收计划与预算' };
+  const decision = String(input.decision || '');
+  if (!['approve', 'reject'].includes(decision)) return { ok: false, code: 'MISSION_DECISION_INVALID', msg: '审批结论必须是 approve 或 reject' };
+  const d = load();
+  const plan = mine(d.missionPlans, owner).find((p) => p.id === input.planId);
+  if (!plan) return { ok: false, code: 'MISSION_PLAN_NOT_FOUND', msg: '营收计划不存在或不属于当前账号' };
+  if (plan.status !== 'pending_approval') return { ok: false, code: 'MISSION_PLAN_NOT_PENDING', msg: '只有待审批计划可以审批' };
+  const actor = String(c.actor || owner);
+  const now = new Date().toISOString();
+  if (decision === 'approve') {
+    for (const p of mine(d.missionPlans, owner)) {
+      if (p.id !== plan.id && (p.status === 'active' || p.status === 'pending_approval')) p.status = 'archived';
+    }
+    plan.status = 'active';
+    plan.approvedBy = actor;
+    plan.approvedAt = now;
+  } else {
+    plan.status = 'rejected';
+    plan.rejectedBy = actor;
+    plan.rejectedAt = now;
+  }
+  plan.decisionNote = String(input.note || '').slice(0, 500);
+  for (const ap of mine(d.missionApprovals, owner)) {
+    if (ap.planId === plan.id && ap.status === 'pending') {
+      ap.status = decision === 'approve' ? 'approved' : 'rejected';
+      ap.decidedBy = actor;
+      ap.decidedAt = now;
+      ap.decisionNote = plan.decisionNote;
+    }
+  }
+  save(d);
+  return { ok: true, plan, decision };
+}
+
+function recordMissionDaily(owner, input, ctx) {
+  const d = load();
+  const plans = mine(d.missionPlans, owner).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const active = plans.find((p) => p.status === 'active') || null;
+  if (!active) {
+    const pending = plans.find((p) => p.status === 'pending_approval');
+    return { ok: false, code: pending ? 'MISSION_PLAN_NOT_ACTIVE' : 'MISSION_PLAN_REQUIRED', msg: pending ? '营收计划还在待审批，批准后才能录入实际数据' : '请先创建并激活营收任务计划' };
+  }
+  const date = String(input.date || '');
+  if (!mission.sanitizePlanDate(date)) return { ok: false, code: 'MISSION_DATE_INVALID', msg: '日期格式必须是 YYYY-MM-DD' };
+  const n = (v) => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? x : null; };
+  const visits = n(input.visits), orders = n(input.orders), revenue = n(input.revenue), adSpend = n(input.adSpend);
+  if (![visits, orders, revenue, adSpend].every((v) => v !== null)) return { ok: false, code: 'MISSION_DAILY_INVALID', msg: '访问、订单、营收、广告花费必须是非负数字' };
+  if (!Number.isInteger(visits) || !Number.isInteger(orders)) return { ok: false, code: 'MISSION_DAILY_INVALID', msg: '访问与订单数必须是整数' };
+  if (orders > visits) return { ok: false, code: 'MISSION_DAILY_INVALID', msg: '订单数不能大于访问数' };
+  const actor = String((ctx && ctx.actor) || owner);
+  const now = new Date().toISOString();
+  const allDaily = mine(d.missionDaily, owner);
+  const existing = allDaily.find((x) => x.planId === active.id && x.date === date);
+  let entry;
+  if (existing) {
+    existing.visits = visits; existing.orders = orders; existing.revenue = Math.round(revenue * 100) / 100;
+    existing.adSpend = Math.round(adSpend * 100) / 100; existing.note = String(input.note || '').slice(0, 500);
+    existing.updatedBy = actor; existing.updatedAt = now;
+    entry = existing;
+  } else {
+    entry = stamp({
+      id: 'md-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
+      planId: active.id, date, visits, orders,
+      revenue: Math.round(revenue * 100) / 100, adSpend: Math.round(adSpend * 100) / 100,
+      note: String(input.note || '').slice(0, 500), enteredBy: actor
+    }, owner);
+    d.missionDaily = (d.missionDaily || []).concat([entry]);
+  }
+  save(d);
+  const rows = d.missionDaily ? mine(d.missionDaily, owner).filter((x) => x.planId === active.id).sort((a, b) => String(a.date).localeCompare(String(b.date))) : [];
+  return { ok: true, entry, dashboard: mission.dashboard(active, rows) };
+}
+
+module.exports = { analyze, listSignals, createRecipe, listRecipes, publish, listPublishes, addEvent, listEvents, funnel, addInquiry, listInquiries, updateInquiry, createExperiment, listExperiments, experimentSummary, createFollowup, listFollowups, updateFollowup, addEconomics, listEconomics, createBatch, listBatches, acceptBatchTask, today, getMission, saveMissionPlan, decideMissionPlan, recordMissionDaily };

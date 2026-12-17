@@ -543,6 +543,27 @@ define({
   body: { batchId: S(true), taskId: S(true), accepted: { type: 'bool' } },
   response: { required: ['ok'] }
 });
+define({
+  id: 'growth.mission.plan', method: 'POST', path: '/api/growth/mission/plan', write: true,
+  module: 'growth', target: 'growth_mission_plans', event: 'growth.mission.plan.saved',
+  desc: '30 天营收任务计划：目标、客单价、转化率、毛利与广告预算；超贡献预算或非所有者提交转待审批',
+  body: { name: S(false), startDate: S(false), days: N(true), targetRevenue: N(true), aov: N(true), conversionRatePct: N(true), grossMarginPct: N(true), otherVariablePct: N(false), plannedAdSpend: N(false), note: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.mission.approve', method: 'POST', path: '/api/growth/mission/approve', write: true,
+  module: 'growth', target: 'growth_mission_plans', event: 'growth.mission.plan.decided',
+  desc: '仅数据所有者审批/驳回待审批的营收计划',
+  body: { planId: S(true), decision: S(true), note: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'growth.mission.daily', method: 'POST', path: '/api/growth/mission/daily', write: true,
+  module: 'growth', target: 'growth_mission_daily', event: 'growth.mission.daily.recorded',
+  desc: '录入/更新某日实际数据（访问、订单、营收、广告花费），按同一日期幂等覆盖',
+  body: { date: S(true), visits: N(true), orders: N(true), revenue: N(true), adSpend: N(true), note: S(false) },
+  response: { required: ['ok'] }
+});
 
 // ---------- 经营流程 ----------
 define({

@@ -1760,6 +1760,7 @@ const requestHandler = async (req, res) => {
     if (req.method === 'GET' && p === '/api/growth/followups') return send(res, 200, { ok: true, followups: growth.listFollowups(ctxBase.owner) });
     if (req.method === 'GET' && p === '/api/growth/economics') return send(res, 200, { ok: true, economics: growth.listEconomics(ctxBase.owner) });
     if (req.method === 'GET' && p === '/api/growth/batches') return send(res, 200, { ok: true, batches: growth.listBatches(ctxBase.owner) });
+    if (req.method === 'GET' && p === '/api/growth/mission') return send(res, 200, growth.getMission(ctxBase.owner));
 
     // ---- 经营流程：商品事实 → 询价 → 报价 → 变更 → 确认 → 订单 ----
     if (req.method === 'GET' && p === '/api/flow/products') {
@@ -1846,6 +1847,15 @@ const requestHandler = async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/growth/inquiries/update') {
       return doWrite(req, res, url, { contractId: 'growth.inquiry.update', chainType: 'business', handler: (b) => growth.updateInquiry(ctxBase.owner, b.id, b), refOf: () => null });
+    }
+    if (req.method === 'POST' && p === '/api/growth/mission/plan') {
+      return doWrite(req, res, url, { contractId: 'growth.mission.plan', chainType: 'business', handler: (b) => growth.saveMissionPlan(ctxBase.owner, b, { actor: ctxBase.actor, role: ctxBase.dataRole || 'owner' }), refOf: (r) => (r && r.plan ? r.plan.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/mission/approve') {
+      return doWrite(req, res, url, { contractId: 'growth.mission.approve', chainType: 'business', handler: (b) => growth.decideMissionPlan(ctxBase.owner, b, { actor: ctxBase.actor, role: ctxBase.dataRole || 'owner' }), refOf: (r) => (r && r.plan ? r.plan.id : null) });
+    }
+    if (req.method === 'POST' && p === '/api/growth/mission/daily') {
+      return doWrite(req, res, url, { contractId: 'growth.mission.daily', chainType: 'business', handler: (b) => growth.recordMissionDaily(ctxBase.owner, b, { actor: ctxBase.actor }), refOf: (r) => (r && r.entry ? r.entry.id : null) });
     }
 
     // ---- 经营流程写端点（统一走 doWrite：契约/边界/审计/幂等）----

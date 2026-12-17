@@ -48,7 +48,7 @@ const MODULES = [
   // 免费探索：只写服务商目录与线索台账，不碰任何业务账；免费会话的唯一可写域。
   { id: 'explore',    name: '免费探索', version: '1.0.0', capabilities: ['diagnose', 'cost', 'compliance', 'providers', 'leads'], boundaries: { read: ['providers', 'explore_leads', 'listings'], write: ['providers', 'explore_leads'] } },
   { id: 'flow',       name: '经营流程', version: '1.0.0', capabilities: ['product', 'inquiry', 'quote', 'impact', 'acceptance', 'order'], boundaries: { read: ['flow_products', 'flow_inquiries', 'flow_quotes', 'flow_acceptances', 'flow_orders', 'flow_refs'], write: ['flow_products', 'flow_inquiries', 'flow_quotes', 'flow_acceptances', 'flow_orders', 'flow_refs'] } },
-  { id: 'growth',     name: '增长工作台', version: '1.0.0', capabilities: ['signals', 'recipes', 'publish', 'events', 'inquiries', 'today'], boundaries: { read: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries'], write: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries'] } }
+  { id: 'growth',     name: '增长工作台', version: '1.1.0', capabilities: ['signals', 'recipes', 'publish', 'events', 'inquiries', 'today', 'mission'], boundaries: { read: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily'], write: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily'] } }
 ];
 
 function ownerOf(ctx) {
