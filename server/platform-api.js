@@ -47,6 +47,9 @@ const shopifySync = require('./shopify-sync');
 const shopifyReconcile = require('./shopify-reconcile');
 const shopifyAuto = require('./shopify-auto');
 const shopifyDelivery = require('./shopify-delivery-core');
+const shopifyOAuth = require('./shopify-oauth');
+const shopifyConnect = require('./shopify-connect');
+const landingPages = require('./landing-pages');
 const shopifyBlog = require('./shopify-blog');
 
 // 生态系统层
@@ -584,6 +587,24 @@ const requestHandler = async (req, res) => {
 
     // ---- 静态前端（同端口托管，实现"一个命令 = 一个桌面系统"） ----
     if ((req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/api/')) {
+      // 多行业 Landing Page 模板库（服务端渲染，SEO/OG/JSON-LD 与留资表单）
+      if (p === '/lp' || p === '/lp/' || /^\/lp\/[a-z0-9][a-z0-9-]*$/.test(p)) {
+        const slug = (p === '/lp' || p === '/lp/') ? '' : p.slice(4);
+        let html = '', status = 200;
+        if (!slug) html = landingPages.renderGallery();
+        else {
+          const tpl = landingPages.get(slug);
+          if (!tpl) {
+            status = 404;
+            html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>模板不存在</title></head><body style="font-family:sans-serif;padding:40px"><h1>模板不存在</h1><p><a href="/lp">返回模板库</a></p></body></html>';
+          } else html = landingPages.renderTemplate(tpl);
+        }
+        res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        if (req.method === 'HEAD') res.end(); else res.end(html);
+        requestLog.push({ id: requestId, method: req.method, path: p, status, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+        return;
+      }
       if (serveStatic(req, res, url)) {
         requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
         if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
@@ -621,6 +642,39 @@ const requestHandler = async (req, res) => {
       // 同步失败且可重试时返回 503，让 Shopify 重推；事件已落盘，重推会幂等重放。
       const syncFailed = out.ok && out.sync && out.sync.ok === false && shopifyReconcile.retryable(out.sync.code);
       return send(res, syncFailed ? 503 : (out.status || (out.ok ? 200 : 401)), out);
+    }
+
+    // ---- Shopify OAuth 一键连接回调：公开路由，用签名 state + Shopify HMAC 校验 ----
+    if (req.method === 'GET' && p === '/api/shopify/oauth/callback') {
+      const redirectWith = (params) => {
+        res.writeHead(302, { Location: '/?' + new URLSearchParams(params).toString() });
+        res.end();
+      };
+      try {
+        const cfg = shopifyOAuth.config();
+        if (!shopifyOAuth.isConfigured(cfg)) {
+          return redirectWith({ shopify_connect: 'error', message: '平台尚未配置 Shopify App 凭证' }), undefined;
+        }
+        const st = shopifyOAuth.verifyState(url.searchParams.get('state'), cfg.stateSecret);
+        if (!st.ok) return redirectWith({ shopify_connect: 'error', message: '授权请求已过期或无效，请重新发起连接' }), undefined;
+        const shop = url.searchParams.get('shop') || '';
+        if (String(shop).toLowerCase() !== st.payload.shop) return redirectWith({ shopify_connect: 'error', message: '授权店铺与发起请求不一致' }), undefined;
+        if (!shopifyOAuth.verifyQueryHmac(url.searchParams, cfg.clientSecret)) {
+          return redirectWith({ shopify_connect: 'error', message: 'Shopify 回调签名校验失败' }), undefined;
+        }
+        const out = await shopifyConnect.connectFromCode({
+          email: st.payload.email, shop: st.payload.shop, code: url.searchParams.get('code') || '', cfg
+        });
+        if (!out.ok) return redirectWith({ shopify_connect: 'error', message: out.msg || 'Shopify 连接失败' }), undefined;
+        const bound = shopifyConnect.bindStore({
+          owner: st.payload.email, shop: out.shop, meta: out.meta,
+          storeName: st.payload.storeName, autoPublish: st.payload.autoPublish !== false
+        });
+        if (!bound.ok) return redirectWith({ shopify_connect: 'error', message: bound.msg || 'Shopify 已授权，但店铺绑定失败' }), undefined;
+        return redirectWith({ shopify_connect: 'ok', shop: out.shop }), undefined;
+      } catch (e) {
+        return redirectWith({ shopify_connect: 'error', message: 'Shopify 连接失败，请稍后重试' }), undefined;
+      }
     }
 
     // 统一账号授权复查：SSO 会话每 10 秒最多向账号中心确认一次（同时是 /api/system/rev 的来源）。
@@ -1391,6 +1445,32 @@ const requestHandler = async (req, res) => {
       const b = await readBody(req);
       const out = await shopifyReconcile.reconcileAll({ owners: b.owner ? [ctxBase.owner] : undefined, dryRun: !!b.dryRun });
       return send(res, 200, out);
+    }
+    if (req.method === 'GET' && p === '/api/shopify/oauth/status') {
+      return send(res, 200, Object.assign({ ok: true }, shopifyOAuth.publicStatus()));
+    }
+    if (req.method === 'POST' && p === '/api/shopify/oauth/start') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能发起 Shopify 连接' });
+      const b = await readBody(req);
+      let shop;
+      try { shop = shopifyOAuth.normalizeShop(b.shopDomain); }
+      catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID_SHOP_DOMAIN', msg: e.message }); }
+      const cfg = shopifyOAuth.config();
+      if (!shopifyOAuth.isConfigured(cfg)) {
+        return send(res, 409, {
+          ok: false, code: 'SHOPIFY_OAUTH_NOT_CONFIGURED',
+          msg: '平台还没有配置 Shopify App Client ID / Client Secret，请联系平台管理员在服务器完成应用配置'
+        });
+      }
+      const state = shopifyOAuth.signState({
+        email: ctxBase.owner, shop,
+        storeName: String(b.storeName || '').trim().slice(0, 80),
+        autoPublish: b.autoPublish !== false
+      }, cfg.stateSecret);
+      let authorizeUrl;
+      try { authorizeUrl = shopifyOAuth.buildAuthorizeUrl(shop, state, cfg); }
+      catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID', msg: e.message }); }
+      return send(res, 200, { ok: true, authorizeUrl, shopDomain: shop });
     }
     if (req.method === 'GET' && p === '/api/shopify/publications') {
       try {

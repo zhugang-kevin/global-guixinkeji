@@ -532,8 +532,8 @@
   function viewStores(host) {
     var f = S.stores.filter;
     host.innerHTML = pageHead('我的店铺',
-      '一个平台可以开多家店。商品、订单、回款都归到具体店铺，销量按店算；平台只是“在哪卖”的标签，系统没有连平台的自动开店/上架/拉单功能。',
-      btn('写新商品', 'go.factory', 'teal') + btn('刷新', 'act.stores.reload', 'ghost'));
+      '一个平台可以开多家店。商品、订单、回款都归到具体店铺，销量按店算；平台只是“在哪卖”的标签。Shopify 店铺可一键安装授权并自动绑定渠道与库存地点。',
+      btn('Shopify 一键连接', 'act.shopify.connect', 'teal') + btn('写新商品', 'go.factory', 'teal') + btn('刷新', 'act.stores.reload', 'ghost'));
 
     host.appendChild(el('div', '<div class="grid g4" id="st_kpis"></div>'));
 
@@ -2712,6 +2712,57 @@
     A('act.order.store', function (orderNo) { openStoreAssign('order', orderNo); });
 
     /* 店铺 */
+    A('act.shopify.connect', function () {
+      var modal = OPC.openModal({
+        title: 'Shopify 一键连接与安装', wide: true, footer: false,
+        body: '<div class="alert info"><div>填写你的 Shopify 店铺域名，点击下方按钮会打开 Shopify 官方授权安装页。请在 Shopify 登录对应店铺并点一次「安装 / 授权」，完成后会自动回到本系统，平台会验证凭证并自动绑定店铺、Online Store 渠道与库存地点。</div></div>' +
+          '<div class="form-grid c2" style="margin-top:12px">' +
+          '<div class="field"><label for="sc_shop">Shopify 店铺域名</label><input id="sc_shop" type="text" placeholder="your-store.myshopify.com" autocomplete="off"></div>' +
+          '<div class="field"><label for="sc_name">店铺名称（可选）</label><input id="sc_name" type="text" maxlength="80" placeholder="例如：CUTETALKERS 手机数据线商城" autocomplete="off"></div>' +
+          '<div class="field"><label for="sc_mode">连接后默认</label><select id="sc_mode"><option value="publish">最终签收后自动发布</option><option value="draft">仅上传草稿（试运行）</option></select></div>' +
+          '</div>' +
+          '<div id="sc_msg" class="hint" style="margin-top:10px">正在检查平台 Shopify 应用配置…</div>' +
+          '<div class="row" style="margin-top:14px"><button id="sc_go" class="btn primary" type="button" disabled>打开 Shopify 安装授权</button><button id="sc_cancel" class="btn ghost" type="button">取消</button></div>'
+      });
+      var get = function (id) { return modal.body.querySelector('#' + id); };
+      var msg = get('sc_msg'), go = get('sc_go');
+      OPC.apiGet('/api/shopify/oauth/status').then(function (st) {
+        if (!st || !st.configured) {
+          msg.className = 'alert warn'; msg.style.marginTop = '10px';
+          msg.textContent = '平台还没有配置 Shopify App（缺少 ' + (((st && st.missing) || []).join(' / ') || 'Client ID / Client Secret') + '）。请平台管理员在服务器环境变量配置 SHOPIFY_APP_CLIENT_ID、SHOPIFY_APP_CLIENT_SECRET 并重启服务后再连接。';
+          go.disabled = true;
+          return;
+        }
+        msg.className = 'hint'; msg.style.marginTop = '10px';
+        msg.textContent = '平台 Shopify 应用已就绪。商家只需在 Shopify 授权页点一次安装/授权，平台会自动完成 Token 换取、权限验证与店铺绑定。';
+        go.disabled = false;
+      }).catch(function (e) {
+        msg.className = 'alert danger'; msg.style.marginTop = '10px';
+        msg.textContent = '检查 Shopify 应用配置失败：' + (OPC.explain(e && e.code, e && e.msg) || '请稍后重试');
+      });
+      go.addEventListener('click', function () {
+        var shop = String(get('sc_shop').value || '').trim().toLowerCase();
+        if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop)) {
+          msg.className = 'alert danger'; msg.style.marginTop = '10px';
+          msg.textContent = '请填写正确的 Shopify 店铺域名，例如 xxx.myshopify.com';
+          return;
+        }
+        go.disabled = true; msg.className = 'alert info'; msg.style.marginTop = '10px';
+        msg.textContent = '正在生成 Shopify 授权链接…';
+        OPC.apiPost('/api/shopify/oauth/start', {
+          shopDomain: shop,
+          storeName: String(get('sc_name').value || '').trim(),
+          autoPublish: get('sc_mode').value === 'publish'
+        }).then(function (res) {
+          if (!res || !res.ok) return;
+          window.location.href = res.authorizeUrl;
+        }).catch(function (e) {
+          go.disabled = false; msg.className = 'alert danger'; msg.style.marginTop = '10px';
+          msg.textContent = OPC.explain(e && e.code, e && e.msg) || '发起 Shopify 连接失败，请稍后重试';
+        });
+      });
+      get('sc_cancel').addEventListener('click', function () { modal.close(); });
+    });
     A('act.stores.reload', loadStores);
     A('act.stores.filter', function () {
       S.stores.filter = {

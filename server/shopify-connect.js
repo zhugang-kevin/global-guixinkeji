@@ -1,0 +1,108 @@
+'use strict';
+/* Multi-tenant Shopify OAuth connect: exchange code -> save verified vault row -> bind store. */
+const oauth = require('./shopify-oauth');
+const storeCore = require('./store-core');
+
+async function saveVault(email, shop, token, cfg, opts) {
+  const o = opts || {};
+  const identityUrl = String(o.identityUrl || process.env.IDENTITY_URL || 'https://guixinkeji.cn').replace(/\/+$/, '');
+  const ssoSecret = o.ssoSecret || process.env.SSO_SECRET;
+  const fetchImpl = o.fetchImpl || global.fetch;
+  if (!ssoSecret) return { ok: false, code: 'SSO_NOT_CONFIGURED', msg: '平台未配置门户密钥，无法保存凭证' };
+  const fields = {
+    clientId: shop,
+    accessToken: token.accessToken,
+    webhookSecret: cfg.clientSecret,
+    autoRefresh: 'true',
+    appClientId: cfg.clientId,
+    tokenRefreshedAt: new Date().toISOString(),
+    tokenExpiresIn: String(token.expiresIn || 3600)
+  };
+  if (token.refreshToken) {
+    fields.refreshToken = token.refreshToken;
+    fields.refreshTokenExpiresIn = String(token.refreshTokenExpiresIn || 0);
+  }
+  const headers = { 'Content-Type': 'application/json', 'X-SSO-Secret': ssoSecret };
+  const r1 = await fetchImpl(identityUrl + '/api/collections/import', {
+    method: 'POST', headers,
+    body: JSON.stringify({ email, system: 'shopify', provider: 'custom_app', label: 'Shopify OAuth 授权', overwrite: true, source: 'shopify-oauth', fields }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const j1 = await r1.json().catch(() => ({}));
+  if (!r1.ok || !j1.ok) return { ok: false, code: (j1 && j1.code) || 'VAULT_IMPORT_FAILED', msg: (j1 && j1.error) || '保存 Shopify 凭证失败' };
+  const r2 = await fetchImpl(identityUrl + '/api/collections/verify', {
+    method: 'POST', headers,
+    body: JSON.stringify({ email, system: 'shopify', provider: 'custom_app', clientId: shop }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const j2 = await r2.json().catch(() => ({}));
+  if (!r2.ok || !j2.ok) return { ok: false, code: (j2 && j2.code) || 'VAULT_VERIFY_FAILED', msg: (j2 && j2.error) || 'Shopify 凭证官方验证失败' };
+  return { ok: true, collection: j2.collection };
+}
+
+async function fetchShopMeta(shop, accessToken, apiVersion, fetchImpl) {
+  const f = fetchImpl || global.fetch;
+  const ver = apiVersion || '2026-10';
+  const query = 'query { publications(first: 50) { nodes { id name autoPublish catalog { title } } } locations(first: 10) { nodes { id name isActive } } }';
+  const r = await f('https://' + shop + '/admin/api/' + ver + '/graphql.json', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': accessToken },
+    body: JSON.stringify({ query }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.errors || !j.data) {
+    return { ok: false, code: 'SHOPIFY_META_FAILED', msg: '读取 Shopify 渠道与库存地点失败' };
+  }
+  const pubs = ((j.data.publications && j.data.publications.nodes) || []).map(x => ({
+    id: x.id, name: x.name || (x.catalog && x.catalog.title) || x.id
+  }));
+  const locs = ((j.data.locations && j.data.locations.nodes) || []).map(x => ({ id: x.id, name: x.name || '', isActive: x.isActive !== false }));
+  const pub = pubs.find(x => /online store/i.test(x.name)) || pubs[0] || null;
+  const loc = locs.find(x => x.isActive) || locs[0] || null;
+  return { ok: true, publications: pubs, locations: locs, publicationId: pub ? pub.id : '', locationId: loc ? loc.id : '' };
+}
+
+async function connectFromCode(opts) {
+  const o = opts || {};
+  const cfg = o.cfg || oauth.config();
+  let token;
+  try { token = await oauth.exchangeCode(o.shop, o.code, cfg, o.fetchImpl); }
+  catch (e) { return { ok: false, code: e.code || 'SHOPIFY_TOKEN_EXCHANGE_FAILED', msg: e.message || 'Shopify 授权换取 Token 失败' }; }
+  const vaultOut = await saveVault(o.email, token.shop, token, cfg, o);
+  if (!vaultOut.ok) return vaultOut;
+  const meta = await fetchShopMeta(token.shop, token.accessToken, cfg.apiVersion, o.fetchImpl);
+  if (!meta.ok) return meta;
+  return { ok: true, shop: token.shop, meta };
+}
+
+function bindStore(input) {
+  const o = input || {};
+  const owner = String(o.owner || '').trim();
+  const shop = oauth.normalizeShop(o.shop);
+  const meta = o.meta || {};
+  const autoPublish = o.autoPublish !== false;
+  const existing = storeCore.list(owner).find(s => String(s.shopifyDomain || '').toLowerCase() === shop);
+  const patch = {
+    shopifyDomain: shop,
+    shopUrl: 'https://' + shop,
+    shopifyPublicationId: meta.publicationId || '',
+    shopifyLocationId: meta.locationId || '',
+    shopifyAutoPublish: autoPublish,
+    status: 'active'
+  };
+  if (existing) {
+    const upd = storeCore.updateStore(existing.id, patch, owner);
+    if (!upd.ok) return upd;
+    return { ok: true, store: upd.store, created: false };
+  }
+  const baseName = String(o.storeName || '').trim() || ('Shopify 店铺 ' + shop);
+  let created = storeCore.addStore(Object.assign({ name: baseName, platform: 'Shopify', status: 'active' }, patch), owner);
+  if (!created.ok && created.code === 'EXISTS') {
+    created = storeCore.addStore(Object.assign({ name: 'Shopify 店铺 ' + shop, platform: 'Shopify', status: 'active' }, patch), owner);
+  }
+  if (!created.ok) return created;
+  return { ok: true, store: created.store, created: true };
+}
+
+module.exports = { saveVault, fetchShopMeta, connectFromCode, bindStore };

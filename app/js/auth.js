@@ -64,6 +64,7 @@
       '</div>' +
       '<div class="btnrow" style="margin-top:12px"><button type="button" class="btn primary lg" id="btn_try">打开样品体验</button>' +
       '<button type="button" class="btn ghost" id="btn_explore">诊断我的商品能否出海</button></div>' +
+      '<p class="auth-intro" style="margin-top:10px">需要多行业落地页？<a href="/lp">查看 Landing Page 模板库 →</a></p>' +
       '</div>' +
       '<div class="auth-tabs" id="auth_tabs">' +
       '<button type="button" data-tab="login" class="active">登录</button>' +

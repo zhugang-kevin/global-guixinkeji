@@ -29,6 +29,25 @@
     if (!Shell.canSeeView || !Shell.canSeeView(start)) start = isPlatform ? 'admin' : 'dash';
     Shell.navigate(start);
 
+    // Shopify OAuth 回调结果：显示结果并回到「我的店铺」
+    try {
+      var qp = new URLSearchParams(location.search);
+      var sc = qp.get('shopify_connect');
+      if (sc) {
+        var scShop = qp.get('shop') || '';
+        var scMsg = qp.get('message') || '';
+        history.replaceState(null, '', location.pathname);
+        setTimeout(function () {
+          if (sc === 'ok') {
+            OPC.toastOk('Shopify 店铺已连接：' + scShop + '，渠道和库存地点已自动绑定');
+          } else {
+            OPC.toastErr('Shopify 连接失败：' + (scMsg || '请稍后重试'));
+          }
+          if (Shell.navigate) Shell.navigate('stores');
+        }, 120);
+      }
+    } catch (e) { /* ignore */ }
+
     // 规则包品牌 / 覆盖率：默认包文案与静态 HTML 完全一致，切包后由运行时驱动。
     if (OPC.loadRulepack) OPC.loadRulepack();
 
