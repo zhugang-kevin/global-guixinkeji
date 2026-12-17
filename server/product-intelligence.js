@@ -194,4 +194,18 @@ function compareProducts(products, attrs) {
   };
 }
 
-module.exports = { ATTRIBUTE_DICTIONARY, METAFIELDS, DEVICE_PROFILES, validateAttributes, normalizeProduct, compatibility, filterProducts, compareProducts };
+function toShopifyMetafields(input) {
+  const checked = validateAttributes(input || {});
+  if (!checked.ok) return { ok: false, code: 'ATTRIBUTES_INVALID', errors: checked.errors };
+  const attrs = checked.attributes;
+  const out = [];
+  for (const m of METAFIELDS) {
+    if (attrs[m.key] === undefined) continue;
+    const v = attrs[m.key];
+    const value = Array.isArray(v) ? JSON.stringify(v) : (typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v));
+    out.push({ namespace: m.namespace, key: m.key, type: m.type, value });
+  }
+  return { ok: true, metafields: out };
+}
+
+module.exports = { ATTRIBUTE_DICTIONARY, METAFIELDS, DEVICE_PROFILES, validateAttributes, normalizeProduct, toShopifyMetafields, compatibility, filterProducts, compareProducts };

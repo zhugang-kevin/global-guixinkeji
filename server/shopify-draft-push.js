@@ -26,6 +26,7 @@ function numericId(gid) {
 const PRODUCT_MUTATION = 'mutation DraftProduct($input: ProductCreateInput!) { productCreate(product: $input) { product { id handle title status } userErrors { field message } } }';
 const BLOGS_QUERY = 'query { shop { name } blogs(first: 10) { nodes { id handle title } } }';
 const ARTICLE_MUTATION = 'mutation DraftArticle($article: ArticleCreateInput!) { articleCreate(article: $article) { article { id handle title isPublished blog { handle } } userErrors { field message } } }';
+const METAFIELDS_SET = 'mutation DraftSeo($metafields: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $metafields) { metafields { id namespace key value } userErrors { field message code } } }';
 
 async function gql(client, query, variables) {
   const res = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query, variables }) });
@@ -87,10 +88,25 @@ async function pushDraft(opts) {
   const errs = (payload && payload.userErrors) || [];
   if (errs.length) return { ok: false, code: 'SHOPIFY_USER_ERROR', msg: errs.map((e) => e.message).join('；').slice(0, 300) };
   const a = payload.article;
-  if (String(f.meta_title || '').trim() || String(f.meta_description || '').trim()) {
-    warnings.push('SEO 标题/描述未写入：Shopify 文章创建接口不支持 seo 字段；发布前请在后台补充');
+  let seoWritten = false;
+  const seoFields = [];
+  if (String(f.meta_title || '').trim()) seoFields.push({ ownerId: a.id, namespace: 'global', key: 'title_tag', type: 'single_line_text_field', value: String(f.meta_title).trim().slice(0, 70) });
+  if (String(f.meta_description || '').trim()) seoFields.push({ ownerId: a.id, namespace: 'global', key: 'description_tag', type: 'single_line_text_field', value: String(f.meta_description).trim().slice(0, 200) });
+  if (seoFields.length) {
+    try {
+      const sr = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query: METAFIELDS_SET, variables: { metafields: seoFields } }) });
+      const sp = sr.json && sr.json.data && sr.json.data.metafieldsSet;
+      const se = (sp && sp.userErrors) || [];
+      if (sr.json && sr.json.errors || !sp || se.length) {
+        warnings.push('SEO 标题/描述写入失败：' + String((se[0] && se[0].message) || (sr.json && sr.json.errors && sr.json.errors[0] && sr.json.errors[0].message) || 'Shopify 未返回结果') + '；发布前请在后台补充');
+      } else {
+        seoWritten = true;
+      }
+    } catch (e) {
+      warnings.push('SEO 标题/描述写入失败：' + String(e.message || e).slice(0, 160) + '；发布前请在后台补充');
+    }
   }
-  return { ok: true, type, id: numericId(a.id), handle: a.handle, isPublished: a.isPublished === true, hidden: a.isPublished === false, blog: blog.handle, adminUrl: 'https://admin.shopify.com/store/' + slug + '/content/articles', warnings };
+  return { ok: true, type, id: numericId(a.id), handle: a.handle, isPublished: a.isPublished === true, hidden: a.isPublished === false, blog: blog.handle, adminUrl: 'https://admin.shopify.com/store/' + slug + '/content/articles', seoWritten, seo: { title: String(f.meta_title || '').trim().slice(0, 70), description: String(f.meta_description || '').trim().slice(0, 200) }, warnings };
 }
 
 module.exports = { pushDraft, bodyToHtml, numericId, PRODUCT_MUTATION, ARTICLE_MUTATION, BLOGS_QUERY };

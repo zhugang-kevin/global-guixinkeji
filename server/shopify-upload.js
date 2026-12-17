@@ -7,15 +7,56 @@ const media = require('./photo-media');
 const FILE = 'shopify_uploads.json';
 const MUTATION = `mutation Upload($identifier: ProductSetIdentifiers!, $input: ProductSetInput!) {
   productSet(identifier: $identifier, input: $input, synchronous: true) {
-    product { id handle title status variants(first: 100) { nodes { id sku price taxable inventoryQuantity } } media(first: 100) { nodes { id alt status } } }
+    product { id handle title status variants(first: 100) { nodes { id sku price taxable inventoryQuantity } } media(first: 100) { nodes { id alt status } } metafields(first: 50) { nodes { namespace key value } } }
     userErrors { code field message }
   }
 }`;
 const ACTIVATE = `mutation Activate($identifier: ProductSetIdentifiers!, $input: ProductSetInput!) { productSet(identifier: $identifier, input: $input, synchronous: true) { product { id status } userErrors { message } } }`;
 const PUBLISH = `mutation Publish($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) { userErrors { message } } }`;
 const VERIFY_PUBLICATION = `query Check($id: ID!, $publicationId: ID!) { product(id: $id) { id status publishedOnPublication(publicationId: $publicationId) } }`;
-const CHECK_PRODUCT = `query Existing($identifier: ProductIdentifierInput!) { product: productByIdentifier(identifier: $identifier) { id handle title status variants(first: 100) { nodes { id sku price taxable inventoryQuantity } } media(first: 100) { nodes { id alt status } } } }`;
+const CHECK_PRODUCT = `query Existing($identifier: ProductIdentifierInput!) { product: productByIdentifier(identifier: $identifier) { id handle title status variants(first: 100) { nodes { id sku price taxable inventoryQuantity } } media(first: 100) { nodes { id alt status } } metafields(first: 50) { nodes { namespace key value } } } }`;
+const METAFIELDS_SET = `mutation SetProductMetafields($metafields: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $metafields) { metafields { id namespace key value } userErrors { field message code } } }`;
+const METAFIELD_TYPES = ['single_line_text_field', 'multi_line_text_field', 'number_integer', 'number_decimal', 'boolean', 'list.single_line_text_field', 'json'];
 function cleanText(v) { return String(v == null ? '' : v).trim(); }
+function deriveHandle(title, sku) {
+  function slug(v) { return String(v || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80); }
+  return slug(title) || slug(sku) || ('product-' + Date.now().toString(36));
+}
+function normalizeSeo(p) {
+  const src = p && p.seo && typeof p.seo === 'object' ? p.seo : {};
+  const title = cleanText(src.title || (p && (p.metaTitle || p.meta_title))).slice(0, 70);
+  const description = cleanText(src.description || (p && (p.metaDescription || p.meta_description))).slice(0, 200);
+  return (title || description) ? Object.assign({}, title ? { title } : {}, description ? { description } : {}) : null;
+}
+function normalizeMetafields(list) {
+  if (list === undefined || list === null) return { ok: true, metafields: [], errors: [] };
+  if (!Array.isArray(list)) return { ok: false, metafields: [], errors: ['metafields 必须是数组'] };
+  const out = [], errors = [];
+  for (const raw of list.slice(0, 100)) {
+    const m = raw || {};
+    const namespace = cleanText(m.namespace), key = cleanText(m.key), type = cleanText(m.type);
+    const badName = !/^[a-z][a-z0-9_]*$/.test(namespace) || !/^[A-Za-z][A-Za-z0-9_]*$/.test(key);
+    const badType = !METAFIELD_TYPES.includes(type);
+    if (badName) errors.push('metafield namespace/key 格式不支持');
+    if (badType) errors.push('metafield type 不支持：' + type);
+    if (badName || badType) continue;
+    const value = m.value === undefined || m.value === null ? '' : String(m.value);
+    if (!value) continue;
+    if (value.length > 5000) { errors.push('metafield 值过长：' + key); continue; }
+    out.push({ namespace, key, type, value });
+  }
+  return { ok: errors.length === 0, metafields: out, errors };
+}
+async function syncMetafields(client, ownerId, metafields) {
+  if (!metafields.length) return { ok: true, metafields: [] };
+  const r = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query: METAFIELDS_SET, variables: { metafields: metafields.map(m => ({ ownerId, namespace: m.namespace, key: m.key, type: m.type, value: m.value })) } }) });
+  const payload = r.json && r.json.data && r.json.data.metafieldsSet;
+  const errs = (payload && payload.userErrors) || [];
+  if (r.json && r.json.errors || !payload || errs.length) {
+    return { ok: false, error: String((errs[0] && errs[0].message) || (r.json && r.json.errors && r.json.errors[0] && r.json.errors[0].message) || 'Shopify 未返回 metafieldsSet 结果') };
+  }
+  return { ok: true, metafields: payload.metafields || [] };
+}
 function validate(raw) {
   const p = raw || {}, errors = [];
   const handle = cleanText(p.handle);
@@ -50,6 +91,13 @@ function validate(raw) {
   }
   if (p.options && (!Array.isArray(p.options) || p.options.length > 3)) errors.push('最多三个商品选项');
   if (p.autoPublish === true && !/^gid:\/\/shopify\/Publication\/\d+$/.test(cleanText(p.publicationId))) errors.push('自动发布必须指定有效 publicationId');
+  const mf = normalizeMetafields(p.metafields);
+  if (!mf.ok) errors.push(...mf.errors);
+  const seoRaw = p.seo || {};
+  if (seoRaw && typeof seoRaw === 'object') {
+    if (seoRaw.title && String(seoRaw.title).length > 70) errors.push('SEO 标题不能超过 70 字符');
+    if (seoRaw.description && String(seoRaw.description).length > 200) errors.push('SEO 描述不能超过 200 字符');
+  }
   return errors;
 }
 function buildInput(p) {
@@ -82,8 +130,9 @@ function buildInput(p) {
     files: (p.images || []).map(f => ({ originalSource: cleanText(f.url), alt: cleanText(f.alt), contentType: 'IMAGE' })),
   };
   if (!input.files.length) delete input.files;
+  const seo = normalizeSeo(p);
+  if (seo) input.seo = seo;
   if (p.photo) {
-    input.seo = p.seo;
     // Single-SKU photo workflow: explicitly couple options and variants in
     // productSet and deny overselling when the supplied stock runs out.
     input.productOptions = [{ name: 'Title', position: 1, values: [{ name: 'Default Title' }] }];
@@ -105,8 +154,11 @@ async function upload(owner, shopDomain, product, client, options) {
   if (!owner || !client || client.shopDomain !== shop) throw Error('商家或店铺客户端不匹配');
   const errors = validate(product);
   if (errors.length) return { ok: false, code: 'UPLOAD_INVALID', errors };
+  const mfParsed = normalizeMetafields(product.metafields);
+  if (!mfParsed.ok) return { ok: false, code: 'UPLOAD_INVALID', errors: mfParsed.errors };
+  const metafields = mfParsed.metafields;
   const input = buildInput(product), key = owner + '|' + shop + '|' + input.handle;
-  const hash = digest({ input, autoPublish: product.autoPublish === true, publicationId: product.publicationId || '' }), all = records(), previous = all.find(x => x.key === key);
+  const hash = digest({ input, metafields, autoPublish: product.autoPublish === true, publicationId: product.publicationId || '' }), all = records(), previous = all.find(x => x.key === key);
   if (previous && previous.hash === hash && (previous.status === 'published' || (previous.status === 'verified' && product.autoPublish !== true))) return { ok: true, unchanged: true, record: previous };
   if (previous && previous.status === 'published' && previous.hash !== hash) {
     return { ok: false, code: 'LIVE_CHANGE_REVIEW_REQUIRED', record: previous, msg: '此商品已在线销售；修改会影响买家看到的版本，请先走独立变更审核' };
@@ -142,7 +194,14 @@ async function upload(owner, shopDomain, product, client, options) {
       }
       out = payload.product;
     }
+    if (metafields.length) {
+      const synced = await syncMetafields(client, out.id, metafields);
+      if (!synced.ok) { const e = Error('Shopify 商品属性写入失败：' + synced.error); e.code = 'METAFIELDS_SYNC_FAILED'; throw e; }
+      const fresh = await remoteByHandle(client, input.handle);
+      if (fresh) out = fresh;
+    }
     const remoteVariants = out.variants && out.variants.nodes || [];
+    const remoteMetafields = out.metafields && out.metafields.nodes || [];
     const remoteMedia = out.media && out.media.nodes || [];
     const remoteBySku = new Map(remoteVariants.map(v => [String(v.sku), v]));
     const variantsMatch = remoteVariants.length === input.variants.length && input.variants.every(v => {
@@ -162,7 +221,8 @@ async function upload(owner, shopDomain, product, client, options) {
       store.save(FILE, all);
       return { ok: false, code: 'SHOPIFY_MEDIA_PROCESSING', record, msg: 'Shopify 图片仍在处理，稍后自动回读' };
     }
-    if (!['DRAFT', 'ACTIVE'].includes(out.status) || out.handle !== input.handle || out.title !== input.title || !variantsMatch || !mediaMatch) {
+    const metafieldsMatch = !metafields.length || metafields.every(m => remoteMetafields.some(rm => rm.namespace === m.namespace && rm.key === m.key && String(rm.value) === String(m.value)));
+    if (!['DRAFT', 'ACTIVE'].includes(out.status) || out.handle !== input.handle || out.title !== input.title || !variantsMatch || !mediaMatch || !metafieldsMatch) {
       const e = Error('Shopify 回读结果与提交商品不一致'); e.details = { id: out.id, status: out.status }; throw e;
     }
     Object.assign(record, { status: 'verified', shopifyId: out.id, verifiedAt: new Date().toISOString(), variantCount: remoteVariants.length, mediaCount: remoteMedia.length });
@@ -204,4 +264,4 @@ async function upload(owner, shopDomain, product, client, options) {
     return { ok: false, code: e.code || 'SHOPIFY_UPLOAD_UNCERTAIN', record, msg: credentialError ? 'Shopify 凭证失效或缺少权限，上传已暂停' : (e.code === 'HANDLE_CONFLICT' ? e.message : '可能已有远端草稿；核对 Shopify 后再重试') };
   }
 }
-module.exports = { validate, buildInput, upload, records, MUTATION };
+module.exports = { validate, buildInput, normalizeSeo, normalizeMetafields, deriveHandle, syncMetafields, upload, records, MUTATION, METAFIELDS_SET };

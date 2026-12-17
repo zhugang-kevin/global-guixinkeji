@@ -26,6 +26,8 @@
       { id: 'listings',   icon: '▤', label: '我的商品',     key: '2', desc: '所有商品的存放、改价与上架' },
       { id: 'copy',       icon: '✎', label: '内容工场',     key: '',  desc: '原图建品、商品与博客草稿、搜索预览、问答和推广复盘' },
       { id: 'blog',       icon: '▦', label: '博客',         key: '',  desc: '筛选店铺文章，找出值得补充的内容' },
+      { id: 'landing',    icon: '▤', label: '落地页',       key: '',  desc: '选行业模板、填资料、生成并发布落地页' },
+      { id: 'distribution', icon: '◈', label: '内容分发',   key: '',  desc: '把内容拆成多平台版本与排期' },
       { id: 'factory',    icon: '✦', label: '写商品介绍',   key: '3', desc: '把中文产品写成外国人看得懂的介绍' },
       { id: 'ai',         icon: '◆', label: '文案润色',     key: '4', desc: '让 AI 帮你改写，改了什么都有记录' }
     ]},

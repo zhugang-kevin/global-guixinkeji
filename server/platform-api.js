@@ -38,6 +38,7 @@ const security = require('./security-core');
 const backup = require('./backup-core');
 const shopifyJobs = require('./shopify-jobs');
 const shopifyOptimize = require('./shopify-optimize');
+const shopifyUpload = require('./shopify-upload');
 const shopifyCore = require('./shopify-core');
 const shopifyVault = require('./shopify-vault');
 const shopifyClient = require('./shopify-client');
@@ -56,6 +57,12 @@ const legalPages = require('./legal-pages');
 const growthSystem = require('./growth-system');
 const publicDiscovery = require('./public-discovery');
 const shopifyBlog = require('./shopify-blog');
+const merchantLanding = require('./merchant-landing');
+const contentDistribution = require('./content-distribution');
+const appRecommendations = require('./app-recommendations');
+const productIntelligence = require('./product-intelligence');
+const productSchema = require('./product-schema');
+const contentScore = require('./content-score');
 
 // 生态系统层
 const bus = require('./ecosystem-bus');
@@ -708,6 +715,19 @@ const requestHandler = async (req, res) => {
         }
         res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
         if (req.method === 'HEAD') res.end(); else res.end(html);
+        requestLog.push({ id: requestId, method: req.method, path: p, status, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+        return;
+      }
+      // 商家自助落地页（平台托管，发布后公开）
+      const mland = p.match(/^\/l\/([a-z0-9][a-z0-9-]*)\/?$/);
+      if (mland) {
+        const row = merchantLanding.getPublic(mland[1]);
+        const html = row ? merchantLanding.render(row) : null;
+        const status = html ? 200 : 404;
+        res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        const out = html || '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>页面不存在</title></head><body style="font-family:sans-serif;padding:40px"><h1>页面不存在或尚未发布</h1><p><a href="/">返回规芯科技</a></p></body></html>';
+        if (req.method === 'HEAD') res.end(); else res.end(out);
         requestLog.push({ id: requestId, method: req.method, path: p, status, ms: Date.now() - startedAt, ts: new Date().toISOString() });
         if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
         return;
@@ -1720,15 +1740,30 @@ const requestHandler = async (req, res) => {
       }
       const source = prepared.listing;
       const approval = prepared.approval;
+      const handle = String(b.handle || '').trim() || shopifyUpload.deriveHandle(source.title, b.sku || source.shopifySku || source.id);
+      const metaTitle = String(b.metaTitle || source.metaTitle || source.title || '').replace(/\s+/g, ' ').trim().slice(0, 70);
+      let metaDesc = String(b.metaDescription || source.metaDescription || source.desc || '').replace(/\s+/g, ' ').trim();
+      if (metaDesc.length < 50) metaDesc = [source.title, metaDesc, source.type, source.material].filter(Boolean).join(' — ').replace(/\s+/g, ' ').trim();
+      metaDesc = metaDesc.slice(0, 200);
+      let metafields = Array.isArray(b.metafields) ? b.metafields : [];
+      if (!metafields.length && source.facts && typeof source.facts === 'object') {
+        const attrs = source.facts.c3_specs || source.facts.attributes;
+        if (attrs && typeof attrs === 'object') {
+          const conv = productIntelligence.toShopifyMetafields(attrs);
+          if (conv.ok) metafields = conv.metafields;
+        }
+      }
       const product = {
         approved: true,
-        handle: String(b.handle || '').trim(),
+        handle,
         title: source.title,
         descriptionHtml: String(source.desc || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'),
         tags: source.tags,
         productType: source.type,
-        variants: [{ sku: String(b.sku || '').trim(), price: String(source.priceUsd || ''), optionValues: [] }],
+        variants: [{ sku: String(b.sku || source.shopifySku || '').trim(), price: String(source.priceUsd || ''), optionValues: [] }],
         images: Array.isArray(b.images) ? b.images.slice(0, 20).map(x => ({ url: String(x.url || ''), alt: String(x.alt || '') })) : [],
+        seo: { title: metaTitle, description: metaDesc },
+        metafields,
         autoPublish: true,
         publicationId: String(b.publicationId || '').trim()
       };
@@ -1739,10 +1774,15 @@ const requestHandler = async (req, res) => {
         if (prepared.optimized) obs.counter('shopify.optimized_queue');
         shopifyJobs.tick().catch(e => obs.log('error', 'shopify.jobs', { message: String(e.message || e) }));
       }
+      const schemaInfo = productSchema.buildProductSchema(source, { url: 'https://' + shopDomain + '/products/' + handle });
       return send(res, result.ok ? 202 : 400, Object.assign({}, result, {
         optimized: prepared.optimized,
         reused: prepared.reused,
         seo: prepared.seo,
+        meta: { title: metaTitle, description: metaDesc },
+        schema: schemaInfo.ok ? schemaInfo.schema : null,
+        schemaWarnings: schemaInfo.warnings || [],
+        handle,
         ai: prepared.ai || null
       }));
     }
@@ -2882,6 +2922,85 @@ const requestHandler = async (req, res) => {
           : '推送失败：' + (m.slice(0, 200) || '请稍后重试');
         return send(res, 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg });
       }
+    }
+
+    // ---- 商家自助落地页 ----
+    if (req.method === 'GET' && p === '/api/landing/templates') {
+      return send(res, 200, { ok: true, templates: merchantLanding.templates() });
+    }
+    if (req.method === 'GET' && p === '/api/landing/pages') {
+      return send(res, 200, { ok: true, pages: merchantLanding.list(ctxBase.owner) });
+    }
+    if (req.method === 'POST' && p === '/api/landing/pages') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能修改落地页' });
+      const b = await readBody(req);
+      const out = merchantLanding.save(ctxBase.owner, b);
+      return send(res, out.ok ? 200 : (out.code === 'LANDING_NOT_FOUND' || out.code === 'LANDING_SLUG_TAKEN' ? 409 : 400), out);
+    }
+    if (req.method === 'POST' && p === '/api/landing/pages/publish-local') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能发布落地页' });
+      const b = await readBody(req);
+      const out = merchantLanding.publishLocal(ctxBase.owner, String(b.id || ''));
+      return send(res, out.ok ? 200 : (out.status || 400), out);
+    }
+    if (req.method === 'POST' && p === '/api/landing/pages/remove') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能删除落地页' });
+      const b = await readBody(req);
+      const out = merchantLanding.remove(ctxBase.owner, String(b.id || ''));
+      return send(res, out.ok ? 200 : (out.status || 400), out);
+    }
+    if (req.method === 'POST' && p === '/api/landing/pages/publish-shopify') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能发布落地页' });
+      const b = await readBody(req);
+      const out = await merchantLanding.publishShopify(ctxBase.owner, String(b.id || ''), b);
+      return send(res, out.ok ? 200 : (out.status || 409), out);
+    }
+
+    // ---- 内容分发中心 ----
+    if (req.method === 'GET' && p === '/api/distribution/list') {
+      return send(res, 200, { ok: true, channels: contentDistribution.CHANNELS, distributions: contentDistribution.list(ctxBase.owner) });
+    }
+    if (req.method === 'POST' && p === '/api/distribution/create') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能创建分发包' });
+      const b = await readBody(req);
+      const out = contentDistribution.create(ctxBase.owner, b);
+      return send(res, out.ok ? 200 : 400, out);
+    }
+    if (req.method === 'POST' && p === '/api/distribution/update') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能修改分发包' });
+      const b = await readBody(req);
+      const out = contentDistribution.updateVariant(ctxBase.owner, String(b.id || ''), b);
+      return send(res, out.ok ? 200 : (out.status || 400), out);
+    }
+    if (req.method === 'POST' && p === '/api/distribution/remove') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能删除分发包' });
+      const b = await readBody(req);
+      const out = contentDistribution.remove(ctxBase.owner, String(b.id || ''));
+      return send(res, out.ok ? 200 : (out.status || 400), out);
+    }
+
+    // ---- 推荐 Shopify APP 安装状态 ----
+    if (req.method === 'GET' && p === '/api/apps/recommendations') {
+      const out = appRecommendations.list(ctxBase.owner, url.searchParams.get('shop') || '');
+      return send(res, out.ok ? 200 : 400, out);
+    }
+    if (req.method === 'POST' && p === '/api/apps/recommendations/status') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能修改 APP 安装状态' });
+      const b = await readBody(req);
+      const out = appRecommendations.setStatus(ctxBase.owner, b);
+      return send(res, out.ok ? 200 : 400, out);
+    }
+
+    // ---- 内容评分与商品结构化数据预览 ----
+    if (req.method === 'POST' && p === '/api/copy/seo-score') {
+      const b = await readBody(req);
+      return send(res, 200, contentScore.scoreContent(b));
+    }
+    if (req.method === 'GET' && p === '/api/seo/product-schema') {
+      const L = listing.get(String(url.searchParams.get('listingId') || ''), ctxBase.owner);
+      if (!L) return send(res, 404, { ok: false, code: 'NOT_FOUND', msg: 'Listing 不存在或不属于当前账号' });
+      const out = productSchema.buildProductSchema(L, { url: url.searchParams.get('url') || '' });
+      return send(res, out.ok ? 200 : 400, out);
     }
 
     // ⑨ 货代真实报价查询（凭证就绪才真实调用）

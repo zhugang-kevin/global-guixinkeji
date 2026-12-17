@@ -582,6 +582,13 @@
     host.appendChild(el('div', '<div class="card"><header><h2>④ 还没归店的记录</h2></header>' +
       '<div class="body" id="st_unassigned"></div></div>'));
 
+    host.appendChild(el('div', '<div class="card"><header><h2>⑤ 推荐 Shopify APP 安装清单</h2>' +
+      '<span class="desc">Shopify 不允许平台替商家静默安装第三方 APP；这里列出建议清单，你在 Shopify 后台逐个确认安装后回来标记。</span></header><div class="body">' +
+      '<div class="form-grid c2">' +
+      field('查看哪家 Shopify 店', '<select id="st_apps_shop"></select>') +
+      field('操作', '<div class="row">' + btn('读取推荐清单', 'act.apps.load', 'teal') + '</div>') +
+      '</div><div id="st_apps" class="hint" style="margin-top:8px">选择店铺后读取推荐 APP 清单。</div></div></div>'));
+
     loadStores();
   }
   function storeFilterQuery() {
@@ -619,6 +626,14 @@
       if (box) {
         var rows = res.stores || [];
         S.stores.rows = rows;
+        var appShop = document.getElementById('st_apps_shop');
+        if (appShop) {
+          var shopStores = rows.filter(function (x) { return x.platform === 'Shopify' && (x.shopifyDomain || x.shopUrl); });
+          appShop.innerHTML = shopStores.length ? shopStores.map(function (x) {
+            var domain = x.shopifyDomain || String(x.shopUrl || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+            return '<option value="' + OPC.esc(domain) + '">' + OPC.esc(x.name + ' · ' + domain) + '</option>';
+          }).join('') : '<option value="">还没有已登记的 Shopify 店铺</option>';
+        }
         T.mountTable(box, {
           id: 'stores',
           rows: rows,
@@ -2487,7 +2502,7 @@
     });
 
     /* 导航 */
-    ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash', 'console', 'copy', 'blog']
+    ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash', 'console', 'copy', 'blog', 'landing', 'distribution']
       .forEach(function (id) { A('go.' + id, function () { Shell.navigate(id); }); });
 
     /* 规则切换（按当前登录账号，服务端不信任请求体里的身份） */
@@ -2915,7 +2930,7 @@
             field('图片安全网址（每行一张）', '<textarea id="sh_images" rows="4" placeholder="https://.../product.jpg"></textarea>', '', 2) +
             '</div>' +
             '<label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;margin-top:10px"><input type="checkbox" id="sh_optimize" checked style="margin-top:2px"> <span>上传前先优化文案（AI/规则；会写入商品，已双签需重新签收）</span></label>' +
-            '<p class="hint">请核对商品标题、描述、价格、货号、图片和目标渠道。商品文案门禁只看标题（10–60 字）和描述（50–160 字），不通过不会入队；图片和店铺政策仍以 Shopify 实际处理结果为准。</p>',
+            '<p class="hint">请核对商品标题、描述、价格、货号、图片和目标渠道。系统会自动生成搜索标题与搜索描述，并预览商品结构化数据；已登记的 3C 规格会同步为 Shopify 属性；商品文案门禁只看标题（10–60 字）和描述（50–160 字），不通过不会入队；图片和店铺政策仍以 Shopify 实际处理结果为准。</p>',
           actions: [{ label: '取消', kind: 'ghost' }, { label: '确认提交刊登任务', kind: 'primary', onClick: function (h) {
             var images = String(OPC.value('sh_images') || '').split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (url) { return { url: url, alt: item.title }; });
             var optEl = document.getElementById('sh_optimize');
@@ -3725,6 +3740,102 @@
     A('act.support.search', supSearch);
     A('act.support.open', supOpen);
     A('act.support.script', supScript);
+
+    A('act.landing.reload', loadLanding);
+    A('act.landing.new', function () { S.landing.selected = ''; lndRenderForm(); });
+    A('act.landing.edit', function (id) { S.landing.selected = String(id || ''); lndRenderForm(); var box = document.getElementById('lnd_form'); if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth' }); });
+    A('act.landing.save', function () {
+      var v = function (id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+      var faqs = v('lnd_faqs').split(/\r?\n/).map(function (line) { var i = line.indexOf('|'); return i > 0 ? { q: line.slice(0, i).trim(), a: line.slice(i + 1).trim() } : null; }).filter(function (x) { return x && x.q && x.a; });
+      var body = { id: S.landing.selected || undefined, templateSlug: v('lnd_tpl'), brandName: v('lnd_brand'), publicSlug: v('lnd_slug'), title: v('lnd_title'), subtitle: v('lnd_subtitle'), imageUrl: v('lnd_image'), ctaLabel: v('lnd_cta_label'), ctaUrl: v('lnd_cta_url'), seoTitle: v('lnd_seo_title'), seoDescription: v('lnd_seo_desc'), faqs: faqs };
+      OPC.apiPost('/api/landing/pages', body).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '保存失败'); return; }
+        S.landing.selected = r.page.id;
+        OPC.toastOk('落地页已保存');
+        loadLanding();
+      }).catch(function (e) { OPC.toastErr('保存落地页失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
+    });
+    A('act.landing.publish_local', function () {
+      if (!S.landing.selected) { OPC.toastWarn('先保存落地页'); return; }
+      OPC.apiPost('/api/landing/pages/publish-local', { id: S.landing.selected }).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '发布失败'); return; }
+        OPC.toastOk('已发布到平台页面：' + (r.url || ''));
+        loadLanding();
+      }).catch(function (e) { OPC.toastErr('发布失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
+    });
+    A('act.landing.publish_shopify', function () {
+      if (!S.landing.selected) { OPC.toastWarn('先保存落地页'); return; }
+      var shopEl = document.getElementById('lnd_shop');
+      var shop = shopEl ? String(shopEl.value || '').trim() : '';
+      if (!shop) { OPC.toastWarn('请填写 Shopify 店铺域名'); return; }
+      var pubEl = document.getElementById('lnd_shop_publish');
+      var publish = !!(pubEl && pubEl.checked);
+      OPC.apiPost('/api/landing/pages/publish-shopify', { id: S.landing.selected, shopDomain: shop, publish: publish }).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '发布到 Shopify 失败'); return; }
+        OPC.toastOk('已发布到 Shopify 页面：' + ((r.shopify && r.shopify.url) || ''));
+        loadLanding();
+      }).catch(function (e) { OPC.toastErr('发布到 Shopify 失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
+    });
+    A('act.landing.remove', function () {
+      if (!S.landing.selected) return;
+      OPC.confirmDialog({ title: '删除落地页', message: '删除后 /l/短名 页面将不可访问，确定删除吗？', okText: '确认删除', danger: true }).then(function (yes) {
+        if (!yes) return;
+        OPC.apiPost('/api/landing/pages/remove', { id: S.landing.selected }).then(function (r) {
+          if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '删除失败'); return; }
+          S.landing.selected = '';
+          OPC.toastOk('已删除');
+          loadLanding();
+        }).catch(function (e) { OPC.toastErr('删除失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
+      });
+    });
+    A('act.dist.reload', loadDistribution);
+    A('act.dist.create', function () {
+      var v = function (id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+      var channels = Array.prototype.slice.call(document.querySelectorAll('.dist_ch:checked')).map(function (x) { return x.value; });
+      if (!v('dist_title')) { OPC.toastWarn('请填写内容标题'); return; }
+      if (!channels.length) { OPC.toastWarn('至少选择一个分发渠道'); return; }
+      OPC.apiPost('/api/distribution/create', { sourceType: v('dist_type'), title: v('dist_title'), summary: v('dist_summary'), points: v('dist_points'), sourceUrl: v('dist_url'), campaign: v('dist_campaign'), scheduledAt: v('dist_at'), channels: channels }).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '生成失败'); return; }
+        OPC.toastOk('分发包已生成');
+        loadDistribution();
+      }).catch(function (e) { OPC.toastErr('生成分发包失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
+    });
+    A('act.dist.copy', function (arg) {
+      var p = String(arg || '').split('|'); var d = (S.dist.rows || []).filter(function (x) { return x.id === p[0]; })[0];
+      var v = d && (d.variants || []).filter(function (x) { return x.channel === p[1]; })[0];
+      if (!v) return;
+      var text = (v.title ? v.title + '\n' : '') + (v.text || '');
+      var done = function () { OPC.apiPost('/api/distribution/update', { id: d.id, channel: v.channel, copied: true }).then(loadDistribution).catch(function () {}); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { OPC.toastOk('已复制'); done(); }).catch(function () { global.prompt('请手动复制：', text); });
+      else global.prompt('请手动复制：', text);
+    });
+    A('act.dist.published', function (arg) {
+      var p = String(arg || '').split('|'); var d = (S.dist.rows || []).filter(function (x) { return x.id === p[0]; })[0];
+      if (!d) return;
+      var url = global.prompt('填写已发布内容的公网加密链接：');
+      if (!url) return;
+      OPC.apiPost('/api/distribution/update', { id: d.id, channel: p[1], status: 'published', externalUrl: url }).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '更新失败'); return; }
+        OPC.toastOk('已标记发布');
+        loadDistribution();
+      }).catch(function (e) { OPC.toastErr('更新失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
+    });
+    A('act.dist.remove', function (id) {
+      OPC.confirmDialog({ title: '删除分发包', message: '确定删除这个分发包吗？', okText: '确认删除', danger: true }).then(function (yes) {
+        if (!yes) return;
+        OPC.apiPost('/api/distribution/remove', { id: id }).then(function (r) {
+          if (r && r.ok) { OPC.toastOk('已删除'); loadDistribution(); }
+        }).catch(function (e) { OPC.toastErr('删除失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
+      });
+    });
+    A('act.apps.load', function () { loadStoreApps(OPC.value('st_apps_shop')); });
+    A('act.apps.status', function (arg) {
+      var p = String(arg || '').split('|');
+      OPC.apiPost('/api/apps/recommendations/status', { shopDomain: p[0], appId: p[1], status: p[2] }).then(function (r) {
+        if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '更新失败'); return; }
+        loadStoreApps(p[0]);
+      }).catch(function (e) { OPC.toastErr('更新失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
+    });
 
     A('logout', function () { Shell.logout(); });
     A('cmd.open', function () { Shell.openCommand(); });
@@ -4550,6 +4661,164 @@
     loadDelivery();
   }
 
+  function lndEnsureState() {
+    if (!S.landing) S.landing = { templates: [], pages: [], selected: '', shop: '' };
+    if (!S.dist) S.dist = { rows: [], channels: {}, loaded: false };
+  }
+  function lndSelected() {
+    lndEnsureState();
+    return (S.landing.pages || []).filter(function (x) { return x.id === S.landing.selected; })[0] || null;
+  }
+  function lndRenderForm() {
+    lndEnsureState();
+    var box = document.getElementById('lnd_form');
+    if (!box) return;
+    var tpls = S.landing.templates || [];
+    if (!tpls.length) { box.innerHTML = '<div class="alert warn">当前没有可用行业模板。</div>'; return; }
+    var p = lndSelected() || {};
+    var opts = tpls.map(function (t) {
+      return '<option value="' + OPC.esc(t.slug) + '"' + (p.templateSlug === t.slug || (!p.templateSlug && t.slug === 'electronics') ? ' selected' : '') + '>' + OPC.esc((t.industry || '') + ' · ' + (t.name || t.slug)) + '</option>';
+    }).join('');
+    var faqText = (p.faqs || []).map(function (f) { return (f.q || '') + '|' + (f.a || ''); }).join('\n');
+    box.innerHTML = '<div class="form-grid c3">' +
+      field('行业模板', '<select id="lnd_tpl">' + opts + '</select>') +
+      field('品牌名', '<input id="lnd_brand" value="' + OPC.esc(p.brandName || '') + '" placeholder="你的品牌名">') +
+      field('页面网址短名', '<input id="lnd_slug" value="' + OPC.esc(p.publicSlug || '') + '" placeholder="例如 my-brand">') +
+      field('主标题', '<input id="lnd_title" value="' + OPC.esc(p.title || '') + '" placeholder="首屏主标题">') +
+      field('副标题', '<input id="lnd_subtitle" value="' + OPC.esc(p.subtitle || '') + '" placeholder="一句真实卖点与说明">') +
+      field('主图网址', '<input id="lnd_image" value="' + OPC.esc(p.imageUrl || '') + '" placeholder="https://… 或 /uploads/…">') +
+      field('按钮文字', '<input id="lnd_cta_label" value="' + OPC.esc(p.ctaLabel || 'Contact us') + '">') +
+      field('按钮链接', '<input id="lnd_cta_url" value="' + OPC.esc(p.ctaUrl || '') + '" placeholder="https://…（可空，默认留资表单）">') +
+      field('搜索标题（可空自动生成）', '<input id="lnd_seo_title" value="' + OPC.esc(p.seoTitle || '') + '">') +
+      field('搜索描述（可空自动生成）', '<input id="lnd_seo_desc" value="' + OPC.esc(p.seoDescription || '') + '">') +
+      field('常见问题（每行：问题|答案）', '<textarea id="lnd_faqs" rows="3" placeholder="问题|直接答案">' + OPC.esc(faqText) + '</textarea>', '', 2) +
+      field('发布到 Shopify 的店铺域名', '<input id="lnd_shop" value="' + OPC.esc(p.shopDomain || S.landing.shop || '') + '" placeholder="your-store.myshopify.com">') +
+      '</div>' +
+      '<div class="row" style="margin-top:10px">' + btn('保存落地页', 'act.landing.save', 'primary') +
+      btn('发布到平台域名', 'act.landing.publish_local', 'teal') +
+      btn('发布到 Shopify 页面', 'act.landing.publish_shopify', 'ghost') +
+      (p.id ? btn('删除', 'act.landing.remove', 'danger') + btn('新建落地页', 'act.landing.new', 'ghost') : '') + '</div>' +
+      '<label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px"><input type="checkbox" id="lnd_shop_publish"> 同时在 Shopify 页面发布（不勾选则创建草稿页面）</label>' +
+      '<p class="hint" id="lnd_msg" style="margin-top:8px">保存后可在下方点“编辑”；发布到平台域名后页面在 /l/短名 可访问；发布到 Shopify 需要该店已连接 Guixin Connector 且有内容写入权限。</p>';
+  }
+  function lndRenderList() {
+    lndEnsureState();
+    var box = document.getElementById('lnd_list');
+    if (!box) return;
+    var rows = S.landing.pages || [];
+    if (!rows.length) { box.innerHTML = '<p class="hint">还没有落地页。填写上方资料并保存即可创建。</p>'; return; }
+    box.innerHTML = rows.map(function (p) {
+      var status = p.status === 'published' ? '<span class="pill ok">已发布</span>' : '<span class="pill warn">草稿</span>';
+      var links = '';
+      if (p.status === 'published') links += ' <a class="btn ghost sm" href="/l/' + OPC.esc(p.publicSlug) + '" target="_blank" rel="noopener">看平台页面</a>';
+      if (p.shopifyPage && p.shopifyPage.url) links += ' <a class="btn ghost sm" href="' + OPC.esc(p.shopifyPage.url) + '" target="_blank" rel="noopener">看 Shopify 页面</a>';
+      return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px">' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + OPC.esc(p.brandName || p.publicSlug) + '</b> ' + status +
+        '<span class="hint">模板：' + OPC.esc(p.templateSlug) + ' · 短名：/l/' + OPC.esc(p.publicSlug) + '</span>' +
+        '<span style="margin-left:auto">' + btn('编辑', 'act.landing.edit', 'ghost sm', p.id) + links + '</span></div>' +
+        '<div class="hint" style="margin-top:4px">' + OPC.esc(p.title || '') + '</div></div>';
+    }).join('');
+  }
+  function loadLanding() {
+    lndEnsureState();
+    var form = document.getElementById('lnd_form');
+    if (form) form.innerHTML = '读取模板中…';
+    Promise.all([OPC.apiGet('/api/landing/templates'), OPC.apiGet('/api/landing/pages')]).then(function (arr) {
+      var t = arr[0], p = arr[1];
+      S.landing.templates = (t && t.templates) || [];
+      S.landing.pages = (p && p.pages) || [];
+      if (S.landing.selected && !lndSelected()) S.landing.selected = '';
+      if (!S.landing.selected && S.landing.pages.length) S.landing.selected = S.landing.pages[0].id;
+      lndRenderForm(); lndRenderList();
+    }).catch(function (e) {
+      if (form) form.innerHTML = '<div class="alert danger">读取落地页失败：' + OPC.esc((e && e.msg) || '请稍后重试') + '</div>';
+    });
+  }
+  function viewLanding(host) {
+    lndEnsureState();
+    host.innerHTML = pageHead('行业落地页',
+      '选行业模板、填写真实品牌资料，生成带搜索与问答结构的落地页；可发布到平台页面或 Shopify 页面。',
+      btn('刷新', 'act.landing.reload', 'ghost')) +
+      '<div class="card"><header><h2>① 模板与内容</h2><span class="desc">模板里的示例图片和示例产品规格不会被当成你的产品；只发布你填写的真实信息。</span></header><div class="body" id="lnd_form">读取中…</div></div>' +
+      '<div class="card"><header><h2>② 已保存的落地页</h2></header><div class="body" id="lnd_list">读取中…</div></div>';
+    loadLanding();
+  }
+  function distRender() {
+    lndEnsureState();
+    var form = document.getElementById('dist_form');
+    var list = document.getElementById('dist_list');
+    if (!form || !list) return;
+    var channels = S.dist.channels || {};
+    if (!Object.keys(channels).length) { form.innerHTML = '<p class="hint">正在读取渠道配置…</p>'; return; }
+    var checks = Object.keys(channels).map(function (k) {
+      return '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;font-size:12px"><input type="checkbox" class="dist_ch" value="' + OPC.esc(k) + '" checked> ' + OPC.esc(channels[k].label || k) + '</label>';
+    }).join('');
+    form.innerHTML = '<div class="form-grid c3">' +
+      field('内容类型', '<select id="dist_type"><option value="article">博客文章</option><option value="product">商品</option><option value="manual">其他内容</option></select>') +
+      field('内容标题', '<input id="dist_title" placeholder="文章或商品标题">') +
+      field('原文链接', '<input id="dist_url" placeholder="https://你的网站/文章">') +
+      field('活动名（用于来源统计）', '<input id="dist_campaign" placeholder="例如 spring-guide">') +
+      field('计划发布时间（可空）', '<input id="dist_at" type="datetime-local">') +
+      field('分发渠道', '<div>' + checks + '</div>', '', 2) +
+      field('摘要/核心事实', '<textarea id="dist_summary" rows="2" placeholder="只写可核对的事实，不编造"></textarea>', '', 2) +
+      field('要点（每行一条）', '<textarea id="dist_points" rows="3" placeholder="要点一\n要点二"></textarea>', '', 2) +
+      '</div><div class="row" style="margin-top:10px">' + btn('生成分发包', 'act.dist.create', 'primary') + '</div>' +
+      '<p class="hint" id="dist_msg" style="margin-top:8px">系统会生成各平台文案与带来源追踪信息的链接；不会自动登录第三方社交账号，需人工核对后复制发布。</p>';
+    var rows = S.dist.rows || [];
+    if (!rows.length) { list.innerHTML = '<p class="hint">还没有分发包。</p>'; return; }
+    list.innerHTML = rows.map(function (d) {
+      var vs = (d.variants || []).map(function (v) {
+        var key = d.id + '|' + v.channel;
+        return '<div style="border-top:1px solid var(--line);padding:8px 0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + OPC.esc(v.label || v.channel) + '</b>' +
+          (v.published ? '<span class="pill ok">已发布</span>' : '') +
+          '<span style="margin-left:auto">' + btn('复制文案', 'act.dist.copy', 'ghost sm', key) + (v.published ? '' : btn('标记已发布', 'act.dist.published', 'ghost sm', key)) + '</span></div>' +
+          '<div class="hint" style="white-space:pre-wrap;margin-top:4px">' + OPC.esc(v.text || '') + '</div>' +
+          (v.externalUrl ? '<div class="hint">发布链接：' + OPC.esc(v.externalUrl) + '</div>' : '') + '</div>';
+      }).join('');
+      return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + OPC.esc(d.title) + '</b><span class="pill">' + OPC.esc(d.status) + '</span>' +
+        '<span class="hint">' + OPC.esc(d.scheduledAt ? ('计划 ' + d.scheduledAt) : '未排期') + '</span>' +
+        '<span style="margin-left:auto">' + btn('删除', 'act.dist.remove', 'danger sm', d.id) + '</span></div>' + vs + '</div>';
+    }).join('');
+  }
+  function loadDistribution() {
+    lndEnsureState();
+    OPC.apiGet('/api/distribution/list').then(function (r) {
+      S.dist.channels = (r && r.channels) || {};
+      S.dist.rows = (r && r.distributions) || [];
+      S.dist.loaded = true;
+      distRender();
+    }).catch(function (e) {
+      var box = document.getElementById('dist_list');
+      if (box) box.innerHTML = '<div class="alert danger">读取分发记录失败：' + OPC.esc((e && e.msg) || '请稍后重试') + '</div>';
+    });
+  }
+  function viewDistribution(host) {
+    lndEnsureState();
+    host.innerHTML = pageHead('内容分发',
+      '把文章或商品内容拆成多平台版本并生成带来源追踪的链接；系统不自动登录第三方账号，需人工核对后发布。',
+      btn('刷新', 'act.dist.reload', 'ghost')) +
+      '<div class="card"><header><h2>① 生成分发包</h2></header><div class="body" id="dist_form">读取中…</div></div>' +
+      '<div class="card"><header><h2>② 分发记录</h2></header><div class="body" id="dist_list">读取中…</div></div>';
+    loadDistribution();
+  }
+  function loadStoreApps(shop) {
+    var box = document.getElementById('st_apps');
+    if (!box) return;
+    if (!shop) { box.innerHTML = '<p class="hint">先选择一家 Shopify 店铺。</p>'; return; }
+    box.innerHTML = '读取推荐 APP 清单中…';
+    OPC.apiGet('/api/apps/recommendations?shop=' + encodeURIComponent(shop)).then(function (r) {
+      if (!r || !r.ok) { box.innerHTML = '<div class="alert warn">' + OPC.esc((r && r.msg) || '读取失败') + '</div>'; return; }
+      var items = r.items || [];
+      box.innerHTML = '<p class="hint">' + OPC.esc(r.note || '') + '</p>' + items.map(function (a) {
+        var st = a.status === 'installed' ? '<span class="pill ok">已安装</span>' : (a.status === 'skipped' ? '<span class="pill warn">暂不需要</span>' : '<span class="pill">未开始</span>');
+        return '<div style="border-bottom:1px solid var(--line);padding:8px 0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + OPC.esc(a.name) + '</b>' + (a.required ? '<span class="pill info">必需</span>' : '') + st +
+          '<span style="margin-left:auto">' + btn('已安装', 'act.apps.status', 'teal sm', shop + '|' + a.id + '|installed') +
+          (a.required ? '' : btn('暂不需要', 'act.apps.status', 'ghost sm', shop + '|' + a.id + '|skipped')) + '</span></div>' +
+          '<div class="hint">' + OPC.esc(a.purpose) + '</div><div class="hint">安装方式：' + OPC.esc(a.installHint) + '</div></div>';
+      }).join('');
+    }).catch(function (e) { box.innerHTML = '<div class="alert danger">读取推荐 APP 失败：' + OPC.esc((e && e.msg) || '请稍后重试') + '</div>'; });
+  }
+
   function viewBlog(host) { global.OPCEditorial.viewBlog(host); }
   function viewCopy(host) { global.OPCEditorial.viewCopy(host); }
 
@@ -4576,6 +4845,8 @@
     Shell.register('changes', viewChanges);
     Shell.register('blog', viewBlog);
     Shell.register('copy', viewCopy);
+    Shell.register('landing', viewLanding);
+    Shell.register('distribution', viewDistribution);
     Shell.register('support', viewSupport);
     registerActions();
   }

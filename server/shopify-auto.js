@@ -9,6 +9,7 @@ const signoff = require('./signoff-core');
 const shopifyJobs = require('./shopify-jobs');
 const shopifyService = require('./shopify-service');
 const shopifyOptimize = require('./shopify-optimize');
+const productIntelligence = require('./product-intelligence');
 
 function slugify(v) {
   return String(v || '').toLowerCase().normalize('NFKD')
@@ -76,6 +77,11 @@ function resolveConfig(listing, store) {
   }
   const images = (Array.isArray(L.shopifyImages) ? L.shopifyImages : []).map(x => ({ url: String(x && x.url || '').trim(), alt: String(x && x.alt || '') })).filter(x => x.url);
   const options = optionDefs(variants);
+  const seoTitle = String(L.metaTitle || L.title || '').replace(/\s+/g, ' ').trim().slice(0, 70);
+  const seoDescRaw = String(L.metaDescription || L.desc || '').replace(/\s+/g, ' ').trim();
+  const seoDesc = (seoDescRaw.length >= 50 ? seoDescRaw : (String(L.title || '').trim() + ' — ' + seoDescRaw)).replace(/^\s*—\s*$/, '').trim().slice(0, 200);
+  const attrs = L.facts && typeof L.facts === 'object' ? (L.facts.c3_specs || L.facts.attributes) : null;
+  const mf = attrs && typeof attrs === 'object' ? productIntelligence.toShopifyMetafields(attrs) : { ok: false };
   const product = {
     approved: true,
     handle,
@@ -89,10 +95,11 @@ function resolveConfig(listing, store) {
     autoPublish: S.shopifyAutoPublish !== false,
     publicationId
   };
+  if (seoTitle || seoDesc) product.seo = Object.assign({}, seoTitle ? { title: seoTitle } : {}, seoDesc ? { description: seoDesc } : {});
+  if (mf.ok && mf.metafields.length) product.metafields = mf.metafields;
   if (photo) {
     const escape = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     product.photo = true;
-    product.seo = { title: L.title, description: L.desc };
     product.descriptionHtml = '<p>' + escape(L.desc) + '</p><ul>' + L.bullets.map(x => '<li>' + escape(x) + '</li>').join('') + '</ul>';
   }
   return { ok: true, shopDomain, publicationId, locationId, handle, sku, product };

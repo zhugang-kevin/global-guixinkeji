@@ -154,7 +154,7 @@ define({
   module: 'listing', target: 'listings', entity: 'listing', event: 'listing.saved',
   desc: '保存 Listing 到资产库（后端强制二次红线校验）',
   body: {
-    title: S(true), desc: S(false), tags: A('string'), type: S(false), material: S(false),
+    title: S(true), desc: S(false), metaTitle: S(false), metaDescription: S(false), tags: A('string'), type: S(false), material: S(false),
     craft: S(false), size: S(false), use: S(false), region: S(false),
     bullets: A('string'), facts: O(false), untranslated: A('object'), missing: A('object'),
     price: N(false), priceUsd: N(false), weightKg: N(false),
@@ -168,7 +168,7 @@ define({
   id: 'listing.update', method: 'POST', path: '/api/listing/update', write: true,
   module: 'listing', target: 'listings', entity: 'listing', event: 'listing.updated', partial: true,
   desc: '修改 Listing',
-  body: { id: S(true), title: S(false), desc: S(false), tags: A('string'), status: S(false),
+  body: { id: S(true), title: S(false), desc: S(false), metaTitle: S(false), metaDescription: S(false), tags: A('string'), status: S(false),
     size: S(false), use: S(false), region: S(false), bullets: A('string'), facts: O(false),
     material: S(false), craft: S(false),
     price: N(false), priceUsd: N(false), destCountry: S(false), toCountry: S(false), storeId: S(false), platform: S(false) },

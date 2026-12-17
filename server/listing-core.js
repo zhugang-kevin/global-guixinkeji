@@ -102,6 +102,8 @@ function add(rec, owner, pack) {
     platform: own.platform,
     title: String(rec.title).trim(),
     desc: String(rec.desc || ''),
+    metaTitle: cleanStr(rec.metaTitle || (rec.seo && rec.seo.title)),
+    metaDescription: cleanStr(rec.metaDescription || (rec.seo && rec.seo.description)),
     tags: Array.isArray(rec.tags) ? rec.tags.map(String) : [],
     type: rec.type || '',
     material: rec.material || '',
@@ -184,6 +186,8 @@ function update(id, patch, owner) {
     r.title = String(patch.title).trim();
   }
   if (patch.desc !== undefined) r.desc = String(patch.desc);
+  if (patch.metaTitle !== undefined) r.metaTitle = cleanStr(patch.metaTitle);
+  if (patch.metaDescription !== undefined) r.metaDescription = cleanStr(patch.metaDescription);
   if (patch.tags !== undefined && Array.isArray(patch.tags)) r.tags = patch.tags.map(String);
   if (patch.size !== undefined) r.size = String(patch.size);
   if (patch.use !== undefined) r.use = String(patch.use);

@@ -1158,6 +1158,22 @@ const SCRIPTS = {
   INSTALL_EXPIRED: { scene: 'Shopify 安装授权已过期或已使用', reply: '这次安装授权票据已过期或已经完成绑定，系统不再使用旧票据。请重新从 Shopify 打开应用或从我的店铺发起连接。', steps: ['重新打开 Shopify 应用', '或在“我的店铺”重新连接'], escalate: false },
   STATE_INVALID: { scene: 'Shopify 授权 state 无效', reply: '授权回调的 state 校验失败，系统已拒绝本次连接，避免伪造回调。请重新发起授权。', steps: ['重新从我的店铺或 Shopify 应用发起连接'], escalate: false },
   STATE_EXPIRED: { scene: 'Shopify 授权 state 已过期', reply: '授权请求超过有效期，系统已拒绝本次连接。请重新发起授权。', steps: ['重新发起授权', '在 15 分钟内完成 Shopify 授权'], escalate: false }
+,
+  APP_NOT_FOUND: { scene: '推荐清单里没有这个 APP', reply: '这个 APP 不在平台推荐清单中，系统没有记录任何安装状态。请从推荐清单选择条目。', steps: ['打开我的店铺 → 推荐 Shopify APP 安装清单', '选择清单内 APP 重试'], escalate: false },
+  APP_STATUS_INVALID: { scene: 'APP 安装状态不支持', reply: '安装状态只能是未开始、已安装或暂不需要，系统没有修改记录。', steps: ['重新选择正确状态', '保存后再试'], escalate: false },
+  APP_REQUIRED: { scene: '必需 APP 不能跳过', reply: 'Guixin Connector 是平台连接店铺的必需项，不能标记为暂不需要。请在“我的店铺”完成 Shopify 一键连接。', steps: ['打开我的店铺', '点击 Shopify 一键连接并授权'], escalate: false },
+  DISTRIBUTION_TITLE_REQUIRED: { scene: '分发包缺少标题', reply: '创建分发包必须填写内容标题，系统没有生成任何平台文案。', steps: ['填写文章或商品标题', '重新生成分发包'], escalate: false },
+  DISTRIBUTION_CHANNEL_REQUIRED: { scene: '分发包未选择渠道', reply: '至少选择一个分发渠道才能生成文案，系统没有创建记录。', steps: ['勾选至少一个渠道', '重新生成'], escalate: false },
+  DISTRIBUTION_SCHEDULE_INVALID: { scene: '分发包排期时间不正确', reply: '排期时间格式无法识别，系统没有创建分发包。请选择有效的计划发布时间。', steps: ['重新选择发布时间', '保存分发包'], escalate: false },
+  DISTRIBUTION_NOT_FOUND: { scene: '分发包不存在', reply: '没有找到这个分发包，或它不属于当前账号，系统没有修改任何记录。', steps: ['刷新内容分发页面', '确认当前账号'], escalate: false },
+  DISTRIBUTION_EXTERNAL_URL_REQUIRED: { scene: '标记已发布缺少外部链接', reply: '标记已发布必须填写实际发布后的公网链接，系统没有把该渠道记为已发布。', steps: ['复制文案到平台发布', '把发布后的链接填回系统'], escalate: false },
+  LANDING_TEMPLATE_REQUIRED: { scene: '落地页没有选择有效模板', reply: '请选择行业模板库中的有效模板，系统没有保存落地页。', steps: ['打开行业落地页', '选择一个行业模板后保存'], escalate: false },
+  LANDING_NOT_FOUND: { scene: '落地页不存在', reply: '没有找到这个落地页，或它不属于当前账号，系统没有做任何修改。', steps: ['刷新落地页列表', '确认当前登录账号'], escalate: false },
+  LANDING_SLUG_INVALID: { scene: '落地页网址短名不正确', reply: '落地页网址短名必须包含英文字母或数字，系统没有保存。', steps: ['填写英文/数字短名', '重新保存'], escalate: false },
+  LANDING_SLUG_TAKEN: { scene: '落地页网址短名已被占用', reply: '这个公开短名已被其他页面使用，系统没有覆盖。请换一个短名后重试。', steps: ['修改页面网址短名', '重新保存'], escalate: false },
+  SHOPIFY_PAGES_FAILED: { scene: '读取 Shopify 页面失败', reply: '系统无法读取店铺已有页面，未执行落地页发布。请检查店铺连接与内容写入权限。', steps: ['确认 Guixin Connector 已连接', '确认已授予内容写入权限', '重新发布'], escalate: true },
+  LANDING_PUBLISH_FAILED: { scene: '落地页发布到 Shopify 失败', reply: 'Shopify 拒绝了页面写入或连接凭证不可用，系统没有把落地页标记为已发布到 Shopify。请检查域名、连接与内容权限。', steps: ['确认店铺域名正确', '确认已连接 Guixin Connector', '重试发布'], escalate: true },
+  SCHEMA_TITLE_REQUIRED: { scene: '生成商品结构化数据缺少标题', reply: '商品没有标题，系统无法生成有效的商品结构化数据预览。请先补齐商品标题。', steps: ['打开我的商品', '补齐商品标题后重试'], escalate: false }
 
 };
 

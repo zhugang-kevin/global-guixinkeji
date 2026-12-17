@@ -211,7 +211,8 @@ function renderGallery() {
 </body></html>`;
 }
 
-function renderTemplate(t) {
+function renderTemplate(t, opts) {
+  const o = opts || {};
   const p = t.palette || {};
   const hero = t.hero || {};
   const layout = ['tech', 'editorial', 'warm', 'bold'].includes(t.layout) ? t.layout : 'tech';
@@ -226,9 +227,12 @@ function renderTemplate(t) {
   const lead = t.lead || {};
   const brand = t.brand || {};
   const seo = t.seo || {};
-  const canonical = BASE_URL + '/lp/' + encodeURIComponent(t.slug);
+  const publicPath = o.path || ('/lp/' + encodeURIComponent(t.slug));
+  const canonical = o.canonical || (BASE_URL + publicPath);
+  const brandHref = o.homeHref || ('/lp/' + esc(t.slug));
+  const orgUrl = o.origin || BASE_URL;
   const faqLd = (t.faqs && t.faqs.length) ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: t.faqs.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }).replace(/</g, '\\u003c')}</script>` : '';
-  const orgLd = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Organization', name: brand.name || '规芯科技', url: BASE_URL, description: seo.description || '' }).replace(/</g, '\\u003c')}</script>`;
+  const orgLd = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Organization', name: brand.name || '规芯科技', url: orgUrl, description: seo.description || '' }).replace(/</g, '\\u003c')}</script>`;
   return `<!doctype html><html lang="${esc(t.lang || 'zh-CN')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(seo.title || t.name)}</title>
 <meta name="description" content="${esc(seo.description || '')}">
@@ -239,7 +243,7 @@ ${orgLd}${faqLd}
 <style>${CSS}</style></head>
 <body class="layout-${layout}" style="${themeVars(p)}">
 <header class="lp-nav"><div class="lp-wrap lp-nav-inner">
-<a class="lp-brand" href="/lp/${esc(t.slug)}"><span class="lp-mark">${esc(brand.mark || '规')}</span>${esc(brand.name || '规芯科技')}</a>
+<a class="lp-brand" href="${esc(brandHref)}"><span class="lp-mark">${esc(brand.mark || '规')}</span>${esc(brand.name || '规芯科技')}</a>
 <nav class="lp-nav-links">${(t.nav || []).map(x => `<a href="${esc(safeUrl(x.href))}">${esc(x.label)}</a>`).join('')}</nav>
 <div class="lp-nav-cta"><a class="lp-btn ghost small" href="#lead">获取方案</a><a class="lp-btn primary small" href="${esc(safeUrl(hero.ctaPrimary && hero.ctaPrimary.href, '#lead'))}">${esc((hero.ctaPrimary && hero.ctaPrimary.label) || '立即咨询')}</a></div>
 </div></header>
@@ -272,7 +276,7 @@ ${pains}${steps}${features}${showcase}${faqs}
 </form>
 </div></section>
 </main>
-<footer class="lp-footer"><div class="lp-wrap lp-footer-inner"><span>© ${new Date().getFullYear()} ${esc(brand.name || '规芯科技')} · ${esc(t.industry || '')}</span><span><a href="/lp">更多行业模板</a> · <a href="/">外贸系统</a></span></div></footer>
+<footer class="lp-footer"><div class="lp-wrap lp-footer-inner"><span>© ${new Date().getFullYear()} ${esc(brand.name || '规芯科技')} · ${esc(t.industry || '')}</span><span>${o.footerHtml !== undefined ? o.footerHtml : (o.merchant ? 'Powered by Guixin Technology platform' : '<a href="/lp">更多行业模板</a> · <a href="/">外贸系统</a>')}</span></div></footer>
 <script>${FORM_JS}</script>
 </body></html>`;
 }
