@@ -132,7 +132,8 @@ async function exchangeCode(shopInput, code, cfg, fetchImpl) {
   const scopeList = String(j.scope || '').split(',').map(s => s.trim()).filter(Boolean);
   const granted = new Set(scopeList);
   const required = ['read_products', 'write_products', 'read_publications', 'write_publications', 'read_orders', 'read_inventory', 'write_inventory'];
-  const missing = required.filter(s => !granted.has(s));
+  const satisfied = s => granted.has(s) || (s.startsWith('read_') && granted.has('write_' + s.slice(5)));
+  const missing = required.filter(s => !satisfied(s));
   if (missing.length) {
     const e = new Error('商家授权缺少权限：' + missing.join(', ')); e.code = 'SHOPIFY_SCOPES_MISSING'; throw e;
   }
