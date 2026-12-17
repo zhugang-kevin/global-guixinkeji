@@ -565,6 +565,59 @@ define({
   response: { required: ['ok'] }
 });
 
+define({
+  id: 'landing.save', method: 'POST', path: '/api/landing/pages', write: true,
+  module: 'listing', target: 'landing_pages', event: 'landing.page.saved',
+  desc: '商家自助落地页：选择行业模板、保存真实资料到平台页面配置',
+  body: { id: S(false), templateSlug: S(true), brandName: S(false), publicSlug: S(false), title: S(false), subtitle: S(false), imageUrl: S(false), ctaLabel: S(false), ctaUrl: S(false), seoTitle: S(false), seoDescription: S(false), faqs: A('object', false), shopDomain: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'landing.publish_local', method: 'POST', path: '/api/landing/pages/publish-local', write: true,
+  module: 'listing', target: 'landing_pages', event: 'landing.page.published',
+  desc: '发布商家落地页到平台 /l/<slug> 公开地址',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'landing.remove', method: 'POST', path: '/api/landing/pages/remove', write: true,
+  module: 'listing', target: 'landing_pages', event: 'landing.page.removed',
+  desc: '删除商家自有落地页',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'landing.publish_shopify', method: 'POST', path: '/api/landing/pages/publish-shopify', write: true,
+  module: 'listing', target: 'landing_pages', event: 'landing.page.shopify_published',
+  desc: '将商家落地页写入 Shopify 页面（可创建草稿或发布）',
+  body: { id: S(true), shopDomain: S(false), publish: { type: 'bool' } }, response: { required: ['ok'] }
+});
+define({
+  id: 'distribution.create', method: 'POST', path: '/api/distribution/create', write: true,
+  module: 'growth', target: 'content_distributions', event: 'distribution.created',
+  desc: '生成多渠道内容分发包（平台文案 + UTM + 排期）',
+  body: { sourceType: S(false), title: S(true), summary: S(false), points: S(false), sourceUrl: S(false), campaign: S(false), scheduledAt: S(false), channels: A('string', false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'distribution.update', method: 'POST', path: '/api/distribution/update', write: true,
+  module: 'growth', target: 'content_distributions', event: 'distribution.updated',
+  desc: '更新分发包渠道文案、复制/发布状态与外部链接',
+  body: { id: S(true), channel: S(true), text: S(false), title: S(false), copied: { type: 'bool' }, status: S(false), externalUrl: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'distribution.remove', method: 'POST', path: '/api/distribution/remove', write: true,
+  module: 'growth', target: 'content_distributions', event: 'distribution.removed',
+  desc: '删除商家自有分发包',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'apps.status', method: 'POST', path: '/api/apps/recommendations/status', write: true,
+  module: 'stores', target: 'app_installations', event: 'apps.installation.updated',
+  desc: '记录商家在 Shopify 后台自行安装推荐 APP 的状态',
+  body: { shopDomain: S(true), appId: S(true), status: S(true), note: S(false) },
+  response: { required: ['ok'] }
+});
+
 // ---------- 经营流程 ----------
 define({
   id: 'flow.product.create', method: 'POST', path: '/api/flow/products', write: true,

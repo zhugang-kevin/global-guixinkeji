@@ -34,8 +34,8 @@ const MODULES = [
   { id: 'settlement', name: '结算结汇',   version: '1.1.0', capabilities: ['add', 'list', 'reconcile', 'pingpongImport'], boundaries: { read: ['settlements', 'orders'], write: ['settlements'] } },
   { id: 'customs',    name: '9610报关',   version: '1.1.0', capabilities: ['add', 'submit', 'release', 'manifest'], boundaries: { read: ['customs', 'listings'], write: ['customs'] } },
   { id: 'logistics',  name: '物流对接',   version: '1.1.0', capabilities: ['quote', 'add', 'track', 'ratecard'], boundaries: { read: ['logistics', 'ratecard', 'listings'], write: ['logistics', 'ratecard'] } },
-  { id: 'listing',    name: 'Listing 资产', version: '1.2.0', capabilities: ['save', 'update', 'publish', 'remove', 'signoff'], boundaries: { read: ['listings', 'supply', 'listing_signoffs', 'stores'], write: ['listings', 'listing_signoffs'] } },
-  { id: 'stores',     name: '店铺账本',   version: '1.0.0', capabilities: ['add', 'update', 'remove', 'overview'], boundaries: { read: ['stores', 'listings', 'orders'], write: ['stores'] } },
+  { id: 'listing',    name: 'Listing 资产', version: '1.3.0', capabilities: ['save', 'update', 'publish', 'remove', 'signoff', 'landing'], boundaries: { read: ['listings', 'supply', 'listing_signoffs', 'stores', 'landing_pages'], write: ['listings', 'listing_signoffs', 'landing_pages'] } },
+  { id: 'stores',     name: '店铺账本',   version: '1.1.0', capabilities: ['add', 'update', 'remove', 'overview', 'recommendApps'], boundaries: { read: ['stores', 'listings', 'orders', 'app_installations'], write: ['stores', 'app_installations'] } },
   { id: 'backup',     name: '数据备份',   version: '1.0.0', capabilities: ['run', 'status'], boundaries: { read: ['backups'], write: ['backups'] } },
   { id: 'supply',     name: '上游供给',   version: '1.0.0', capabilities: ['add', 'consume'], boundaries: { read: ['supply'], write: ['supply'] } },
   { id: 'downstream', name: '下游渠道',   version: '1.0.0', capabilities: ['order', 'markFulfilled'], boundaries: { read: ['orders', 'listings'], write: ['orders'] } },
@@ -48,7 +48,7 @@ const MODULES = [
   // 免费探索：只写服务商目录与线索台账，不碰任何业务账；免费会话的唯一可写域。
   { id: 'explore',    name: '免费探索', version: '1.0.0', capabilities: ['diagnose', 'cost', 'compliance', 'providers', 'leads'], boundaries: { read: ['providers', 'explore_leads', 'listings'], write: ['providers', 'explore_leads'] } },
   { id: 'flow',       name: '经营流程', version: '1.0.0', capabilities: ['product', 'inquiry', 'quote', 'impact', 'acceptance', 'order'], boundaries: { read: ['flow_products', 'flow_inquiries', 'flow_quotes', 'flow_acceptances', 'flow_orders', 'flow_refs'], write: ['flow_products', 'flow_inquiries', 'flow_quotes', 'flow_acceptances', 'flow_orders', 'flow_refs'] } },
-  { id: 'growth',     name: '增长工作台', version: '1.1.0', capabilities: ['signals', 'recipes', 'publish', 'events', 'inquiries', 'today', 'mission'], boundaries: { read: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily'], write: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily'] } }
+  { id: 'growth',     name: '增长工作台', version: '1.2.0', capabilities: ['signals', 'recipes', 'publish', 'events', 'inquiries', 'today', 'mission', 'distribution'], boundaries: { read: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily', 'content_distributions'], write: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily', 'content_distributions'] } }
 ];
 
 function ownerOf(ctx) {

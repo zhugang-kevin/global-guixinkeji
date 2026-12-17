@@ -418,7 +418,8 @@ function statusFor(r) {
   const code = (r && r.code) || '';
   const stage = (r && r.meta && r.meta.stage) || '';
   if (code === 'FORBIDDEN') return 403;
-  if (code === 'NOT_FOUND') return 404;
+  if (['NOT_FOUND', 'LANDING_NOT_FOUND', 'DISTRIBUTION_NOT_FOUND', 'MISSION_PLAN_NOT_FOUND'].includes(code)) return 404;
+  if (['LANDING_SLUG_TAKEN', 'SHOPIFY_SHOP_ALREADY_BOUND', 'MISSION_PLAN_NOT_PENDING'].includes(code)) return 409;
   if (code === 'NO_SESSION' || code === 'EXPIRED' || code === 'NOT_AUTHORIZED') return 401;
   if (code === 'RATE_LIMITED') return 429;
   if (code === 'NO_CREDENTIAL') return 412;          // 本地前置条件（未配置外部凭证）未满足，不是服务端故障，不能报 5xx
@@ -2938,28 +2939,16 @@ const requestHandler = async (req, res) => {
       return send(res, 200, { ok: true, pages: merchantLanding.list(ctxBase.owner) });
     }
     if (req.method === 'POST' && p === '/api/landing/pages') {
-      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能修改落地页' });
-      const b = await readBody(req);
-      const out = merchantLanding.save(ctxBase.owner, b);
-      return send(res, out.ok ? 200 : (out.code === 'LANDING_NOT_FOUND' ? 404 : (out.code === 'LANDING_SLUG_TAKEN' ? 409 : 400)), out);
+      return doWrite(req, res, url, { contractId: 'landing.save', chainType: 'business', handler: (b) => merchantLanding.save(ctxBase.owner, b), refOf: (r) => (r && r.page ? r.page.id : null) });
     }
     if (req.method === 'POST' && p === '/api/landing/pages/publish-local') {
-      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能发布落地页' });
-      const b = await readBody(req);
-      const out = merchantLanding.publishLocal(ctxBase.owner, String(b.id || ''));
-      return send(res, out.ok ? 200 : (out.status || 400), out);
+      return doWrite(req, res, url, { contractId: 'landing.publish_local', chainType: 'business', handler: (b) => merchantLanding.publishLocal(ctxBase.owner, String(b.id || '')), refOf: (r) => (r && r.page ? r.page.id : null) });
     }
     if (req.method === 'POST' && p === '/api/landing/pages/remove') {
-      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能删除落地页' });
-      const b = await readBody(req);
-      const out = merchantLanding.remove(ctxBase.owner, String(b.id || ''));
-      return send(res, out.ok ? 200 : (out.status || 400), out);
+      return doWrite(req, res, url, { contractId: 'landing.remove', chainType: 'business', handler: (b) => merchantLanding.remove(ctxBase.owner, String(b.id || '')), refOf: () => null });
     }
     if (req.method === 'POST' && p === '/api/landing/pages/publish-shopify') {
-      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能发布落地页' });
-      const b = await readBody(req);
-      const out = await merchantLanding.publishShopify(ctxBase.owner, String(b.id || ''), b);
-      return send(res, out.ok ? 200 : (out.status || 409), out);
+      return doWrite(req, res, url, { contractId: 'landing.publish_shopify', chainType: 'business', handler: (b) => merchantLanding.publishShopify(ctxBase.owner, String(b.id || ''), b), refOf: (r) => (r && r.page ? r.page.id : null) });
     }
 
     // ---- 内容分发中心 ----
@@ -2967,22 +2956,13 @@ const requestHandler = async (req, res) => {
       return send(res, 200, { ok: true, channels: contentDistribution.CHANNELS, distributions: contentDistribution.list(ctxBase.owner) });
     }
     if (req.method === 'POST' && p === '/api/distribution/create') {
-      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能创建分发包' });
-      const b = await readBody(req);
-      const out = contentDistribution.create(ctxBase.owner, b);
-      return send(res, out.ok ? 200 : 400, out);
+      return doWrite(req, res, url, { contractId: 'distribution.create', chainType: 'business', handler: (b) => contentDistribution.create(ctxBase.owner, b), refOf: (r) => (r && r.distribution ? r.distribution.id : null) });
     }
     if (req.method === 'POST' && p === '/api/distribution/update') {
-      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能修改分发包' });
-      const b = await readBody(req);
-      const out = contentDistribution.updateVariant(ctxBase.owner, String(b.id || ''), b);
-      return send(res, out.ok ? 200 : (out.status || 400), out);
+      return doWrite(req, res, url, { contractId: 'distribution.update', chainType: 'business', handler: (b) => contentDistribution.updateVariant(ctxBase.owner, String(b.id || ''), b), refOf: (r) => (r && r.distribution ? r.distribution.id : null) });
     }
     if (req.method === 'POST' && p === '/api/distribution/remove') {
-      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能删除分发包' });
-      const b = await readBody(req);
-      const out = contentDistribution.remove(ctxBase.owner, String(b.id || ''));
-      return send(res, out.ok ? 200 : (out.status || 400), out);
+      return doWrite(req, res, url, { contractId: 'distribution.remove', chainType: 'business', handler: (b) => contentDistribution.remove(ctxBase.owner, String(b.id || '')), refOf: () => null });
     }
 
     // ---- 推荐 Shopify APP 安装状态 ----
@@ -2991,10 +2971,7 @@ const requestHandler = async (req, res) => {
       return send(res, out.ok ? 200 : 400, out);
     }
     if (req.method === 'POST' && p === '/api/apps/recommendations/status') {
-      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能修改 APP 安装状态' });
-      const b = await readBody(req);
-      const out = appRecommendations.setStatus(ctxBase.owner, b);
-      return send(res, out.ok ? 200 : 400, out);
+      return doWrite(req, res, url, { contractId: 'apps.status', chainType: 'business', handler: (b) => appRecommendations.setStatus(ctxBase.owner, b), refOf: (r) => (r && r.item ? r.item.appId : null) });
     }
 
     // ---- 内容评分与商品结构化数据预览 ----
