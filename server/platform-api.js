@@ -53,6 +53,7 @@ const shopifyCompliance = require('./shopify-compliance');
 const landingPages = require('./landing-pages');
 const officialSites = require('./official-sites');
 const legalPages = require('./legal-pages');
+const growthSystem = require('./growth-system');
 const shopifyBlog = require('./shopify-blog');
 
 // 生态系统层
@@ -643,6 +644,15 @@ const requestHandler = async (req, res) => {
             return;
           }
         }
+      }
+      // 公共服务平台：全球电商增长系统公开蓝图
+      if (req.method === 'GET' && (p === '/growth-system' || p === '/growth-system/')) {
+        const html = growthSystem.render();
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+        res.end(html);
+        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+        return;
       }
       // Guixin Connector 公开法律与支持页面（Shopify App Store 合规）
       const legalMatch = p.match(/^\/(privacy|terms|support)\/?$/);
