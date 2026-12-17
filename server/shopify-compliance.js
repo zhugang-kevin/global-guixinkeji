@@ -10,7 +10,9 @@ const nodes = require('./ecosystem-nodes');
 
 const COMPLIANCE_TOPICS = ['customers/data_request', 'customers/redact', 'shop/redact'];
 const AUDIT_FILE = 'shopify-compliance.json';
+const REQUEST_FILE = 'shopify-compliance-requests.json';
 const MAX_AUDIT = 200;
+const MAX_REQUESTS = 100;
 const PII_FIELDS = ['buyerName', 'email', 'phone', 'shippingName', 'address1', 'address2', 'city', 'province', 'zip', 'country'];
 
 function header(headers, name) {
@@ -40,6 +42,14 @@ function saveAudit(d) {
   if (d.requests.length > MAX_AUDIT) d.requests.length = MAX_AUDIT;
   store.save(AUDIT_FILE, d);
 }
+function loadRequests() {
+  const d = store.load(REQUEST_FILE, { requests: [] });
+  return { requests: Array.isArray(d && d.requests) ? d.requests : [] };
+}
+function saveRequests(d) {
+  if (d.requests.length > MAX_REQUESTS) d.requests.length = MAX_REQUESTS;
+  store.save(REQUEST_FILE, d);
+}
 
 function customerMatcher(payload) {
   const p = payload || {};
@@ -58,17 +68,48 @@ function customerMatcher(payload) {
   };
 }
 
-function handleDataRequest(shopDomain, payload) {
+function collectCustomerOrders(shopDomain, payload) {
   const p = payload || {};
   let owner = '';
   try { const oe = shopifyService.ownerForShop(shopDomain); if (oe && oe.ok) owner = oe.owner; } catch (e) { owner = ''; }
   const match = customerMatcher(p);
-  const orders = shopifyService.load().orders.filter(o => o.shopDomain === shopDomain && (match(o) || p.customer_id != null && String(o.customerId || '') === String(p.customer_id)));
-  let ledgerOrders = 0;
+  const svcOrders = shopifyService.load().orders.filter(o => o.shopDomain === shopDomain && (match(o) || p.customer_id != null && String(o.customerId || '') === String(p.customer_id)));
+  let ledgerOrders = [];
   if (owner) {
-    ledgerOrders = nodes.listOrders(owner).filter(o => String(o.orderNo || '').startsWith(shopDomain + '/') && match(o)).length;
+    ledgerOrders = nodes.listOrders(owner).filter(o => String(o.orderNo || '').startsWith(shopDomain + '/') && match(o));
   }
-  return { received: true, requestId: String((p.data_request && p.data_request.id) || p.id || ''), ownerMatched: !!owner, ordersFound: orders.length + ledgerOrders };
+  return { owner, orders: svcOrders.concat(ledgerOrders) };
+}
+
+function scrubOrderPii(order) {
+  const out = Object.assign({}, order || {});
+  for (const f of PII_FIELDS) out[f] = '';
+  return out;
+}
+
+function handleDataRequest(shopDomain, payload) {
+  const p = payload || {};
+  const found = collectCustomerOrders(shopDomain, p);
+  const requestId = String((p.data_request && p.data_request.id) || p.id || '');
+  const customerHash = hashId((p.customer && (p.customer.id || p.customer.email || p.customer.phone)) || '');
+  const reqs = loadRequests();
+  const existing = reqs.requests.findIndex(r => r.shopDomain === shopDomain && r.requestId === requestId && r.customerHash === customerHash);
+  const exportId = 'cdr-' + hashId(shopDomain + '|' + requestId + '|' + customerHash);
+  const packageRec = {
+    id: exportId,
+    requestId,
+    shopDomain,
+    owner: found.owner || '',
+    customerHash,
+    receivedAt: new Date().toISOString(),
+    status: 'ready',
+    exportedAt: null,
+    orders: found.orders.map(o => scrubOrderPii(o))
+  };
+  if (existing >= 0) reqs.requests[existing] = Object.assign({}, reqs.requests[existing], packageRec);
+  else reqs.requests.unshift(packageRec);
+  saveRequests(reqs);
+  return { received: true, requestId, ownerMatched: !!found.owner, ordersFound: found.orders.length, exportId };
 }
 
 function handleCustomerRedact(shopDomain, payload) {
@@ -76,18 +117,149 @@ function handleCustomerRedact(shopDomain, payload) {
   const match = customerMatcher(p);
   const svc = shopifyService.redactCustomer(shopDomain, match);
   const led = nodes.redactShopOrders(shopDomain, match);
-  return { redacted: (svc.redacted || 0) + (led.redacted || 0), storeRecords: svc.redacted || 0, ledgerRecords: led.redacted || 0 };
+  const reqs = loadRequests();
+  const before = reqs.requests.length;
+  reqs.requests = reqs.requests.filter(r => {
+    if (r.shopDomain !== shopDomain) return true;
+    const hitOrder = (r.orders || []).some(o => match(o) || (!o.email && !o.phone && !o.buyerName && !o.shippingName));
+    const hashHit = (p.customer && hashId(p.customer.id || p.customer.email || p.customer.phone) === r.customerHash);
+    return !(hitOrder && hashHit);
+  });
+  if (reqs.requests.length !== before) saveRequests(reqs);
+  return { redacted: (svc.redacted || 0) + (led.redacted || 0), storeRecords: svc.redacted || 0, ledgerRecords: led.redacted || 0, requestRecords: before - reqs.requests.length };
+}
+
+function purgeRelatedData(shopDomain) {
+  const shop = String(shopDomain || '').toLowerCase();
+  const out = { stores: 0, listings: 0, jobs: 0, uploads: 0, deliveries: 0, optimize: 0, drafts: 0, signoffs: 0, growth: 0, aiRuns: 0 };
+  const stores = store.load('stores.json', []);
+  const removedStores = Array.isArray(stores) ? stores.filter(s => String(s && s.shopifyDomain || '').toLowerCase() === shop) : [];
+  const storeIds = new Set(removedStores.map(s => String(s.id)));
+  const owners = new Set(removedStores.map(s => s.owner).filter(Boolean));
+  const storeNames = new Set(removedStores.map(s => String(s.name || '').toLowerCase()).filter(Boolean));
+  if (removedStores.length) {
+    store.save('stores.json', stores.filter(s => String(s && s.shopifyDomain || '').toLowerCase() !== shop));
+    out.stores = removedStores.length;
+  }
+  const remainingStores = (Array.isArray(stores) ? stores : []).filter(s => String(s && s.shopifyDomain || '').toLowerCase() !== shop);
+  const ownersWithRemaining = new Set(remainingStores.map(s => s.owner).filter(Boolean));
+  const ownersDone = Array.from(owners).filter(o => !ownersWithRemaining.has(o));
+
+  const listings = store.load('listings.json', []);
+  const removedListings = Array.isArray(listings) ? listings.filter(l => storeIds.has(String(l && l.storeId)) || (l && l.facts && String(l.facts.shopifyDomain || '').toLowerCase() === shop)) : [];
+  const listingIds = new Set(removedListings.map(l => String(l.id)));
+  if (removedListings.length) {
+    store.save('listings.json', listings.filter(l => !removedListings.includes(l)));
+    out.listings = removedListings.length;
+  }
+
+  const deliveries = store.load('shopify-deliveries.json', []);
+  if (Array.isArray(deliveries)) {
+    const kept = deliveries.filter(r => String(r && r.shopDomain || '').toLowerCase() !== shop);
+    if (kept.length !== deliveries.length) { store.save('shopify-deliveries.json', kept); out.deliveries = deliveries.length - kept.length; }
+  }
+  const jobs = store.load('shopify_jobs.json', []);
+  if (Array.isArray(jobs)) {
+    const kept = jobs.filter(j => String(j && j.shopDomain || '').toLowerCase() !== shop && !listingIds.has(String(j && j.listingId)));
+    if (kept.length !== jobs.length) { store.save('shopify_jobs.json', kept); out.jobs = jobs.length - kept.length; }
+  }
+  const uploads = store.load('shopify_uploads.json', []);
+  if (Array.isArray(uploads)) {
+    const kept = uploads.filter(r => String(r && r.shopDomain || '').toLowerCase() !== shop);
+    if (kept.length !== uploads.length) { store.save('shopify_uploads.json', kept); out.uploads = uploads.length - kept.length; }
+  }
+  const optimize = store.load('shopify_optimize.json', []);
+  if (Array.isArray(optimize)) {
+    const kept = optimize.filter(r => !listingIds.has(String(r && r.listingId)) && !ownersDone.includes(r && r.owner));
+    if (kept.length !== optimize.length) { store.save('shopify_optimize.json', kept); out.optimize = optimize.length - kept.length; }
+  }
+  const signoffs = store.load('listing_signoffs.json', []);
+  if (Array.isArray(signoffs)) {
+    const kept = signoffs.filter(r => !listingIds.has(String(r && r.listingId)) && !ownersDone.includes(r && r.owner));
+    if (kept.length !== signoffs.length) { store.save('listing_signoffs.json', kept); out.signoffs = signoffs.length - kept.length; }
+  }
+  const drafts = store.load('copy_drafts.json', {});
+  if (drafts && typeof drafts === 'object' && !Array.isArray(drafts)) {
+    let changed = false;
+    for (const owner of Object.keys(drafts)) {
+      if (ownersDone.includes(owner)) { delete drafts[owner]; changed = true; out.drafts++; continue; }
+      if (!owners.has(owner) || !drafts[owner] || typeof drafts[owner] !== 'object') continue;
+      for (const type of Object.keys(drafts[owner])) {
+        const d = drafts[owner][type];
+        const shopVal = String(d && d.shop || '').toLowerCase();
+        if (shopVal && (shopVal === shop || storeNames.has(shopVal))) { delete drafts[owner][type]; changed = true; out.drafts++; }
+      }
+      if (!Object.keys(drafts[owner]).length) delete drafts[owner];
+    }
+    if (changed) store.save('copy_drafts.json', drafts);
+  }
+  const growth = store.load('growth.json', null);
+  if (growth && typeof growth === 'object') {
+    let changed = false;
+    const removedRecipeIds = new Set();
+    for (const row of (Array.isArray(growth.recipes) ? growth.recipes : [])) {
+      if (!row || typeof row !== 'object') continue;
+      const hit = ownersDone.includes(row.owner)
+        || (row.listingId && listingIds.has(String(row.listingId)))
+        || (row.productId && listingIds.has(String(row.productId)));
+      if (hit && row.id !== undefined && row.id !== null) removedRecipeIds.add(String(row.id));
+    }
+    for (const key of Object.keys(growth)) {
+      if (!Array.isArray(growth[key])) continue;
+      const before = growth[key].length;
+      growth[key] = growth[key].filter(row => {
+        if (!row || typeof row !== 'object') return true;
+        if (ownersDone.includes(row.owner)) return false;
+        if (row.listingId && listingIds.has(String(row.listingId))) return false;
+        if (row.productId && listingIds.has(String(row.productId))) return false;
+        if (row.recipeId && removedRecipeIds.has(String(row.recipeId))) return false;
+        if (row.variants && Array.isArray(row.variants) && row.variants.some(v => v && removedRecipeIds.has(String(v.recipeId)))) return false;
+        return true;
+      });
+      if (growth[key].length !== before) { out.growth += before - growth[key].length; changed = true; }
+    }
+    if (changed) store.save('growth.json', growth);
+  }
+  const aiRuns = store.load('ai_runs.json', null);
+  if (Array.isArray(aiRuns)) {
+    const kept = aiRuns.filter(r => !ownersDone.includes(r && r.owner) && !listingIds.has(String(r && r.listingId)));
+    if (kept.length !== aiRuns.length) { store.save('ai_runs.json', kept); out.aiRuns = aiRuns.length - kept.length; }
+  }
+  return out;
 }
 
 function handleShopRedact(shopDomain) {
   const svc = shopifyService.purgeShop(shopDomain);
   const led = nodes.purgeShopOrders(shopDomain);
+  const related = purgeRelatedData(shopDomain);
+  const reqs = loadRequests();
+  const beforeReqs = reqs.requests.length;
+  reqs.requests = reqs.requests.filter(r => r.shopDomain !== shopDomain);
+  if (reqs.requests.length !== beforeReqs) saveRequests(reqs);
   const audit = loadAudit();
   const before = audit.requests.length;
   audit.requests = audit.requests.filter(r => r.shopDomain !== shopDomain);
   const removedAudit = before - audit.requests.length;
   if (removedAudit) saveAudit(audit);
-  return { purged: true, storeRecords: svc.removed || 0, ledgerRecords: led.removed || 0, auditRecords: removedAudit };
+  return { purged: true, storeRecords: svc.removed || 0, ledgerRecords: led.removed || 0, auditRecords: removedAudit, requestRecords: beforeReqs - reqs.requests.length, related };
+}
+
+function listRequests(owner) {
+  const email = normEmail(owner);
+  const reqs = loadRequests();
+  return reqs.requests.filter(r => r.owner && normEmail(r.owner) === email).map(r => ({
+    id: r.id, requestId: r.requestId, shopDomain: r.shopDomain, customerHash: r.customerHash,
+    receivedAt: r.receivedAt, status: r.status, exportedAt: r.exportedAt || null, ordersCount: (r.orders || []).length
+  }));
+}
+
+function exportRequest(owner, id) {
+  const email = normEmail(owner);
+  const reqs = loadRequests();
+  const r = reqs.requests.find(x => x.id === String(id || '') && normEmail(x.owner) === email);
+  if (!r) return { ok: false, code: 'NOT_FOUND', status: 404, msg: '数据请求不存在或不属于当前账号' };
+  if (!r.exportedAt) { r.exportedAt = new Date().toISOString(); r.status = 'exported'; saveRequests(reqs); }
+  return { ok: true, request: Object.assign({}, r, { exportedAt: r.exportedAt, status: r.status }) };
 }
 
 function processTopic(topic, shopDomain, payload) {
@@ -165,4 +337,7 @@ async function handle(input, deps) {
   return Object.assign({ ok: true, status: 200, topic, shopDomain }, safe);
 }
 
-module.exports = { COMPLIANCE_TOPICS, AUDIT_FILE, isComplianceTopic, handle, processTopic };
+module.exports = {
+  COMPLIANCE_TOPICS, AUDIT_FILE, REQUEST_FILE, isComplianceTopic, handle, processTopic,
+  listRequests, exportRequest, collectCustomerOrders, purgeRelatedData
+};

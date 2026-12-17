@@ -78,6 +78,45 @@ function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } e
   const meta = await connect.fetchShopMeta('shop.myshopify.com', 'shpat_1', cfg.apiVersion, fetchMeta);
   ok(meta.ok && meta.publicationId === 'gid://shopify/Publication/11' && meta.locationId === 'gid://shopify/Location/21', '自动读取 Online Store 渠道和库存地点', meta);
 
+  // connectFromCode 自动注册业务 Webhook（默认 callback 指向平台 /api/shopify/webhook）
+  let registered = [];
+  let webhookUrlSeen = '';
+  const fetchConnect = async (u4, opt) => {
+    const url = String(u4);
+    if (/\/admin\/oauth\/access_token$/.test(url)) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'shpat_c', refresh_token: 'shprt_c', expires_in: 3600, refresh_token_expires_in: 7776000, scope: 'read_products,write_products,read_publications,write_publications,read_orders,read_inventory,write_inventory' }) };
+    }
+    if (/collections\/import$/.test(url)) return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    if (/collections\/verify$/.test(url)) return { ok: true, status: 200, json: async () => ({ ok: true, collection: { status: 'verified' } }) };
+    const body = String((opt && opt.body) || '');
+    if (body.indexOf('publications') >= 0) return { ok: true, status: 200, json: async () => metaData };
+    if (body.indexOf('webhookSubscriptionCreate') >= 0) {
+      const v = JSON.parse(body).variables;
+      registered.push(v);
+      webhookUrlSeen = v.webhookSubscription.uri;
+      return { ok: true, status: 200, text: async () => JSON.stringify({ data: { webhookSubscriptionCreate: { webhookSubscription: { id: 'gid://shopify/WebhookSubscription/' + v.topic, topic: v.topic, uri: v.webhookSubscription.uri, format: 'JSON' } } } }) };
+    }
+    return { ok: false, status: 404, text: async () => '{}', json: async () => ({}) };
+  };
+  const connected = await connect.connectFromCode({
+    email: 'm@example.com', shop: 'shop.myshopify.com', code: 'code_c', cfg,
+    fetchImpl: fetchConnect, identityUrl: 'https://identity.test', ssoSecret: 'sso',
+    webhookUrl: 'https://global.guixinkeji.cn/api/shopify/webhook'
+  });
+  const requiredTopics = ['orders/create', 'orders/updated', 'orders/cancelled', 'orders/paid', 'orders/edited', 'refunds/create', 'fulfillments/create', 'fulfillments/update', 'products/create', 'products/update', 'products/delete'];
+  ok(connected.ok && connected.webhooks && connected.webhooks.ok === true, 'connectFromCode 自动注册业务 Webhook', connected);
+  ok(connected.webhooks.subscriptions.length === requiredTopics.length && requiredTopics.every(t => registered.some(x => String(x.topic).toLowerCase() === t.replace('/', '_'))), '订单/退款/发货/商品主题全部注册', registered.map(x => x.topic));
+  ok(webhookUrlSeen === 'https://global.guixinkeji.cn/api/shopify/webhook', 'Webhook 回调使用平台公网地址', webhookUrlSeen);
+  registered = [];
+  const connectedNoAuto = await connect.connectFromCode({
+    email: 'm@example.com', shop: 'shop.myshopify.com', code: 'code_c2', cfg,
+    fetchImpl: fetchConnect, identityUrl: 'https://identity.test', ssoSecret: 'sso',
+    webhookUrl: 'https://global.guixinkeji.cn/api/shopify/webhook', autoRegisterWebhooks: false
+  });
+  ok(connectedNoAuto.ok && connectedNoAuto.webhooks === null && registered.length === 0, '显式关闭时跳过自动 Webhook 注册', connectedNoAuto);
+  const apiSource = require('fs').readFileSync(require('path').join(__dirname, 'platform-api.js'), 'utf8');
+  const shopifyRoutes = ['/api/shopify/oauth/status', '/api/shopify/oauth/start', '/api/shopify/oauth/complete', '/api/shopify/compliance/requests', '/api/shopify/webhook', '/api/shopify/compliance'];
+  ok(shopifyRoutes.every(r => apiSource.indexOf(r) >= 0), '平台 API 已登记 Shopify OAuth / Webhook / 合规路由', shopifyRoutes.filter(r => apiSource.indexOf(r) < 0));
   console.log('\n======== 结果：PASS ' + pass + ' / FAIL 0 ========');
   process.exit(0);
 })().catch(e => { console.error(e.message || e); process.exit(1); });

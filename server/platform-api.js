@@ -54,6 +54,7 @@ const landingPages = require('./landing-pages');
 const officialSites = require('./official-sites');
 const legalPages = require('./legal-pages');
 const growthSystem = require('./growth-system');
+const publicDiscovery = require('./public-discovery');
 const shopifyBlog = require('./shopify-blog');
 
 // 生态系统层
@@ -643,6 +644,19 @@ const requestHandler = async (req, res) => {
             if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
             return;
           }
+        }
+      }
+      // 公开发现入口：robots.txt / sitemap.xml / llms.txt
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        const disc = p === '/robots.txt' ? { body: publicDiscovery.robots(), type: 'text/plain; charset=utf-8' }
+          : p === '/sitemap.xml' ? { body: publicDiscovery.sitemap(), type: 'application/xml; charset=utf-8' }
+            : p === '/llms.txt' ? { body: publicDiscovery.llms(), type: 'text/plain; charset=utf-8' } : null;
+        if (disc) {
+          res.writeHead(200, { 'Content-Type': disc.type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+          if (req.method === 'HEAD') res.end(); else res.end(disc.body);
+          requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+          if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+          return;
         }
       }
       // 公共服务平台：全球电商增长系统公开蓝图
@@ -1570,6 +1584,16 @@ const requestHandler = async (req, res) => {
       const b = await readBody(req);
       const out = await shopifyReconcile.reconcileAll({ owners: b.owner ? [ctxBase.owner] : undefined, dryRun: !!b.dryRun });
       return send(res, 200, out);
+    }
+    if (req.method === 'GET' && p === '/api/shopify/compliance/requests') {
+      return send(res, 200, { ok: true, requests: shopifyCompliance.listRequests(ctxBase.owner) });
+    }
+    const compExportMatch = p.match(/^\/api\/shopify\/compliance\/requests\/([^/]+)\/export$/);
+    if (req.method === 'GET' && compExportMatch) {
+      let id = '';
+      try { id = decodeURIComponent(compExportMatch[1]); } catch (e) { id = ''; }
+      const out = shopifyCompliance.exportRequest(ctxBase.owner, id);
+      return send(res, out.ok ? 200 : (out.status || 404), out);
     }
     if (req.method === 'GET' && p === '/api/shopify/oauth/status') {
       return send(res, 200, Object.assign({ ok: true }, shopifyOAuth.publicStatus()));

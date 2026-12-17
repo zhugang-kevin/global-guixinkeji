@@ -80,6 +80,12 @@ function signed(topic, payload, shopDomain, secret) {
   ok(dataReq.ok === true && dataReq.status === 200 && dataReq.topic === 'customers/data_request' && dataReq.ordersFound === 2 && dataReq.requestId === 'dr-1', '客户数据请求返回 200 且统计订单数', dataReq);
   const auditAfterReq = require('./store').load(compliance.AUDIT_FILE, { requests: [] });
   ok(auditAfterReq.requests.length === 1 && auditAfterReq.requests[0].status === 'recorded' && !JSON.stringify(auditAfterReq).includes('buyer@example.com'), '审计记录不保存明文客户邮箱', auditAfterReq);
+  const reqList = compliance.listRequests(owner);
+  ok(reqList.length === 1 && reqList[0].id === dataReq.exportId && reqList[0].ordersCount === 2 && reqList[0].status === 'ready', '商家合规请求列表可读取', reqList);
+  const wrongOwner = compliance.exportRequest('other@example.com', dataReq.exportId);
+  ok(wrongOwner.ok === false && wrongOwner.status === 404, '其他账号不能导出客户数据', wrongOwner);
+  const exported = compliance.exportRequest(owner, dataReq.exportId);
+  ok(exported.ok === true && exported.request.orders.length === 2 && exported.request.status === 'exported' && !!exported.request.exportedAt, '商家可导出匹配订单给店铺所有者', exported);
 
   const redact = await compliance.handle(signed('customers/redact', {
     shop_id: 1, shop_domain: shop, customer: { id: 77, email: 'buyer@example.com', phone: '+15550001111' }, orders_to_redact: [9001]
@@ -90,10 +96,28 @@ function signed(topic, payload, shopDomain, secret) {
   const ledgerOrder = nodes.listOrders(owner).find(o => String(o.externalId) === '9001');
   ok(ledgerOrder && ledgerOrder.email === '' && ledgerOrder.phone === '' && ledgerOrder.buyerName === '' && ledgerOrder.address1 === '' && ledgerOrder.piiRedactedAt, '台账订单 PII 已抹除', ledgerOrder);
 
+  const st = require('./store');
+  st.save('listings.json', [{ id: 'L1', owner, storeId: sr.store.id, title: 'Compliance Listing' }]);
+  st.save('shopify-deliveries.json', [{ id: 'd1', owner, shopDomain: shop }]);
+  st.save('shopify_jobs.json', [{ id: 'j1', owner, shopDomain: shop, listingId: 'L1' }]);
+  st.save('shopify_uploads.json', [{ id: 'u1', owner, shopDomain: shop }]);
+  st.save('shopify_optimize.json', [{ owner, listingId: 'L1' }]);
+  st.save('listing_signoffs.json', [{ id: 's1', owner, listingId: 'L1' }]);
+  st.save('copy_drafts.json', { [owner]: { product: { shop, title: 'Draft' } }, 'other@example.com': { product: { shop: 'other.myshopify.com', title: 'Keep' } } });
+  st.save('growth.json', { signals: [{ owner, productId: 'L1' }], recipes: [{ owner, id: 'R1', productId: 'L1' }], events: [{ owner, productId: 'L1' }] });
+  st.save('ai_runs.json', [{ owner, listingId: 'L1' }]);
+
   const uninstall = await compliance.handle(signed('shop/redact', { shop_id: 1, shop_domain: shop }), { appSecret });
   ok(uninstall.ok === true && uninstall.status === 200 && uninstall.purged === true, '店铺删除请求返回 200', uninstall);
   ok(service.load().orders.length === 0 && service.load().connections.length === 0, '服务层清除该店铺全部数据', service.load());
   ok(nodes.listOrders(owner).length === 0, '台账清除该店铺订单', nodes.listOrders(owner));
+  ok(st.load('stores.json', []).filter(x => x.owner === owner).length === 0, '清除店铺台账店铺记录', st.load('stores.json', []));
+  ok(st.load('listings.json', []).filter(x => x.id === 'L1').length === 0 && st.load('shopify-deliveries.json', []).length === 0, '清除商品 Listing 与交付项目', st.load('listings.json', []));
+  ok(st.load('shopify_jobs.json', []).length === 0 && st.load('shopify_uploads.json', []).length === 0 && st.load('shopify_optimize.json', []).length === 0, '清除上传任务、上传记录与优化缓存', st.load('shopify_jobs.json', []));
+  ok(st.load('listing_signoffs.json', []).length === 0 && st.load('growth.json', { signals: [] }).signals.length === 0 && st.load('ai_runs.json', []).length === 0, '清除签收、增长与 AI 运行记录', st.load('growth.json', {}));
+  const draftsAfter = st.load('copy_drafts.json', {});
+  ok(!draftsAfter[owner] && draftsAfter['other@example.com'] && draftsAfter['other@example.com'].product, '仅清除该店铺商家草稿，不影响其他商家', draftsAfter);
+  ok(compliance.listRequests(owner).length === 0, '店铺删除同时清除合规请求导出包');
 
   const unknown = await compliance.handle(signed('shop/redact', { shop_id: 2, shop_domain: 'not-installed.myshopify.com' }), { appSecret });
   ok(unknown.ok === true && unknown.status === 200, '未安装店铺的合规通知也返回 200', unknown);

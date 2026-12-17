@@ -63,6 +63,24 @@ async function fetchShopMeta(shop, accessToken, apiVersion, fetchImpl) {
   return { ok: true, publications: pubs, locations: locs, publicationId: pub ? pub.id : '', locationId: loc ? loc.id : '' };
 }
 
+async function registerStoreWebhooks(shop, accessToken, opts) {
+  const o = opts || {};
+  const cfg = o.cfg || oauth.config();
+  const callbackUrl = String(o.webhookUrl || process.env.SHOPIFY_WEBHOOK_URL || 'https://global.guixinkeji.cn/api/shopify/webhook').trim();
+  let client = o.webhookClient;
+  if (!client) {
+    const shopifyClient = require('./shopify-client');
+    client = shopifyClient.createClient({
+      shopDomain: shop,
+      accessToken,
+      apiVersion: cfg.apiVersion || '2026-10',
+      fetchImpl: o.webhookFetchImpl || o.fetchImpl
+    });
+  }
+  const shopifyWebhook = require('./shopify-webhook');
+  return shopifyWebhook.registerWebhooks({ client, callbackUrl, topics: o.webhookTopics });
+}
+
 async function connectFromCode(opts) {
   const o = opts || {};
   const cfg = o.cfg || oauth.config();
@@ -73,7 +91,12 @@ async function connectFromCode(opts) {
   if (!vaultOut.ok) return vaultOut;
   const meta = await fetchShopMeta(token.shop, token.accessToken, cfg.apiVersion, o.fetchImpl);
   if (!meta.ok) return meta;
-  return { ok: true, shop: token.shop, meta };
+  let webhooks = null;
+  if (o.autoRegisterWebhooks !== false) {
+    try { webhooks = await registerStoreWebhooks(token.shop, token.accessToken, o); }
+    catch (e) { webhooks = { ok: false, code: 'SHOPIFY_WEBHOOK_REGISTER_FAILED', msg: String(e.message || e) }; }
+  }
+  return { ok: true, shop: token.shop, meta, webhooks };
 }
 
 function bindStore(input) {
@@ -144,13 +167,18 @@ function completePendingInstall(input) {
   const token = item.token;
   const save = saveVault(owner, item.shop, token, cfg, o);
   if (!save.ok) return save;
-  return fetchShopMeta(item.shop, token.accessToken, cfg.apiVersion, o.fetchImpl).then(function (meta) {
+  return fetchShopMeta(item.shop, token.accessToken, cfg.apiVersion, o.fetchImpl).then(async function (meta) {
     if (!meta.ok) return meta;
     const bound = bindStore({ owner, shop: item.shop, meta, storeName: item.storeName || ('Shopify 店铺 ' + item.shop), autoPublish: true });
     if (!bound.ok) return bound;
     pendingInstalls.delete(String(o.installId));
-    return { ok: true, shop: item.shop, store: bound.store, created: bound.created, meta };
+    let webhooks = null;
+    if (o.autoRegisterWebhooks !== false) {
+      try { webhooks = await registerStoreWebhooks(item.shop, token.accessToken, o); }
+      catch (e) { webhooks = { ok: false, code: 'SHOPIFY_WEBHOOK_REGISTER_FAILED', msg: String(e.message || e) }; }
+    }
+    return { ok: true, shop: item.shop, store: bound.store, created: bound.created, meta, webhooks };
   });
 }
 
-module.exports = { saveVault, fetchShopMeta, connectFromCode, bindStore, createPendingInstall, getPendingInstall, completePendingInstall, PENDING_TTL_MS };
+module.exports = { saveVault, fetchShopMeta, connectFromCode, bindStore, createPendingInstall, getPendingInstall, completePendingInstall, registerStoreWebhooks, PENDING_TTL_MS };
