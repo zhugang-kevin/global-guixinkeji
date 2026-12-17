@@ -143,5 +143,6 @@
 - [x] 设计系统令牌：`docs/specs/3c-brand-v1/design-system.css`。
 - [x] 概念预览页：`docs/specs/3c-brand-v1/index.html`。
 - [x] 本规格文档。
+- [x] Shopify OS 2.0 主题骨架：`shopify-3c-v1/`（首页/商品/集合/兼容性页，metafields 规格表与兼容脚本，测试 `server/test-3c-theme-skeleton.js`）。
 - [ ] 商家品牌名/Logo/产品事实/摄影/认证（商家提供后填充）。
-- [ ] Shopify 主题实现与真实店铺发布（需商家 Store 授权与主题备份锚点）。
+- [ ] 真实店铺主题发布（需商家 Store 授权、主题备份锚点与商户确认）。

@@ -1,0 +1,33 @@
+{% assign ns = 'c3_specs' %}
+<table class="c3-spec-table">
+  <caption>Product specifications</caption>
+  <tbody>
+    {% assign c_from = product.metafields.c3_specs.connectorFrom.value %}
+    {% assign c_to = product.metafields.c3_specs.connectorTo.value %}
+    {% assign power = product.metafields.c3_specs.powerW.value %}
+    {% assign rate = product.metafields.c3_specs.dataRateGbps.value %}
+    {% assign video = product.metafields.c3_specs.videoResolution.value %}
+    {% assign len = product.metafields.c3_specs.lengthCm.value %}
+    <tr><th>Input connector</th><td>{{ c_from | default: 'Not provided' }}</td></tr>
+    <tr><th>Device connector</th><td>{{ c_to | default: 'Not provided' }}</td></tr>
+    <tr><th>Max charging power</th><td>{% if power != blank %}{{ power }} W{% else %}Not provided{% endif %}</td></tr>
+    <tr><th>Max data rate</th><td>{% if rate != blank %}{{ rate }} Gbps{% else %}Not provided{% endif %}</td></tr>
+    <tr><th>Video output</th><td>{{ video | default: 'Not provided' }}</td></tr>
+    <tr><th>Length</th><td>{% if len != blank %}{{ len }} cm{% else %}Not provided{% endif %}</td></tr>
+  </tbody>
+</table>
+<div class="c3-compat" data-c3-compat data-from="{{ c_from | escape }}" data-to="{{ c_to | escape }}" data-power="{{ power | default: '' }}" data-rate="{{ rate | default: '' }}" data-video="{{ video | default: '' }}">
+  <label>Device type
+    <select data-c3-device>
+      <option value="">Select device</option>
+      <option value="phone">Phone</option>
+      <option value="tablet">Tablet</option>
+      <option value="laptop">Laptop</option>
+      <option value="handheld">Handheld</option>
+      <option value="monitor">Monitor</option>
+      <option value="dock">Dock</option>
+      <option value="drive">Portable drive</option>
+    </select>
+  </label>
+  <p data-c3-result class="c3-small">Compatibility is calculated only from supplied specs; missing specs stay unknown.</p>
+</div>

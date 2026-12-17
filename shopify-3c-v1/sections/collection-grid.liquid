@@ -1,0 +1,16 @@
+<section class="c3-wrap" style="padding:40px 0">
+  <span class="c3-kicker">COLLECTION</span>
+  <h1>{{ collection.title | escape }}</h1>
+  {% if collection.description != blank %}<p class="c3-muted">{{ collection.description | escape }}</p>{% endif %}
+  <div class="c3-grid c3-grid-3">
+    {% for product in collection.products %}
+      {% render 'product-card', product: product %}
+    {% else %}
+      <p class="c3-muted">No products in this collection yet.</p>
+    {% endfor %}
+  </div>
+  {% paginate collection.products by 24 %}{% endpaginate %}
+</section>
+{% schema %}
+{ "name": "Collection grid", "settings": [], "presets": [{ "name": "Collection grid" }] }
+{% endschema %}

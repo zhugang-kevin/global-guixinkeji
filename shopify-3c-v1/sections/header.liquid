@@ -1,0 +1,14 @@
+<header class="c3-header">
+  <div class="c3-wrap c3-header-in">
+    <a class="c3-brand" href="{{ routes.root_url }}"><span class="c3-brand-mark">{{ settings.brand_mark | default: '3' }}</span>{{ settings.brand_name | default: shop.name | escape }}</a>
+    <nav class="c3-nav" aria-label="Primary">
+      <a href="{{ routes.all_products_collection_url }}">Products</a>
+      <a href="/pages/compatibility">Compatibility</a>
+      <a href="/pages/compare">Compare</a>
+      <a href="/blogs/news">Journal</a>
+      <a href="/pages/contact">Contact</a>
+    </nav>
+    <a class="c3-cart" href="{{ routes.cart_url }}">Cart ({{ cart.item_count }})</a>
+  </div>
+</header>
+{% if settings.announcement != blank %}<div class="c3-announce">{{ settings.announcement | escape }}</div>{% endif %}

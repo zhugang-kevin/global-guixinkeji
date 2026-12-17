@@ -1,0 +1,15 @@
+<footer class="c3-footer">
+  <div class="c3-wrap c3-footer-grid">
+    <div>
+      <strong>{{ settings.brand_name | default: shop.name | escape }}</strong>
+      <p>Product facts, certifications and prices are provided by the merchant. Unverified claims are not displayed.</p>
+    </div>
+    <ul>
+      <li><a href="/policies/privacy-policy">Privacy Policy</a></li>
+      <li><a href="/policies/terms-of-service">Terms of Service</a></li>
+      <li><a href="/policies/refund-policy">Shipping &amp; Returns</a></li>
+      <li><a href="/pages/support">Support</a></li>
+    </ul>
+  </div>
+  <div class="c3-wrap c3-footer-bottom">© {{ 'now' | date: '%Y' }} {{ shop.name | escape }} · 3C Specs V1 theme skeleton by Guixin Technology platform template</div>
+</footer>

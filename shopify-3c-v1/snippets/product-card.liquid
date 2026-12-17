@@ -1,0 +1,7 @@
+<article class="c3-card">
+  <a href="{{ product.url }}">
+    {% if product.featured_image %}<img src="{{ product.featured_image | image_url: width: 600 }}" alt="{{ product.featured_image.alt | default: product.title | escape }}" loading="lazy" width="{{ product.featured_image.width }}" height="{{ product.featured_image.height }}">{% endif %}
+    <h3>{{ product.title | escape }}</h3>
+  </a>
+  <div class="c3-spec">{{ product.price | money }}</div>
+</article>

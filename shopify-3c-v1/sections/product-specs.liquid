@@ -1,0 +1,27 @@
+<section class="c3-wrap c3-product">
+  <div class="c3-product-grid">
+    <div class="c3-gallery">
+      {% for image in product.images %}
+        <img src="{{ image | image_url: width: 1200 }}" alt="{{ image.alt | default: product.title | escape }}" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" width="{{ image.width }}" height="{{ image.height }}">
+      {% endfor %}
+    </div>
+    <div class="c3-product-info">
+      <span class="c3-kicker">{{ product.type | default: '3C ACCESSORY' | escape }}</span>
+      <h1>{{ product.title | escape }}</h1>
+      <div class="c3-price">{{ product.price | money }}</div>
+      {% form 'product', product %}
+        <select name="id" aria-label="Variant">
+          {% for variant in product.variants %}
+            <option value="{{ variant.id }}" {% if variant.available == false %}disabled{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} (Sold out){% endunless %}</option>
+          {% endfor %}
+        </select>
+        <button class="c3-btn c3-btn-primary" type="submit" {% unless product.available %}disabled{% endunless %}>{% if product.available %}Add to cart{% else %}Sold out{% endif %}</button>
+      {% endform %}
+      <p class="c3-muted c3-small">Specs below are read from product metafields (namespace c3_specs). Fields not supplied by the merchant are shown as “Not provided”.</p>
+      {% render 'spec-table', product: product %}
+    </div>
+  </div>
+</section>
+{% schema %}
+{ "name": "Product specs", "settings": [], "presets": [{ "name": "Product specs" }] }
+{% endschema %}

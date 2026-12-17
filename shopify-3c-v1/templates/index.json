@@ -1,0 +1,6 @@
+{
+  "sections": {
+    "hero": { "type": "main-hero", "settings": {} }
+  },
+  "order": ["hero"]
+}
