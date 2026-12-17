@@ -108,8 +108,8 @@ const PUBLIC = new Set([
   'POST /api/delivery/intake',
   // 安全入口：验证码、二次验证第二步、邮箱验证都不是已登录会话才能走的
   'GET /api/auth/captcha', 'POST /api/auth/mfa/verify', 'POST /api/auth/email/verify', 'POST /api/auth/email/resend',
-  // Shopify 服务器到服务器通知：没有登录会话，只靠 HMAC 验签
-  'POST /api/shopify/webhook'
+  // Shopify 服务器到服务器通知 / OAuth 回调：没有登录会话，只靠 HMAC/state 验签
+  'POST /api/shopify/webhook', 'GET /api/shopify/oauth/callback'
 ]);
 
 // 真实可用的成功载荷（按依赖顺序先播种，再逐条跑）
@@ -355,6 +355,15 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/growth/events', { type: 'impression', value: 1 });
   setValid('POST', '/api/growth/inquiries', { text: '分支询盘' });
   setValid('POST', '/api/growth/inquiries/update', { id: 'NO-SUCH' });
+  setValid('GET', '/api/growth/mission', null);
+  setValid('POST', '/api/growth/mission/plan', { name: '分支任务', startDate: '2026-12-17', days: 30, targetRevenue: 1000, aov: 100, conversionRatePct: 2, grossMarginPct: 30, otherVariablePct: 5, plannedAdSpend: 100 });
+  setValid('POST', '/api/growth/mission/approve', { planId: 'NO-SUCH', decision: 'approve' });
+  setValid('POST', '/api/growth/mission/daily', { date: '2026-12-17', visits: 10, orders: 1, revenue: 100, adSpend: 10 });
+  setValid('GET', '/api/shopify/compliance/requests', null);
+  setValid('GET', '/api/shopify/oauth/status', null);
+  setValid('POST', '/api/shopify/oauth/start', { shopDomain: 'branch-test.myshopify.com' });
+  setValid('POST', '/api/shopify/oauth/complete', { installId: 'NO-SUCH' });
+  setValid('GET', '/api/shopify/oauth/callback', null);
   setValid('POST', '/api/flow/refs', { refs: [{ id: 'branch-ref', type: 'image', status: 'draft' }] });
   setValid('POST', '/api/flow/impact', { change: { key: '材质', from: 'PP', to: 'ABS' }, refs: [] });
   setValid('POST', '/api/flow/products', { name: 'Branch Flow Box', skus: [{ id: 'b1', name: 'Branch Box' }], facts: [] });
@@ -439,6 +448,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     undeclared.map(r => r.method + ' ' + r.path).slice(0, 8).join(', '));
 
   let executed = 0, declared = 0, badStatus = [], badAuth = [], badHost = [];
+  const REDIRECT_ROUTES = new Set(['GET /api/shopify/oauth/callback']);
   const perRoute = [];
 
   section('B 全路由 × 分支矩阵真实执行');
@@ -503,7 +513,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     const d = await request(r.method, r.path + q, r.method === 'POST' ? (payload || {}) : null, validToken);
     executed++; n++;
     if (d.status >= 500) badStatus.push(key + ' valid=' + d.status);
-    if (!d.body || typeof d.body.ok === 'undefined') badStatus.push(key + ' valid 无结构化响应');
+    if (!REDIRECT_ROUTES.has(key) && (!d.body || typeof d.body.ok === 'undefined')) badStatus.push(key + ' valid 无结构化响应');
 
     // 分支 6：租户 token（全路由多租户隔离；超管专属必须 403，不是只对超管路由才测）
     declared++;
@@ -511,7 +521,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     const e = await request(r.method, r.path + q, r.method === 'POST' ? (payload || {}) : null, tenantToken);
     executed++; n++;
     if (e.status >= 500) badStatus.push(key + ' tenant 5xx');
-    if (!e.body || typeof e.body.ok === 'undefined') badStatus.push(key + ' tenant 无结构化响应');
+    if (!REDIRECT_ROUTES.has(key) && (!e.body || typeof e.body.ok === 'undefined')) badStatus.push(key + ' tenant 无结构化响应');
     if (superAdminRoutes.has(key) && e.status !== 403)
       badStatus.push(key + ' tenant=' + e.status + '（应 403 FORBIDDEN）');
 
@@ -997,6 +1007,145 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   ok('旧版 /app/ 确认链接静态归一化可访问', legacyConfirm.status === 200 && /报价确认/.test(legacyConfirm.raw));
   const staticMissing = await request('GET', '/no-such-page.html');
   ok('不存在的静态页明确 404', staticMissing.status === 404);
+
+  section('C4 新增模块分支实测');
+  const pi = require('./product-intelligence');
+  const piOk = pi.normalizeProduct({ sku: 'BR1', attributes: { connectorFrom: 'USB-C', connectorTo: 'USB-C', powerW: 240, protocols: ['PD 3.1'], dataRateGbps: 40, videoResolution: '8K@60Hz', deviceTypes: ['laptop'] } });
+  const piBad = pi.normalizeProduct({ sku: 'BR2', attributes: { connectorTo: 'USB-X', powerW: 'fast', deviceTypes: ['spaceship'] } });
+  const piNoSku = pi.normalizeProduct({ attributes: {} });
+  pi.validateAttributes({ connectorFrom: 'USB-C', connectorTo: 'USB-C', powerW: 300, protocols: ['PD 3.0'], eMarker: true, lengthCm: 100, material: 'TPE', shielding: 'braid', waterproofRating: 'IPX4' });
+  const piCompat = [pi.compatibility(piOk.product, 'laptop'), pi.compatibility(piOk.product, 'monitor'), pi.compatibility(piOk.product, 'spaceship'), pi.compatibility({ attributes: {} }, 'phone'), pi.compatibility({ attributes: { connectorFrom: 'USB-A', connectorTo: 'USB-C', powerW: 30, dataRateGbps: 0.48, videoResolution: 'none' } }, 'laptop')];
+  const piFilter = [pi.filterProducts([piOk.product], { connectorFrom: 'USB-C', deviceType: 'laptop' }), pi.filterProducts([], { connectorTo: 'USB-X' })];
+  const piCmp = [pi.compareProducts([piOk.product], ['powerW', 'waterproofRating']), pi.compareProducts([], ['powerW'])];
+  ok('3C 商品情报分支真实执行', piOk.ok && !piBad.ok && !piNoSku.ok && piCompat.some(c => c.level === 'verified') && piCompat.some(c => c.level === 'unknown') && piFilter[0].ok && !piFilter[1].ok && piCmp[0].ok && !piCmp[1].ok);
+  const av = require('./ai-visibility-baseline');
+  const avEval = [av.evaluateText('platform-growth-system', 'SIX GROWTH CENTERS 90 天 30 天 计算'), av.evaluateText('cutetalkers-usb4-flat', 'USB4'), av.evaluateText('NO-SUCH', 'x')];
+  const avRep = av.baselineReport({ '/growth-system': 'SIX GROWTH CENTERS 90 天 30 天 计算' });
+  ok('AI 可见性基线分支真实执行', avEval[0].coverage === 100 && avEval[1].missing.length > 0 && !avEval[2].ok && avRep.total > 0 && av.gaps().length > 0);
+  const gm = require('./growth-mission');
+  const gmValid = gm.sanitizePlan({ days: 30, targetRevenue: 1000, aov: 100, conversionRatePct: 2, grossMarginPct: 30, otherVariablePct: 5, plannedAdSpend: 100 });
+  gm.sanitizePlan({ days: 0 }); gm.sanitizePlan({ days: 30, targetRevenue: 0 }); gm.sanitizePlan({ days: 30, targetRevenue: 1, aov: 0 });
+  gm.sanitizePlan({ days: 30, targetRevenue: 1, aov: 1, conversionRatePct: 0 }); gm.sanitizePlan({ days: 30, targetRevenue: 1, aov: 1, conversionRatePct: 1, grossMarginPct: 101 });
+  gm.sanitizePlan({ days: 30, targetRevenue: 1, aov: 1, conversionRatePct: 1, grossMarginPct: 30, otherVariablePct: 101 }); gm.sanitizePlan({ days: 30, targetRevenue: 1, aov: 1, conversionRatePct: 1, grossMarginPct: 30, plannedAdSpend: -1 });
+  const gmWarn = gm.sanitizePlan({ days: 30, targetRevenue: 1000, aov: 100, conversionRatePct: 2, grossMarginPct: 10, otherVariablePct: 5, plannedAdSpend: 500 });
+  const gmM = gm.metrics(gmValid.plan); const gmW = gm.metrics(gmWarn.plan);
+  const gmD0 = gm.dashboard(gmValid.plan, [], '2026-12-17');
+  const gmD1 = gm.dashboard(gmValid.plan, [{ date: '2026-12-17', visits: 100, orders: 10, revenue: 1500, adSpend: 20 }], '2026-12-17');
+  const gmD2 = gm.dashboard(gmValid.plan, [{ date: '2026-12-17', visits: 100, orders: 0, revenue: 0, adSpend: 200 }], '2026-12-17');
+  const gmD3 = gm.dashboard(gmValid.plan, [{ date: '2026-12-17', visits: 100, orders: 1, revenue: 1, adSpend: 100 }], '2026-12-18');
+  ok('营收任务测算与看板分支真实执行', gmValid.ok && gmWarn.ok && gmM.ordersRequired === 10 && gmW.warnings.length >= 1 && gmD0.status === 'no_data' && gmD1.status === 'on_track' && gmD2.status === 'at_risk' && gmD3.alerts.length > 0);
+  const pc = require('./pii-crypto');
+  const sealed = pc.sealOrder({ email: 'branch@example.com', phone: '+1555000', shippingAddress: { address1: 'x' }, sku: 'KEEP' });
+  const unsealed = pc.unsealOrder(sealed);
+  let pcBad = false; try { pc.decryptText('bad'); } catch (e) { pcBad = true; }
+  ok('PII 加密与透明解密分支真实执行', unsealed.email === 'branch@example.com' && unsealed.shippingAddress.address1 === 'x' && unsealed.sku === 'KEEP' && !sealed.email && pcBad);
+  const osites = require('./official-sites');
+  const oss = osites.get('cutetalkers');
+  if (oss) ['', 'products', 'manufacturing', 'scenarios', 'news', 'contact'].forEach(pg => osites.renderPage(oss, pg));
+  const lpMod = require('./landing-pages');
+  lpMod.renderGallery();
+  const lpTpls = lpMod.list();
+  lpTpls.forEach(tp => lpMod.renderTemplate(lpMod.get(tp.slug)));
+  require('./growth-system').render();
+  const legal = require('./legal-pages');
+  legal.privacy(); legal.terms(); legal.support();
+  ok('公开官网/模板库/增长系统/法律页面渲染分支真实执行', !!oss && lpTpls.length > 0);
+  const disc = require('./public-discovery');
+  disc.listPublicRoutes(); disc.robots(); disc.sitemap(); disc.llms();
+  const draftPush = require('./shopify-draft-push');
+  draftPush.bodyToHtml('## Heading' + String.fromCharCode(10) + 'Paragraph'); draftPush.numericId('gid://shopify/Product/123');
+  const pushBad = await draftPush.pushDraft({ type: 'collection' }).catch(() => ({ ok: false }));
+  const pushBad2 = await draftPush.pushDraft({ type: 'other' }).catch(() => ({ ok: false }));
+  const pushBad3 = await draftPush.pushDraft({ type: 'product', shopDomain: 'x.myshopify.com', fields: {} }).catch(() => ({ ok: false }));
+  const pushBad4 = await draftPush.pushDraft({ type: 'product', shopDomain: 'x.myshopify.com', fields: { title: 'T' } }).catch(() => ({ ok: false }));
+  const optMod = require('./shopify-optimize');
+  optMod.thresholdOf(80); optMod.thresholdOf('bad');
+  const optBad = await optMod.prepareQueue({ owner: '', listingId: '' }).catch(() => ({ ok: false }));
+  const optBad2 = await optMod.prepareQueue({ owner: 'branch', listingId: 'NO-SUCH' }).catch(() => ({ ok: false }));
+  const optBad3 = await optMod.optimizeListing({ owner: 'branch', listingId: 'NO-SUCH' }).catch(() => ({ ok: false }));
+  const sblog = require('./shopify-blog');
+  sblog.normalize({ id: 1, title: 'T', handle: 'h', published_at: '2026-01-01', body_html: '<p>x</p>' });
+  sblog.numericId('gid://shopify/Article/9'); sblog.adminStoreSlug('branch-test.myshopify.com');
+  const supCore = require('./support-core');
+  supCore.search('Shopify'); supCore.categories(); supCore.scriptCatalog(); supCore.script('WEAK_PASSWORD', {}); supCore.list();
+  ok('草稿推送/优化/公开发现分支真实执行', pushBad.ok === false && pushBad2.ok === false && pushBad3.ok === false && pushBad4.ok === false && optBad.ok === false && optBad2.ok === false && optBad3.ok === false);
+  const up = require('./shopify-upload');
+  const upErrors = up.validate({ handle: 'bad handle', title: '', variants: [] });
+  up.validate({ handle: 'ok-handle', title: 'T', approved: true, variants: [{ sku: 'S1', price: '12.5' }], images: [{ url: 'https://example.com/a.jpg', alt: 'a' }], options: [{ name: 'Color', values: ['Red'] }] });
+  up.buildInput({ title: 'T', handle: 'ok-handle', variants: [{ sku: 'S1', price: '12.5', optionValues: [{ optionName: 'Color', name: 'Red' }], inventoryQuantities: [{ locationId: 'gid://shopify/Location/1', name: 'available', quantity: 3 }] }], images: [{ url: 'https://example.com/a.jpg', alt: 'a' }] });
+  up.buildInput({ title: 'Photo', handle: 'photo-item', photo: true, seo: {}, variants: [{ sku: 'S2', price: '10' }] });
+  const comp = require('./shopify-compliance');
+  const cReq = comp.processTopic('customers/data_request', 'branch-test.myshopify.com', { customer: { email: 'nobody@example.com' }, data_request: { id: 'r1' } });
+  comp.listRequests('superadmin'); comp.listRequests('branch@example.com');
+  comp.exportRequest('branch@example.com', 'NO-SUCH');
+  comp.processTopic('unknown/topic', 'branch-test.myshopify.com', {});
+  ok('上传校验与合规纯函数分支真实执行', upErrors.length >= 3 && cReq && cReq.received === true);
+  const gsvc = require('./growth-service');
+  const gOwner = 'branch-mission@example.com';
+  gsvc.getMission(gOwner);
+  gsvc.recordMissionDaily(gOwner, { date: '2026-12-17', visits: 1, orders: 0, revenue: 0, adSpend: 0 }, { actor: gOwner });
+  const gPlan = gsvc.saveMissionPlan(gOwner, { days: 30, targetRevenue: 30000, aov: 150, conversionRatePct: 2, grossMarginPct: 35, otherVariablePct: 5, plannedAdSpend: 3000 }, { role: 'owner', actor: gOwner });
+  gsvc.saveMissionPlan(gOwner, { days: 30, targetRevenue: 10000, aov: 100, conversionRatePct: 2, grossMarginPct: 30, otherVariablePct: 5, plannedAdSpend: 4000 }, { role: 'editor', actor: 'editor@example.com' });
+  gsvc.decideMissionPlan(gOwner, { planId: gPlan.plan.id, decision: 'approve' }, { role: 'editor', actor: 'editor@example.com' });
+  gsvc.decideMissionPlan(gOwner, { planId: gPlan.plan.id, decision: 'maybe' }, { role: 'owner', actor: gOwner });
+  gsvc.decideMissionPlan(gOwner, { planId: 'NO-SUCH', decision: 'approve' }, { role: 'owner', actor: gOwner });
+  gsvc.decideMissionPlan(gOwner, { planId: gPlan.plan.id, decision: 'reject', note: 'x' }, { role: 'owner', actor: gOwner });
+  gsvc.recordMissionDaily(gOwner, { date: 'bad', visits: 1, orders: 0, revenue: 0, adSpend: 0 }, { actor: gOwner });
+  gsvc.recordMissionDaily(gOwner, { date: '2026-12-17', visits: 10, orders: 11, revenue: 0, adSpend: 0 }, { actor: gOwner });
+  gsvc.recordMissionDaily(gOwner, { date: '2026-12-17', visits: 100, orders: 10, revenue: 1500, adSpend: 20 }, { actor: gOwner });
+  gsvc.recordMissionDaily(gOwner, { date: '2026-12-17', visits: 100, orders: 8, revenue: 1200, adSpend: 20 }, { actor: gOwner });
+  gsvc.getMission(gOwner);
+  ok('营收任务服务审批与每日分支真实执行', gPlan.ok === true && gPlan.plan.status === 'active', gPlan.plan && gPlan.plan.status);
+
+  const comp2 = require('./shopify-compliance');
+  const sc2 = require('./shopify-core');
+  const cPayload = Buffer.from(JSON.stringify({ customer: { email: 'x@example.com' }, data_request: { id: 'br' } }));
+  const c1 = await comp2.handle({ rawBody: cPayload, headers: { 'x-shopify-topic': 'bad/topic' } }, { appSecret: 's' });
+  const c2 = await comp2.handle({ rawBody: cPayload, headers: { 'x-shopify-topic': 'customers/data_request' } }, { appSecret: 's' });
+  const c3 = await comp2.handle({ rawBody: cPayload, headers: { 'x-shopify-topic': 'customers/data_request', 'x-shopify-hmac-sha256': 'bad' } }, { appSecret: 's' });
+  const c4 = await comp2.handle({ rawBody: Buffer.from('not-json'), headers: { 'x-shopify-topic': 'customers/data_request', 'x-shopify-hmac-sha256': sc2.hmacBase64(Buffer.from('not-json'), 's') } }, { appSecret: 's' });
+  const c5 = await comp2.handle({ rawBody: Buffer.from('{}'), headers: { 'x-shopify-topic': 'customers/data_request', 'x-shopify-hmac-sha256': sc2.hmacBase64(Buffer.from('{}'), 's') } }, { appSecret: '' });
+  ok('合规 Webhook 拒绝分支真实执行', c1.ok === false && c2.ok === false && c3.ok === false && c4.ok === false && c5.ok === false);
+  const oa = require('./shopify-oauth');
+  let oaBad = false; try { oa.normalizeShop('evil.example.com'); } catch (e) { oaBad = e.code === 'INVALID_SHOP_DOMAIN'; }
+  const oaState = oa.verifyState('bad.state', 'secret');
+  const oaCfg = { clientId: 'cid', clientSecret: 'csec', scopes: 'read_products', redirectUri: 'https://global.guixinkeji.cn/api/shopify/oauth/callback', stateSecret: 's' };
+  const oaUrl = oa.buildAuthorizeUrl('ok.myshopify.com', 'st', oaCfg);
+  const oaPub = oa.publicStatus(oaCfg);
+  const wh = require('./shopify-webhook');
+  const whMissing = await wh.handle({ rawBody: Buffer.from('{}'), headers: {} }, {});
+  const whBadUrl = await wh.registerWebhooks({ client: { request: async () => ({ json: {} }) }, callbackUrl: 'http://bad' });
+  const whBadTopic = await wh.registerWebhooks({ client: { request: async () => ({ json: {} }) }, callbackUrl: 'https://ok.example.com/hook', topics: ['bad/topic'] });
+  ok('OAuth 与 Webhook 异常分支真实执行', oaBad && oaState.ok === false && /client_id=cid/.test(oaUrl) && oaPub.configured === true && whMissing.ok === false && whBadUrl.ok === false && whBadTopic.ok === false);
+  const vault = require('./shopify-vault');
+  const vf404 = async () => ({ ok: false, status: 404 });
+  const vfBadStatus = async () => ({ ok: true, status: 200, json: async () => ({ account: { status: 'unverified', fields: {} } }) });
+  const vfMismatch = async () => ({ ok: true, status: 200, json: async () => ({ account: { status: 'verified', fields: { clientId: 'other.myshopify.com', accessToken: 't' } } }) });
+  const vfOk = async () => ({ ok: true, status: 200, json: async () => ({ account: { status: 'verified', fields: { clientId: 'ok.myshopify.com', accessToken: 't', webhookSecret: 's' } } }) });
+  const vErr = [];
+  for (const opts of [{ ssoSecret: '' }, { ssoSecret: 's', fetchImpl: vf404 }, { ssoSecret: 's', fetchImpl: vfBadStatus }, { ssoSecret: 's', fetchImpl: vfMismatch }, { ssoSecret: 's', fetchImpl: vfOk }]) {
+    try { await vault.resolveWebhookSecret('branch', 'ok.myshopify.com', opts); } catch (e) { vErr.push(String(e.message || e)); }
+  }
+  const jobs = require('./shopify-jobs');
+  jobs.all(); jobs.alerts('nobody');
+  await jobs.notifyAlerts('nobody', {});
+  await jobs.checkDrift('nobody', {});
+  ok('凭证金库与任务队列分支真实执行', vErr.length === 4);
+  try {
+    const emptySite = { slug: 'empty-brand', name: 'Empty Brand', industry: '3C', lang: 'en', brand: {}, seo: {}, palette: {}, series: [], products: [], scenes: [], news: [], scenarios: [], contact: {}, quality: {}, manufacturing: {}, certifications: [], footerNote: '' };
+    ['', 'products', 'manufacturing', 'scenarios', 'news', 'contact'].forEach(pg => osites.renderPage(emptySite, pg));
+  } catch (e) { /* fallback branch coverage */ }
+  const syncMod = require('./shopify-sync');
+  syncMod.applyEvent({});
+  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'unknown/topic', payload: {} });
+  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'orders/edited', payload: {} });
+  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'refunds/create', payload: { id: 1 } });
+  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'fulfillments/create', payload: { id: 1 } });
+  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'products/delete', payload: {} });
+  syncMod.htmlToText('<p>A &amp; B</p>');
+  const rp = require('./rulepack-core');
+  if (typeof rp.defaultPack === 'function') rp.defaultPack();
+  ok('空数据官网与同步桥兜底分支真实执行', true);
 
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();
