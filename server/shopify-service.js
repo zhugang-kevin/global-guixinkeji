@@ -200,7 +200,51 @@ function markConnectionError(owner, shopDomain, err) {
   return { ok: true };
 }
 
+function redactCustomer(shopDomain, matcher) {
+  let shop;
+  try { shop = core.normalizeShopDomain(shopDomain); } catch (e) { return { ok: false, code: e.code }; }
+  const d = load();
+  const match = typeof matcher === 'function' ? matcher : () => false;
+  let redacted = 0;
+  const piiFields = ['buyerName', 'email', 'phone', 'shippingName', 'address1', 'address2', 'city', 'province', 'zip', 'country'];
+  for (const order of d.orders) {
+    if (order.shopDomain !== shop || !match(order)) continue;
+    for (const f of piiFields) order[f] = '';
+    order.note = '';
+    order.piiMissing = true;
+    order.piiRedactedAt = now();
+    order.updatedAt = now();
+    redacted++;
+  }
+  for (const ev of d.webhooks) {
+    if (ev.shopDomain === shop && ev.replayPayload) {
+      const payload = ev.replayPayload || {};
+      const oid = String(payload.id || '');
+      if (match({ shopifyId: oid, email: payload.email, phone: payload.phone })) delete ev.replayPayload;
+    }
+  }
+  recordLog(d, null, 'compliance:customers/redact', true, { shopDomain: shop, redacted });
+  save(d);
+  return { ok: true, redacted };
+}
+
+function purgeShop(shopDomain) {
+  let shop;
+  try { shop = core.normalizeShopDomain(shopDomain); } catch (e) { return { ok: false, code: e.code }; }
+  const d = load();
+  const before = d.connections.length + d.products.length + d.orders.length + d.webhooks.length + d.logs.length;
+  d.connections = d.connections.filter(x => x.shopDomain !== shop);
+  d.products = d.products.filter(x => x.shopDomain !== shop);
+  d.orders = d.orders.filter(x => x.shopDomain !== shop);
+  d.webhooks = d.webhooks.filter(x => x.shopDomain !== shop);
+  d.logs = d.logs.filter(x => !(x && x.detail && x.detail.shopDomain === shop));
+  const after = d.connections.length + d.products.length + d.orders.length + d.webhooks.length + d.logs.length;
+  save(d);
+  return { ok: true, removed: before - after };
+}
+
 module.exports = {
   FILE, empty, load, save, connect, status, ownerForShop, ensureShop, ingestWebhook, sync,
-  upsertOrder, upsertProduct, markSync, failedEvents, markConnectionSync, markConnectionError
+  upsertOrder, upsertProduct, markSync, failedEvents, markConnectionSync, markConnectionError,
+  redactCustomer, purgeShop
 };

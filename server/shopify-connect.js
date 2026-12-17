@@ -105,4 +105,52 @@ function bindStore(input) {
   return { ok: true, store: created.store, created: true };
 }
 
-module.exports = { saveVault, fetchShopMeta, connectFromCode, bindStore };
+const PENDING_TTL_MS = 20 * 60 * 1000;
+const pendingInstalls = new Map();
+
+function cleanupPending(nowMs) {
+  const now = nowMs || Date.now();
+  for (const [id, item] of pendingInstalls) {
+    if (!item || now - item.createdAt > PENDING_TTL_MS) pendingInstalls.delete(id);
+  }
+}
+
+function createPendingInstall(input) {
+  cleanupPending();
+  const o = input || {};
+  const id = require('crypto').randomBytes(24).toString('hex');
+  pendingInstalls.set(id, {
+    shop: oauth.normalizeShop(o.shop),
+    token: o.token || null,
+    storeName: String(o.storeName || '').trim().slice(0, 80),
+    createdAt: Date.now()
+  });
+  return { ok: true, id, shop: oauth.normalizeShop(o.shop), expiresIn: Math.floor(PENDING_TTL_MS / 1000) };
+}
+
+function getPendingInstall(id) {
+  cleanupPending();
+  const item = pendingInstalls.get(String(id || ''));
+  return item || null;
+}
+
+function completePendingInstall(input) {
+  const o = input || {};
+  const item = getPendingInstall(o.installId);
+  if (!item || !item.token) return { ok: false, code: 'INSTALL_EXPIRED', status: 404, msg: 'Shopify 安装授权已过期，请重新从 Shopify 授权进入' };
+  const owner = String(o.owner || '').trim();
+  if (!owner) return { ok: false, code: 'OWNER_REQUIRED', status: 401, msg: '请先登录后再完成 Shopify 店铺绑定' };
+  const cfg = o.cfg || oauth.config();
+  const token = item.token;
+  const save = saveVault(owner, item.shop, token, cfg, o);
+  if (!save.ok) return save;
+  return fetchShopMeta(item.shop, token.accessToken, cfg.apiVersion, o.fetchImpl).then(function (meta) {
+    if (!meta.ok) return meta;
+    const bound = bindStore({ owner, shop: item.shop, meta, storeName: item.storeName || ('Shopify 店铺 ' + item.shop), autoPublish: true });
+    if (!bound.ok) return bound;
+    pendingInstalls.delete(String(o.installId));
+    return { ok: true, shop: item.shop, store: bound.store, created: bound.created, meta };
+  });
+}
+
+module.exports = { saveVault, fetchShopMeta, connectFromCode, bindStore, createPendingInstall, getPendingInstall, completePendingInstall, PENDING_TTL_MS };

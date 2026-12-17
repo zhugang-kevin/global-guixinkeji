@@ -85,7 +85,9 @@ function verifyState(state, secret, nowMs) {
     return { ok: false, code: 'STATE_EXPIRED' };
   }
   try { payload.shop = normalizeShop(payload.shop); } catch (e) { return { ok: false, code: 'STATE_INVALID' }; }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(payload.email || ''))) return { ok: false, code: 'STATE_INVALID' };
+  const hasEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(payload.email || ''));
+  const pendingInstall = payload.pending === true && !payload.email;
+  if (!hasEmail && !pendingInstall) return { ok: false, code: 'STATE_INVALID' };
   return { ok: true, payload };
 }
 

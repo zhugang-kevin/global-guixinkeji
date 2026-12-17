@@ -33,7 +33,7 @@
     try {
       var qp = new URLSearchParams(location.search);
       var sc = qp.get('shopify_connect');
-      if (sc) {
+      if (sc && sc !== 'pending') {
         var scShop = qp.get('shop') || '';
         var scMsg = qp.get('message') || '';
         history.replaceState(null, '', location.pathname);
@@ -45,8 +45,11 @@
           }
           if (Shell.navigate) Shell.navigate('stores');
         }, 120);
+      } else if (sc === 'pending') {
+        history.replaceState(null, '', location.pathname);
       }
     } catch (e) { /* ignore */ }
+    completeShopifyPendingInstall();
 
     // 规则包品牌 / 覆盖率：默认包文案与静态 HTML 完全一致，切包后由运行时驱动。
     if (OPC.loadRulepack) OPC.loadRulepack();
@@ -65,7 +68,40 @@
     });
   }
 
+  function completeShopifyPendingInstall() {
+    var raw = '';
+    try { raw = sessionStorage.getItem('opc_shopify_pending_install') || ''; } catch (e) { raw = ''; }
+    if (!raw) return;
+    var info = null;
+    try { info = JSON.parse(raw); } catch (e) { info = null; }
+    if (!info || !info.install) {
+      try { sessionStorage.removeItem('opc_shopify_pending_install'); } catch (e) { /* ignore */ }
+      return;
+    }
+    OPC.apiPost('/api/shopify/oauth/complete', { installId: info.install }).then(function (res) {
+      try { sessionStorage.removeItem('opc_shopify_pending_install'); } catch (e) { /* ignore */ }
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+      if (res && res.ok) {
+        OPC.toastOk('Shopify 店铺已连接：' + (res.shop || info.shop || '') + '，渠道和库存地点已自动绑定');
+        if (Shell.navigate) Shell.navigate('stores');
+      }
+    }).catch(function (e) {
+      try { sessionStorage.removeItem('opc_shopify_pending_install'); } catch (err) { /* ignore */ }
+      try { history.replaceState(null, '', location.pathname); } catch (err) { /* ignore */ }
+      OPC.toastErr('Shopify 连接失败：' + ((e && e.msg) || '请重新从我的店铺发起连接'));
+    });
+  }
+
   function boot() {
+    // 从 Shopify App Store / 安装回调带回的一次性安装票据：登录后自动完成绑定
+    try {
+      var bootQp = new URLSearchParams(location.search);
+      if (bootQp.get('shopify_connect') === 'pending' && bootQp.get('install')) {
+        sessionStorage.setItem('opc_shopify_pending_install', JSON.stringify({
+          install: bootQp.get('install'), shop: bootQp.get('shop') || ''
+        }));
+      }
+    } catch (e) { /* ignore */ }
     // 装配
     global.OPCViews.install();
     Shell.mount({
@@ -140,7 +176,7 @@
     });
   }
 
-  global.OPCApp = { enterApp: enterApp, boot: boot };
+  global.OPCApp = { enterApp: enterApp, boot: boot, completeShopifyPendingInstall: completeShopifyPendingInstall };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

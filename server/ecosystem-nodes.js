@@ -287,9 +287,39 @@ function graph(owner) {
   };
 }
 
+function redactShopOrders(shopDomain, matcher) {
+  const prefix = String(shopDomain || '').trim().toLowerCase() + '/';
+  const match = typeof matcher === 'function' ? matcher : () => true;
+  const arr = loadOrders();
+  let redacted = 0;
+  const piiFields = ['buyerName', 'email', 'phone', 'shippingName', 'address1', 'address2', 'city', 'province', 'zip', 'country'];
+  for (const o of arr) {
+    if (!String(o.orderNo || '').toLowerCase().startsWith(prefix)) continue;
+    if (!match(o)) continue;
+    for (const f of piiFields) o[f] = '';
+    o.note = '';
+    o.piiMissing = true;
+    o.piiRedactedAt = new Date().toISOString();
+    o.updatedAt = new Date().toISOString();
+    redacted++;
+  }
+  if (redacted) saveOrders(arr);
+  return { ok: true, redacted };
+}
+
+function purgeShopOrders(shopDomain) {
+  const prefix = String(shopDomain || '').trim().toLowerCase() + '/';
+  const arr = loadOrders();
+  const kept = arr.filter(o => !String(o.orderNo || '').toLowerCase().startsWith(prefix));
+  const removed = arr.length - kept.length;
+  if (removed) saveOrders(kept);
+  return { ok: true, removed };
+}
+
 module.exports = {
   updateOrder,
   addSupply, listSupply, consumeSupply,
   addOrder, listOrders, getOrder, setOrderStatus,
+  redactShopOrders, purgeShopOrders,
   graph, SUPPLY_FILE, ORDER_FILE, ALL
 };

@@ -19,6 +19,13 @@ function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } e
   ok(vs.ok && vs.payload.email === 'm@example.com' && vs.payload.storeName === '测试店', 'state 签名与校验', vs);
   ok(oauth.verifyState(state, 'wrong', now).ok === false, 'state 篡改被拒绝');
   ok(oauth.verifyState(state, cfg.stateSecret, now + oauth.STATE_TTL_MS + 1000).code === 'STATE_EXPIRED', 'state 过期被拒绝');
+  const pendingState = oauth.signState({ pending: true, shop: 'shop.myshopify.com' }, cfg.stateSecret, now);
+  const vpending = oauth.verifyState(pendingState, cfg.stateSecret, now + 1000);
+  ok(vpending.ok && vpending.payload.pending === true && vpending.payload.shop === 'shop.myshopify.com', '安装入口 pending state 无邮箱也有效', vpending);
+  const noOwner = oauth.signState({ shop: 'shop.myshopify.com' }, cfg.stateSecret, now);
+  ok(oauth.verifyState(noOwner, cfg.stateSecret, now + 1000).ok === false, '非 pending 且无邮箱的 state 仍被拒绝');
+  const pend = connect.createPendingInstall({ shop: 'shop.myshopify.com', token: { accessToken: 'shpat_pending', refreshToken: 'shprt_pending' }, storeName: 'Review Store' });
+  ok(pend.ok && pend.id && connect.getPendingInstall(pend.id).shop === 'shop.myshopify.com' && connect.getPendingInstall(pend.id).storeName === 'Review Store', '待绑定安装票据一次性保存在内存');
   const url = oauth.buildAuthorizeUrl('shop.myshopify.com', state, cfg);
   const u = new URL(url);
   ok(u.hostname === 'shop.myshopify.com' && u.pathname === '/admin/oauth/authorize' && u.searchParams.get('client_id') === cfg.clientId && u.searchParams.get('redirect_uri') === cfg.redirectUri && u.searchParams.get('state') === state && u.searchParams.get('scope') === cfg.scopes, 'authorize URL 参数正确', url);

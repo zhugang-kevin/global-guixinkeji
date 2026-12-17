@@ -49,8 +49,10 @@ const shopifyAuto = require('./shopify-auto');
 const shopifyDelivery = require('./shopify-delivery-core');
 const shopifyOAuth = require('./shopify-oauth');
 const shopifyConnect = require('./shopify-connect');
+const shopifyCompliance = require('./shopify-compliance');
 const landingPages = require('./landing-pages');
 const officialSites = require('./official-sites');
+const legalPages = require('./legal-pages');
 const shopifyBlog = require('./shopify-blog');
 
 // 生态系统层
@@ -274,6 +276,8 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
+  '.webm': 'video/webm',
+  '.mp4': 'video/mp4',
   '.ico': 'image/x-icon',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
@@ -588,6 +592,68 @@ const requestHandler = async (req, res) => {
 
     // ---- 静态前端（同端口托管，实现"一个命令 = 一个桌面系统"） ----
     if ((req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/api/')) {
+      // 公开产品演示视频（支持 Range，便于复核人员拖动播放）
+      if (p === '/demo/guixin-connector-demo.webm') {
+        const vfile = path.join(APP_DIR, 'media', 'guixin-connector-demo.webm');
+        let vst;
+        try { vst = fs.statSync(vfile); } catch (e) { vst = null; }
+        if (!vst || !vst.isFile()) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found'); return;
+        }
+        const baseHeaders = { 'Content-Type': 'video/webm', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' };
+        const range = String(req.headers.range || '');
+        const rm = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (rm && (rm[1] || rm[2])) {
+          let start = rm[1] ? Number(rm[1]) : Math.max(0, vst.size - Number(rm[2]));
+          let end = rm[1] && rm[2] ? Number(rm[2]) : vst.size - 1;
+          if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start || start >= vst.size) {
+            res.writeHead(416, { 'Content-Range': 'bytes */' + vst.size }); res.end(); return;
+          }
+          end = Math.min(end, vst.size - 1);
+          res.writeHead(206, Object.assign({}, baseHeaders, { 'Content-Range': 'bytes ' + start + '-' + end + '/' + vst.size, 'Content-Length': end - start + 1 }));
+          if (req.method === 'HEAD') res.end(); else fs.createReadStream(vfile, { start, end }).pipe(res);
+          return;
+        }
+        res.writeHead(200, Object.assign({}, baseHeaders, { 'Content-Length': vst.size }));
+        if (req.method === 'HEAD') res.end(); else fs.createReadStream(vfile).pipe(res);
+        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+        return;
+      }
+      // Shopify App Store / Admin 安装入口：App URL 收到 shop 参数后立即发起 OAuth（不先要求登录）
+      if (req.method === 'GET' && (p === '/' || p === '/index.html') && url.searchParams.get('shop') && !url.searchParams.has('shopify_connect')) {
+        const cfg = shopifyOAuth.config();
+        if (shopifyOAuth.isConfigured(cfg)) {
+          let installShop = '';
+          try { installShop = shopifyOAuth.normalizeShop(url.searchParams.get('shop')); } catch (e) { installShop = ''; }
+          if (installShop) {
+            if (url.searchParams.has('hmac') && !shopifyOAuth.verifyQueryHmac(url.searchParams, cfg.clientSecret)) {
+              res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+              res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Invalid install request</title></head><body style="font-family:sans-serif;padding:40px"><h1>Invalid install request</h1><p>The Shopify install signature could not be verified. Please reinstall the app from your Shopify admin.</p></body></html>');
+              requestLog.push({ id: requestId, method: req.method, path: p, status: 400, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+              if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+              return;
+            }
+            const installState = shopifyOAuth.signState({ pending: true, shop: installShop, storeName: 'Shopify 店铺 ' + installShop }, cfg.stateSecret);
+            const installUrl = shopifyOAuth.buildAuthorizeUrl(installShop, installState, cfg);
+            res.writeHead(302, { Location: installUrl, 'Cache-Control': 'no-store' });
+            res.end();
+            requestLog.push({ id: requestId, method: req.method, path: p, status: 302, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+            if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+            return;
+          }
+        }
+      }
+      // Guixin Connector 公开法律与支持页面（Shopify App Store 合规）
+      const legalMatch = p.match(/^\/(privacy|terms|support)\/?$/);
+      if (legalMatch) {
+        const html = legalPages[legalMatch[1]]();
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+        if (req.method === 'HEAD') res.end(); else res.end(html);
+        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+        return;
+      }
       // 品牌官网模板（多页：首页/产品/工厂品控/合作场景/新闻/联系，购买链接跳 Shopify）
       const siteMatch = p.match(/^\/site\/([a-z0-9][a-z0-9-]*)(?:\/([a-z0-9-]+))?\/?$/);
       if (p === '/site' || p === '/site/') {
@@ -631,12 +697,37 @@ const requestHandler = async (req, res) => {
       return send(res, 404, { ok: false, code: 'NOT_FOUND', msg: 'not found: ' + p, requestId });
     }
 
+    // ---- Shopify 强制合规 Webhook：公开路由，只信任 App Client Secret 计算的原始体 HMAC ----
+    if (req.method === 'POST' && (p === '/api/shopify/compliance' || p.startsWith('/api/shopify/compliance/'))) {
+      let raw;
+      try { raw = await readRawBody(req, 2 * 1024 * 1024); }
+      catch (e) {
+        return send(res, e.code === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { ok: false, code: e.code || 'INVALID', msg: e.message });
+      }
+      const suffix = p.slice('/api/shopify/compliance'.length).replace(/^\/+/, '');
+      const topicOverride = suffix === 'customers-data-request' ? 'customers/data_request'
+        : suffix === 'customers-redact' ? 'customers/redact'
+          : suffix === 'shop-redact' ? 'shop/redact' : '';
+      const out = await shopifyCompliance.handle({ rawBody: raw, headers: req.headers }, {
+        appSecret: process.env.SHOPIFY_APP_CLIENT_SECRET || shopifyOAuth.config().clientSecret,
+        topicOverride
+      });
+      return send(res, out.status || (out.ok ? 200 : 401), out);
+    }
+
     // ---- Shopify Webhook：无登录会话，只信任原始请求体的 HMAC ----
     if (req.method === 'POST' && p === '/api/shopify/webhook') {
       let raw;
       try { raw = await readRawBody(req, 2 * 1024 * 1024); }
       catch (e) {
         return send(res, e.code === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { ok: false, code: e.code || 'INVALID', msg: e.message });
+      }
+      const incomingTopic = String(req.headers['x-shopify-topic'] || '').trim().toLowerCase();
+      if (shopifyCompliance.isComplianceTopic(incomingTopic)) {
+        const cOut = await shopifyCompliance.handle({ rawBody: raw, headers: req.headers }, {
+          appSecret: process.env.SHOPIFY_APP_CLIENT_SECRET || shopifyOAuth.config().clientSecret
+        });
+        return send(res, cOut.status || (cOut.ok ? 200 : 401), cOut);
       }
       const out = await shopifyWebhook.handle({ rawBody: raw, headers: req.headers }, {
         resolveOwner: (shop) => shopifyService.ownerForShop(shop),
@@ -678,6 +769,13 @@ const requestHandler = async (req, res) => {
         if (String(shop).toLowerCase() !== st.payload.shop) return redirectWith({ shopify_connect: 'error', message: '授权店铺与发起请求不一致' }), undefined;
         if (!shopifyOAuth.verifyQueryHmac(url.searchParams, cfg.clientSecret)) {
           return redirectWith({ shopify_connect: 'error', message: 'Shopify 回调签名校验失败' }), undefined;
+        }
+        if (st.payload.pending) {
+          const pendingToken = await shopifyOAuth.exchangeCode(st.payload.shop, url.searchParams.get('code') || '', cfg);
+          const inst = shopifyConnect.createPendingInstall({
+            shop: pendingToken.shop, token: pendingToken, storeName: st.payload.storeName
+          });
+          return redirectWith({ shopify_connect: 'pending', shop: pendingToken.shop, install: inst.id }), undefined;
         }
         const out = await shopifyConnect.connectFromCode({
           email: st.payload.email, shop: st.payload.shop, code: url.searchParams.get('code') || '', cfg
@@ -1488,6 +1586,16 @@ const requestHandler = async (req, res) => {
       try { authorizeUrl = shopifyOAuth.buildAuthorizeUrl(shop, state, cfg); }
       catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID', msg: e.message }); }
       return send(res, 200, { ok: true, authorizeUrl, shopDomain: shop });
+    }
+    if (req.method === 'POST' && p === '/api/shopify/oauth/complete') {
+      if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能完成 Shopify 连接' });
+      const b = await readBody(req);
+      const out = await shopifyConnect.completePendingInstall({
+        owner: ctxBase.owner, installId: String(b.installId || ''), cfg: shopifyOAuth.config()
+      });
+      if (!out.ok) return send(res, out.status || (out.code === 'INSTALL_EXPIRED' ? 404 : 409), out);
+      shopifyService.ensureShop(ctxBase.owner, out.shop);
+      return send(res, 200, out);
     }
     if (req.method === 'GET' && p === '/api/shopify/publications') {
       try {
