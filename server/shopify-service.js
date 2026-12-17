@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const store = require('./store');
 const core = require('./shopify-core');
+const pii = require('./pii-crypto');
 
 const FILE = 'shopify.json';
 const MAX_EVENTS = 500;
@@ -11,10 +12,31 @@ const MAX_LOGS = 300;
 
 function empty() { return { connections: [], products: [], orders: [], webhooks: [], logs: [] }; }
 function load() {
-  const d = store.load(FILE, empty());
-  return Object.assign(empty(), d && typeof d === 'object' ? d : {});
+  const raw = store.load(FILE, empty());
+  const d = Object.assign(empty(), raw && typeof raw === 'object' ? raw : {});
+  d.orders = (Array.isArray(d.orders) ? d.orders : []).map(pii.unsealOrder);
+  d.webhooks = (Array.isArray(d.webhooks) ? d.webhooks : []).map((ev) => {
+    if (!ev || !ev.replayPayloadEnc) return ev;
+    const out = Object.assign({}, ev);
+    try { out.replayPayload = pii.decryptJson(out.replayPayloadEnc); } catch (e) { out.syncCode = out.syncCode || 'REPLAY_PAYLOAD_DECRYPT_FAILED'; }
+    delete out.replayPayloadEnc;
+    return out;
+  });
+  return d;
 }
-function save(d) { store.save(FILE, d); return d; }
+function save(d) {
+  const out = Object.assign(empty(), d && typeof d === 'object' ? d : {});
+  out.orders = (Array.isArray(out.orders) ? out.orders : []).map(pii.sealOrder);
+  out.webhooks = (Array.isArray(out.webhooks) ? out.webhooks : []).map((ev) => {
+    if (!ev || !ev.replayPayload) return ev;
+    const copy = Object.assign({}, ev);
+    delete copy.replayPayload;
+    copy.replayPayloadEnc = pii.encryptJson(ev.replayPayload);
+    return copy;
+  });
+  store.save(FILE, out);
+  return d;
+}
 function now() { return new Date().toISOString(); }
 function hash(v) { return crypto.createHash('sha256').update(String(v)).digest('hex'); }
 
@@ -210,6 +232,7 @@ function redactCustomer(shopDomain, matcher) {
   for (const order of d.orders) {
     if (order.shopDomain !== shop || !match(order)) continue;
     for (const f of piiFields) order[f] = '';
+    if (order.shippingAddress && typeof order.shippingAddress === 'object') order.shippingAddress = {};
     order.note = '';
     order.piiMissing = true;
     order.piiRedactedAt = now();

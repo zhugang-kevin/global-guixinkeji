@@ -15,14 +15,18 @@ const listing = require('./listing-core');
 const settlement = require('./settlement-core');
 const platforms = require('./platforms');
 const storeCore = require('./store-core');
+const pii = require('./pii-crypto');
 
 const SUPPLY_FILE = 'supply.json';
 const ORDER_FILE = 'orders.json';
 
 function loadSupply() { return store.load(SUPPLY_FILE, []); }
 function saveSupply(a) { store.save(SUPPLY_FILE, a); }
-function loadOrders() { return store.load(ORDER_FILE, []); }
-function saveOrders(a) { store.save(ORDER_FILE, a); }
+function loadOrders() {
+  const arr = store.load(ORDER_FILE, []);
+  return Array.isArray(arr) ? arr.map(pii.unsealOrder) : [];
+}
+function saveOrders(a) { store.save(ORDER_FILE, (Array.isArray(a) ? a : []).map(pii.sealOrder)); }
 
 const ALL = '*';
 function visibleSupply(owner) {

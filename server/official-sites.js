@@ -213,7 +213,7 @@ function footer(site) {
 <div><h4>Product Series</h4><ul>${(site.series || []).map(s => `<li><a href="${b}/products#${esc(s.key)}">${esc(s.title)}</a></li>`).join('')}</ul></div>
 <div><h4>Shop & Enquiries</h4><ul><li><a href="${esc(safeUrl(br.shopUrl, '#'))}" target="_blank" rel="noopener">Online Store (Shopify)</a></li><li><a href="${b}/contact">Business & Channel Enquiries</a></li><li><a href="/lp">More Landing Page Templates</a></li></ul></div>
 </div>
-<div class="os-footer-bottom"><span>© ${new Date().getFullYear()} ${esc(br.name || site.name)} · ${esc(site.industry || '')}</span><span>${esc(site.footerNote || '')}</span></div>
+<div class="os-footer-bottom"><span>© ${new Date().getFullYear()} ${esc(br.name || site.name)} · ${esc(site.industry || '')}</span><span>${esc(site.footerNote || '')}</span><span style="font-size:11px;opacity:.72">Website template by Guixin Technology platform · brand, product facts and prices belong to the merchant.</span></div>
 </div></footer>`;
 }
 

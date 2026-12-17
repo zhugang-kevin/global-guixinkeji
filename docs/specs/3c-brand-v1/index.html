@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3C Accessories Brand V1 — Concept Board</title>
+<link rel="stylesheet" href="design-system.css">
+</head>
+<body class="c3">
+<header class="c3-wrap" style="padding:48px 0 24px">
+  <span class="c3-kicker">Guixin Platform Template · 3C Accessories V1</span>
+  <h1 class="c3-h1">Specs first.<br>Compatibility without guesswork.</h1>
+  <p class="c3-muted" style="max-width:720px">A merchant-ready storefront concept for USB-C charging, data and travel accessories. All product facts, photos, certifications and prices are supplied by the merchant; missing data stays visible as “not provided”.</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px">
+    <a class="c3-btn c3-btn-primary" href="#concepts">View 3 concepts</a>
+    <a class="c3-btn c3-btn-ghost" href="#components">Design tokens & components</a>
+  </div>
+</header>
+
+<main class="c3-wrap" style="padding-bottom:64px">
+  <section id="concepts">
+    <span class="c3-kicker">01 · Design concepts</span>
+    <h2 class="c3-h2">Three distinct directions</h2>
+    <div class="c3-grid c3-grid-3">
+      <article class="c3-card">
+        <span class="c3-badge c3-badge-verified">Recommended backbone</span>
+        <h3>A · Signal Grid</h3>
+        <p class="c3-muted">Engineering clarity: graphite surfaces, electric cyan highlights, dense spec cards, compatibility lookup and filter matrix.</p>
+        <p class="c3-spec">connectorFrom=USB-C · powerW=240 · dataRateGbps=40 · videoResolution=8K@60Hz</p>
+      </article>
+      <article class="c3-card" style="background:#f4f5f7;color:#111821;border-color:#dfe3e8">
+        <span class="c3-badge" style="color:#1d4ed8;border-color:#bfdbfe">Lifestyle direction</span>
+        <h3 style="color:#111821">B · Soft Tech</h3>
+        <p style="color:#4b5563">Warm white surfaces, editorial photography, generous white space and a single compatibility search bar.</p>
+        <p style="font-family:var(--c3-font-mono);font-size:13px;color:#4b5563">Spec drawer handles technical depth.</p>
+      </article>
+      <article class="c3-card" style="background:#171410;border-color:#3b2d1f">
+        <span class="c3-badge" style="color:#fb923c;border-color:rgba(251,146,60,.45)">Collection theme</span>
+        <h3>C · Field Case</h3>
+        <p class="c3-muted">Travel, commute and EDC: charcoal + safety orange, task-based entry points, product checklist layouts.</p>
+        <p class="c3-spec">No durability or waterproof claim without merchant evidence.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="components" style="margin-top:48px">
+    <span class="c3-kicker">02 · Components</span>
+    <h2 class="c3-h2">Compatibility result & product card states</h2>
+    <div class="c3-grid c3-grid-3">
+      <article class="c3-card">
+        <span class="c3-badge c3-badge-verified">verified</span>
+        <h3 style="margin:12px 0 4px">USB-C 240W USB4 cable</h3>
+        <p class="c3-spec">Device: laptop / monitor</p>
+        <p class="c3-muted">Facts used: connectorTo, powerW, dataRateGbps, videoResolution.</p>
+      </article>
+      <article class="c3-card">
+        <span class="c3-badge c3-badge-conditional">conditional</span>
+        <h3 style="margin:12px 0 4px">USB-A to USB-C 60W</h3>
+        <p class="c3-spec">Device: handheld</p>
+        <p class="c3-muted">Charging supported; data speed shown only from declared value.</p>
+      </article>
+      <article class="c3-card">
+        <span class="c3-badge c3-badge-unknown">unknown</span>
+        <h3 style="margin:12px 0 4px">Specs not provided</h3>
+        <p class="c3-spec">powerW=null · dataRateGbps=null</p>
+        <p class="c3-muted">No compatibility badge until the merchant supplies verified attributes.</p>
+      </article>
+    </div>
+  </section>
+
+  <section style="margin-top:48px">
+    <span class="c3-kicker">03 · Page templates & gates</span>
+    <h2 class="c3-h2">From catalog to launch</h2>
+    <div class="c3-card">
+      <p class="c3-muted">Home · Collection + filters · Product + compatibility · Compare · Knowledge hub · Legal/Support · Search · Shopify Checkout handoff.</p>
+      <p class="c3-spec">US/EU tax, shipping, returns, privacy, cookie consent, schema validation, performance and accessibility gates are defined in docs/specs/3c-brand-v1.md.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

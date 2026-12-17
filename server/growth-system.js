@@ -251,6 +251,7 @@ footer{border-top:1px solid var(--line);padding:24px 0 38px;color:var(--dim);fon
 <p class="lead">面向 Shopify 独立站与跨境商家：把 Shopify 交易中心、专业 APP、AI 内容能力和自主自动化系统连接起来。从流量、搜索、内容、转化、客户运营到数据与 AI 工作流，形成可持续、可验证、能积累的增长能力。</p>
 <div class="hero-actions"><a class="gs-btn primary" href="/lp">查看行业模板</a><a class="gs-btn ghost" href="/">打开外贸系统</a><a class="gs-btn ghost" href="/intake.html">获取增长系统方案</a></div>
 <div class="hero-stats"><div class="hero-stat"><b>6</b><span>增长中心，而不是堆叠 APP</span></div><div class="hero-stat"><b>90 天</b><span>从基础到自动化增长系统的建设路径</span></div><div class="hero-stat"><b>12</b><span>核心增长指标，用数据做判断</span></div><div class="hero-stat"><b>人工审批</b><span>AI 只做辅助，关键发布与投放保留权限边界</span></div></div>
+<p style="margin-top:14px;font-size:12px;opacity:.78">数据边界：本页是平台公开方法与计算示例，不包含任何商家经营数据；商家实际订单、询盘与营收看板只在登录后的工作台按账号隔离展示。</p>
 </div></section>
 
 <section class="block"><div class="gs-wrap">
