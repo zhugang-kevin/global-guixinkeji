@@ -1,0 +1,187 @@
+[
+  {
+    "slug": "cutetalkers",
+    "name": "CUTETALKERS",
+    "industry": "Phone Data Cables & Charging Accessories",
+    "lang": "en",
+    "seo": {
+      "title": "CUTETALKERS | Phone Data Cables, Fast Charging & USB4",
+      "description": "CUTETALKERS designs USB-C charging and data cables for everyday carry: 240W PD 3.1, digital power display, USB4 40Gbps, 8K video and travel-ready designs. Browse the product range and shop online."
+    },
+    "palette": { "bg": "#090b10", "panel": "#11151d", "ink": "#f3efe6", "muted": "#98a0ae", "accent": "#d7b36a", "accent2": "#65e6ff", "line": "rgba(243,239,230,.14)" },
+    "topline": "CUTETALKERS · OFFICIAL BRAND SITE",
+    "toplineRight": "PRODUCTS · QUALITY · PARTNERSHIPS",
+    "brand": { "mark": "C", "name": "CUTETALKERS", "shopLabel": "Shop Online", "shopUrl": "https://1veziq-va.myshopify.com" },
+    "pageLabels": { "": "Home", "products": "Products", "manufacturing": "Quality", "scenarios": "Partners", "news": "Journal", "contact": "Contact" },
+    "hero": {
+      "eyebrow": "PHONE DATA CABLES · EST. FOR EVERYDAY POWER",
+      "title": "One cable.",
+      "accent": "Every device.",
+      "subtitle": "From 240W laptops to pocket power banks, CUTETALKERS builds USB-C charging and data cables with the materials, power and details that fit real daily routines.",
+      "primaryLabel": "Explore the range",
+      "primaryUrl": "/site/cutetalkers/products",
+      "secondaryLabel": "Quality & process",
+      "image": "/uploads/cutetalkers/products/display-240w/01.jpg",
+      "imageAlt": "240W digital display liquid silicone USB-C cable with keychain",
+      "image2": "/uploads/cutetalkers/products/led-240w/01.jpg",
+      "image2Alt": "240W seven-color light liquid silicone USB-C cable",
+      "tagValue": "240W",
+      "tagLabel": "PD 3.1 FAST CHARGING",
+      "metrics": [
+        { "value": "240W", "label": "Max PD 3.1 power" },
+        { "value": "40Gbps", "label": "USB4 data rate" },
+        { "value": "8K@60Hz", "label": "Video output" },
+        { "value": "480Mbps+", "label": "Everyday sync" }
+      ]
+    },
+    "strip": [
+      { "title": "Charging first", "desc": "60W to 240W fast-charging options" },
+      { "title": "Data & video", "desc": "480Mbps, 10Gbps and 40Gbps USB4" },
+      { "title": "Materials that last", "desc": "Liquid silicone, braided nylon, flat FPC" },
+      { "title": "Made to carry", "desc": "Keychain, lanyard and short-cable designs" }
+    ],
+    "seriesIntro": "Four focused ranges instead of a confusing catalogue. Each series solves one clear job — fast power, visible charging, high-speed data or easy carry.",
+    "series": [
+      { "key": "fast-charging", "eyebrow": "240W / 100W / 60W", "title": "Fast Charging", "desc": "Silicone and braided cables with smart-chip power control for phones, tablets and USB-C laptops.", "image": "/uploads/cutetalkers/products/flashlight-240w/01.jpg", "imageAlt": "240W silicone cable with built-in flashlight" },
+      { "key": "digital-display", "eyebrow": "REAL-TIME WATTAGE", "title": "Digital Display", "desc": "An on-connector power readout that confirms fast charging at a glance, with E-marker and durable shells.", "image": "/uploads/cutetalkers/products/display-100w/01.jpg", "imageAlt": "100W digital display nylon braided USB-C cable" },
+      { "key": "data-display", "eyebrow": "USB4 · 10Gbps · 8K", "title": "Data & 8K", "desc": "Full-function flat cables for portable drives, docks, monitors and high-resolution video output.", "image": "/uploads/cutetalkers/products/usb4-flat-240w/01.jpg", "imageAlt": "240W USB4 full-function flat USB-C cable" },
+      { "key": "travel-carry", "eyebrow": "SHORT · KEYCHAIN · LANYARD", "title": "Travel & Carry", "desc": "Compact 68mm and 13cm cables plus a lanyard cable that keeps a charge within reach.", "image": "/uploads/cutetalkers/products/short-usbc-68mm/01.jpg", "imageAlt": "68mm short keychain USB-A to USB-C cable" }
+    ],
+    "story": {
+      "badgeTitle": "Every detail earns its place",
+      "badgeText": "Material · power · portability",
+      "title": "Built around the way people actually charge.",
+      "paragraphs": [
+        "A cable is touched every day, stuffed into bags, bent around chargers and relied on at the worst moment. Our range starts with that reality: soft liquid silicone that recovers its shape, braided jackets that resist wear and flat FPC ribbons that slip into a pocket.",
+        "Then we add the part that matters to the device: 60W to 240W power delivery, E-marker and smart chips, visible wattage on select models and data rates from 480Mbps up to 40Gbps USB4."
+      ],
+      "checks": [
+        "Liquid silicone and reinforced strain relief",
+        "PD 3.1 up to 240W on flagship models",
+        "Digital power display on selected cables",
+        "Keychain, short and lanyard carry formats",
+        "Clear product photography and specification-first copy"
+      ],
+      "ctaLabel": "View all products"
+    },
+    "process": [
+      { "title": "Material selection", "desc": "Silicone, braid, FPC ribbon, copper cores and connector shells are chosen for the intended daily use." },
+      { "title": "Electrical design", "desc": "Conductor and chip selection is matched to the target power, data rate and device profile." },
+      { "title": "Assembly & molding", "desc": "Connector overmolding and strain relief are controlled for bend life and fit." },
+      { "title": "Function checks", "desc": "Charging, data and appearance checks are performed against the target specification." },
+      { "title": "Packing & dispatch", "desc": "Products are packed with protective caps and accessories, then checked before shipment." }
+    ],
+    "scenariosIntro": "The range is designed for partners who need clear specifications, consistent product imagery and a straightforward path from interest to order.",
+    "scenarios": [
+      { "tag": "E-COMMERCE BRANDS", "title": "Online 3C brands", "desc": "A coherent four-series range with clear comparisons: charging speed, data rate, carry format and materials.", "note": "Product pages, images and copy can be shared across channels." },
+      { "tag": "WHOLESALE & DISTRIBUTION", "title": "Accessory distributors", "desc": "A practical line-up covering fast charging, display, data and travel accessories for different customer budgets.", "note": "SKU-level references and product photos available." },
+      { "tag": "CORPORATE & GIFTING", "title": "Corporate gifting", "desc": "Keychain and lanyard formats work well for branded merchandise, desk kits and event gifts.", "note": "Configuration can be adapted per project." }
+    ],
+    "productsSeo": "Browse CUTETALKERS phone data cables: 240W fast charging, digital display, USB4 8K, lanyard and travel-ready models. View specifications and continue to the Shopify store to purchase.",
+    "products": [
+      { "sku": "CT-DISP-240", "series": "Digital Display · Fast Charging", "title": "240W Digital Display Liquid Silicone USB-C Cable", "desc": "PD 3.1 240W power delivery with a real-time wattage display, E-marker chip, keychain ring and 1.2m liquid silicone body.", "spec": "240W · 1.2 m · Keychain", "image": "/uploads/cutetalkers/products/display-240w/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/240w-digital-display-liquid-silicone-usb-c-cable-keychain" },
+      { "sku": "CT-LED-240", "series": "Travel & Carry · Fast Charging", "title": "240W Seven-Color Light Liquid Silicone Cable", "desc": "A 1.5m liquid silicone cable with seven-color breathing light connectors, 48V/5A support and 480Mbps data transfer.", "spec": "240W · 1.5 m · 7-Color Light", "image": "/uploads/cutetalkers/products/led-240w/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/240w-seven-color-light-liquid-silicone-usb-c-cable-1-5m" },
+      { "sku": "CT-FLAT-240", "series": "Data & 8K", "title": "240W USB4 Full-Function Flat USB-C Cable", "desc": "A 13.6cm FPC flat cable supporting 240W charging, 40Gbps USB4 data and 8K@60Hz video output.", "spec": "240W · 40Gbps · 13.6 cm", "image": "/uploads/cutetalkers/products/usb4-flat-240w/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/240w-usb4-full-function-flat-usb-c-cable-40gbps-8k-13-6cm" },
+      { "sku": "CT-DISP-100", "series": "Digital Display", "title": "100W Digital Display Nylon Braided USB-C Cable", "desc": "100W Power Delivery at 20V/5A with real-time monitoring, aluminum alloy shell and a 35000+ bend-rated nylon braid.", "spec": "100W · 480Mbps · 1.5 m", "image": "/uploads/cutetalkers/products/display-100w/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/100w-digital-display-nylon-braided-usb-c-cable-fast-charging" },
+      { "sku": "CT-FLASH-240", "series": "Fast Charging", "title": "240W Silicone Fast Charging Cable with Flashlight", "desc": "A liquid silicone 240W cable with a built-in LED flashlight, smart chip and 480Mbps data support for outdoor and desk use.", "spec": "240W · Flashlight · 1.2 m", "image": "/uploads/cutetalkers/products/flashlight-240w/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/240w-silicone-charging-cable-built-in-flashlight" },
+      { "sku": "CT-LIGHT-240", "series": "Fast Charging", "title": "240W Silicone Fast Charging Cable with Electric Lighter", "desc": "A 240W liquid silicone cable with an integrated electric lighter head, smart chip and 480Mbps data transfer.", "spec": "240W · Lighter · 1.2 m", "image": "/uploads/cutetalkers/products/lighter-240w/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/240w-silicone-charging-cable-electric-cigarette-lighter" },
+      { "sku": "CT-PEARL-60", "series": "Fast Charging", "title": "60W Colorful Pearl Beaded USB-C Cable", "desc": "A jewellery-inspired beaded cable with 60W fast charging and 480Mbps charging + data support.", "spec": "60W · 480Mbps · 1.2 m", "image": "/uploads/cutetalkers/products/pearl-60w/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/60w-colorful-pearl-beaded-usb-c-to-usb-c-fast-charging-cable" },
+      { "sku": "CT-LANYARD-60", "series": "Travel & Carry", "title": "60W Braided Lanyard USB-C Cable", "desc": "A two-in-one lanyard and USB-C charging cable with tough braided thread and metal connectors for hands-free carrying.", "spec": "60W · Lanyard · 1.2 m", "image": "/uploads/cutetalkers/products/lanyard-60w/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/60w-braided-lanyard-usb-c-to-usb-c-cable-phone-strap" },
+      { "sku": "CT-FLAT-060", "series": "Data & 8K · Travel", "title": "13cm Short Flat USB-C to USB-C Cable", "desc": "A pocket-friendly 13cm flat cable supporting 60W PD fast charging and 10Gbps data transfer.", "spec": "60W · 10Gbps · 13 cm", "image": "/uploads/cutetalkers/products/short-flat-60w/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/13cm-short-flat-usb-c-to-usb-c-cable-60w-pd-10gbps" },
+      { "sku": "CT-SHORT-031", "series": "Travel & Carry", "title": "68mm Short USB-A to USB-C Keychain Cable", "desc": "A compact 68mm TPE cable with 3.1A fast charging, 5Gbps data transfer and an aluminum alloy head with keyring loop.", "spec": "3.1A · 5Gbps · 68 mm", "image": "/uploads/cutetalkers/products/short-usbc-68mm/01.jpg", "shopUrl": "https://1veziq-va.myshopify.com/products/68mm-short-usb-a-to-usb-c-fast-charging-data-cable-3-1a" }
+    ],
+    "manufacturing": {
+      "title": "Quality built into every step.",
+      "subtitle": "We focus on the parts that determine whether a cable survives daily life: conductor cores, connector retention, jacket recovery and final function checks.",
+      "seo": "CUTETALKERS quality process: material selection, electrical design, connector assembly, function checks and packing before dispatch.",
+      "processIntro": "A simple, practical quality flow from material choice to final packing. Specific test records and material declarations are supplied per product and batch when agreed.",
+      "steps": [
+        { "title": "Material control", "desc": "Incoming copper cores, silicone, braids and shells are checked against the product specification." },
+        { "title": "Electrical build", "desc": "Core count, shielding and chip configuration are matched to the rated power and data profile." },
+        { "title": "Connector molding", "desc": "Strain relief and shell fit are controlled so the cable holds up to repeated bends." },
+        { "title": "Function testing", "desc": "Charging, data and appearance checks are run on the finished product." },
+        { "title": "Packing check", "desc": "Accessories, caps and packaging are verified before cartons are sealed." }
+      ],
+      "image": "/uploads/cutetalkers/products/display-240w/02.jpg",
+      "imageAlt": "Close-up of keychain ring and connector details on a digital display USB-C cable",
+      "badgeTitle": "Inspectable details",
+      "badgeText": "Connector · strain relief · strain-tested jacket",
+      "qualityTitle": "Details we engineer for daily use.",
+      "qualityDesc": "Every series highlights the details that matter for its job: E-marker chips for high-wattage PD, reinforced strain relief on silicone and braided cables, gold-tone or compact USB-C shells on flat cables, and tested bend life where stated.",
+      "checks": [
+        "Liquid silicone jackets listed as skin-friendly and quick-rebound",
+        "Braided nylon and FPC flat constructions for different wear patterns",
+        "E-marker and smart chips on high-wattage models",
+        "Digital wattage display on selected connectors",
+        "Bend test figures shown only where provided by the product specification"
+      ],
+      "quote": "We don't claim certifications we cannot show. The site states the specification, and the matching report is supplied when available for the product and batch.",
+      "docsIntro": "Before a partnership begins, the following documents can be requested for the specific SKU and order. Availability depends on the product and batch, and will be confirmed in writing.",
+      "cards": [
+        { "title": "Product specification sheet", "desc": "Rated power, data rate, connector type, cable length, materials and compatible device profiles for each SKU." },
+        { "title": "Material & construction details", "desc": "Jacket material, core construction, shell material and dimensions as confirmed for the product." },
+        { "title": "Test & inspection records", "desc": "Available test records such as bend testing, function checks or appearance inspection for the agreed batch." },
+        { "title": "Packaging & accessory list", "desc": "What is included in the box: cable, keychain, silicone cap, adapters or other accessories by model." }
+      ]
+    },
+    "scenariosTitle": "Partnership scenarios.",
+    "ctaTitle": "Have a product or sourcing project in mind?",
+    "ctaDesc": "Tell us your market, product interest and expected volume. We will reply with the right product references and next steps.",
+    "ctaLabel": "Talk to us",
+    "news": [
+      {
+        "id": "choose-240w-cable",
+        "date": "2026-12-10",
+        "tag": "BUYING GUIDE",
+        "title": "How to choose a 240W USB-C cable: PD 3.1, E-Marker and length",
+        "excerpt": "240W is more than a number on a label. Here is what to check before buying a high-wattage USB-C cable for a laptop, tablet or phone.",
+        "body": [
+          "240W is more than a number on a label. Here is what to check before buying a high-wattage USB-C cable for a laptop, tablet or phone.",
+          "First, confirm the standard: 240W charging uses USB Power Delivery 3.1 at up to 48V and 5A. The cable must be rated for that power, and the charger and device must negotiate it as well. A 240W cable still works safely with lower-power devices.",
+          "Second, look for the internal intelligence. High-wattage cables use an E-marker chip to tell the charger what the cable can safely carry. Our 240W Digital Display model pairs an E-marker with a real-time wattage screen so you can see what is actually flowing.",
+          "Finally, choose the length and material for the job. A 1.2m liquid silicone cable suits desk and bedside use; a 1.5m silicone cable gives extra reach; a 13.6cm flat FPC cable is better for travel, docks and clean desk setups."
+        ]
+      },
+      {
+        "id": "usb4-8k-explained",
+        "date": "2026-12-08",
+        "tag": "TECHNOLOGY",
+        "title": "USB4 40Gbps and 8K video: what one short cable can do",
+        "excerpt": "A full-function USB-C cable can carry power, data and display at the same time. Here is how to tell whether you need USB4 or a basic charging cable.",
+        "body": [
+          "A full-function USB-C cable can carry power, data and display at the same time. Here is how to tell whether you need USB4 or a basic charging cable.",
+          "Basic charging cables often handle 480Mbps data, which is fine for phone sync. For portable SSDs, docks and monitors, look for 10Gbps or 40Gbps USB4 ratings. USB4 also supports high-resolution video: our 13.6cm flat cable is rated for 8K at 60Hz and 240W charging in the same compact body.",
+          "Short flat cables have practical benefits in tight setups: the FPC ribbon bends neatly, packs easily into a laptop sleeve and avoids a coil of excess cable on a desk.",
+          "Check the whole chain, not just the cable: the device port, dock, monitor and charger must support the same standard to reach the advertised data rate or resolution."
+        ]
+      },
+      {
+        "id": "read-power-display",
+        "date": "2026-12-05",
+        "tag": "PRODUCT NOTES",
+        "title": "What a digital display on a USB-C cable actually tells you",
+        "excerpt": "A wattage readout on the connector turns fast charging from guesswork into a quick visual check. Here is how to read it.",
+        "body": [
+          "A wattage readout on the connector turns fast charging from guesswork into a quick visual check. Here is how to read it.",
+          "When a charger and device negotiate power, the cable displays the live wattage passing through it. A reading near the device's expected fast-charge range is a simple confirmation that the setup is working as intended.",
+          "The reading depends on the charger, the device battery level and the charging protocol. A phone may start high and slow down near full, while a laptop may hold a steadier rate. Compare the reading against what your device supports rather than expecting a constant maximum.",
+          "Our digital display range includes the 240W liquid silicone cable with keychain and the 100W nylon braided cable, both designed with clear display windows and durable shells."
+        ]
+      }
+    ],
+    "contact": {
+      "title": "Contact us.",
+      "subtitle": "For product questions, distribution, corporate gifting or partnerships, leave a message and we will reply by email within one business day.",
+      "desc": "Tell us the market you sell in, the products you are interested in and any quantity or timing requirements. If you already have a Shopify store, include its domain so we can understand your setup.",
+      "points": [
+        { "title": "Response target", "desc": "We aim to reply within 1 business day after receiving your inquiry." },
+        { "title": "What to include", "desc": "Target market, product series, estimated quantity and any packaging or logo needs." },
+        { "title": "Online store", "desc": "For retail purchases, continue to the CUTETALKERS Shopify store." }
+      ],
+      "category": "3C 电子 / 手机数据线"
+    },
+    "footerDesc": "CUTETALKERS designs USB-C charging and data cables for everyday carry — from 240W fast charging to compact travel formats. The official site presents the brand, product range and quality approach; the Shopify store handles orders and checkout.",
+    "footerNote": "Official website template demo. Replace product photos, company details, quality documents and contact information with verified business materials before publishing.",
+    "pageLabels": { "": "Home", "products": "Products", "manufacturing": "Quality", "scenarios": "Partners", "news": "Journal", "contact": "Contact" }
+  }
+]

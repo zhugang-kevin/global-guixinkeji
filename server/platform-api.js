@@ -50,6 +50,7 @@ const shopifyDelivery = require('./shopify-delivery-core');
 const shopifyOAuth = require('./shopify-oauth');
 const shopifyConnect = require('./shopify-connect');
 const landingPages = require('./landing-pages');
+const officialSites = require('./official-sites');
 const shopifyBlog = require('./shopify-blog');
 
 // 生态系统层
@@ -587,6 +588,22 @@ const requestHandler = async (req, res) => {
 
     // ---- 静态前端（同端口托管，实现"一个命令 = 一个桌面系统"） ----
     if ((req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/api/')) {
+      // 品牌官网模板（多页：首页/产品/工厂品控/合作场景/新闻/联系，购买链接跳 Shopify）
+      const siteMatch = p.match(/^\/site\/([a-z0-9][a-z0-9-]*)(?:\/([a-z0-9-]+))?\/?$/);
+      if (p === '/site' || p === '/site/') {
+        res.writeHead(302, { Location: '/site/cutetalkers' }); res.end(); return;
+      }
+      if (siteMatch) {
+        const site = officialSites.get(siteMatch[1]);
+        const html = site ? officialSites.renderPage(site, siteMatch[2] || '') : null;
+        const status = html ? 200 : 404;
+        res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        const out = html || '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found</title></head><body style="font-family:sans-serif;padding:40px"><h1>Page not found</h1><p><a href="/site/cutetalkers">CUTETALKERS Official Site</a></p></body></html>';
+        if (req.method === 'HEAD') res.end(); else res.end(out);
+        requestLog.push({ id: requestId, method: req.method, path: p, status, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+        return;
+      }
       // 多行业 Landing Page 模板库（服务端渲染，SEO/OG/JSON-LD 与留资表单）
       if (p === '/lp' || p === '/lp/' || /^\/lp\/[a-z0-9][a-z0-9-]*$/.test(p)) {
         const slug = (p === '/lp' || p === '/lp/') ? '' : p.slice(4);
