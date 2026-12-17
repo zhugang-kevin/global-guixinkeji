@@ -2734,7 +2734,7 @@
           return;
         }
         msg.className = 'hint'; msg.style.marginTop = '10px';
-        msg.textContent = '平台 Shopify 应用已就绪。商家只需在 Shopify 授权页点一次安装/授权，平台会自动完成 Token 换取、权限验证与店铺绑定。';
+        msg.textContent = '平台 Shopify 应用已就绪。商家只需在 Shopify 授权页点一次安装/授权，平台会自动完成授权凭证换取、权限验证与店铺绑定。';
         go.disabled = false;
       }).catch(function (e) {
         msg.className = 'alert danger'; msg.style.marginTop = '10px';
