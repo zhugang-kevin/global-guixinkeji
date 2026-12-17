@@ -94,6 +94,25 @@ Impressions、CTR、Qualified Sessions、Add-to-Cart Rate、Checkout Conversion�
 | 第 61–75 天 | CRO、推荐、客户分群与复购 | 转化与留存优化 |
 | 第 76–90 天 | 增长数据面板、自动分析与优化工作流 | 初步 AI 增长系统 |
 
+## 30 天收入冲刺与财务护栏（可执行方法论）
+
+原则：不承诺任何收入结果；必须先知道产品、毛利、预算、现有受众、库存、履约能力，并把目标拆成订单量、流量、转化率、客单价与单位经济学。
+
+- 收入口径先确认：30 天 GMV、扣折扣退款后的净销售额，或实际回款。
+- 计算器：收入目标 ÷ AOV = 所需订单；所需订单 ÷ 转化率 = 所需合格访问；再 ÷ 天数得到每日目标。
+- 初始获客组合（需按实际表现校准）：付费搜索/Shopping 30%、Meta 25%、创作者与联盟 20%、自然社交与短视频 10%、Email/SMS 10%、SEO 与 AI 发现 5%。
+- 投放前贡献 = 收入 − COGS − 履约 − 支付手续费 − 折扣 − 退货准备金；投放后贡献 = 投放前贡献 − 获客广告支出。
+- 预算三阶段：Test 小预算验证 → Scale 追踪与单位经济学支持后加预算 → Protect CAC 超限停止/缩减；任何 AI Agent 未经批准不得提高预算上限。
+- 启动前 7 天：Day1 商业现实与单位经济学 → Day2 竞品拆解 → Day3 Shopify 与转化架构 → Day4 SEO/GEO/AEO/AIEO 基础 → Day5 创意与内容 → Day6 获客与自动化 → Day7 全链路模拟与 Go/No-Go。
+- 30 天执行：Days1–3 受控上线；Days4–7 找到优胜商品与素材；Days8–14 放量已验证获客；Days15–21 提高转化与客单价；Days22–30 最大化可盈利销售。
+- 每日看板：Revenue vs target、Orders、AOV、Conversion rate、CAC、ROAS、Gross contribution、Stock availability、Refunds & cancellations、Channel performance。
+- 诊断树：低流量→获客分发；高流量低互动→定位；高互动低加购→offer/商品页；高加购低结账→运费/支付/信任/结账；高销售低贡献→定价/折扣/CAC。
+- 上线门槛（Day-7 Launch Gates）：单位经济学与可接受 CAC、库存、美欧运费税费退货、支付结账、分析归因、商品页/落地页、广告素材优惠、邮件弃购、客服履约、每日盈利看板，全部通过才放量。
+- 创意资产：每个优先商品准备 3 个短视频钩子、3 条视频变体、2 张静态广告、1 个对比创意、1 个问题/解法创意、1 个落地页、1 篇购买指南、1 组 FAQ；测试钩子/演示/offer/受众/落地页，而不是只凭好看判断。
+- 首轮内容目标：10 篇购买/对比、10 篇产品教育/排障、10 个优先商品页优化、30 条短视频脚本、30 条社交改编、10 条邮件文案。
+- 搜索发现验收：可索引、商品数据与 Merchant Center 一致、结构化数据与可见内容一致、内容原创且事实核查、内链可达、AI 答案测试、可测量曝光点击与 AI 可见性。
+- 竞品情报 10 维度：Product、Price、Positioning、SEO、AI discovery、Social、Advertising、Conversion、Customer experience、Weaknesses。
+
 ## 3C / 电子与智能设备配件落地重点
 
 - 建立统一属性字典：接口、功率 W、速率 Gbps、视频规格、材质、长度、E-marker 等。

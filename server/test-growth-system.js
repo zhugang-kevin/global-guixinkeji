@@ -22,6 +22,11 @@ ok(html.includes('3C / 电子与智能设备配件') && html.includes('兼容性
 ok(html.includes('不构成对流量、排名、销量或平台审核结果的保证'), '保留风险与效果声明');
 ok(html.includes('application/ld+json') && html.includes('FAQPage'), '包含 WebPage 与 FAQPage 结构化数据');
 ok(html.includes('href="/lp"') && html.includes('href="/intake.html"') && html.includes('href="/"'), '包含平台内链');
+ok(html.includes('30 天收入冲刺') && html.includes('gs_orders') && html.includes('收入 / 流量情景计算器'), '包含 30 天收入情景计算器');
+ok(html.includes('投放前贡献') && html.includes('投放后贡献') && html.includes('Test</strong>') && html.includes('Protect'), '包含单位经济学与预算护栏');
+ok(html.includes('启动前 7 天：商业作战室') && html.includes('30 天销售执行节奏') && html.includes('Day-7 上线审批清单'), '包含 7 天准备、30 天节奏与上线门槛');
+ok(html.includes('六类获客引擎的初始预算组合') && html.includes('付费搜索与 Shopping') && html.includes('SEO 与 AI 发现'), '包含六类获客预算组合');
+ok(html.includes('广告钩子') && html.includes('竞品情报评分卡') && html.includes('SEO / GEO / AEO / AIEO 验收测试'), '包含创意钩子、竞品评分与搜索验收');
 ok(!/Shopfiy/.test(html), '无拼写错误');
 console.log('\n======== 结果：PASS ' + pass + ' / FAIL ' + fail + ' ========');
 process.exit(fail ? 1 : 0);

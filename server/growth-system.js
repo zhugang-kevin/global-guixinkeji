@@ -90,7 +90,54 @@ const MODEL = {
     ['比较与选型', '2–4 款产品比较共同规格并高亮差异；筛选器与比较表只读取结构化属性。'],
     ['技术内容与评测', '优先做购买指南、接口/功率/速率科普、产品对比和实测方法，引用官方规格与真实测试，不编造认证或性能数据。'],
     ['信任与转化', '真实购买评价、清晰配送与退换说明、产品页兼容性提示和 FAQ；知识内容自然连接到对应商品与分类。']
-  ]
+  ],
+  mission: {
+    portfolio: [
+      ['付费搜索与 Shopping（Google Ads / Shopping）', '30%', '捕获已经在搜索、准备购买的高意图客户'],
+      ['Meta 广告（Facebook / Instagram）', '25%', '创造需求、再营销访客、放大优胜素材'],
+      ['创作者与联盟（Creators / Affiliates）', '20%', '第三方产品演示与信任背书'],
+      ['自然社交与短视频', '10%', '持续曝光与品牌认知'],
+      ['Email / SMS / 客户名单', '10%', '回收已经付费获得的流量与弃购'],
+      ['SEO 与 AI 发现', '5%', '长期资产，不作为新店首月的唯一主营收来源']
+    ],
+    week: [
+      ['Day 1', '商业现实与单位经济学', '确认品类、目标客户与国家；分析需求、价格、毛利；找出高销与高毛利商品；盘点库存、物流、退货、支付；反推所需订单量与可接受获客成本', '商业可行性报告'],
+      ['Day 2', '竞品拆解', '找出 15–20 个直接竞品与 5 个标杆品牌；对比价格、定位、优惠、配送、退货；研究首页、集合页、商品页、结账、SEO、广告、社交与评价；找出可占据的空白', '竞品情报矩阵'],
+      ['Day 3', 'Shopify 与转化架构', '搭建导航与集合结构；优化优先商品页；配置 Markets、支付、运费、税费；接入分析与广告测量；测试移动端、结账与购买追踪', '测试通过的销售就绪店铺'],
+      ['Day 4', 'SEO / GEO / AEO / AIEO 基础', '技术 SEO 与索引检查；商品/集合关键词映射；商品数据、元数据、结构化数据；内部链接与内容架构；AI 发现基线与品牌答案测试', '搜索与 AI 发现蓝图'],
+      ['Day 5', '创意与内容生产', '提炼商品卖点 hooks 与 USP；拍摄产品图与短视频；写商品页、广告、落地页、邮件流程；准备首批 Blog 与购买指南；按平台适配素材', '营销素材库'],
+      ['Day 6', '获客与自动化', '配置 Google Shopping/搜索广告；配置 Meta 销售与再营销；准备创作者/联盟外联；连接邮件与弃购挽回；设置预算、追踪与审批控制', '可上线的广告与自动化活动'],
+      ['Day 7', '全链路模拟与上线决策', '测试完整客户旅程；验证追踪事件与订单归因；测试折扣、运费、支付、退款；核对库存与履约能力；小预算受控测试并复盘', 'Go / No-Go 上线决策']
+    ],
+    schedule: [
+      ['Days 1–3', '受控上线', '上线选定商品与活动，验证结账、追踪、转化事件、流量质量与履约；不要只看点击就加预算'],
+      ['Days 4–7', '找到优胜商品与素材', '对比商品级转化、CAC、AOV 与素材表现，暂停明显失败的组合'],
+      ['Days 8–14', '放量验证过的获客', '增加已验证活动预算，启用创作者合作，扩大再营销并发布最强内容'],
+      ['Days 15–21', '提高转化与客单价', '测试组合套餐、商品推荐、落地页版本、运费方案与异议处理'],
+      ['Days 22–30', '最大化可盈利销售', '聚焦最高贡献商品与渠道；启用客户名单、召回弃购、优化活动并保护履约产能']
+    ],
+    kpis: [
+      ['Revenue vs target', '我们是否处于所需销售轨迹？'], ['Orders', '我们产生了足够订单吗？'], ['Average order value', '每单买得够多吗？'],
+      ['Conversion rate', '网站把访问转成购买了吗？'], ['CAC', '我们获客是否经济？'], ['ROAS', '付费活动是否带来足够回报？'],
+      ['Gross contribution', '销售扣掉变动成本后还有钱吗？'], ['Stock availability', '库存和履约跟得上吗？'], ['Refunds & cancellations', '是否产生客户或商品问题？'], ['Channel performance', '下一美元应该投到哪里？']
+    ],
+    gates: [
+      '商品单位经济学与可接受 CAC 已批准', '优先商品与库存可用性已确认', '美国与欧洲运费、税费、退货政策已核实', '支付与结账已端到端测试', '分析、广告事件与归因已验证', '商品页与落地页已批准', '广告素材与优惠已批准', '邮件与弃购挽回流程已测试', '客服与履约能力已确认', '每日收入与盈利看板已运行'
+    ],
+    hooks: [
+      ['问题 × 解法', '“还在为 [客户问题] 烦恼？这里有更好的办法。”立刻展示问题、演示产品、呈现结果。'],
+      ['意外发现', '“我们实测了 [品类]，这些结果让我们意外。”用真实测试和证据代替夸大。'],
+      ['对比选择', '“ [方案 A] 还是 [方案 B]：哪一个更适合你？”讲清差异、取舍和适用人群。'],
+      ['利益导向', '“更聪明地实现 [客户想要的结果]。”视觉化演示利益，并解释如何做到。'],
+      ['消除顾虑', '“购买 [品类] 前，一定要先知道这三件事。”回应价格、兼容性、耐用、维护等真实疑虑。']
+    ],
+    competitor: [
+      ['Product', '产品线、质量、差异化、畅销款'], ['Price', '零售价、组合装、折扣、运费'], ['Positioning', '目标人群与购买理由'],
+      ['SEO', '关键词、排名、集合页、外链'], ['AI discovery', 'AI 搜索是否引用或推荐'], ['Social', '平台、互动、内容形式'],
+      ['Advertising', '优惠、创意概念、落地页'], ['Conversion', '评价、信任、保证、结账'], ['Customer experience', '配送、退货、客服'], ['Weaknesses', '投诉、缺失信息、产品空白']
+    ],
+    seoChecks: ['可索引：重要商品与集合页可抓取、可索引', '商品数据：网站与 Merchant Center 一致', '结构化数据：有效且与页面可见内容一致', '内容：原创、有用、经过事实核查', '内部链接：重要商品可从清晰导航到达', 'AI 答案测试：按定义问题集检查品牌与商品', '测量：有数据时监测曝光、点击与 AI 相关可见性']
+  }
 };
 
 function render() {
@@ -106,6 +153,15 @@ function render() {
   const metrics = MODEL.metrics.map((x) => `<div class="gs-metric"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
   const plan = MODEL.plan.map((x) => `<tr><td><strong>${esc(x[0])}</strong></td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('');
   const focus3c = MODEL.focus3c.map((x) => `<div class="gs-mini"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+  const m = MODEL.mission;
+  const portfolio = m.portfolio.map((x) => `<tr><td><strong>${esc(x[0])}</strong></td><td><span class="gs-pill">${esc(x[1])}</span></td><td>${esc(x[2])}</td></tr>`).join('');
+  const weekRows = m.week.map((x) => `<tr><td><strong>${esc(x[0])}</strong></td><td><strong>${esc(x[1])}</strong></td><td>${esc(x[2])}</td><td>${esc(x[3])}</td></tr>`).join('');
+  const scheduleRows = m.schedule.map((x) => `<tr><td><strong>${esc(x[0])}</strong></td><td><strong>${esc(x[1])}</strong></td><td>${esc(x[2])}</td></tr>`).join('');
+  const missionKpis = m.kpis.map((x) => `<tr><td><strong>${esc(x[0])}</strong></td><td>${esc(x[1])}</td></tr>`).join('');
+  const gates = m.gates.map((x) => `<li>${esc(x)}</li>`).join('');
+  const hooks = m.hooks.map((x) => `<div class="gs-mini"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+  const competitorRows = m.competitor.map((x) => `<tr><td><strong>${esc(x[0])}</strong></td><td>${esc(x[1])}</td></tr>`).join('');
+  const seoChecks = m.seoChecks.map((x) => `<li>${esc(x)}</li>`).join('');
 
   const faq = [
     ['安装更多 Shopify APP 就能自动带来流量吗？', '不能。Shopify 是交易基础设施，不是流量发动机。应当由 Shopify、专业 APP、AI 内容能力和自主自动化系统共同组成增长平台，并用真实数据验证每个渠道的成交质量。'],
@@ -175,8 +231,15 @@ table{width:100%;border-collapse:collapse;font-size:13.8px}th{text-align:left;pa
 .cta h2{margin:0 0 6px;font-size:28px}.cta p{margin:0;color:var(--muted);max-width:650px}
 footer{border-top:1px solid var(--line);padding:24px 0 38px;color:var(--dim);font-size:13px}
 .note{color:var(--dim);font-size:12.5px;margin-top:10px}
+.calc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.calc-grid label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600}
+.calc-grid input{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:9px 10px;color:#fff;font:600 13px Inter,system-ui,sans-serif;width:100%}
+.calc-grid input:focus{outline:2px solid rgba(139,233,255,.5);border-color:transparent}
+.calc-out{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.calc-out div{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:rgba(255,255,255,.03)}
+.calc-out span{display:block;color:var(--muted);font-size:11.5px;margin-bottom:4px}.calc-out b{font-size:18px;color:#fff;letter-spacing:-.01em}
 @media(max-width:960px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-stats,.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.steps-list{columns:1}}
-@media(max-width:640px){.grid3,.grid2,.mini-grid{grid-template-columns:1fr}.gs-nav-in{align-items:flex-start;flex-direction:column;padding:12px 0}.hero{padding:46px 0 38px}section.block{padding:48px 0}.cta{padding:26px}}
+@media(max-width:640px){.grid3,.grid2,.mini-grid{grid-template-columns:1fr}.calc-grid,.calc-out{grid-template-columns:repeat(2,minmax(0,1fr))}.gs-nav-in{align-items:flex-start;flex-direction:column;padding:12px 0}.hero{padding:46px 0 38px}section.block{padding:48px 0}.cta{padding:26px}}
 </style>
 </head>
 <body>
@@ -230,6 +293,45 @@ footer{border-top:1px solid var(--line);padding:24px 0 38px;color:var(--dim);fon
 <div class="gs-card" style="margin-top:18px"><h3>每日自动回答的问题</h3><div class="grid2"><ul style="margin:0;padding-left:20px"><li>Google 自然搜索曝光增长了多少？</li><li>哪些产品访问量高但没有订单？</li><li>哪些 Blog 带来了实际购买？</li></ul><ul style="margin:0;padding-left:20px"><li>哪些社交渠道带来的用户质量最高？</li><li>哪些产品加入购物车多但结账失败？</li><li>哪些客户群体的复购率更高？</li></ul></div><p class="note">示例：每月 100,000 访问 × 2% 转化率 × $80 平均订单金额 = $160,000 月销售额。该数字仅用于演示计算方法，不是对任何店铺业绩的预测。访问量、转化率、订单金额必须一起优化。</p></div>
 </div></section>
 
+<section class="block" id="mission"><div class="gs-wrap">
+<div class="sec-head"><span class="eyebrow">30-DAY REVENUE MISSION</span><h2>30 天收入冲刺：把目标拆成数学、动作与财务纪律</h2><p>任何负责任运营者都不能在不知道产品、毛利、预算、现有受众、库存和履约能力时保证收入结果。这里给出的是可执行的拆解方法、每日节奏、财务护栏与上线门槛；示例数字仅用于演示，不是业绩预测。</p></div>
+<div class="grid2">
+<div class="gs-card gs-calc"><h3>收入 / 流量情景计算器</h3>
+<div class="calc-grid">
+<label>收入目标（USD）<input id="gs_rev" type="number" min="0" step="1000" value="1000000"></label>
+<label>平均订单金额 AOV（USD）<input id="gs_aov" type="number" min="1" step="1" value="150"></label>
+<label>转化率（%）<input id="gs_cvr" type="number" min="0.01" step="0.1" value="2"></label>
+<label>活动天数<input id="gs_days" type="number" min="1" step="1" value="30"></label>
+</div>
+<div class="calc-out"><div><span>所需订单</span><b id="gs_orders">—</b></div><div><span>所需有效访问</span><b id="gs_visits">—</b></div><div><span>每日订单</span><b id="gs_orders_day">—</b></div><div><span>每日访问</span><b id="gs_visits_day">—</b></div></div>
+<p class="note">模型假设全部目标由所选 AOV 与转化率带来，不含退款、取消、税费、运费与毛利。对新店、无客户、有限广告预算而言，高目标极具挑战性。</p></div>
+<div class="gs-card"><h3>反向拆解收入目标</h3><div class="tbl-wrap"><table><thead><tr><th>平均订单金额</th><th>30 天所需订单</th><th>日均订单</th></tr></thead><tbody><tr><td>$50</td><td>20,000</td><td>667</td></tr><tr><td>$100</td><td>10,000</td><td>334</td></tr><tr><td>$150</td><td>6,667</td><td>223</td></tr><tr><td>$200</td><td>5,000</td><td>167</td></tr><tr><td>$500</td><td>2,000</td><td>67</td></tr></tbody></table></div><div class="callout">先明确目标口径：是 30 天 GMV、扣折扣退款后的净销售额，还是实际回款？目标口径不同，预算与库存策略完全不同。</div></div>
+</div>
+<div style="height:18px"></div>
+<div class="grid2">
+<div><div class="sec-head" style="margin-bottom:12px"><h3 style="font-size:21px;margin:0 0 4px">六类获客引擎的初始预算组合</h3><p>初始规划分配，不是渠道保证；必须按实际渠道表现重新校准。</p></div><div class="tbl-wrap"><table><thead><tr><th>获客引擎</th><th>初始占比</th><th>作用</th></tr></thead><tbody>${portfolio}</tbody></table></div></div>
+<div><div class="sec-head" style="margin-bottom:12px"><h3 style="font-size:21px;margin:0 0 4px">财务控制：先算贡献，再批预算</h3><p>有 $1M 销售额也可能亏损；增长必须看扣掉变动成本后的贡献。</p></div><div class="gs-card"><p style="margin-bottom:8px"><strong>投放前贡献</strong> = 收入 − 货本 COGS − 履约 − 支付手续费 − 折扣 − 退货准备金</p><p style="margin-bottom:12px"><strong>投放后贡献</strong> = 投放前贡献 − 获客广告支出</p><div class="tbl-wrap"><table><thead><tr><th>演示指标</th><th>情景 A</th><th>情景 B</th></tr></thead><tbody><tr><td>收入</td><td>$1,000,000</td><td>$1,000,000</td></tr><tr><td>毛利率</td><td>30%</td><td>55%</td></tr><tr><td>毛利</td><td>$300,000</td><td>$550,000</td></tr><tr><td>其他变动成本</td><td>$100,000</td><td>$150,000</td></tr><tr><td>投放前贡献</td><td>$200,000</td><td>$400,000</td></tr><tr><td>营销花费</td><td>$180,000</td><td>$250,000</td></tr><tr><td>投放后贡献</td><td>$20,000</td><td>$150,000</td></tr></tbody></table></div><div class="callout">预算控制三阶段：<strong>Test</strong> 小预算验证人群/商品/素材 → <strong>Scale</strong> 只有在追踪与单位经济学支持时才加预算 → <strong>Protect</strong> CAC 超限立即停止或缩减。任何 AI Agent 未经批准不得自行提高广告预算上限。</div></div></div>
+</div>
+<div style="height:22px"></div>
+<div class="sec-head" style="margin-bottom:12px"><h3 style="font-size:22px;margin:0 0 4px">启动前 7 天：商业作战室</h3><p>不是七天被动研究；每一天必须产出业务可用的成果。30 天销售时钟从店铺真正准备就绪后开始。</p></div>
+<div class="tbl-wrap" style="margin-bottom:18px"><table><thead><tr><th>时间</th><th>主题</th><th>关键动作</th><th>交付物</th></tr></thead><tbody>${weekRows}</tbody></table></div>
+<div class="grid2">
+<div><div class="sec-head" style="margin-bottom:12px"><h3 style="font-size:20px;margin:0">30 天销售执行节奏</h3></div><div class="tbl-wrap"><table><thead><tr><th>阶段</th><th>重点</th><th>关键动作</th></tr></thead><tbody>${scheduleRows}</tbody></table></div></div>
+<div><div class="sec-head" style="margin-bottom:12px"><h3 style="font-size:20px;margin:0">每日经营看板</h3></div><div class="tbl-wrap"><table><thead><tr><th>KPI</th><th>每天要回答的问题</th></tr></thead><tbody>${missionKpis}</tbody></table></div></div>
+</div>
+<div style="height:18px"></div>
+<div class="grid2">
+<div class="gs-card"><h3>从数据定位问题，而不是只报“没达标”</h3><ul><li><strong>低流量</strong> → 获客与分发问题</li><li><strong>高流量、低商品互动</strong> → 定位或商品价值表达问题</li><li><strong>高商品互动、低加购</strong> → offer 或商品页问题</li><li><strong>高加购、低结账完成</strong> → 运费、支付、信任或结账问题</li><li><strong>高销售、低贡献</strong> → 定价、折扣或获客成本问题</li></ul><div class="callout">首轮内容生产建议：10 篇高质量购买/对比文章、10 篇产品教育/排障、10 个优先商品页优化、30 条短视频脚本、30 条社交改编、10 条邮件活动文案。数量只是建议，取决于品类与专家审核产能。</div></div>
+<div class="gs-card"><h3>Day-7 上线审批清单（Launch Gates）</h3><ul>${gates}</ul><div class="callout">任何关键项未通过，应推迟放量，而不是把钱投向一个体验损坏的购物流程。</div></div>
+</div>
+<div style="height:18px"></div>
+<div class="grid2">
+<div class="gs-card"><h3>商品卖点与广告钩子：几秒内赢得注意力</h3><p>每个优先商品建立信息架构：<strong>客户问题 → 想要的结果 → 独特优势 → 支撑证据 → 现在购买理由 → 风险降低（保修/退货/支持）</strong>。</p><div class="mini-grid" style="grid-template-columns:1fr">${hooks}</div><p class="note">每个优先商品建议准备：3 个短视频钩子、3 条视频变体、2 张静态广告、1 个对比创意、1 个问题/解法创意、1 个落地页、1 篇购买指南、1 组 FAQ；分别测试钩子、演示、offer、受众和落地页，学习为什么有效。</p></div>
+<div class="gs-card"><h3>竞品情报评分卡与搜索验收</h3><div class="tbl-wrap"><table><thead><tr><th>维度</th><th>调查内容</th></tr></thead><tbody>${competitorRows}</tbody></table></div><div class="callout">目标不是复制最大竞品，而是找到一个尚未被满足的客户需求。</div><h3 style="margin-top:14px">SEO / GEO / AEO / AIEO 验收测试</h3><ol>${seoChecks}</ol></div>
+</div>
+<p class="note">Google 的 AI 搜索仍依赖 SEO 基础与高质量原创内容，不存在能够保证 AI 推荐的特殊 GEO schema；购买工具不等于获得 AI 推荐。Google Merchant Center 免费商品展示可能出现在多个 Google 体验中，但资格不等于保证展示。</p>
+</div></section>
+
 <section class="block"><div class="gs-wrap">
 <div class="sec-head"><span class="eyebrow">90-DAY PLAN</span><h2>90 天建设计划与 3C 品类落地重点</h2><p>不建议第一天装几十个 APP 和十几个 Agent；按阶段建立基础、内容、获客、CRO、复购和数据面板。</p></div>
 <div class="tbl-wrap" style="margin-bottom:20px"><table><thead><tr><th>时间</th><th>建设任务</th><th>最终成果</th></tr></thead><tbody>${plan}</tbody></table></div>
@@ -243,6 +345,24 @@ footer{border-top:1px solid var(--line);padding:24px 0 38px;color:var(--dim);fon
 <div class="gs-wrap"><div class="cta"><div><h2>把增长系统落到你的独立站</h2><p>规芯科技公共服务平台把 Shopify 连接、商品与内容生产、SEO/GEO/AEO、增长工作台与交付流程放在同一个工作空间里。先从一个真实品类和一组真实数据开始。</p></div><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="gs-btn primary" href="/intake.html">提交需求</a><a class="gs-btn ghost" href="/lp">查看模板库</a></div></div></div>
 </main>
 <footer><div class="gs-wrap">© ${new Date().getFullYear()} 规芯科技 · 全球电商增长系统 · <a href="/">外贸系统</a> · <a href="/lp">行业模板库</a> · <a href="https://guixinkeji.cn/privacy.html" target="_blank" rel="noopener">隐私政策</a></div></footer>
+<script>
+(function(){
+  var ids=['gs_rev','gs_aov','gs_cvr','gs_days'];
+  var el=function(id){return document.getElementById(id)};
+  var fmt=function(n){return Number.isFinite(n)?Math.round(n).toLocaleString('en-US'):'—'};
+  function calc(){
+    var rev=Number(el('gs_rev').value),aov=Number(el('gs_aov').value),cvr=Number(el('gs_cvr').value),days=Number(el('gs_days').value);
+    var orders=rev>0&&aov>0?rev/aov:NaN;
+    var visits=orders&&cvr>0?orders/(cvr/100):NaN;
+    el('gs_orders').textContent=fmt(orders);
+    el('gs_visits').textContent=fmt(visits);
+    el('gs_orders_day').textContent=days>0?fmt(orders/days):'—';
+    el('gs_visits_day').textContent=days>0?fmt(visits/days):'—';
+  }
+  ids.forEach(function(id){var x=el(id);if(x)x.addEventListener('input',calc)});
+  calc();
+})();
+</script>
 </body></html>`;
 }
 
