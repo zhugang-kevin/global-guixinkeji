@@ -6,7 +6,7 @@ const tmp = path.join(__dirname, '.test-shopify-pending-install-data');
 fs.rmSync(tmp, { recursive: true, force: true });
 process.env.OPC_DATA_DIR = tmp;
 
-const connect = require('./shopify-connect');
+let connect = require('./shopify-connect');
 const storeCore = require('./store-core');
 let pass = 0;
 function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } else { throw new Error('FAIL ' + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : '')); } }
@@ -40,6 +40,13 @@ function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } e
   const pendingItem = connect.getPendingInstall(pend.id);
   ok(pendingItem && pendingItem.shop === 'review-shop.myshopify.com' && pendingItem.token && pendingItem.token.accessToken === 'shpat_pending', '待绑定票据保存店铺与 token', { shop: pendingItem && pendingItem.shop });
   ok(pendingItem.token !== token && pendingItem.token.accessToken === 'shpat_pending' && pendingItem.token.refreshToken === 'shprt_pending', '待绑定票据保存独立 token 副本');
+  const persistFile = path.join(tmp, 'shopify-pending-installs.json');
+  const rawPersist = fs.readFileSync(persistFile, 'utf8');
+  ok(rawPersist.indexOf('shpat_pending') < 0 && rawPersist.indexOf('shprt_pending') < 0 && rawPersist.indexOf('v1.') >= 0, '待绑定 token 加密落盘且不含明文', rawPersist.slice(0, 120));
+  delete require.cache[require.resolve('./shopify-connect')];
+  connect = require('./shopify-connect');
+  const afterRestart = connect.getPendingInstall(pend.id);
+  ok(afterRestart && afterRestart.shop === 'review-shop.myshopify.com' && afterRestart.token && afterRestart.token.accessToken === 'shpat_pending' && afterRestart.storeName === 'Review Store', '服务重启后待绑定票据可恢复', { id: pend.id });
 
   const noOwner = await connect.completePendingInstall({ installId: pend.id, fetchImpl, identityUrl: 'https://identity.test', ssoSecret: 'sso', webhookUrl: 'https://global.guixinkeji.cn/api/shopify/webhook' });
   ok(noOwner.ok === false && noOwner.code === 'OWNER_REQUIRED' && noOwner.status === 401, '未登录账号不能完成绑定', noOwner);
@@ -50,6 +57,7 @@ function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } e
   ok(done.webhooks && done.webhooks.ok === true && done.webhooks.subscriptions.length === 11, '完成绑定时自动注册 11 个业务 Webhook', done.webhooks);
   ok(registered.length === 11 && registered.every(v => v.webhookSubscription.uri === 'https://global.guixinkeji.cn/api/shopify/webhook'), 'Webhook 回调地址正确且全部注册', registered.length);
   ok(storeCore.list('merchant@example.com').length === 1 && storeCore.list('other@example.com').length === 0, '店铺只对当前登录商家可见', storeCore.list('merchant@example.com'));
+  ok(fs.readFileSync(persistFile, 'utf8').indexOf(pend.id) < 0, '完成绑定后清除待绑定票据落盘');
 
   const again = await connect.completePendingInstall({ installId: pend.id, owner: 'merchant@example.com', fetchImpl, identityUrl: 'https://identity.test', ssoSecret: 'sso', webhookUrl: 'https://global.guixinkeji.cn/api/shopify/webhook', cfg });
   ok(again.ok === false && again.code === 'INSTALL_EXPIRED', '同一待绑定票据完成后不可重复使用', again);

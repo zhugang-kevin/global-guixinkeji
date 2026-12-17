@@ -86,9 +86,13 @@
         if (Shell.navigate) Shell.navigate('stores');
       }
     }).catch(function (e) {
-      try { sessionStorage.removeItem('opc_shopify_pending_install'); } catch (err) { /* ignore */ }
-      try { history.replaceState(null, '', location.pathname); } catch (err) { /* ignore */ }
-      OPC.toastErr('Shopify 连接失败：' + ((e && e.msg) || '请重新从我的店铺发起连接'));
+      var status = e && Number(e.status) || 0;
+      // 5xx/断网等临时失败保留待绑定票据，刷新页面即可重试；4xx 明确失败则清理。
+      if (status && status < 500) {
+        try { sessionStorage.removeItem('opc_shopify_pending_install'); } catch (err) { /* ignore */ }
+        try { history.replaceState(null, '', location.pathname); } catch (err) { /* ignore */ }
+      }
+      OPC.toastErr('Shopify 连接失败：' + ((e && e.msg) || '请刷新页面重试，或重新从我的店铺发起连接'));
     });
   }
 

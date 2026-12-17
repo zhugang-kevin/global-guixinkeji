@@ -148,14 +148,79 @@ function bindStore(input) {
 const PENDING_TTL_MS = 20 * 60 * 1000;
 const pendingInstalls = new Map();
 
+function pendingFilePath() {
+  return require('path').join(require('./store').DATA_DIR, 'shopify-pending-installs.json');
+}
+function pendingSecret() {
+  return process.env.SSO_SECRET || process.env.SHOPIFY_APP_CLIENT_SECRET || 'guixin-pending-install-local-dev';
+}
+function pendingKey() {
+  return require('crypto').createHash('sha256').update(pendingSecret(), 'utf8').digest();
+}
+function encryptPendingToken(token) {
+  const crypto = require('crypto');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', pendingKey(), iv);
+  const body = Buffer.concat([cipher.update(JSON.stringify(token), 'utf8'), cipher.final()]);
+  return ['v1', iv.toString('base64'), cipher.getAuthTag().toString('base64'), body.toString('base64')].join('.');
+}
+function decryptPendingToken(enc) {
+  const parts = String(enc || '').split('.');
+  if (parts.length !== 4 || parts[0] !== 'v1') return null;
+  const decipher = require('crypto').createDecipheriv('aes-256-gcm', pendingKey(), Buffer.from(parts[1], 'base64'));
+  decipher.setAuthTag(Buffer.from(parts[2], 'base64'));
+  const plain = Buffer.concat([decipher.update(Buffer.from(parts[3], 'base64')), decipher.final()]).toString('utf8');
+  return JSON.parse(plain);
+}
 function cleanupPending(nowMs) {
   const now = nowMs || Date.now();
   for (const [id, item] of pendingInstalls) {
     if (!item || now - item.createdAt > PENDING_TTL_MS) pendingInstalls.delete(id);
   }
 }
+function loadPersistedPending() {
+  const fs = require('fs');
+  let rows;
+  try { rows = JSON.parse(fs.readFileSync(pendingFilePath(), 'utf8')); } catch (e) { return; }
+  if (!Array.isArray(rows)) return;
+  const now = Date.now();
+  for (const row of rows) {
+    if (!row || !row.id || pendingInstalls.has(String(row.id))) continue;
+    if (!Number.isFinite(Number(row.createdAt)) || now - Number(row.createdAt) > PENDING_TTL_MS) continue;
+    let token = null;
+    if (row.token) {
+      try { token = decryptPendingToken(row.token); } catch (e) { continue; }
+      if (!token || !token.accessToken) continue;
+    }
+    pendingInstalls.set(String(row.id), {
+      shop: oauth.normalizeShop(row.shop),
+      token,
+      storeName: String(row.storeName || '').slice(0, 80),
+      createdAt: Number(row.createdAt)
+    });
+  }
+}
+function persistPending() {
+  const fs = require('fs');
+  const path = require('path');
+  cleanupPending();
+  const rows = [];
+  for (const [id, item] of pendingInstalls) {
+    const row = { id, shop: item.shop, storeName: item.storeName, createdAt: item.createdAt };
+    if (item.token) row.token = encryptPendingToken(item.token);
+    rows.push(row);
+  }
+  try {
+    const file = pendingFilePath();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tmp = file + '.tmp-' + process.pid;
+    fs.writeFileSync(tmp, JSON.stringify(rows), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch (e) { /* 磁盘不可写时仍保留内存票据，不阻断安装 */ }
+}
 
 function createPendingInstall(input) {
+  loadPersistedPending();
   cleanupPending();
   const o = input || {};
   const id = require('crypto').randomBytes(24).toString('hex');
@@ -175,11 +240,14 @@ function createPendingInstall(input) {
     storeName: String(o.storeName || '').trim().slice(0, 80),
     createdAt: Date.now()
   });
-  return { ok: true, id, shop: oauth.normalizeShop(o.shop), expiresIn: Math.floor(PENDING_TTL_MS / 1000) };
+  persistPending();
+  return { ok: true, id, shop, expiresIn: Math.floor(PENDING_TTL_MS / 1000) };
 }
 
 function getPendingInstall(id) {
+  loadPersistedPending();
   cleanupPending();
+  persistPending();
   const item = pendingInstalls.get(String(id || ''));
   return item || null;
 }
@@ -203,6 +271,7 @@ async function completePendingInstall(input) {
   const bound = bindStore({ owner, shop: item.shop, meta, storeName: item.storeName || ('Shopify 店铺 ' + item.shop), autoPublish: true });
   if (!bound.ok) return bound;
   pendingInstalls.delete(String(o.installId));
+  persistPending();
   let webhooks = null;
   if (o.autoRegisterWebhooks !== false) {
     try { webhooks = await registerStoreWebhooks(item.shop, token.accessToken, o); }
