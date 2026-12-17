@@ -23,7 +23,7 @@ const METAFIELDS = Object.keys(ATTRIBUTE_DICTIONARY).map((key) => {
   const type = def.type === 'enum' || def.type === 'string' ? 'single_line_text_field'
     : def.type === 'multi_enum' ? 'list.single_line_text_field'
       : def.type === 'boolean' ? 'boolean'
-        : (Number.isInteger(def.min) && Number.isInteger(def.max) ? 'number_integer' : 'number_decimal');
+        : (key === 'powerW' || key === 'lengthCm' ? 'number_integer' : 'number_decimal');
   return { namespace: 'c3_specs', key, label: def.label, type, unit: def.unit || '', validation: def };
 });
 

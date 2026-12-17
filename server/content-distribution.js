@@ -51,7 +51,7 @@ function buildVariants(input) {
   const points = (Array.isArray(b.points) ? b.points : String(b.points || '').split(/\r?\n/)).map(clean).filter(Boolean).slice(0, 5);
   const campaign = clean(b.campaign);
   const url = safeUrl(b.sourceUrl);
-  const channels = (Array.isArray(b.channels) && b.channels.length ? b.channels : Object.keys(CHANNELS)).filter(c => CHANNELS[c]);
+  const channels = Array.from(new Set((Array.isArray(b.channels) && b.channels.length ? b.channels : Object.keys(CHANNELS)).filter(c => CHANNELS[c])));
   const out = [];
   const link = c => withUtm(url, c, campaign);
   const factLine = points.join(' · ');
@@ -63,9 +63,16 @@ function buildVariants(input) {
       titleLine = truncate(title, 120);
       text = title + '\n\n' + (summary || factLine || '') + (points.length ? '\n\nKey points:\n- ' + points.join('\n- ') : '') + (href ? '\n\nRead more: ' + href : '') + (hashtags(title) ? '\n\n' + hashtags(title) : '');
     } else if (channel === 'x') {
-      const base = truncate(title + (summary ? ' — ' + summary : ''), href ? 240 : 275);
-      text = base + (href ? '\n' + href : '') + (hashtags(title) ? '\n' + truncate(hashtags(title), 40) : '');
-      text = truncate(text, 280);
+      const linkPart = href ? '\n' + href : '';
+      const tagPart = hashtags(title) ? '\n' + truncate(hashtags(title), 40) : '';
+      const fixed = linkPart.length + tagPart.length;
+      const budget = Math.max(12, 280 - fixed);
+      let base = title + (summary ? ' — ' + summary : '');
+      base = truncate(base, budget);
+      text = base + linkPart;
+      if ((text + tagPart).length <= 280) text += tagPart;
+      if (text.length > 280) text = base.slice(0, Math.max(0, 280 - linkPart.length)).trimEnd() + linkPart;
+      text = text.slice(0, 280);
     } else if (channel === 'facebook') {
       titleLine = truncate(title, 120);
       text = title + '\n\n' + (summary || factLine) + (href ? '\n\n' + href : '');
@@ -90,11 +97,13 @@ function buildVariants(input) {
 function create(owner, input) {
   if (!owner) return { ok: false, code: 'OWNER_REQUIRED' };
   const b = input || {};
-  const title = clean(b.title);
+  const title = clean(b.title).slice(0, 300);
   if (!title) return { ok: false, code: 'DISTRIBUTION_TITLE_REQUIRED', msg: '请填写内容标题' };
   const channels = (Array.isArray(b.channels) ? b.channels : Object.keys(CHANNELS)).filter(c => CHANNELS[c]);
   if (!channels.length) return { ok: false, code: 'DISTRIBUTION_CHANNEL_REQUIRED', msg: '至少选择一个分发渠道' };
   const variants = buildVariants({ ...b, title, channels });
+  const rawSourceUrl = clean(b.sourceUrl);
+  if (rawSourceUrl && !safeUrl(rawSourceUrl)) return { ok: false, code: 'DISTRIBUTION_URL_INVALID', msg: '原文链接必须是 https 公网地址' };
   const scheduledAt = clean(b.scheduledAt);
   let schedule = null;
   if (scheduledAt) {

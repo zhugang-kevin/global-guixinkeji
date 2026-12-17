@@ -2928,13 +2928,33 @@
             field('SKU（商品货号）', input('sh_sku', 'SKU-001')) +
             field('目标销售渠道', input('sh_publication', '先读取渠道，再选择') + btn('读取渠道', 'act.shopify.publications', 'ghost sm') + '<div id="sh_channels" class="hint"></div>') +
             field('图片安全网址（每行一张）', '<textarea id="sh_images" rows="4" placeholder="https://.../product.jpg"></textarea>', '', 2) +
+            field('搜索标题（可空自动生成）', input('sh_seo_title', '例如：240W USB-C Cable | Brand')) +
+            field('搜索描述（可空自动生成）', input('sh_seo_desc', '一到两句真实产品说明，不堆关键词')) +
+            field('输入端类型（可选）', input('sh_conn_from', '例如 USB-C')) +
+            field('设备端类型（可选）', input('sh_conn_to', '例如 USB-C')) +
+            field('最大充电功率 W（可选）', input('sh_power', '例如 240', 'number')) +
+            field('数据速率 Gbps（可选）', input('sh_data', '例如 40', 'number')) +
+            field('视频输出（可选）', input('sh_video', 'none / 4K@60Hz / 8K@60Hz')) +
+            field('协议（逗号分隔，可选）', input('sh_protocols', '例如 PD 3.1, USB4')) +
+            field('线长 cm（可选）', input('sh_length', '例如 120', 'number')) +
+            field('适用设备类型（逗号分隔，可选）', input('sh_devices', '例如 phone, laptop')) +
             '</div>' +
             '<label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;margin-top:10px"><input type="checkbox" id="sh_optimize" checked style="margin-top:2px"> <span>上传前先优化文案（AI/规则；会写入商品，已双签需重新签收）</span></label>' +
             '<p class="hint">请核对商品标题、描述、价格、货号、图片和目标渠道。系统会自动生成搜索标题与搜索描述，并预览商品结构化数据；已登记的 3C 规格会同步为 Shopify 属性；商品文案门禁只看标题（10–60 字）和描述（50–160 字），不通过不会入队；图片和店铺政策仍以 Shopify 实际处理结果为准。</p>',
           actions: [{ label: '取消', kind: 'ghost' }, { label: '确认提交刊登任务', kind: 'primary', onClick: function (h) {
             var images = String(OPC.value('sh_images') || '').split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (url) { return { url: url, alt: item.title }; });
             var optEl = document.getElementById('sh_optimize');
-            var payload = { listingId: arg, shopDomain: OPC.value('sh_domain'), handle: OPC.value('sh_handle'), sku: OPC.value('sh_sku'), publicationId: OPC.value('sh_publication'), images: images, optimize: !!(optEl && optEl.checked) };
+            function sv(id) { return String(OPC.value(id) || '').trim(); }
+            var attrs = {};
+            if (sv('sh_conn_from')) attrs.connectorFrom = sv('sh_conn_from');
+            if (sv('sh_conn_to')) attrs.connectorTo = sv('sh_conn_to');
+            if (sv('sh_power')) attrs.powerW = Number(sv('sh_power'));
+            if (sv('sh_data')) attrs.dataRateGbps = Number(sv('sh_data'));
+            if (sv('sh_video')) attrs.videoResolution = sv('sh_video');
+            if (sv('sh_protocols')) attrs.protocols = sv('sh_protocols').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+            if (sv('sh_length')) attrs.lengthCm = Number(sv('sh_length'));
+            if (sv('sh_devices')) attrs.deviceTypes = sv('sh_devices').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+            var payload = { listingId: arg, shopDomain: OPC.value('sh_domain'), handle: OPC.value('sh_handle'), sku: OPC.value('sh_sku'), publicationId: OPC.value('sh_publication'), images: images, metaTitle: sv('sh_seo_title'), metaDescription: sv('sh_seo_desc'), attributes: Object.keys(attrs).length ? attrs : undefined, optimize: !!(optEl && optEl.checked) };
             OPC.apiPost('/api/shopify/queue', payload).then(function (res) {
               if (!res || !res.ok) return;
               h.close(); OPC.toastOk(res.optimized ? '内容已优化并通过门禁，已提交上传任务' : (res.reused ? '沿用上次优化结果，已提交上传任务' : '已提交 Shopify 刊登任务；系统会自动检查凭证并上传')); loadListings();
@@ -3747,7 +3767,7 @@
     A('act.landing.save', function () {
       var v = function (id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
       var faqs = v('lnd_faqs').split(/\r?\n/).map(function (line) { var i = line.indexOf('|'); return i > 0 ? { q: line.slice(0, i).trim(), a: line.slice(i + 1).trim() } : null; }).filter(function (x) { return x && x.q && x.a; });
-      var body = { id: S.landing.selected || undefined, templateSlug: v('lnd_tpl'), brandName: v('lnd_brand'), publicSlug: v('lnd_slug'), title: v('lnd_title'), subtitle: v('lnd_subtitle'), imageUrl: v('lnd_image'), ctaLabel: v('lnd_cta_label'), ctaUrl: v('lnd_cta_url'), seoTitle: v('lnd_seo_title'), seoDescription: v('lnd_seo_desc'), faqs: faqs };
+      var body = { id: S.landing.selected || undefined, templateSlug: v('lnd_tpl'), brandName: v('lnd_brand'), publicSlug: v('lnd_slug'), title: v('lnd_title'), subtitle: v('lnd_subtitle'), imageUrl: v('lnd_image'), ctaLabel: v('lnd_cta_label'), ctaUrl: v('lnd_cta_url'), seoTitle: v('lnd_seo_title'), seoDescription: v('lnd_seo_desc'), faqs: faqs, shopDomain: v('lnd_shop') };
       OPC.apiPost('/api/landing/pages', body).then(function (r) {
         if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '保存失败'); return; }
         S.landing.selected = r.page.id;
@@ -3804,7 +3824,8 @@
       var p = String(arg || '').split('|'); var d = (S.dist.rows || []).filter(function (x) { return x.id === p[0]; })[0];
       var v = d && (d.variants || []).filter(function (x) { return x.channel === p[1]; })[0];
       if (!v) return;
-      var text = (v.title ? v.title + '\n' : '') + (v.text || '');
+      var text = v.text || '';
+      if (v.title && text.indexOf(v.title) < 0) text = v.title + '\n' + text;
       var done = function () { OPC.apiPost('/api/distribution/update', { id: d.id, channel: v.channel, copied: true }).then(loadDistribution).catch(function () {}); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { OPC.toastOk('已复制'); done(); }).catch(function () { global.prompt('请手动复制：', text); });
       else global.prompt('请手动复制：', text);
@@ -4711,7 +4732,8 @@
       var status = p.status === 'published' ? '<span class="pill ok">已发布</span>' : '<span class="pill warn">草稿</span>';
       var links = '';
       if (p.status === 'published') links += ' <a class="btn ghost sm" href="/l/' + OPC.esc(p.publicSlug) + '" target="_blank" rel="noopener">看平台页面</a>';
-      if (p.shopifyPage && p.shopifyPage.url) links += ' <a class="btn ghost sm" href="' + OPC.esc(p.shopifyPage.url) + '" target="_blank" rel="noopener">看 Shopify 页面</a>';
+      if (p.shopifyPage && p.shopifyPage.isPublished && p.shopifyPage.url) links += ' <a class="btn ghost sm" href="' + OPC.esc(p.shopifyPage.url) + '" target="_blank" rel="noopener">看 Shopify 页面</a>';
+      else if (p.shopifyPage && p.shopifyPage.adminUrl) links += ' <a class="btn ghost sm" href="' + OPC.esc(p.shopifyPage.adminUrl) + '" target="_blank" rel="noopener">Shopify 后台草稿</a>';
       return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px">' +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + OPC.esc(p.brandName || p.publicSlug) + '</b> ' + status +
         '<span class="hint">模板：' + OPC.esc(p.templateSlug) + ' · 短名：/l/' + OPC.esc(p.publicSlug) + '</span>' +

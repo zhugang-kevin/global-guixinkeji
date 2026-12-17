@@ -340,6 +340,8 @@ function deliverySnapshot(l) {
   return {
     title: clean(o.title),
     desc: str(o.desc).replace(/\r\n/g, '\n').trim(),
+    metaTitle: clean(o.metaTitle),
+    metaDescription: clean(o.metaDescription),
     tags: tagsOf(o),
     bullets: bulletsOf(o),
     priceUsd: priceValue(o),

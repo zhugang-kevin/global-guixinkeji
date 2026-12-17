@@ -54,6 +54,10 @@ function mock() {
   ok(r.ok && r.record.status === 'verified' && m.state.remote.handle === 'seo-product', '带 SEO 与 metafields 的商品上传成功', r);
   ok(m.state.metafields.length === 5 && m.state.metafields.some(x => x.namespace === 'c3_specs' && x.key === 'powerW' && x.value === '240'), 'c3_specs metafields 写入并回读', m.state.metafields);
   ok(upload.buildInput(withSeo).seo && !('metafields' in upload.buildInput(withSeo)), 'metafields 通过独立写入不混入 productSet.input');
+  const mfTypes = pi.toShopifyMetafields({ connectorFrom: 'USB-C', connectorTo: 'USB-C', powerW: 240, dataRateGbps: 0.48, lengthCm: 100 }).metafields;
+  ok(mfTypes.some(x => x.key === 'dataRateGbps' && x.type === 'number_decimal') && mfTypes.some(x => x.key === 'powerW' && x.type === 'number_integer'), '小数数据速率使用 number_decimal，功率/长度使用 number_integer', mfTypes);
+  const review = require('./review-core');
+  ok(review.contentHash({ title: 'T', desc: 'D', metaTitle: 'A' }) !== review.contentHash({ title: 'T', desc: 'D', metaTitle: 'B' }), 'SEO 标题/描述变化会使双签内容指纹失效');
 
   const sc = schema.buildProductSchema({ title: '240W USB-C Cable', desc: '<p>Fast charging cable</p>', priceUsd: 29.9, shopifySku: 'SEO-1', type: 'Cables', shopifyImages: [{ url: 'https://example.com/cable.jpg' }] }, { url: 'https://shop.example.com/products/seo-product' });
   ok(sc.ok && sc.schema['@type'] === 'Product' && sc.schema.offers.price === '29.9' && sc.schema.offers.priceCurrency === 'USD' && sc.schema.url.includes('/products/seo-product'), 'Product JSON-LD 生成标题/描述/SKU/Offer', sc);
@@ -64,6 +68,18 @@ function mock() {
   ok(sc100.ok && sc100.score === 100 && sc100.checks.every(c => c.ok), '内容 SEO/GEO/AEO 评分满分示例', sc100);
   const scBad = score.scoreContent({ title: 'x' });
   ok(scBad.ok && scBad.score < 50 && scBad.checks.some(c => !c.ok), '缺内容如实低分');
+  const dp = require('./shopify-draft-push');
+  const dCalls = [];
+  const dClient = () => ({ request: async (_u, req) => {
+    const b = JSON.parse(req.body); dCalls.push(b);
+    if (/blogs\(/.test(b.query)) return { status: 200, json: { data: { shop: { name: 'Test Store' }, blogs: { nodes: [{ id: 'gid://shopify/Blog/1', handle: 'journal', title: 'Journal' }] } } } };
+    if (/articleCreate/.test(b.query)) return { status: 200, json: { data: { articleCreate: { article: { id: 'gid://shopify/Article/9', handle: 'a', title: 'A', isPublished: false, blog: { handle: 'journal' } }, userErrors: [] } } } };
+    if (/metafieldsSet/.test(b.query)) return { status: 200, json: { data: { metafieldsSet: { metafields: [], userErrors: [] } } } };
+    throw new Error('unexpected');
+  } });
+  const artOut = await dp.pushDraft({ owner: 'o@example.com', shopDomain: 'seo-test.myshopify.com', type: 'article', vaultResolve: async () => ({ accessToken: 't' }), clientFactory: dClient, fields: { title: 'My article title', content: 'Body', meta_title: 'MT title', meta_description: 'MD description' } });
+  const mfCall = dCalls.find(c => /metafieldsSet/.test(c.query));
+  ok(artOut.ok && artOut.seoWritten === true && artOut.warnings.length === 0 && mfCall && mfCall.variables.metafields.some(m => m.namespace === 'global' && m.key === 'title_tag' && m.value === 'MT title') && mfCall.variables.metafields.some(m => m.key === 'description_tag'), '文章草稿 SEO 标题/描述成功写回并在失败时保留告警路径', artOut);
   const apiSource = fs.readFileSync(path.join(__dirname, 'platform-api.js'), 'utf8');
   ok(['/api/copy/seo-score', '/api/seo/product-schema', '/api/shopify/queue'].every(x => apiSource.includes(x)), '平台 API 已接入 SEO 评分与商品 schema 路由');
 

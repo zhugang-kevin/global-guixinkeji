@@ -1173,7 +1173,9 @@ const SCRIPTS = {
   LANDING_SLUG_TAKEN: { scene: '落地页网址短名已被占用', reply: '这个公开短名已被其他页面使用，系统没有覆盖。请换一个短名后重试。', steps: ['修改页面网址短名', '重新保存'], escalate: false },
   SHOPIFY_PAGES_FAILED: { scene: '读取 Shopify 页面失败', reply: '系统无法读取店铺已有页面，未执行落地页发布。请检查店铺连接与内容写入权限。', steps: ['确认 Guixin Connector 已连接', '确认已授予内容写入权限', '重新发布'], escalate: true },
   LANDING_PUBLISH_FAILED: { scene: '落地页发布到 Shopify 失败', reply: 'Shopify 拒绝了页面写入或连接凭证不可用，系统没有把落地页标记为已发布到 Shopify。请检查域名、连接与内容权限。', steps: ['确认店铺域名正确', '确认已连接 Guixin Connector', '重试发布'], escalate: true },
-  SCHEMA_TITLE_REQUIRED: { scene: '生成商品结构化数据缺少标题', reply: '商品没有标题，系统无法生成有效的商品结构化数据预览。请先补齐商品标题。', steps: ['打开我的商品', '补齐商品标题后重试'], escalate: false }
+  SCHEMA_TITLE_REQUIRED: { scene: '生成商品结构化数据缺少标题', reply: '商品没有标题，系统无法生成有效的商品结构化数据预览。请先补齐商品标题。', steps: ['打开我的商品', '补齐商品标题后重试'], escalate: false },
+  DISTRIBUTION_URL_INVALID: { scene: '分发原文链接无效', reply: '原文链接必须是以 https:// 开头的公网地址，系统没有生成分发包。请检查链接后重试。', steps: ['填写完整的 https 原文链接', '重新生成分发包'], escalate: false },
+  LANDING_URL_INVALID: { scene: '落地页链接或图片地址无效', reply: '主图或按钮链接必须是 https 公网地址（主图也可用 /uploads/ 平台图片），系统没有保存这次修改。', steps: ['改成 https 地址或留空按钮链接', '重新保存落地页'], escalate: false }
 
 };
 

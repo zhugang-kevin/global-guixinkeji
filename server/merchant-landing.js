@@ -50,11 +50,25 @@ function save(owner, input) {
   const brandName = cleanSlice(b.brandName || (existing && existing.brandName) || tpl.brand && tpl.brand.name || 'Your Brand', 80);
   const title = cleanSlice(b.title || (existing && existing.title) || tpl.hero && tpl.hero.title || 'Your headline', 140);
   const subtitle = cleanSlice(b.subtitle || (existing && existing.subtitle) || tpl.hero && tpl.hero.subtitle || '', 600);
-  const publicSlug = slugify(b.publicSlug || (existing && existing.publicSlug) || (brandName + '-' + tpl.slug));
+  const explicitSlug = slugify(b.publicSlug || (existing && existing.publicSlug) || '');
+  const brandSlug = slugify(brandName);
+  const publicSlug = explicitSlug || ((brandSlug ? brandSlug + '-' : '') + tpl.slug + '-' + crypto.randomBytes(2).toString('hex')).slice(0, 60);
   if (!publicSlug) return { ok: false, code: 'LANDING_SLUG_INVALID', msg: '页面网址短名必须包含英文字母或数字' };
   if (arr.some(x => x.publicSlug === publicSlug && x.id !== (existing && existing.id))) return { ok: false, code: 'LANDING_SLUG_TAKEN', msg: '这个页面网址已被使用，请换一个短名' };
-  const imageUrl = safeHttpUrl(b.imageUrl !== undefined ? b.imageUrl : (existing && existing.imageUrl), true);
-  const ctaUrl = safeHttpUrl(b.ctaUrl !== undefined ? b.ctaUrl : (existing && existing.ctaUrl), false) || safeHttpUrl((existing && existing.ctaUrl) || '', false);
+  let shopDomain = existing && existing.shopDomain || '';
+  if (b.shopDomain !== undefined) {
+    const rawShop = clean(b.shopDomain);
+    if (rawShop) {
+      try { shopDomain = core.normalizeShopDomain(rawShop); }
+      catch (e) { return { ok: false, code: 'INVALID_SHOP_DOMAIN', msg: 'Shopify 店铺域名必须是 xxx.myshopify.com' }; }
+    } else shopDomain = '';
+  }
+  const rawImage = clean(b.imageUrl !== undefined ? b.imageUrl : ((existing && existing.imageUrl) || ''));
+  const imageUrl = safeHttpUrl(rawImage, true);
+  if (rawImage && !imageUrl) return { ok: false, code: 'LANDING_URL_INVALID', msg: '主图地址必须是 https 公网地址或以 /uploads/ 开头' };
+  const rawCta = clean(b.ctaUrl !== undefined ? b.ctaUrl : ((existing && existing.ctaUrl) || ''));
+  const ctaUrl = safeHttpUrl(rawCta, false);
+  if (rawCta && !ctaUrl) return { ok: false, code: 'LANDING_URL_INVALID', msg: '按钮链接必须是 https 公网地址，或留空使用默认留资表单' };
   const ctaLabel = cleanSlice(b.ctaLabel || (existing && existing.ctaLabel) || 'Contact us', 40);
   const seoTitle = cleanSlice(b.seoTitle || (existing && existing.seoTitle) || (title + ' | ' + brandName), 70);
   const seoDescription = cleanSlice(b.seoDescription || (existing && existing.seoDescription) || subtitle || tpl.seo && tpl.seo.description || '', 200);
@@ -62,7 +76,7 @@ function save(owner, input) {
   const record = existing || { id: 'LDP-' + crypto.randomBytes(5).toString('hex'), owner, status: 'draft', createdAt: now() };
   Object.assign(record, {
     templateSlug: tpl.slug, publicSlug, brandName, title, subtitle, imageUrl, ctaLabel, ctaUrl,
-    seoTitle, seoDescription, faqs, status: existing ? existing.status : 'draft',
+    seoTitle, seoDescription, faqs, shopDomain, status: existing ? existing.status : 'draft',
     updatedAt: now()
   });
   if (!existing) arr.push(record);
@@ -180,10 +194,13 @@ async function publishShopify(owner, id, input, deps) {
     if (res.json && res.json.errors || !payload || (payload.userErrors || []).length || !payload.page || !payload.page.id) {
       return { ok: false, code: 'LANDING_PUBLISH_FAILED', msg: 'Shopify 页面写入失败：' + String(((payload && payload.userErrors && payload.userErrors[0] && payload.userErrors[0].message) || (res.json && res.json.errors && res.json.errors[0] && res.json.errors[0].message) || '请检查 write_content 权限')).slice(0, 200) };
     }
-    rec.status = 'published';
-    rec.publishedAt = rec.publishedAt || now();
+    if (o.publish === true) {
+      rec.status = 'published';
+      rec.publishedAt = rec.publishedAt || now();
+    }
     rec.shopDomain = shopDomain;
-    rec.shopifyPage = { id: payload.page.id, handle: payload.page.handle, isPublished: payload.page.isPublished === true, url: 'https://' + shopDomain + '/pages/' + payload.page.handle, at: now() };
+    const pageNum = String(payload.page.id || '').match(/(\d+)\s*$/);
+    rec.shopifyPage = { id: payload.page.id, handle: payload.page.handle, isPublished: payload.page.isPublished === true, url: 'https://' + shopDomain + '/pages/' + payload.page.handle, adminUrl: pageNum ? ('https://admin.shopify.com/store/' + shopDomain.split('.')[0] + '/pages/' + pageNum[1]) : '', at: now() };
     rec.updatedAt = now();
     saveAll(arr);
     return { ok: true, page: rec, shopify: rec.shopifyPage };

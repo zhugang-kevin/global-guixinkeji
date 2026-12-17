@@ -43,7 +43,9 @@ function normalizeMetafields(list) {
     const value = m.value === undefined || m.value === null ? '' : String(m.value);
     if (!value) continue;
     if (value.length > 5000) { errors.push('metafield 值过长：' + key); continue; }
-    out.push({ namespace, key, type, value });
+    const idx = out.findIndex(x => x.namespace === namespace && x.key === key);
+    const row = { namespace, key, type, value };
+    if (idx >= 0) out[idx] = row; else out.push(row);
   }
   return { ok: errors.length === 0, metafields: out, errors };
 }

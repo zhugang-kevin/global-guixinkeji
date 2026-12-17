@@ -1746,11 +1746,17 @@ const requestHandler = async (req, res) => {
       if (metaDesc.length < 50) metaDesc = [source.title, metaDesc, source.type, source.material].filter(Boolean).join(' — ').replace(/\s+/g, ' ').trim();
       metaDesc = metaDesc.slice(0, 200);
       let metafields = Array.isArray(b.metafields) ? b.metafields : [];
+      if (!metafields.length && b.attributes && typeof b.attributes === 'object' && !Array.isArray(b.attributes)) {
+        const conv = productIntelligence.toShopifyMetafields(b.attributes);
+        if (!conv.ok) return send(res, 400, { ok: false, code: 'ATTRIBUTES_INVALID', msg: '商品属性不符合 3C 属性字典', errors: conv.errors });
+        metafields = conv.metafields;
+      }
       if (!metafields.length && source.facts && typeof source.facts === 'object') {
         const attrs = source.facts.c3_specs || source.facts.attributes;
         if (attrs && typeof attrs === 'object') {
           const conv = productIntelligence.toShopifyMetafields(attrs);
-          if (conv.ok) metafields = conv.metafields;
+          if (!conv.ok) return send(res, 400, { ok: false, code: 'ATTRIBUTES_INVALID', msg: '商品规格不符合 3C 属性字典', errors: conv.errors });
+          metafields = conv.metafields;
         }
       }
       const product = {
@@ -2935,7 +2941,7 @@ const requestHandler = async (req, res) => {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能修改落地页' });
       const b = await readBody(req);
       const out = merchantLanding.save(ctxBase.owner, b);
-      return send(res, out.ok ? 200 : (out.code === 'LANDING_NOT_FOUND' || out.code === 'LANDING_SLUG_TAKEN' ? 409 : 400), out);
+      return send(res, out.ok ? 200 : (out.code === 'LANDING_NOT_FOUND' ? 404 : (out.code === 'LANDING_SLUG_TAKEN' ? 409 : 400)), out);
     }
     if (req.method === 'POST' && p === '/api/landing/pages/publish-local') {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能发布落地页' });

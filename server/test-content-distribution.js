@@ -19,6 +19,9 @@ ok(created.ok && created.distribution.variants.length === 7 && created.distribut
 const vs = created.distribution.variants;
 const x = vs.find(v => v.channel === 'x');
 ok(x && x.text.length <= 280 && /utm_source=twitter/.test(x.link) && /utm_campaign=spring-guide/.test(x.link), 'X 文案不超过 280 且链接带来源参数', x);
+  const longX = dist.buildVariants({ title: 'A very long article title about choosing the right USB-C charging and data cable for laptops and monitors', summary: 'A long summary that should be shortened safely while keeping the full tracking link intact for readers.', sourceUrl: 'https://shop.example.com/blogs/news/usb-c-guide', campaign: 'long', channels: ['x'] })[0];
+  ok(longX.text.length <= 280 && longX.text.includes(longX.link), '长标题下 X 文案仍保留完整链接且不超过 280', longX);
+  ok(dist.create('owner@example.com', { title: 'Bad url', sourceUrl: 'not-a-url', channels: ['x'] }).code === 'DISTRIBUTION_URL_INVALID', '非法原文链接被拒绝');
 ok(vs.every(v => v.link.includes('utm_source=') && v.link.includes('utm_source=linkedin') === (v.channel === 'linkedin') || v.channel !== 'linkedin'), '各渠道链接使用对应 utm_source');
 ok(vs.every(v => v.text.includes('Check connector type') || v.channel === 'x' || v.channel === 'email' || v.channel === 'youtube_script' || v.channel === 'facebook' || v.channel === 'pinterest'), '文案包含真实要点而不编造');
 ok(vs.find(v => v.channel === 'email').text.includes('Unsubscribe'), '邮件版本包含同意/退订提示');

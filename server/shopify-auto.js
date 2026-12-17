@@ -79,9 +79,10 @@ function resolveConfig(listing, store) {
   const options = optionDefs(variants);
   const seoTitle = String(L.metaTitle || L.title || '').replace(/\s+/g, ' ').trim().slice(0, 70);
   const seoDescRaw = String(L.metaDescription || L.desc || '').replace(/\s+/g, ' ').trim();
-  const seoDesc = (seoDescRaw.length >= 50 ? seoDescRaw : (String(L.title || '').trim() + ' — ' + seoDescRaw)).replace(/^\s*—\s*$/, '').trim().slice(0, 200);
+  const seoDesc = (seoDescRaw.length >= 50 ? seoDescRaw : [String(L.title || '').trim(), seoDescRaw].filter(Boolean).join(' — ')).trim().slice(0, 200);
   const attrs = L.facts && typeof L.facts === 'object' ? (L.facts.c3_specs || L.facts.attributes) : null;
-  const mf = attrs && typeof attrs === 'object' ? productIntelligence.toShopifyMetafields(attrs) : { ok: false };
+  const mf = attrs && typeof attrs === 'object' ? productIntelligence.toShopifyMetafields(attrs) : { ok: true, metafields: [] };
+  if (!mf.ok) return { ok: false, code: 'ATTRIBUTES_INVALID', msg: '商品规格不符合 3C 属性字典', errors: mf.errors };
   const product = {
     approved: true,
     handle,

@@ -35,25 +35,40 @@ function ok(c, name, extra) { if (c) { pass++; console.log('  ✓ ' + name); } e
   const edit = landing.save('owner@example.com', { id, templateSlug: 'electronics', brandName: 'Acme Cables', publicSlug: 'acme-cables', title: 'Updated headline' });
   ok(edit.ok && edit.page.title === 'Updated headline' && edit.page.status === 'published', '更新资料保留已发布状态');
   ok(landing.save('other@example.com', { id, templateSlug: 'electronics', title: 'hijack' }).code === 'LANDING_NOT_FOUND', '不能修改他人落地页');
+  ok(landing.save('owner@example.com', { id, templateSlug: 'electronics', imageUrl: 'javascript:alert(1)' }).code === 'LANDING_URL_INVALID', '非法主图地址被拒绝');
+  ok(landing.save('owner@example.com', { id, templateSlug: 'electronics', ctaUrl: 'http://unsafe.example.com' }).code === 'LANDING_URL_INVALID', '非加密按钮链接被拒绝');
 
   const calls = [];
-  let pageExists = false;
+  const pages = [];
+  let nextPage = 8;
   const mockClient = { request: async (_u, req) => {
     const { query, variables } = JSON.parse(req.body);
     calls.push({ query, variables });
-    if (query.includes('query LandingPagesLookup')) return { json: { data: { pages: { nodes: pageExists ? [{ id: 'gid://shopify/Page/8', handle: 'landing-acme-cables', title: 'old' }] : [] } } } };
-    if (query.includes('mutation CreateLandingPage')) { pageExists = true; return { json: { data: { pageCreate: { page: { id: 'gid://shopify/Page/9', handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, seo: variables.page.seo }, userErrors: [] } } } }; }
-    if (query.includes('mutation UpdateLandingPage')) return { json: { data: { pageUpdate: { page: { id: 'gid://shopify/Page/8', handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, seo: variables.page.seo }, userErrors: [] } } } };
+    if (query.includes('query LandingPagesLookup')) return { json: { data: { pages: { nodes: pages } } } };
+    if (query.includes('mutation CreateLandingPage')) {
+      const page = { id: 'gid://shopify/Page/' + (nextPage++), handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, seo: variables.page.seo };
+      pages.push(page);
+      return { json: { data: { pageCreate: { page, userErrors: [] } } } };
+    }
+    if (query.includes('mutation UpdateLandingPage')) {
+      const hit = pages.find(x => x.id === variables.id);
+      if (hit) Object.assign(hit, { handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, seo: variables.page.seo });
+      return { json: { data: { pageUpdate: { page: hit || { id: variables.id, handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, seo: variables.page.seo }, userErrors: [] } } } };
+    }
     throw new Error('Unexpected query');
   } };
   const deps = { vaultResolve: async () => ({ accessToken: 't' }), clientFactory: () => mockClient };
+  const savedShop = landing.save('owner2@example.com', { templateSlug: 'electronics', brandName: 'Shop Brand', publicSlug: 'shop-brand', title: 'Shop page', shopDomain: 'shop-brand.myshopify.com' });
+  ok(savedShop.ok && savedShop.page.shopDomain === 'shop-brand.myshopify.com' && savedShop.page.status === 'draft', '保存店铺域名并保持草稿');
+  const shopDraftPub = await landing.publishShopify('owner2@example.com', savedShop.page.id, { publish: false }, deps);
+  ok(shopDraftPub.ok && shopDraftPub.page.status === 'draft' && landing.getPublic('shop-brand') === null && /admin\.shopify\.com\/store\/shop-brand\/pages\//.test(shopDraftPub.page.shopifyPage.adminUrl), '发布 Shopify 草稿不会暴露平台页面，并返回后台链接', shopDraftPub);
   const shopPub = await landing.publishShopify('owner@example.com', id, { shopDomain: 'acme.myshopify.com', publish: false }, deps);
-  ok(shopPub.ok && shopPub.shopify.id === 'gid://shopify/Page/9' && shopPub.shopify.url === 'https://acme.myshopify.com/pages/landing-acme-cables', '创建 Shopify 页面（草稿）', shopPub);
-  const createCall = calls.find(c => c.query.includes('mutation CreateLandingPage'));
+  ok(shopPub.ok && /^gid:\/\/shopify\/Page\/\d+$/.test(shopPub.shopify.id) && shopPub.shopify.url === 'https://acme.myshopify.com/pages/landing-acme-cables', '创建 Shopify 页面（草稿）', shopPub);
+  const createCall = calls.find(c => c.query.includes('mutation CreateLandingPage') && c.variables.page.handle === 'landing-acme-cables');
   ok(createCall && createCall.variables.page.seo.title && createCall.variables.page.seo.description && createCall.variables.page.isPublished === false && /<h1>Updated headline<\/h1>/.test(createCall.variables.page.body), 'Shopify 页面带 SEO 标题/描述与正文', createCall && createCall.variables.page);
   const shopPub2 = await landing.publishShopify('owner@example.com', id, { shopDomain: 'acme.myshopify.com', publish: true }, deps);
   const updateCall = calls.filter(c => c.query.includes('mutation UpdateLandingPage')).pop();
-  ok(shopPub2.ok && shopPub2.shopify.isPublished === true && updateCall && updateCall.variables.id === 'gid://shopify/Page/8' && updateCall.variables.page.isPublished === true, '已有 Shopify 页面改为更新并可发布', shopPub2);
+  ok(shopPub2.ok && shopPub2.shopify.isPublished === true && updateCall && updateCall.variables.id === shopPub.shopify.id && updateCall.variables.page.isPublished === true, '已有 Shopify 页面改为更新并可发布', shopPub2);
   ok((await landing.publishShopify('other@example.com', id, { shopDomain: 'acme.myshopify.com' }, deps)).code === 'LANDING_NOT_FOUND', '不能发布他人落地页');
   ok((await landing.publishShopify('owner@example.com', id, { shopDomain: 'bad' }, deps)).ok === false, '非法店铺域名拒绝发布');
 
