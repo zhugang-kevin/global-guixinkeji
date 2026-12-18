@@ -22,14 +22,13 @@ const CLEAN = [
 let pass = 0, fail = 0; const fails = [];
 function ok(name, cond) { if (cond) { pass++; console.log('  ✅', name); } else { fail++; fails.push(name); console.log('  ❌', name); } }
 
-const PORT = 3999;
 const { server } = require('./platform-api');
 
 function req(method, p, body, token) {
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : null;
     const r = http.request({
-      host: 'localhost', port: PORT, path: p, method,
+      host: '127.0.0.1', port: server.address().port, path: p, method,
       headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { authorization: 'Bearer ' + token } : {})
     }, res => {
       let d = ''; res.on('data', c => d += c);
@@ -55,8 +54,8 @@ const GOOD_PAGE = `<!doctype html><html lang="en-US"><head>
 </head><body><h1>Handmade Yak Wool Shawl from Lhasa Tibet</h1><h2>Is it handmade?</h2><p>Yes.</p></body></html>`;
 
 (async () => {
-  await new Promise(r => server.listen(PORT, r));
-  console.log('\n[生态层真实接入验证] 端口 ' + PORT);
+  await new Promise((r, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', () => { server.off('error', reject); r(); }); });
+  console.log('\n[生态层真实接入验证] 端口 ' + server.address().port);
 
   let T = null;   // 普通付费用户 token
   let SA = null;  // 平台主 token

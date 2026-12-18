@@ -3,6 +3,7 @@
    只做内容与计划记录；不冒充已自动发布到第三方平台（无账号授权时需人工复制发布并回填链接）。 */
 const crypto = require('crypto');
 const store = require('./store');
+const planLimits = require('./plan-limits');
 const FILE = 'content_distributions.json';
 
 const CHANNELS = {
@@ -49,9 +50,9 @@ function buildVariants(input) {
   const title = clean(b.title);
   const summary = clean(b.summary);
   const points = (Array.isArray(b.points) ? b.points : String(b.points || '').split(/\r?\n/)).map(clean).filter(Boolean).slice(0, 5);
-  const campaign = clean(b.campaign);
+  const campaign = clean(b.campaign).slice(0, 80);
   const url = safeUrl(b.sourceUrl);
-  const channels = Array.from(new Set((Array.isArray(b.channels) && b.channels.length ? b.channels : Object.keys(CHANNELS)).filter(c => CHANNELS[c])));
+  const channels = Array.from(new Set((Array.isArray(b.channels) && b.channels.length ? b.channels : Object.keys(CHANNELS)).filter(c => typeof c === 'string' && Object.hasOwn(CHANNELS, c))));
   const out = [];
   const link = c => withUtm(url, c, campaign);
   const factLine = points.join(' · ');
@@ -72,7 +73,8 @@ function buildVariants(input) {
       text = base + linkPart;
       if ((text + tagPart).length <= 280) text += tagPart;
       if (text.length > 280) text = base.slice(0, Math.max(0, 280 - linkPart.length)).trimEnd() + linkPart;
-      text = text.slice(0, 280);
+      // A truncated link is worse than an unpublishable draft. create() reports
+      // an oversized URL instead of silently sending visitors to a broken one.
     } else if (channel === 'facebook') {
       titleLine = truncate(title, 120);
       text = title + '\n\n' + (summary || factLine) + (href ? '\n\n' + href : '');
@@ -96,12 +98,23 @@ function buildVariants(input) {
 
 function create(owner, input) {
   if (!owner) return { ok: false, code: 'OWNER_REQUIRED' };
+  const arrBefore = loadAll();
+  const quota = planLimits.assertQuota(owner, 'distributionItems', arrBefore.filter(x => x.owner === owner).length);
+  if (!quota.ok) return quota;
   const b = input || {};
   const title = clean(b.title).slice(0, 300);
+  const shopDomain = clean(b.shopDomain).toLowerCase();
+  if (shopDomain && !require('./store-core').list(owner).some(s => s.platform === 'Shopify' &&
+      String(s.shopifyDomain || '').trim().toLowerCase() === shopDomain)) {
+    return { ok: false, code: 'SHOPIFY_STORE_MISMATCH', msg: '请选择当前账号下的店铺' };
+  }
   if (!title) return { ok: false, code: 'DISTRIBUTION_TITLE_REQUIRED', msg: '请填写内容标题' };
-  const channels = (Array.isArray(b.channels) ? b.channels : Object.keys(CHANNELS)).filter(c => CHANNELS[c]);
+  const channels = [...new Set((Array.isArray(b.channels) ? b.channels : Object.keys(CHANNELS)).filter(c => typeof c === 'string' && Object.hasOwn(CHANNELS, c)))];
   if (!channels.length) return { ok: false, code: 'DISTRIBUTION_CHANNEL_REQUIRED', msg: '至少选择一个分发渠道' };
   const variants = buildVariants({ ...b, title, channels });
+  if (variants.some(v => v.channel === 'x' && (v.text.length > 280 || v.link.length > 267))) {
+    return { ok: false, code: 'DISTRIBUTION_URL_INVALID', msg: '含追踪参数的网址过长，请缩短网址或活动名称，或取消 X 渠道。' };
+  }
   const rawSourceUrl = clean(b.sourceUrl);
   if (rawSourceUrl && !safeUrl(rawSourceUrl)) return { ok: false, code: 'DISTRIBUTION_URL_INVALID', msg: '原文链接必须是 https 公网地址' };
   const scheduledAt = clean(b.scheduledAt);
@@ -112,14 +125,14 @@ function create(owner, input) {
     schedule = new Date(t).toISOString();
   }
   const rec = {
-    id: 'DST-' + crypto.randomBytes(5).toString('hex'), owner,
+    id: 'DST-' + crypto.randomBytes(5).toString('hex'), owner, shopDomain,
     sourceType: ['article', 'product', 'manual'].includes(b.sourceType) ? b.sourceType : 'manual',
     title, summary: clean(b.summary), points: (Array.isArray(b.points) ? b.points : String(b.points || '').split(/\r?\n/)).map(clean).filter(Boolean),
     sourceUrl: safeUrl(b.sourceUrl), campaign: clean(b.campaign).slice(0, 80),
     channels, variants, scheduledAt: schedule, status: schedule ? 'scheduled' : 'draft',
     createdAt: now(), updatedAt: now()
   };
-  const arr = loadAll(); arr.push(rec); saveAll(arr);
+  const arr = arrBefore; arr.push(rec); saveAll(arr);
   return { ok: true, distribution: rec, note: '已生成各平台文案与 UTM 链接；需人工核对事实后复制发布，系统没有自动登录第三方社交账号。' };
 }
 
@@ -131,7 +144,13 @@ function updateVariant(owner, id, input) {
   const channel = clean(b.channel);
   const v = (rec.variants || []).find(x => x.channel === channel);
   if (!v) return { ok: false, code: 'DISTRIBUTION_CHANNEL_REQUIRED', msg: '找不到对应的分发渠道' };
-  if (b.text !== undefined) v.text = String(b.text).slice(0, 5000);
+  if (b.text !== undefined && (!clean(b.text) || String(b.text).length > (channel === 'x' ? 280 : 5000))) {
+    return { ok: false, code: 'INVALID', msg: '文案不能为空，X 最多 280 字符，其他渠道最多 5000 字符。' };
+  }
+  if ((b.text !== undefined && b.text !== v.text) || (b.title !== undefined && b.title !== v.title)) {
+    v.copied = false; v.published = false; v.externalUrl = ''; v.publishedAt = null;
+  }
+  if (b.text !== undefined) v.text = String(b.text);
   if (b.title !== undefined) v.title = String(b.title).slice(0, 300);
   if (b.copied === true) v.copied = true;
   if (b.status === 'published') {

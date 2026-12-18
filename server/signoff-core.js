@@ -103,8 +103,22 @@ function statusOfRecord(rec, currentHash) {
 
 // 用法一：拿一条内容（生成结果 / 已保存 Listing）查它的签收状态。
 // listingId 可选；带上它才能在内容改动后明确说出「旧签收已失效」。
-function statusFor(owner, source, listingId) {
+function snapshotFor(owner, source) {
   const snapshot = review.deliverySnapshot(source);
+  if (snapshot.platform === 'Shopify' && snapshot.storeId) {
+    // Derive the intended destination from this team's store, never a field on the request.
+    const shop = require('./store-core').get(snapshot.storeId, owner);
+    snapshot.shopifyTarget = !shop ? null : {
+      domain: String(shop.shopifyDomain || shop.shopUrl || '').trim().toLowerCase(),
+      publication: String(shop.shopifyPublicationId || '').trim(),
+      location: String(shop.shopifyLocationId || '').trim(),
+      publish: shop.shopifyAutoPublish === true
+    };
+  }
+  return snapshot;
+}
+function statusFor(owner, source, listingId) {
+  const snapshot = snapshotFor(owner, source);
   const hash = review.contentHash(snapshot);
   const exact = findByHash(owner, hash, listingId);
   if (exact) return statusOfRecord(exact, hash);
@@ -117,7 +131,7 @@ function submit(owner, source, reviewerUsername, listingId) {
   const reviewer = String(reviewerUsername || '').trim();
   if (!reviewer) return bad('INVALID', '请填写审稿人账号');
   if (reviewer === owner) return bad('NEED_INDEPENDENT_REVIEWER', '审稿人不能和执行人是同一个账号，请换一个账号');
-  const snapshot = review.deliverySnapshot(source);
+  const snapshot = snapshotFor(owner, source);
   if (!snapshot.title) return bad('INVALID', '标题不能为空');
   const hash = review.contentHash(snapshot);
   const arr = loadAll();
@@ -183,6 +197,9 @@ function ownerSignBy(actor, recordId, note) {
   if (rec.ownerSign) return bad('ALREADY_SIGNED', '这一版已经签收过了');
   if (!rec.reviewer || rec.reviewer.decision !== 'approved') return bad('NOT_APPROVED', '审稿人还没通过，项目负责人不能签收');
   if (snapshotHash(rec) !== rec.contentHash) return bad('SNAPSHOT_TAMPERED', '签收记录与核对码不一致，已停止签收');
+  if (rec.snapshot.shopifyTarget && review.contentHash(snapshotFor(rec.owner, rec.snapshot)) !== rec.contentHash) {
+    return bad('APPROVAL_REQUIRED', '目标店铺、地点、渠道或发布方式已变更，请重新核对后提交审稿。');
+  }
   rec.ownerSign = {
     username: actor,
     note: String(note || '').slice(0, 500),
@@ -196,6 +213,7 @@ function ownerSignBy(actor, recordId, note) {
 function publicRecord(rec) {
   return Object.assign(
     rec.snapshot?.source === 'merchant-photos' ? { photo: true } : {},
+    rec.snapshot?.shopifyTarget ? { shopifyTarget: rec.snapshot.shopifyTarget } : {},
     { id: rec.id, owner: rec.owner, listingId: rec.listingId, title: rec.title, updatedAt: rec.updatedAt },
     statusOfRecord(rec, rec.contentHash)
   );

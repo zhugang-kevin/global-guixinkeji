@@ -12,29 +12,34 @@ const MAX_LOGS = 300;
 
 function empty() { return { connections: [], products: [], orders: [], webhooks: [], logs: [] }; }
 function load() {
-  const raw = store.load(FILE, empty());
+  const raw = store.load(FILE, empty(), { throwOnCorrupt: true });
   const d = Object.assign(empty(), raw && typeof raw === 'object' ? raw : {});
   d.orders = (Array.isArray(d.orders) ? d.orders : []).map(pii.unsealOrder);
   d.webhooks = (Array.isArray(d.webhooks) ? d.webhooks : []).map((ev) => {
     if (!ev || !ev.replayPayloadEnc) return ev;
     const out = Object.assign({}, ev);
-    try { out.replayPayload = pii.decryptJson(out.replayPayloadEnc); } catch (e) { out.syncCode = out.syncCode || 'REPLAY_PAYLOAD_DECRYPT_FAILED'; }
+    try { out.replayPayload = pii.decryptJson(out.replayPayloadEnc); } catch (e) {
+      delete out.replayPayload;
+      out.replayDecryptError = true;
+      out.syncCode = 'REPLAY_PAYLOAD_DECRYPT_FAILED';
+    }
     delete out.replayPayloadEnc;
     return out;
   });
   return d;
 }
-function save(d) {
+function save(d, options) {
   const out = Object.assign(empty(), d && typeof d === 'object' ? d : {});
   out.orders = (Array.isArray(out.orders) ? out.orders : []).map(pii.sealOrder);
   out.webhooks = (Array.isArray(out.webhooks) ? out.webhooks : []).map((ev) => {
+    if (ev && ev.replayDecryptError) throw new Error('REPLAY_PAYLOAD_DECRYPT_FAILED');
     if (!ev || !ev.replayPayload) return ev;
     const copy = Object.assign({}, ev);
     delete copy.replayPayload;
     copy.replayPayloadEnc = pii.encryptJson(ev.replayPayload);
     return copy;
   });
-  store.save(FILE, out);
+  store.save(FILE, out, options);
   return d;
 }
 function now() { return new Date().toISOString(); }
@@ -74,20 +79,28 @@ function status(owner) {
 function ownerForShop(input) {
   let shopDomain;
   try { shopDomain = core.normalizeShopDomain(input); } catch (e) { return { ok: false, code: e.code }; }
-  const owners = Array.from(new Set(load().connections.filter(x => x.shopDomain === shopDomain).map(x => x.owner)));
+  const owners = Array.from(new Set(load().connections.filter(x => x.shopDomain === shopDomain &&
+    (x.status !== 'framework-ready' || x.oauthVerifiedAt)).map(x => x.owner)));
   if (!owners.length) return { ok: false, code: 'SHOPIFY_SHOP_NOT_CONNECTED' };
   if (owners.length > 1) return { ok: false, code: 'SHOPIFY_SHOP_AMBIGUOUS' };
   return { ok: true, owner: owners[0], shopDomain };
 }
 
-/* 首次提交刊登任务时登记店铺归属；不覆盖已有连接状态。 */
+/* 只在凭证与店铺归属已核实后登记；单纯排队、框架配置不是接收客户数据的授权。 */
 function ensureShop(owner, input) {
   if (!owner) return { ok: false, code: 'OWNER_REQUIRED' };
   let shopDomain;
   try { shopDomain = core.normalizeShopDomain(input); } catch (e) { return { ok: false, code: e.code }; }
   const d = load();
   const existing = d.connections.find(x => x.owner === owner && x.shopDomain === shopDomain);
-  if (existing) return { ok: true, connection: existing, existing: true };
+  if (existing) {
+    if (existing.status === 'framework-ready') {
+      existing.status = 'registered';
+      existing.updatedAt = now();
+      save(d);
+    }
+    return { ok: true, connection: existing, existing: true };
+  }
   const rec = {
     owner, shopDomain, credentialRef: 'portal:custom_app', scopes: [],
     status: 'registered', installedAt: now(), updatedAt: now(), lastSyncAt: null, lastError: null
@@ -96,6 +109,17 @@ function ensureShop(owner, input) {
   return { ok: true, connection: rec, existing: false };
 }
 
+function recordAuthorization(owner, shopDomain, webhooks) {
+  const registered = ensureShop(owner, shopDomain);
+  if (!registered.ok) return registered;
+  const d = load();
+  const conn = d.connections.find(c => c.owner === owner && c.shopDomain === shopDomain);
+  conn.oauthVerifiedAt = now();
+  conn.webhooksReady = webhooks?.ok === true;
+  conn.updatedAt = conn.oauthVerifiedAt;
+  save(d);
+  return { ok: true };
+}
 function recordLog(d, owner, action, ok, detail) {
   d.logs.unshift({ owner, action, ok: !!ok, detail: detail || null, at: now() });
   if (d.logs.length > MAX_LOGS) d.logs.length = MAX_LOGS;
@@ -126,11 +150,16 @@ function ingestWebhook(owner, input) {
   const eventId = String(b.eventId || '').trim();
   if (!topic || !eventId) return { ok: false, code: 'SHOPIFY_EVENT_ID_REQUIRED', msg: 'Webhook 必须带 topic 和 eventId' };
   const d = load();
-  if (d.webhooks.some(x => x.owner === owner && x.shopDomain === shopDomain && x.eventId === eventId)) {
-    return { ok: true, duplicate: true, eventId };
+  const prior = d.webhooks.find(x => x.owner === owner && x.shopDomain === shopDomain && x.eventId === eventId);
+  const payloadHash = hash(JSON.stringify(b.payload || {}));
+  if (prior) {
+    if (prior.topic !== topic || prior.payloadHash !== payloadHash) {
+      return { ok: false, status: 409, code: 'SHOPIFY_WEBHOOK_INGEST_FAILED' };
+    }
+    return { ok: true, duplicate: true, eventId, kind: prior.kind, syncOk: prior.syncOk === true };
   }
   const norm = core.normalizeWebhook(topic, b.payload || {});
-  const event = { owner, shopDomain, topic, eventId, kind: norm.kind, receivedAt: now(), payloadHash: hash(JSON.stringify(b.payload || {})) };
+  const event = { owner, shopDomain, topic, eventId, kind: norm.kind, receivedAt: now(), payloadHash };
   d.webhooks.unshift(event);
   if (d.webhooks.length > MAX_EVENTS) d.webhooks.length = MAX_EVENTS;
   let action = null;
@@ -194,10 +223,10 @@ function markSync(owner, shopDomain, eventId, sync, payload) {
   return { ok: true, event: e };
 }
 
-function failedEvents(limit) {
+function failedEvents(limit, owners) {
   const n = Math.max(1, Math.min(100, Number(limit) || 20));
   return load().webhooks
-    .filter(e => e.syncOk === false && e.replayPayload && (Number(e.syncAttempts) || 0) < 5)
+    .filter(e => (!owners || owners.includes(e.owner)) && e.syncOk === false && e.replayPayload && (Number(e.syncAttempts) || 0) < 5)
     .slice(0, n);
 }
 
@@ -228,26 +257,24 @@ function redactCustomer(shopDomain, matcher) {
   const d = load();
   const match = typeof matcher === 'function' ? matcher : () => false;
   let redacted = 0;
-  const piiFields = ['buyerName', 'email', 'phone', 'shippingName', 'address1', 'address2', 'city', 'province', 'zip', 'country'];
   for (const order of d.orders) {
     if (order.shopDomain !== shop || !match(order)) continue;
-    for (const f of piiFields) order[f] = '';
-    if (order.shippingAddress && typeof order.shippingAddress === 'object') order.shippingAddress = {};
-    order.note = '';
-    order.piiMissing = true;
-    order.piiRedactedAt = now();
-    order.updatedAt = now();
+    pii.redactOrder(order);
     redacted++;
   }
   for (const ev of d.webhooks) {
     if (ev.shopDomain === shop && ev.replayPayload) {
       const payload = ev.replayPayload || {};
-      const oid = String(payload.id || '');
-      if (match({ shopifyId: oid, email: payload.email, phone: payload.phone })) delete ev.replayPayload;
+      const order = payload.order || payload;
+      const customer = order.customer || {};
+      const oid = payload.order_id || (/^orders\//.test(ev.topic || '') || ev.kind === 'order' || payload.order ? order.id : '');
+      if (match({ shopifyId: oid, customerId: customer.id || order.customer_id,
+        email: order.email || customer.email || order.contact_email,
+        phone: order.phone || customer.phone || order.shipping_address?.phone })) delete ev.replayPayload;
     }
   }
   recordLog(d, null, 'compliance:customers/redact', true, { shopDomain: shop, redacted });
-  save(d);
+  save(d, { redaction: true });
   return { ok: true, redacted };
 }
 
@@ -262,12 +289,12 @@ function purgeShop(shopDomain) {
   d.webhooks = d.webhooks.filter(x => x.shopDomain !== shop);
   d.logs = d.logs.filter(x => !(x && x.detail && x.detail.shopDomain === shop));
   const after = d.connections.length + d.products.length + d.orders.length + d.webhooks.length + d.logs.length;
-  save(d);
+  save(d, { redaction: true });
   return { ok: true, removed: before - after };
 }
 
 module.exports = {
-  FILE, empty, load, save, connect, status, ownerForShop, ensureShop, ingestWebhook, sync,
+  FILE, empty, load, save, connect, status, ownerForShop, ensureShop, recordAuthorization, ingestWebhook, sync,
   upsertOrder, upsertProduct, markSync, failedEvents, markConnectionSync, markConnectionError,
   redactCustomer, purgeShop
 };

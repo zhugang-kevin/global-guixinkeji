@@ -77,7 +77,7 @@ function list(owner, filter) {
 }
 
 // 保存 Listing（生成后可入库）。blocked=true 时拒绝保存（红线命中不得上架）
-function add(rec, owner, pack) {
+function add(rec, owner, pack, options) {
   rec = rec || {};
   if (!rec.title || !String(rec.title).trim()) return { ok: false, code: 'INVALID', msg: 'title 必填' };
   if (rec.blocked) return { ok: false, code: 'BLOCKED', msg: rec.reason || '命中红线，不得保存' };
@@ -92,6 +92,9 @@ function add(rec, owner, pack) {
     }
     try { rec = photos.normalizeDraft(rec, shop, pack); }
     catch (_) { return { ok: false, code: 'INVALID', msg: '图片或文稿与待存商品不一致，请核对后再试' }; }
+  }
+  if (options?.merchantEdit && own.platform === 'Shopify' && rec.status === 'listed') {
+    return { ok: false, code: 'USE_SHOPIFY_QUEUE', msg: '店铺商品需在远端核实后才可标为已上架' };
   }
   // 语义层规范字段：priceUsd 为准，price 为兼容别名
   const priceVal = rec.priceUsd !== undefined && rec.priceUsd !== null && rec.priceUsd !== '' ? Number(rec.priceUsd) : (rec.price === undefined || rec.price === '' ? null : Number(rec.price));
@@ -166,12 +169,13 @@ function get(id, owner) {
   return rec;
 }
 
-function update(id, patch, owner) {
+function update(id, patch, owner, options) {
   const arr = loadAll();
   const i = arr.findIndex(x => x.id === id);
   if (i < 0) return { ok: false, code: 'NOT_FOUND', msg: 'Listing 不存在' };
   if (!canAccess(arr[i], owner)) return { ok: false, code: 'FORBIDDEN', msg: '无权操作他人 Listing' };
   const r = arr[i];
+  const previous = { platform: r.platform, storeId: r.storeId, status: r.status };
   if (r.source === photos.sourceName) {
     if (Object.keys(patch).some(k => !['id','status','seoScore','changeContextId','facts'].includes(k))) {
       return { ok: false, code: 'INVALID', msg: '请从原图建品补齐资料，避免文案、图片和库存错位' };
@@ -219,6 +223,10 @@ function update(id, patch, owner) {
     if (!own.ok) return own;
     r.storeId = own.storeId;
     r.platform = own.platform;
+  }
+  if (options?.merchantEdit && r.platform === 'Shopify' && r.status === 'listed' &&
+      (previous.status !== 'listed' || previous.platform !== r.platform || previous.storeId !== r.storeId)) {
+    return { ok: false, code: 'USE_SHOPIFY_QUEUE', msg: '店铺商品需在远端核实后才可标为已上架' };
   }
   if (patch.seoScore !== undefined) r.seoScore = patch.seoScore === '' || patch.seoScore === null ? null : Number(patch.seoScore);
   r.contentHash = review.contentHash(r);

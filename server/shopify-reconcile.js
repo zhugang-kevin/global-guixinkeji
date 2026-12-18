@@ -16,9 +16,13 @@ function retryable(code) {
 
 function replayFailed(deps) {
   const d = deps || {};
-  const events = d.events || service.failedEvents(d.limit || 20);
+  const events = d.events ? d.events.filter(e => !d.owners || d.owners.includes(e.owner)) : service.failedEvents(d.limit || 20, d.owners);
   const results = [];
   for (const e of events) {
+    if (d.dryRun) {
+      results.push({ eventId: e.eventId, topic: e.topic, action: 'preview' });
+      continue;
+    }
     let r;
     try {
       r = sync.applyEvent({ owner: e.owner, shopDomain: e.shopDomain, topic: e.topic, kind: e.kind, payload: e.replayPayload });
@@ -28,7 +32,7 @@ function replayFailed(deps) {
     if (!d.dryRun) service.markSync(e.owner, e.shopDomain, e.eventId, r, r.ok ? null : e.replayPayload);
     results.push({ eventId: e.eventId, topic: e.topic, ok: !!r.ok, code: r.code || '', action: r.action || '' });
   }
-  return { ok: true, total: results.length, results };
+  return { ok: true, dryRun: !!d.dryRun, total: results.length, failed: results.filter(r => r.ok === false).length, results };
 }
 
 async function reconcileOne(conn, deps) {
@@ -44,6 +48,7 @@ async function reconcileOne(conn, deps) {
   const productPath = '/products.json?limit=250' + (since ? '&updated_at_min=' + encodeURIComponent(since) : '');
   const orders = await client.listAll(orderPath);
   const products = await client.listAll(productPath);
+  if (d.dryRun) return { ok: true, dryRun: true, orders: orders.length, products: products.length, errors: [] };
   const errors = [];
   let orderCount = 0, productCount = 0;
   for (const raw of orders) {
@@ -75,11 +80,11 @@ async function reconcileAll(deps) {
       try {
         results.push(Object.assign({ owner: c.owner, shopDomain: c.shopDomain }, await reconcileOne(c, d)));
       } catch (e) {
-        if (!d.dryRun) service.markConnectionError(c.owner, c.shopDomain, e.message);
-        results.push({ owner: c.owner, shopDomain: c.shopDomain, ok: false, error: String(e.message || e), code: e.code || '' });
+        if (!d.dryRun) service.markConnectionError(c.owner, c.shopDomain, '店铺对账失败，请核对授权和网络');
+        results.push({ owner: c.owner, shopDomain: c.shopDomain, ok: false, error: '店铺对账失败，请核对授权和网络', code: e.code || '' });
       }
     }
-    return { ok: true, total: results.length, results };
+    return { ok: true, dryRun: !!d.dryRun, total: results.length, failed: results.filter(r => !r.ok).length, results };
   } finally {
     running = false;
   }

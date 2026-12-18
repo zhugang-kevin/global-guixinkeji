@@ -546,7 +546,7 @@ function publicUser(u) {
     // 订阅期（收费模型）：授权有效期、付费金额、套餐
     expiresAt: u.expiresAt || null,
     paymentAmount: (u.paymentAmount === undefined ? null : u.paymentAmount),
-    plan: u.plan || 'standard',
+    plan: (() => { try { return require('./plan-limits').canonical(u.plan || 'starter'); } catch (e) { return u.plan || 'starter'; } })(),
     // 是否用的还是别人给的临时密码（负责人重置后置位，本人改密后清除）
     mustChangePassword: !!u.mustChangePassword,
     emailVerified: !!u.emailVerified,
@@ -659,7 +659,7 @@ async function login(creds, clientKey, opts) {
   const u = findUserByIdentifier(users, identifier);
   // 账号不存在时也跑一次等价哈希，避免用耗时差异枚举账号
   const passOk = u ? await verifyPassword(password, u.pwdHash) : await verifyPassword(password, ensureDummyHash());
-  if (!u || !passOk) {
+  if (!u || !passOk || u.ssoManaged || u.authProvider === 'sso' || u.authProvider === 'supabase') {
     rateFail(uKey); rateFail(iKey);
     return { ok: false, code: 'AUTH', msg: '账号或密码错误' };
   }
@@ -670,10 +670,15 @@ async function login(creds, clientKey, opts) {
     return { ok: false, code: 'EMAIL_NOT_VERIFIED', msg: '邮箱还没有验证：请先到邮箱收 6 位验证码并完成验证', email: u.email };
   }
 
-  // 付费门控：普通登录必须已授权且未过期；freeLogin 允许未付费账号拿到「只读探索」会话。
+  return afterCredentialCheck(u, opts);
+}
+
+function afterCredentialCheck(u, opts) {
+  opts = opts || {};
+  // 付费/授权门控：普通登录必须已授权且未过期；freeLogin 允许未付费账号拿到「只读探索」会话。
   const paid = !!u.authorized && !isExpired(u);
   if (!paid && !opts.allowFree) {
-    if (!u.authorized) return { ok: false, code: 'NOT_AUTHORIZED', msg: '该账号尚未激活：请从规芯门户查看对公账户，转账后由管理员授权', user: publicUser(u) };
+    if (!u.authorized) return { ok: false, code: 'NOT_AUTHORIZED', msg: '该账号尚未激活：请查看当前套餐并联系平台负责人开通，或等待平台审核', user: publicUser(u) };
     return { ok: false, code: 'EXPIRED', msg: '订阅已到期，请续费后由管理员续期', user: publicUser(u) };
   }
 
@@ -691,6 +696,96 @@ async function login(creds, clientKey, opts) {
     };
   }
   return issueSession(u, paid);
+}
+
+// ============================================================
+// Supabase 账号映射：身份由 Supabase 管，角色/套餐/授权仍由平台管
+// ============================================================
+function findLocalByEmail(users, em) {
+  const hits = users.filter(x => String(x.email || '').toLowerCase() === em || String(x.username || '').toLowerCase() === em);
+  if (hits.length > 1) return { error: 'ACCOUNT_CONFLICT' };
+  return { user: hits[0] || null };
+}
+
+function bindSupabaseUser(input) {
+  const o = input || {};
+  const su = o.supabaseUser || {};
+  const id = String(su.id || '').trim();
+  const em = normalizeEmail(su.email);
+  if (!id || !em) return { ok: false, code: 'INVALID', msg: '账号服务返回的用户信息不完整' };
+  // A callback or a provider session alone is not proof of mailbox confirmation.
+  const stamp = su.email_confirmed_at ?? (!su.phone && su.confirmed_at);
+  const verified = typeof stamp === 'string' && Number.isFinite(Date.parse(stamp));
+  if (!verified && !o.registration) {
+    return { ok: false, code: 'EMAIL_NOT_VERIFIED', msg: '请先打开邮箱中的确认链接，再登录。' };
+  }
+  const users = loadUsers();
+  let u = users.find(x => String(x.supabaseUserId || '') === id) || null;
+  const hit = findLocalByEmail(users, em);
+  const bootstrap = normalizeEmail(process.env.OPC_BOOTSTRAP_ADMIN_EMAIL || '');
+  // Never mutate or disclose a prior profile on an unverified registration.
+  // A verified login / callback will reconcile the real identity and plan.
+  if (!verified && (u || bootstrap === em || hit.user || hit.error)) {
+    return { ok: true, created: false, user: {
+      username: em, email: em, role: 'user', plan: 'starter', authorized: false, emailVerified: false
+    } };
+  }
+  if (hit.error || (u && hit.user && u !== hit.user)) {
+    return { ok: false, code: 'ACCOUNT_CONFLICT', msg: '同一邮箱存在多个旧账号，请联系平台负责人处理' };
+  }
+  if (!u) u = hit.user;
+  if (u && u.supabaseUserId && String(u.supabaseUserId) !== id) {
+    return { ok: false, code: 'ACCOUNT_CONFLICT', msg: '该邮箱已经绑定其他登录身份，请联系平台负责人' };
+  }
+  let created = false;
+  if (!u) {
+    const isBootstrap = !!(verified && bootstrap && em === bootstrap);
+    u = {
+      username: em, email: em,
+      displayName: String(o.displayName || (su.user_metadata && su.user_metadata.display_name) || em.split('@')[0]).slice(0, 80),
+      role: isBootstrap ? 'superadmin' : 'user',
+      authorized: isBootstrap,
+      plan: isBootstrap ? 'platform-owner' : 'starter',
+      authProvider: 'supabase', supabaseUserId: id,
+      createdAt: new Date().toISOString(), paymentMethod: '', paymentNote: ''
+    };
+    users.push(u);
+    created = true;
+  } else {
+    if (u.email && normalizeEmail(u.email) !== em) {
+      return { ok: false, code: 'ACCOUNT_CONFLICT', msg: '账号邮箱不匹配，请联系平台负责人核对。' };
+    }
+    if (!u.supabaseUserId && u.username) revokeUserSessions(u.username);
+    if (!u.email) u.email = em;
+    if (!u.username) u.username = em;
+    if (!u.displayName && o.displayName) u.displayName = String(o.displayName).slice(0, 80);
+    u.authProvider = 'supabase';
+    u.supabaseUserId = id;
+    try { u.plan = require('./plan-limits').canonical(u.plan || 'starter'); } catch (e) { /* ignore */ }
+  }
+  if (verified) {
+    u.emailVerified = true;
+    if (!u.emailVerifiedAt) u.emailVerifiedAt = new Date().toISOString();
+  }
+  // Explicit deployer-configured bootstrap admin: only a verified mailbox can promote.
+  if (verified && bootstrap && em === bootstrap) {
+    if (!u.displayName) u.displayName = String(o.displayName || em.split('@')[0]).slice(0, 80);
+    u.role = 'superadmin';
+    u.authorized = true;
+    u.authorizedAt = u.authorizedAt || new Date().toISOString();
+    u.authorizedBy = u.authorizedBy || 'supabase-bootstrap';
+    u.plan = 'platform-owner';
+    u.expiresAt = null;
+  }
+  saveUsers(users);
+  return { ok: true, user: u, created };
+}
+
+async function completeSupabaseLogin(input) {
+  const o = input || {};
+  const bound = bindSupabaseUser({ supabaseUser: o.supabaseUser, displayName: o.displayName });
+  if (!bound.ok) return bound;
+  return afterCredentialCheck(bound.user, { allowFree: o.allowFree === true });
 }
 
 function issueSession(u, paid, extra) {
@@ -953,9 +1048,9 @@ function authorizeUser(token, { username, authorized, paymentMethod, paymentNote
     u.paymentAmount = amt;
   }
   if (plan !== undefined && plan !== null && plan !== '') {
-    const plans = require('./plan-limits').PLAN_IDS;
-    if (!plans.includes(String(plan))) return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
-    u.plan = String(plan);
+    const plans = require('./plan-limits');
+    if (!plans.PLAN_IDS.includes(String(plan))) return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
+    u.plan = plans.canonical(plan);
   }
   // 订阅期：months 为有效月数（0 或缺省 = 永久授权）
   if (authorized) {
@@ -999,9 +1094,9 @@ function renewUser(token, { username, months, paymentAmount, paymentMethod, paym
   if (paymentMethod !== undefined && paymentMethod !== '') u.paymentMethod = paymentMethod;
   if (paymentNote !== undefined && paymentNote !== '') u.paymentNote = paymentNote;
   if (plan !== undefined && plan !== null && plan !== '') {
-    const plans = require('./plan-limits').PLAN_IDS;
-    if (!plans.includes(String(plan))) return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
-    u.plan = String(plan);
+    const plans = require('./plan-limits');
+    if (!plans.PLAN_IDS.includes(String(plan))) return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
+    u.plan = plans.canonical(plan);
   }
   saveUsers(users);
   return { ok: true, user: publicUser(u) };
@@ -1043,7 +1138,7 @@ function revenueSummary(token) {
 function defaultConfig() {
   return {
     paymentQrUrl: '',
-    paymentNote: '请从规芯门户登录后查看对公转账账户；报价确认后由管理员勾选「付款」，不会使用个人收款码。',
+    paymentNote: '请确认当前套餐并联系平台负责人开通；对公付款方式与金额以平台合同或报价为准，不向个人账户转账。',
     priceCny: null,
     periodMonths: 12,
     contactNote: '对公转账后把回单/流水号发给管理员，核对到账后开通。',
@@ -1177,18 +1272,32 @@ function verifyEmailCode(email, code) {
 
 // 统一账号（规芯门户）票据登录：账号中心已核销本系统的开通状态，
 // 这里只负责把邮箱落成本地账号并发会话，避免绕过中心的收费门控。
-function ssoLogin({ email, displayName, dataOwner, role }) {
+function teamContext(email, dataOwner, role) {
+  const owner = normalizeEmail(dataOwner || email);
+  const dataRole = String(role || (owner === email ? 'owner' : ''));
+  if (!owner || !['viewer', 'operator', 'editor', 'owner', 'admin'].includes(dataRole)) return null;
+  if (owner !== email && ['owner', 'admin'].includes(dataRole)) return null;
+  return { dataOwner: owner, dataRole };
+}
+function ssoLogin({ email, displayName, dataOwner, role, app }) {
   const em = normalizeEmail(email);
   if (!em) return { ok: false, code: 'INVALID', msg: '统一账号缺少有效邮箱' };
+  const team = teamContext(em, dataOwner, role);
+  if (!team) return { ok: false, code: 'SSO_DENIED', msg: '团队归属或角色无效，请从门户重新登录' };
   const users = loadUsers();
   let u = users.find(x => String(x.email || '').toLowerCase() === em)
     || users.find(x => String(x.username || '').toLowerCase() === em);
-  if (u && u.role === 'superadmin' && u.mfaEnabled) {
+  if (u && (u.role === 'superadmin' || u.mfaEnabled)) {
     return { ok: false, code: 'MFA_REQUIRED', msg: '管理员账号请在本系统用密码 + 动态码登录' };
   }
-  if (u && (!u.authorized || u.expiresAt)) {
+  if (u && (!u.authorized || u.expiresAt || u.authProvider !== 'sso')) {
     // 门户勾选是唯一授权来源：SSO 进入即视为已开通；
     // 本地到期/旧授权不再参与判断，撤销由 60 秒复查负责。
+    if (u.authProvider !== 'sso') {
+      revokeUserSessions(u.username);
+      u.pwdHash = hashPasswordSync(crypto.randomBytes(32).toString('hex'));
+      u.authProvider = 'sso';
+    }
     u.authorized = true;
     u.expiresAt = null;
     u.ssoManaged = true;
@@ -1208,20 +1317,16 @@ function ssoLogin({ email, displayName, dataOwner, role }) {
     users.push(u);
     saveUsers(users);
   }
-  return issueSession(u, true, { ssoEmail: em, ssoCheckedAt: Date.now(), dataOwner: normalizeEmail(dataOwner || em), dataRole: String(role || 'owner') });
+  return issueSession(u, true, { ssoEmail: em, ...team,
+    [app === 'ecom' ? 'ssoChecked_ecom' : 'ssoChecked_global']: app ? Date.now() : 0 });
 }
 
 /**
- * 子系统定时复查门户授权：只对 SSO 会话生效，60 秒最多查一次。
- * 账号中心不可用时放行（避免把所有人锁在门外），但下一次仍会复查。
+ * 每个应用独立复查。仅同一会话的近期成功校验可作为暂时离线的依据。
  */
 const SSO_GRACE_MS = 10 * 60 * 1000;
-const SSO_LAST_KNOWN = new Map();
-function ssoGraceAllowed(email, app) {
-  const hit = SSO_LAST_KNOWN.get(email + '|' + app);
-  return !!(hit && hit.entitled && Date.now() - hit.at < SSO_GRACE_MS);
-}
 async function checkSsoEntitlement(token, appKey) {
+  loadSessions();
   const s = token ? SESSIONS[token] : null;
   if (!s) return { ok: true }; // 交给业务鉴权返回 401，避免把过期会话误报成 403
   // 同一套应用两个域名：global=外贸系统，ecom=出海帮，按域名分别向门户复查。
@@ -1244,7 +1349,7 @@ async function checkSsoEntitlement(token, appKey) {
       : { ok: true };
   }
   const checkedKey = 'ssoChecked_' + app;
-  const checkedAt = s[checkedKey] || (app === 'global' ? s.ssoCheckedAt : 0) || 0;
+  const checkedAt = s[checkedKey] || 0;
   if (Date.now() - checkedAt < ENTITLEMENT_TTL_MS) return { ok: true };
   try {
     const r = await fetch(IDENTITY_URL + '/api/sso/check', {
@@ -1258,21 +1363,25 @@ async function checkSsoEntitlement(token, appKey) {
     }
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.ok) {
-      return ssoGraceAllowed(ssoEmail, app)
+      return checkedAt && Date.now() - checkedAt < SSO_GRACE_MS
         ? { ok: true, stale: true }
         : { ok: false, code: 'SSO_UNAVAILABLE', msg: '授权中心暂时不可用，请稍后再试' };
     }
-    SSO_LAST_KNOWN.set(ssoEmail + '|' + app, { at: Date.now(), entitled: !!d.entitled });
-    if (!d.entitled) {
+    const team = d.user && teamContext(ssoEmail, d.user.dataOwner, d.user.role);
+    const changed = d.user
+      ? normalizeEmail(d.user.email) !== ssoEmail || !team || team.dataOwner !== s.dataOwner || team.dataRole !== (s.dataRole || 'owner')
+      : !!s.dataRole || s.dataOwner !== ssoEmail;
+    if (d.entitled !== true || changed) {
       delete SESSIONS[token];
       persistSessions();
+      if (changed && d.entitled === true) return { ok: false, code: 'SSO_DENIED', msg: '团队权限发生变化，请从门户重新登录' };
       return { ok: false, code: 'NOT_ENTITLED', msg: '这个系统还没有对你开通，请联系管理员' };
     }
     s[checkedKey] = Date.now();
     if (app === 'global') s.ssoCheckedAt = Date.now();
     return { ok: true };
   } catch {
-    return ssoGraceAllowed(ssoEmail, app)
+    return checkedAt && Date.now() - checkedAt < SSO_GRACE_MS
       ? { ok: true, stale: true }
       : { ok: false, code: 'SSO_UNAVAILABLE', msg: '授权中心暂时不可用，请稍后再试' };
   }
@@ -1280,6 +1389,7 @@ async function checkSsoEntitlement(token, appKey) {
 
 module.exports = {
   registerUser, login, freeLogin, logout, sessionInfo, activeSessions, changePassword, ssoLogin, checkSsoEntitlement,
+  bindSupabaseUser, completeSupabaseLogin,
   normalizeEmail, findUserByIdentifier, requestPasswordReset, resetPassword,
   adminResetPassword, clearResetsFor, requestEmailVerification, verifyEmailCode,
   completeMfa, mfaStatus, beginMfaSetup, enableMfa, disableMfa, issueSession,

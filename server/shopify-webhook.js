@@ -84,6 +84,12 @@ const CREATE_MUTATION = `mutation CreateWebhook($topic: WebhookSubscriptionTopic
   }
 }`;
 
+const FIND_SUBSCRIPTION = `query FindSubscription($topics: [WebhookSubscriptionTopic!]!, $uri: String!) {
+  webhookSubscriptions(first: 25, topics: $topics, uri: $uri) {
+    nodes { id topic uri format }
+  }
+}`;
+
 async function registerWebhooks(input, deps) {
   const o = input || {};
   const client = o.client;
@@ -92,8 +98,8 @@ async function registerWebhooks(input, deps) {
   if (!/^https:\/\/[^/\s]+/i.test(callbackUrl)) {
     return { ok: false, code: 'SHOPIFY_WEBHOOK_URL_INVALID', msg: 'Webhook 回调地址必须是公网 HTTPS 地址' };
   }
-  const topics = Array.isArray(o.topics) && o.topics.length ? o.topics : DEFAULT_TOPICS;
-  const unknown = topics.filter(t => !TOPIC_ENUM[t]);
+  const topics = Array.isArray(o.topics) && o.topics.length ? [...new Set(o.topics)] : DEFAULT_TOPICS;
+  const unknown = topics.filter(t => typeof t !== 'string' || !Object.hasOwn(TOPIC_ENUM, t));
   if (unknown.length) return { ok: false, code: 'SHOPIFY_WEBHOOK_TOPIC_INVALID', msg: '不支持的主题：' + unknown.join(', ') };
   const out = [];
   for (const topic of topics) {
@@ -108,15 +114,22 @@ async function registerWebhooks(input, deps) {
       const body = (r && r.json) || {};
       const payload = body.data && body.data.webhookSubscriptionCreate;
       const errors = (payload && payload.userErrors) || [];
-      if (body.errors || !payload || errors.length || !payload.webhookSubscription || !payload.webhookSubscription.id || !payload.webhookSubscription.topic || !payload.webhookSubscription.uri) {
-        const reason = (errors[0] && errors[0].message) || 'Shopify 未返回完整订阅结果';
-        if (/already (been )?taken|already exists/i.test(reason)) out.push({ topic, ok: true, existing: true });
-        else out.push({ topic, ok: false, error: reason });
-      } else {
-        out.push({ topic, ok: true, id: payload.webhookSubscription.id, uri: payload.webhookSubscription.uri });
+      const matches = row => !!row?.id && row.topic === TOPIC_ENUM[topic] &&
+        row.uri === callbackUrl && row.format === 'JSON';
+      const existing = !body.errors?.length && errors.length === 1 &&
+        /already (been )?taken|already exists/i.test(errors[0].message);
+      let row = !body.errors?.length && !errors.length && payload?.webhookSubscription;
+      if (existing) {
+        const check = await client.request('/graphql.json', {
+          method: 'POST', body: JSON.stringify({ query: FIND_SUBSCRIPTION,
+            variables: { topics: [TOPIC_ENUM[topic]], uri: callbackUrl } })
+        });
+        if (!check.json?.errors?.length) row = check.json?.data?.webhookSubscriptions?.nodes?.find(matches);
       }
+      if (matches(row)) out.push({ topic, ok: true, id: row.id, uri: row.uri, existing: !!existing });
+      else out.push({ topic, ok: false, error: 'Shopify 未返回与请求一致的订阅结果' });
     } catch (e) {
-      out.push({ topic, ok: false, error: String(e.message || e) });
+      out.push({ topic, ok: false, error: '无法确认 Shopify 订阅状态，请稍后重试' });
     }
   }
   const failed = out.filter(x => !x.ok);

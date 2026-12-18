@@ -1266,14 +1266,6 @@ async function installThemeSection(id, owner, opts) {
 const THEME_DIRS = ["assets", "config", "layout", "locales", "sections", "snippets", "templates"];
 const THEME_TEXT_EXT = new Set([".liquid", ".json", ".css", ".js", ".svg", ".txt", ".md", ".xml"]);
 
-function defaultThemeRoot(rec, opts) {
-  const o = opts || {};
-  if (o.themeRoot) return path.resolve(o.themeRoot);
-  if (process.env.GUIXIN_THEME_DIR) return path.resolve(process.env.GUIXIN_THEME_DIR);
-  const pkg = themePackages.get((rec && rec.themePackage) || themePackages.defaultId());
-  return pkg && pkg.root ? pkg.root : path.join(__dirname, "..", "shopify-3c-v1");
-}
-
 function themeFiles(root) {
   const out = [];
   for (const dirName of THEME_DIRS) {
@@ -1314,10 +1306,15 @@ async function installThemePackage(id, owner, opts) {
   if (!rec.shopDomain) return { ok: false, code: "SHOP_DOMAIN_REQUIRED", msg: "先填 Shopify 店铺域名" };
 
   const o = opts || {};
-  const pkgId = o.themePackage ? String(o.themePackage) : (rec.themePackage || themePackages.defaultId());
+  // Never infer the theme of a pre-registry project or override the reviewed package
+  // from a process-wide legacy directory. The merchant must re-select and re-authorize.
+  const pkgId = rec.themePackage;
+  if (!pkgId || (o.themePackage && o.themePackage !== pkgId)) {
+    return { ok: false, code: "THEME_PACKAGE_UNKNOWN", msg: "请在交付项目中明确选择主题包并重新授权" };
+  }
   const pkg = themePackages.get(pkgId);
   if (!pkg) return { ok: false, code: "THEME_PACKAGE_UNKNOWN", msg: "未知的主题包", themePackage: pkgId };
-  const root = path.resolve(o.themeRoot || defaultThemeRoot(rec, o));
+  const root = path.resolve(o.themeRoot || pkg.root);
   if (!fs.existsSync(root)) {
     return { ok: false, code: "THEME_PACKAGE_MISSING", msg: "服务器上没有主题包目录", themeRoot: root, themePackage: pkg.id };
   }

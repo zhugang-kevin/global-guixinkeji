@@ -119,7 +119,9 @@ function signed(topic, payload, shopDomain, secret) {
   ok(!draftsAfter[owner] && draftsAfter['other@example.com'] && draftsAfter['other@example.com'].product, '仅清除该店铺商家草稿，不影响其他商家', draftsAfter);
   ok(compliance.listRequests(owner).length === 0, '店铺删除同时清除合规请求导出包');
 
-  const unknown = await compliance.handle(signed('shop/redact', { shop_id: 2, shop_domain: 'not-installed.myshopify.com' }), { appSecret });
+  const mismatch = await compliance.handle(signed('shop/redact', { shop_id: 2, shop_domain: 'not-installed.myshopify.com' }, shop), { appSecret });
+  ok(mismatch.status === 400 && !mismatch.ok, '请求头与签名正文的店铺冲突时拒绝删除');
+  const unknown = await compliance.handle(signed('shop/redact', { shop_id: 2, shop_domain: 'not-installed.myshopify.com' }, 'not-installed.myshopify.com'), { appSecret });
   ok(unknown.ok === true && unknown.status === 200, '未安装店铺的合规通知也返回 200', unknown);
 
   fs.rmSync(tmp, { recursive: true, force: true });

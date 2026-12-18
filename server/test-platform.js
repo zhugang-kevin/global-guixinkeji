@@ -28,15 +28,14 @@ const { server } = require('./platform-api');
 function req(method, path, body, token) {
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : null;
-    const r = http.request({ host: 'localhost', port: PORT, path, method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { authorization: 'Bearer ' + token } : {}) }, res => {
+    const r = http.request({ host: '127.0.0.1', port: server.address().port, path, method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { authorization: 'Bearer ' + token } : {}) }, res => {
       let d = ''; res.on('data', c => d += c); res.on('end', () => { try { resolve({ status: res.statusCode, body: JSON.parse(d) }); } catch (e) { reject(e); } });
     });
     r.on('error', reject); if (data) r.write(data); r.end();
   });
 }
-const PORT = 3999;
 (async () => {
-  await new Promise(r => server.listen(PORT, r));
+  await new Promise((r, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', () => { server.off('error', reject); r(); }); });
 
   // 1) 超级管理员登录（默认账号）
   const adminLogin = await req('POST', '/api/auth/login', { username: 'superadmin', password: process.env.SUPERADMIN_PWD });

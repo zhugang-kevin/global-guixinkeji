@@ -228,6 +228,7 @@ function applyOrder(owner, shopDomain, payload) {
     zip: String(addr.zip || ''),
     country,
     externalId: remoteId,
+    customerId: String(customer.id || o.customer_id || ''),
     fulfillmentStatus: String(o.fulfillment_status || 'unfulfilled'),
     trackingNumbers,
     trackingUrls,

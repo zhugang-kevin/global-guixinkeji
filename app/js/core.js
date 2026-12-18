@@ -38,6 +38,7 @@
         global.sessionStorage.setItem('opc_token', token);
         global.sessionStorage.setItem('opc_user', JSON.stringify(user));
         global.sessionStorage.removeItem('opc_verifying');
+        global.sessionStorage.removeItem('opc_verify_kind');
         global.sessionStorage.removeItem('opc_pending');
       } catch (e) { }
     },
@@ -47,6 +48,7 @@
         global.sessionStorage.removeItem('opc_user');
         global.sessionStorage.removeItem('opc_pending');
         global.sessionStorage.removeItem('opc_verifying');
+        global.sessionStorage.removeItem('opc_verify_kind');
       } catch (e) { }
     },
     user: function () {
@@ -56,15 +58,18 @@
     setPending: function (u) {
       try {
         global.sessionStorage.removeItem('opc_verifying');
+        global.sessionStorage.removeItem('opc_verify_kind');
         if (u) global.sessionStorage.setItem('opc_pending', u);
         else global.sessionStorage.removeItem('opc_pending');
       } catch (e) { }
     },
     verifying: function () { try { return global.sessionStorage.getItem('opc_verifying') || ''; } catch (e) { return ''; } },
-    setVerifying: function (email) {
+    verifyingByLink: function () { try { return global.sessionStorage.getItem('opc_verify_kind') === 'link'; } catch (e) { return false; } },
+    setVerifying: function (email, kind) {
       try {
         global.sessionStorage.removeItem('opc_pending');
         global.sessionStorage.setItem('opc_verifying', email);
+        global.sessionStorage.setItem('opc_verify_kind', kind === 'link' ? 'link' : 'code');
       } catch (e) { }
     }
   };

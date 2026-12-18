@@ -1,12 +1,15 @@
 'use strict';
 /* Protected customer data at rest: encrypt order PII fields with AES-256-GCM.
-   Key comes from OPC_DATA_KEY (recommended) or SSO_SECRET; plaintext is only
+   Public/production deployments require a separate OPC_DATA_KEY. Plaintext is only
    materialized in process memory for authorized API reads. */
 const crypto = require('crypto');
 
-const PII_FIELDS = ['buyerName', 'email', 'phone', 'shippingName', 'shippingAddress', 'address1', 'address2', 'city', 'province', 'zip', 'country', 'note'];
+const PII_FIELDS = ['buyerName', 'email', 'phone', 'shippingName', 'shippingAddress', 'address1', 'address2', 'city', 'province', 'zip', 'country', 'note',
+  'customerId', 'customer', 'shipping_address', 'billing_address', 'billingAddress', 'trackingNumbers', 'trackingUrls'];
 
 function key() {
+  if ((process.env.NODE_ENV === 'production' || /^(1|true|yes|on)$/i.test(process.env.OPC_PUBLIC_MODE || '')) &&
+      !String(process.env.OPC_DATA_KEY || '').trim()) throw new Error('PII_KEY_REQUIRED');
   const secret = process.env.OPC_DATA_KEY || process.env.SSO_SECRET || 'guixin-local-pii-dev-key';
   return crypto.createHash('sha256').update('guixin-shopify-pii:' + secret, 'utf8').digest();
 }
@@ -29,7 +32,11 @@ function decryptJson(enc) { return JSON.parse(decryptText(enc)); }
 function sealOrder(order) {
   if (!order || typeof order !== 'object' || Array.isArray(order)) return order;
   const out = Object.assign({}, order);
-  if (out.piiEnc) return out;
+  if (out.piiDecryptError) throw new Error('PII_DECRYPT_FAILED');
+  if (out.piiEnc) {
+    if (PII_FIELDS.some(f => out[f] != null && out[f] !== '')) throw new Error('PII_MIXED_STORAGE');
+    return out;
+  }
   const pii = {};
   let has = false;
   for (const f of PII_FIELDS) {
@@ -48,6 +55,7 @@ function unsealOrder(order) {
     const pii = decryptJson(out.piiEnc);
     for (const f of PII_FIELDS) if (pii && pii[f] !== undefined) out[f] = pii[f];
   } catch (e) {
+    for (const f of PII_FIELDS) delete out[f];
     out.piiMissing = true;
     out.piiDecryptError = true;
   }
@@ -55,4 +63,11 @@ function unsealOrder(order) {
   return out;
 }
 
-module.exports = { PII_FIELDS, encryptText, decryptText, encryptJson, decryptJson, sealOrder, unsealOrder };
+function redactOrder(order) {
+  for (const f of PII_FIELDS) {
+    if (f in order) order[f] = Array.isArray(order[f]) ? [] : f === 'shippingAddress' ? {} : '';
+  }
+  order.piiMissing = true;
+  order.updatedAt = order.piiRedactedAt = new Date().toISOString();
+}
+module.exports = { PII_FIELDS, encryptText, decryptText, encryptJson, decryptJson, sealOrder, unsealOrder, redactOrder };

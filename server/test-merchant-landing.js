@@ -41,19 +41,23 @@ function ok(c, name, extra) { if (c) { pass++; console.log('  ✓ ' + name); } e
   const calls = [];
   const pages = [];
   let nextPage = 8;
+  function seoReceipt(page) {
+    const read = key => page.metafields.find(m => m.namespace === 'global' && m.key === key);
+    return { seoTitle: read('title_tag'), seoDescription: read('description_tag') };
+  }
   const mockClient = { request: async (_u, req) => {
     const { query, variables } = JSON.parse(req.body);
     calls.push({ query, variables });
-    if (query.includes('query LandingPagesLookup')) return { json: { data: { pages: { nodes: pages } } } };
+    if (query.includes('query LandingPagesLookup')) return { json: { data: { pages: { nodes: pages, pageInfo: { hasNextPage: false } } } } };
     if (query.includes('mutation CreateLandingPage')) {
-      const page = { id: 'gid://shopify/Page/' + (nextPage++), handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, seo: variables.page.seo };
+      const page = { id: 'gid://shopify/Page/' + (nextPage++), handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, ...seoReceipt(variables.page) };
       pages.push(page);
       return { json: { data: { pageCreate: { page, userErrors: [] } } } };
     }
     if (query.includes('mutation UpdateLandingPage')) {
       const hit = pages.find(x => x.id === variables.id);
-      if (hit) Object.assign(hit, { handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, seo: variables.page.seo });
-      return { json: { data: { pageUpdate: { page: hit || { id: variables.id, handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, seo: variables.page.seo }, userErrors: [] } } } };
+      if (hit) Object.assign(hit, { handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, ...seoReceipt(variables.page) });
+      return { json: { data: { pageUpdate: { page: hit || { id: variables.id, handle: variables.page.handle, title: variables.page.title, isPublished: variables.page.isPublished, ...seoReceipt(variables.page) }, userErrors: [] } } } };
     }
     throw new Error('Unexpected query');
   } };
@@ -65,7 +69,7 @@ function ok(c, name, extra) { if (c) { pass++; console.log('  ✓ ' + name); } e
   const shopPub = await landing.publishShopify('owner@example.com', id, { shopDomain: 'acme.myshopify.com', publish: false }, deps);
   ok(shopPub.ok && /^gid:\/\/shopify\/Page\/\d+$/.test(shopPub.shopify.id) && shopPub.shopify.url === 'https://acme.myshopify.com/pages/landing-acme-cables', '创建 Shopify 页面（草稿）', shopPub);
   const createCall = calls.find(c => c.query.includes('mutation CreateLandingPage') && c.variables.page.handle === 'landing-acme-cables');
-  ok(createCall && createCall.variables.page.seo.title && createCall.variables.page.seo.description && createCall.variables.page.isPublished === false && /<h1>Updated headline<\/h1>/.test(createCall.variables.page.body), 'Shopify 页面带 SEO 标题/描述与正文', createCall && createCall.variables.page);
+  ok(createCall && !Object.hasOwn(createCall.variables.page, 'seo') && !/\bseo\s*\{/.test(createCall.query) && seoReceipt(createCall.variables.page).seoTitle.value === edit.page.seoTitle && seoReceipt(createCall.variables.page).seoDescription.value === edit.page.seoDescription && !!edit.page.seoTitle && !!edit.page.seoDescription && createCall.variables.page.isPublished === false && /<h1>Updated headline<\/h1>/.test(createCall.variables.page.body), 'Shopify 页面带 SEO 标题/描述与正文', createCall && createCall.variables.page);
   const shopPub2 = await landing.publishShopify('owner@example.com', id, { shopDomain: 'acme.myshopify.com', publish: true }, deps);
   const updateCall = calls.filter(c => c.query.includes('mutation UpdateLandingPage')).pop();
   ok(shopPub2.ok && shopPub2.shopify.isPublished === true && updateCall && updateCall.variables.id === shopPub.shopify.id && updateCall.variables.page.isPublished === true, '已有 Shopify 页面改为更新并可发布', shopPub2);

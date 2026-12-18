@@ -64,6 +64,7 @@ const LIMITS = {
   api: { max: 600, windowMs: 60 * 1000 },
   auth: { max: 40, windowMs: 60 * 1000 },
   register: { max: 10, windowMs: 60 * 60 * 1000 },
+  inquiry: { max: 12, windowMs: 10 * 60 * 1000 },
   reset: { max: 30, windowMs: 60 * 60 * 1000 },
   captcha: { max: 40, windowMs: 10 * 60 * 1000 },
   mfa: { max: 20, windowMs: 10 * 60 * 1000 },
@@ -199,35 +200,49 @@ function createMathCaptcha() {
 // 拼图滑块：公网模式默认使用。答案只在内存里，客户端只拿到"缺口图 + 拼图块"。
 // 说明：这不是专业风控，滑块可被图像识别破解；它用来挡住最廉价的脚本刷注册。
 const SLIDER_W = 280, SLIDER_H = 140, SLIDER_PIECE = 52, SLIDER_TOP = 48;
-const SLIDER_TOLERANCE = 7;
+const SLIDER_TOLERANCE = 12;
 function sliderPath() {
   return 'M6,6 h28 a8,8 0 0 1 8,8 v5 a8,8 0 1 0 0,16 v5 a8,8 0 0 1 -8,8 h-28 a6,6 0 0 1 -6,-6 v-11 a8,8 0 1 0 0,-16 v-11 a6,6 0 0 1 6,-6 z';
 }
+function sliderScene(hue) {
+  // 一张小场景图：天空、太阳、远山、湖面、云；拼图块直接裁出对应图块，便于肉眼比对。
+  const skyTop = 'hsl(' + hue + ',55%,58%)', skyBottom = 'hsl(' + ((hue + 42) % 360) + ',62%,34%)';
+  const hill1 = 'hsl(' + ((hue + 135) % 360) + ',38%,30%)', hill2 = 'hsl(' + ((hue + 165) % 360) + ',42%,23%)';
+  const water = 'hsl(' + ((hue + 190) % 360) + ',45%,32%)';
+  return '<rect width="' + SLIDER_W + '" height="' + SLIDER_H + '" fill="' + skyTop + '"/>' +
+    '<rect y="70" width="' + SLIDER_W + '" height="70" fill="' + skyBottom + '"/>' +
+    '<circle cx="214" cy="34" r="22" fill="hsl(42,92%,74%)" opacity=".95"/>' +
+    '<path d="M0 96 L58 48 L112 88 L154 60 L224 104 L280 72 L280 140 L0 140 Z" fill="' + hill1 + '"/>' +
+    '<path d="M0 118 L48 88 L96 108 L148 82 L210 116 L280 94 L280 140 L0 140 Z" fill="' + hill2 + '"/>' +
+    '<path d="M0 128 Q70 116 140 128 T280 126 L280 140 L0 140 Z" fill="' + water + '"/>' +
+    '<circle cx="42" cy="30" r="9" fill="rgba(255,255,255,.78)"/>' +
+    '<circle cx="54" cy="26" r="11" fill="rgba(255,255,255,.78)"/>' +
+    '<circle cx="67" cy="31" r="8" fill="rgba(255,255,255,.78)"/>' +
+    '<rect x="24" y="36" width="50" height="7" rx="3.5" fill="rgba(255,255,255,.72)"/>' +
+    '<circle cx="174" cy="26" r="6" fill="rgba(255,255,255,.62)"/>' +
+    '<circle cx="184" cy="24" r="8" fill="rgba(255,255,255,.62)"/>' +
+    '<rect x="160" y="31" width="40" height="5" rx="2.5" fill="rgba(255,255,255,.55)"/>';
+}
 function createSliderCaptcha() {
   const id = crypto.randomBytes(12).toString('hex');
-  const target = randInt(58, SLIDER_W - SLIDER_PIECE - 18);
+  const target = randInt(62, SLIDER_W - SLIDER_PIECE - 18);
   const hue = randInt(0, 360);
-  const shapes = Array.from({ length: 7 }).map(() => {
-    const cx = randInt(0, SLIDER_W), cy = randInt(0, SLIDER_H), r = randInt(12, 44);
-    return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="hsla(' + randInt(0, 360) + ',42%,62%,.55)"/>';
-  }).join('');
-  const lines = Array.from({ length: 4 }).map(() =>
-    '<line x1="' + randInt(0, SLIDER_W) + '" y1="' + randInt(0, SLIDER_H) + '" x2="' + randInt(0, SLIDER_W) + '" y2="' + randInt(0, SLIDER_H) + '" stroke="rgba(255,255,255,.35)" stroke-width="1"/>'
-  ).join('');
-  const bg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + SLIDER_W + '" height="' + SLIDER_H + '" viewBox="0 0 ' + SLIDER_W + ' ' + SLIDER_H + '">' +
-    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(' + hue + ',48%,42%)"/><stop offset="1" stop-color="hsl(' + ((hue + 70) % 360) + ',52%,30%)"/></linearGradient></defs>' +
-    '<rect width="' + SLIDER_W + '" height="' + SLIDER_H + '" fill="url(#g)"/>' + shapes + lines +
-    '<g transform="translate(' + target + ',' + SLIDER_TOP + ')"><path d="' + sliderPath() + '" fill="rgba(8,18,24,.42)" stroke="rgba(255,255,255,.72)" stroke-width="1.5"/></g>' +
+  const scene = sliderScene(hue);
+  const bgPath = sliderPath();
+  const bg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + SLIDER_W + '" height="' + SLIDER_H + '" viewBox="0 0 ' + SLIDER_W + ' ' + SLIDER_H + '" role="img" aria-label="拖动拼图完成验证">' +
+    scene +
+    '<g transform="translate(' + target + ',' + SLIDER_TOP + ')"><path d="' + bgPath + '" fill="rgba(8,18,24,.58)" stroke="rgba(255,255,255,.9)" stroke-width="1.5"/></g>' +
     '</svg>';
-  const piece = '<svg xmlns="http://www.w3.org/2000/svg" width="' + SLIDER_PIECE + '" height="' + SLIDER_PIECE + '" viewBox="0 0 52 52">' +
-    '<defs><linearGradient id="p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(' + hue + ',58%,55%)"/><stop offset="1" stop-color="hsl(' + ((hue + 70) % 360) + ',62%,42%)"/></linearGradient></defs>' +
-    '<path d="' + sliderPath() + '" fill="url(#p)" stroke="rgba(255,255,255,.88)" stroke-width="1.5"/></svg>';
+  const piece = '<svg xmlns="http://www.w3.org/2000/svg" width="' + SLIDER_PIECE + '" height="' + SLIDER_PIECE + '" viewBox="0 0 52 52" role="img" aria-label="拼图块">' +
+    '<g clip-path="url(#p-capture)"><g transform="translate(' + (-target) + ',' + (-SLIDER_TOP) + ')">' + scene + '</g></g>' +
+    '<defs><clipPath id="p-capture"><path d="' + bgPath + '"/></clipPath></defs>' +
+    '<path d="' + bgPath + '" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.5"/></svg>';
   captchas.set(id, { kind: 'slider', target, expiresAt: Date.now() + CAPTCHA_TTL_MS, tries: 0 });
   if (captchas.size > 5000) {
     const now = Date.now();
     for (const [k, v] of captchas) if (v.expiresAt <= now) captchas.delete(k);
   }
-  return { ok: true, kind: 'slider', id, bg, piece, width: SLIDER_W, height: SLIDER_H, pieceSize: SLIDER_PIECE, pieceTop: SLIDER_TOP, maxX: SLIDER_W - SLIDER_PIECE - 12, expiresInSec: CAPTCHA_TTL_MS / 1000 };
+  return { ok: true, kind: 'slider', id, bg, piece, width: SLIDER_W, height: SLIDER_H, pieceSize: SLIDER_PIECE, pieceTop: SLIDER_TOP, maxX: SLIDER_W - SLIDER_PIECE - 12, tolerance: SLIDER_TOLERANCE, expiresInSec: CAPTCHA_TTL_MS / 1000 };
 }
 function createCaptcha() {
   return config().publicMode ? createSliderCaptcha() : createMathCaptcha();

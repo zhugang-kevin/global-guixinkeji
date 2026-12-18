@@ -586,6 +586,8 @@ async function main() {
   ok(dcreate.status === 201 && dcreate.body.ok === true && dcreate.body.project && dcreate.body.project.id, 'POST /api/shopify/delivery 创建交付项目');
   const intakeProbe = await request('POST', '/api/delivery/intake', { name: 'Public probe ' + Date.now(), email: 'public-probe@example.com', market: 'US', category: '3C', consent: true }, undefined);
   ok(intakeProbe.status === 201 && intakeProbe.body.ok === true && intakeProbe.body.id, 'POST /api/delivery/intake 公开需求进入待认领池');
+  const pageProbe = await request('POST', '/api/landing/inquiry', { slug: 'not-published', email: 'test@example.test', message: 'Question', consent: true });
+  ok(pageProbe.status === 404 && pageProbe.body.code === 'LANDING_NOT_FOUND', 'POST /api/landing/inquiry 未发布短名不得收件');
   const dlist = await request('GET', '/api/shopify/delivery', undefined, token);
   ok(dlist.status === 200 && Array.isArray(dlist.body.list) && dlist.body.list.some(x => x.id === dcreate.body.project.id), 'GET /api/shopify/delivery 按账号列出项目');
   ok(dlist.body.list.some(x => x.id === intakeProbe.body.id), '超管列表包含公开待认领需求');
@@ -608,6 +610,14 @@ async function main() {
     ok(blockedLocal.status === 409 && blockedLocal.body.code === 'USE_SHOPIFY_QUEUE', 'Shopify 不得只修改本地状态就宣称已上架');
     await request('POST', '/api/listing/remove', { id: shopListing.body.listing.id }, token);
   }
+  const plansProbe = await request('GET', '/api/plans', undefined, token);
+  ok(plansProbe.status === 200 && plansProbe.body.plans && plansProbe.body.plans.length === 3, 'GET /api/plans 返回三套餐与当前额度');
+  const progressProbe = await request('GET', '/api/onboarding/progress', undefined, token);
+  ok(progressProbe.status === 200 && progressProbe.body.steps && progressProbe.body.steps.length === 5, 'GET /api/onboarding/progress 返回五阶段引导');
+  const retroGet = await request('GET', '/api/retrospective', undefined, token);
+  ok(retroGet.status === 200 && Array.isArray(retroGet.body.sections), 'GET /api/retrospective 返回真实复盘方向');
+  const retroPost = await request('POST', '/api/retrospective', { periodType: 'week', summary: 'coverage retro', sections: { goal: { note: 'check', nextAction: 'next' } } }, token);
+  ok(retroPost.status === 200 && retroPost.body.ok === true && retroPost.body.review && retroPost.body.review.id, 'POST /api/retrospective 保存复盘记录');
   // ============================================================
   const fs = require('fs');
   const path = require('path');

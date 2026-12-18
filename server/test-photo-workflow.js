@@ -166,12 +166,13 @@ test('Shopify handoff checks real shop currency and policies before staging; onl
   assert.equal(cfg.ok, true);
   assert.ok(!auto.resolveConfig(L, { ...store, shopifyDomain: 'different.myshopify.com' }).ok);
   const product = { ...cfg.product, autoPublish: false };
+  let remote = null;
   let staged = 0, saves = 0, currencyCode = 'TWD', approved = false;
   const shopPolicies = [{ type: 'PRIVACY_POLICY', body: '<p>Privacy policy text</p>' }];
   const client = { shopDomain: cfg.shopDomain, request: async (route, req) => {
     const { query, variables } = JSON.parse(req.body);
     if (query.includes('shopPolicies')) return { json: { data: { shop: { currencyCode, shopPolicies } } } };
-    if (query.includes('query Existing')) return { json: { data: { product: null } } };
+    if (query.includes('query Existing')) return { json: { data: { product: remote } } };
     if (query.includes('stagedUploadsCreate')) {
       assert.equal(variables.input[0].resource, 'IMAGE');
       return { json: { data: { stagedUploadsCreate: { userErrors: [], stagedTargets: [
@@ -190,7 +191,9 @@ test('Shopify handoff checks real shop currency and policies before staging; onl
     assert.equal(p.variants[0].inventoryItem.tracked, true);
     assert.equal(p.variants[0].inventoryPolicy, 'DENY');
     saves++;
-    return { json: { data: { productSet: { userErrors: [], product: { id: 'p1', ...p, variants: { nodes: [{ ...p.variants[0], inventoryQuantity: 4 }] }, media: { nodes: [{ status: 'READY', alt: output.alts[0] }] } } } } } };
+    remote = { id: 'gid://shopify/Product/1', ...p, variants: { nodes: [{ ...p.variants[0], inventoryQuantity: 4,
+      inventoryItem: { loc0: { quantities: [{ name: 'available', quantity: 4 }] } } }] }, media: { nodes: [{ status: 'READY', alt: output.alts[0] }] } };
+    return { json: { data: { productSet: { userErrors: [], product: remote } } } };
   } };
   const submit = () => upload.upload(owner, cfg.shopDomain, product, client, {
     listingId: L.id, checkApproval: () => approved,

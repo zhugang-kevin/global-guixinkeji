@@ -29,7 +29,7 @@ function commercial(raw = {}) {
 }
 function destination(store) {
   return { domain: store.shopifyDomain || '', publication: store.shopifyPublicationId || '',
-    location: store.shopifyLocationId || '', publish: store.shopifyAutoPublish !== false };
+    location: store.shopifyLocationId || '', publish: store.shopifyAutoPublish === true };
 }
 function matches(L, store) {
   return !!store && store.status === 'active' && store.platform === 'Shopify' &&

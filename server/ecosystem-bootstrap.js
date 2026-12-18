@@ -48,7 +48,7 @@ const MODULES = [
   // 免费探索：只写服务商目录与线索台账，不碰任何业务账；免费会话的唯一可写域。
   { id: 'explore',    name: '免费探索', version: '1.0.0', capabilities: ['diagnose', 'cost', 'compliance', 'providers', 'leads'], boundaries: { read: ['providers', 'explore_leads', 'listings'], write: ['providers', 'explore_leads'] } },
   { id: 'flow',       name: '经营流程', version: '1.0.0', capabilities: ['product', 'inquiry', 'quote', 'impact', 'acceptance', 'order'], boundaries: { read: ['flow_products', 'flow_inquiries', 'flow_quotes', 'flow_acceptances', 'flow_orders', 'flow_refs'], write: ['flow_products', 'flow_inquiries', 'flow_quotes', 'flow_acceptances', 'flow_orders', 'flow_refs'] } },
-  { id: 'growth',     name: '增长工作台', version: '1.2.0', capabilities: ['signals', 'recipes', 'publish', 'events', 'inquiries', 'today', 'mission', 'distribution'], boundaries: { read: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily', 'content_distributions'], write: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily', 'content_distributions'] } }
+  { id: 'growth',     name: '增长工作台', version: '1.3.0', capabilities: ['signals', 'recipes', 'publish', 'events', 'inquiries', 'today', 'mission', 'distribution', 'retrospective'], boundaries: { read: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily', 'content_distributions', 'growth_retrospectives'], write: ['growth_signals', 'growth_recipes', 'growth_publish', 'growth_events', 'growth_inquiries', 'growth_mission_plans', 'growth_mission_daily', 'content_distributions', 'growth_retrospectives'] } }
 ];
 
 function ownerOf(ctx) {
@@ -179,8 +179,8 @@ function bootstrap() {
   });
 
   // ---------------- Listing 模块 ----------------
-  bus.registerHandler('listing', 'save', (rec, ctx) => listing.add(rec, ownerOf(ctx)));
-  bus.registerHandler('listing', 'update', (payload, ctx) => listing.update(payload.id, payload, ownerOf(ctx)));
+  bus.registerHandler('listing', 'save', (rec, ctx) => listing.add(rec, ownerOf(ctx), null, { merchantEdit: true }));
+  bus.registerHandler('listing', 'update', (payload, ctx) => listing.update(payload.id, payload, ownerOf(ctx), { merchantEdit: true }));
   bus.registerHandler('listing', 'remove', (payload, ctx) => listing.remove(payload.id, ownerOf(ctx)));
   // 发布前的 SEO 门禁（真实评分，按实际字段计算）
   bus.registerHandler('listing', 'seoAudit', (payload) => {
@@ -195,6 +195,9 @@ function bootstrap() {
   });
   bus.registerHandler('listing', 'publish', (payload, ctx) => {
     const p = payload || {};
+    const source = listing.get(p.id, ownerOf(ctx));
+    if (!source) throw new Error('未找到要发布的商品');
+    if (source.platform === 'Shopify') throw new Error('Shopify 商品只能通过核实远端回执的任务上架');
     const r = listing.update(p.id, { status: 'listed', seoScore: p.seoScore === undefined ? null : p.seoScore }, ownerOf(ctx));
     if (!r.ok) throw new Error('发布失败：' + r.msg);
     return { listing: r.listing };

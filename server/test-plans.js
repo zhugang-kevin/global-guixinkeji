@@ -1,0 +1,88 @@
+'use strict';
+/* 三套餐真实目录与额度约束：启航版 / 成长版 / 旗舰版。 */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'guixin-plans-'));
+process.env.OPC_DATA_DIR = tmp;
+fs.writeFileSync(path.join(tmp, 'users.json'), JSON.stringify([
+  { username: 'starter@test.local', email: 'starter@test.local', plan: 'starter' },
+  { username: 'pro@test.local', email: 'pro@test.local', plan: 'pro' },
+  { username: 'flagship@test.local', email: 'flagship@test.local', plan: 'flagship' },
+  { username: 'legacy@test.local', email: 'legacy@test.local', plan: 'standard' },
+  { username: 'default@test.local', email: 'default@test.local' }
+]), 'utf8');
+
+const planLimits = require('./plan-limits');
+const merchantLanding = require('./merchant-landing');
+const distribution = require('./content-distribution');
+const landingPages = require('./landing-pages');
+
+let pass = 0, fail = 0;
+function ok(cond, name, extra) {
+  if (cond) { pass++; console.log('  ✓ ' + name); }
+  else { fail++; console.log('  ✗ ' + name + (extra !== undefined ? '   [' + JSON.stringify(extra) + ']' : '')); }
+}
+
+console.log('\n== 套餐目录 ==');
+const catalog = planLimits.listPublic();
+ok(catalog.length === 3, '对外只展示三个套餐', catalog.map(x => x.id));
+ok(catalog.map(x => x.label).join('/') === '启航版/成长版/旗舰版 / 服务机构版', '套餐名称正确', catalog.map(x => x.label));
+ok(catalog[0].limits.stores === 3 && catalog[1].limits.stores === 10 && catalog[2].limits.stores === 30, '店铺上限 3/10/30');
+ok(catalog[0].limits.landingPages === 3 && catalog[1].limits.landingPages === 15 && catalog[2].limits.landingPages === 50, '落地页上限 3/15/50');
+ok(catalog[0].limits.distributionItems === 20 && catalog[1].limits.distributionItems === 200 && catalog[2].limits.distributionItems === 500, '内容分发上限 20/200/500');
+ok(catalog.every(p => p.price && p.price.monthly > 0 && p.price.yearly > 0), '套餐含价格配置');
+ok(catalog.every(p => Array.isArray(p.services) && p.services.length > 0), '套餐含服务内容');
+ok(planLimits.PUBLIC_PLAN_IDS.join(',') === 'starter,pro,flagship', '公开套餐 ID 固定三档');
+
+console.log('\n== 旧套餐兼容 ==');
+ok(planLimits.canonical('standard') === 'starter' && planLimits.canonical('basic') === 'starter', 'standard/basic 归并到启航版');
+ok(planLimits.canonical('professional') === 'pro', 'professional 归并到成长版');
+ok(planLimits.planOf('legacy@test.local') === 'starter', '旧套餐账号按启航版额度执行');
+ok(planLimits.planOf('default@test.local') === 'starter', '未设置套餐默认启航版');
+
+console.log('\n== 额度硬约束 ==');
+for (const [owner, lim] of [['starter@test.local', 3], ['pro@test.local', 15], ['flagship@test.local', 50]]) {
+  const q = planLimits.assertQuota(owner, 'landingPages', lim);
+  ok(q.ok === false && q.code === 'PLAN_LIMIT_LANDING_PAGES', owner + ' 落地页达上限被拒', q);
+}
+const distQ = planLimits.assertQuota('starter@test.local', 'distributionItems', 20);
+ok(distQ.ok === false && distQ.code === 'PLAN_LIMIT_DISTRIBUTION_ITEMS', '内容分发达上限被拒', distQ);
+const ownerQ = planLimits.assertQuota('flagship@test.local', 'stores', 30);
+ok(ownerQ.ok === false && ownerQ.code === 'PLAN_LIMIT_STORES', '旗舰版店铺达上限被拒', ownerQ);
+ok(planLimits.assertQuota('flagship@test.local', 'stores', 29).ok === true, '未达上限允许继续');
+
+console.log('\n== 落地页额度真实生效 ==');
+const owner = 'starter@test.local';
+const tpl = landingPages.list()[0];
+const ids = [];
+for (let i = 1; i <= 3; i++) {
+  const r = merchantLanding.save(owner, { templateSlug: tpl.slug, brandName: 'Brand ' + i, title: 'Title ' + i });
+  ok(r.ok === true, '第 ' + i + ' 个落地页创建成功', r);
+  if (r.ok) ids.push(r.page.id);
+}
+const fourth = merchantLanding.save(owner, { templateSlug: tpl.slug, brandName: 'Brand 4', title: 'Title 4' });
+ok(fourth.ok === false && fourth.code === 'PLAN_LIMIT_LANDING_PAGES', '第 4 个落地页被套餐拒绝', fourth);
+const edit = merchantLanding.save(owner, { id: ids[0], templateSlug: tpl.slug, brandName: 'Brand 1', title: 'Title Updated' });
+ok(edit.ok === true && edit.page.title === 'Title Updated', '修改已有落地页不占新额度', edit);
+const removed = merchantLanding.remove(owner, ids[0]);
+ok(removed.ok === true, '删除落地页释放额度', removed);
+const afterRemove = merchantLanding.save(owner, { templateSlug: tpl.slug, brandName: 'Brand 4', title: 'Title 4' });
+ok(afterRemove.ok === true, '释放后可再创建', afterRemove);
+
+console.log('\n== 内容分发额度真实生效 ==');
+const distIds = [];
+for (let i = 1; i <= 20; i++) {
+  const r = distribution.create(owner, { title: 'Post ' + i, summary: 'Summary ' + i, channels: ['linkedin'] });
+  if (!r.ok) ok(false, '第 ' + i + ' 条内容分发应成功', r);
+  if (r.ok) distIds.push(r.distribution.id);
+}
+const over = distribution.create(owner, { title: 'Post 21', summary: 'Summary 21', channels: ['linkedin'] });
+ok(over.ok === false && over.code === 'PLAN_LIMIT_DISTRIBUTION_ITEMS', '第 21 条内容分发被套餐拒绝', over);
+const up = distribution.updateVariant(owner, distIds[0], { channel: 'linkedin', text: 'Updated text' });
+ok(up.ok === true && up.distribution.variants[0].text === 'Updated text', '修改已有分发记录不占新额度', up);
+
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log('\n结果：PASS ' + pass + ' / FAIL ' + fail);
+process.exit(fail ? 1 : 0);

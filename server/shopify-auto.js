@@ -7,26 +7,12 @@ const listingCore = require('./listing-core');
 const storeCore = require('./store-core');
 const signoff = require('./signoff-core');
 const shopifyJobs = require('./shopify-jobs');
-const shopifyService = require('./shopify-service');
 const shopifyOptimize = require('./shopify-optimize');
 const productIntelligence = require('./product-intelligence');
 
-function slugify(v) {
-  return String(v || '').toLowerCase().normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/g, '');
-}
-function suffixOf(listingId) {
-  return String(listingId || '').replace(/[^a-z0-9]/gi, '').slice(-6).toLowerCase() || 'x';
-}
-function defaultHandle(listing) {
-  const base = slugify(listing.title) || 'item';
-  return (base + '-' + suffixOf(listing.id)).slice(0, 64).replace(/-+$/g, '');
-}
-function defaultSku(listing) {
-  return String(listing.id || '').trim() || ('SKU-' + Date.now().toString(36));
-}
+const { slugify, defaultHandle, defaultSku } = require('./shopify-identity');
 function optionDefs(variants) {
-  const names = [], values = {};
+  const names = [], values = Object.create(null);
   for (const v of variants) {
     for (const ov of (v.optionValues || [])) {
       const name = String(ov.optionName || '').trim();
@@ -58,6 +44,10 @@ function resolveConfig(listing, store) {
   const sku = String(L.shopifySku || defaultSku(L)).trim();
   const locationId = String(S.shopifyLocationId || '').trim();
   const storedVariants = Array.isArray(L.shopifyVariants) ? L.shopifyVariants : [];
+  if (storedVariants.some(v => v.inventoryQuantity != null && v.inventoryQuantity !== '' &&
+      (!Number.isInteger(Number(v.inventoryQuantity)) || Number(v.inventoryQuantity) < 0))) {
+    return { ok: false, code: 'UPLOAD_INVALID', msg: '请填写非负整数库存；未知时请留空。' };
+  }
   const variants = (storedVariants.length ? storedVariants : [{ sku, price: L.priceUsd, optionValues: [] }]).map((v, i) => {
     const qty = v.inventoryQuantity === undefined || v.inventoryQuantity === null || v.inventoryQuantity === '' ? null : Number(v.inventoryQuantity);
     const out = {
@@ -65,7 +55,7 @@ function resolveConfig(listing, store) {
       price: v.price === undefined || v.price === null || v.price === '' ? L.priceUsd : v.price,
       optionValues: Array.isArray(v.optionValues) ? v.optionValues : [],
       inventoryQuantity: Number.isFinite(qty) ? qty : null,
-      taxable: v.taxable !== false
+      requiresShipping: v.requiresShipping !== false, taxable: v.taxable !== false
     };
     if (locationId && Number.isFinite(qty)) {
       out.inventoryQuantities = [{ locationId, name: 'available', quantity: Math.max(0, Math.trunc(qty)) }];
@@ -77,6 +67,9 @@ function resolveConfig(listing, store) {
   }
   const images = (Array.isArray(L.shopifyImages) ? L.shopifyImages : []).map(x => ({ url: String(x && x.url || '').trim(), alt: String(x && x.alt || '') })).filter(x => x.url);
   const options = optionDefs(variants);
+  if (String(L.metaTitle || '').trim().length > 70 || String(L.metaDescription || '').trim().length > 200) {
+    return { ok: false, code: 'UPLOAD_INVALID', msg: '搜索标题或描述超过上限，请精简后重新签收。' };
+  }
   const seoTitle = String(L.metaTitle || L.title || '').replace(/\s+/g, ' ').trim().slice(0, 70);
   const seoDescRaw = String(L.metaDescription || L.desc || '').replace(/\s+/g, ' ').trim();
   const seoDesc = (seoDescRaw.length >= 50 ? seoDescRaw : [String(L.title || '').trim(), seoDescRaw].filter(Boolean).join(' — ')).trim().slice(0, 200);
@@ -93,7 +86,7 @@ function resolveConfig(listing, store) {
     options,
     variants,
     images,
-    autoPublish: S.shopifyAutoPublish !== false,
+    autoPublish: S.shopifyAutoPublish === true,
     publicationId
   };
   if (seoTitle || seoDesc) product.seo = Object.assign({}, seoTitle ? { title: seoTitle } : {}, seoDesc ? { description: seoDesc } : {});
@@ -108,7 +101,7 @@ function resolveConfig(listing, store) {
 
 async function autoEnqueue(owner, listingId, deps) {
   const d = Object.assign({
-    listing: listingCore, store: storeCore, jobs: shopifyJobs, service: shopifyService,
+    listing: listingCore, store: storeCore, jobs: shopifyJobs,
     prepareQueue: shopifyOptimize.prepareQueue
   }, deps || {});
   const L0 = d.listing.get(String(listingId || ''), owner);
@@ -128,14 +121,13 @@ async function autoEnqueue(owner, listingId, deps) {
   const patch = {};
   if (!L.shopifyHandle) patch.shopifyHandle = cfg.handle;
   if (!L.shopifySku) patch.shopifySku = cfg.sku;
-  if (!Array.isArray(L.shopifyVariants) || !L.shopifyVariants.length) patch.shopifyVariants = cfg.product.variants;
+  // The fallback variant is derived, not an edit to the signed merchant specification.
   if (Object.keys(patch).length && !cfg.product.photo) d.listing.update(L.id, patch, owner);
 
   const result = d.jobs.enqueue(owner, L.id, cfg.shopDomain, cfg.product, prepared.approval.contentHash);
   if (!result || !result.ok) return result || { ok: false, code: 'SHOPIFY_ENQUEUE_FAILED' };
-  d.service.ensureShop(owner, cfg.shopDomain);
   if (typeof d.jobs.tick === 'function') {
-    Promise.resolve(d.jobs.tick()).catch(() => {});
+    Promise.resolve(d.jobs.tick({ owner })).catch(() => {});
   }
   return {
     ok: true, job: result.job, unchanged: !!result.unchanged,

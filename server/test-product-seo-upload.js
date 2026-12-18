@@ -20,11 +20,11 @@ function mock() {
     if (query.includes('query Existing')) {
       const r = state.remote;
       if (!r) return { json: { data: { product: null } } };
-      return { json: { data: { product: { id: r.id, handle: r.handle, title: r.title, status: r.status, variants: r.variants, media: r.media, metafields: { nodes: state.metafields } } } } };
+      return { json: { data: { product: { id: r.id, seo: r.seo, handle: r.handle, title: r.title, status: r.status, variants: r.variants, media: r.media, metafields: { nodes: state.metafields } } } } };
     }
     if (query.includes('mutation Upload')) {
       const input = variables.input;
-      state.remote = { id: 'gid://shopify/Product/77', handle: input.handle, title: input.title, status: 'DRAFT', variants: { nodes: input.variants.map(v => ({ id: 'v1', sku: v.sku, price: v.price, taxable: v.taxable, inventoryQuantity: null })) }, media: { nodes: (input.files || []).map(f => ({ id: 'm1', alt: f.alt, status: 'READY' })) } };
+      state.remote = { id: 'gid://shopify/Product/77', handle: input.handle, seo: input.seo, title: input.title, status: 'DRAFT', variants: { nodes: input.variants.map(v => ({ id: 'v1', sku: v.sku, price: v.price, taxable: v.taxable, inventoryQuantity: null })) }, media: { nodes: (input.files || []).map(f => ({ id: 'm1', alt: f.alt, status: 'READY' })) } };
       return { json: { data: { productSet: { product: Object.assign({}, state.remote, { metafields: { nodes: state.metafields } }), userErrors: [] } } } };
     }
     if (query.includes('metafieldsSet')) {
@@ -74,7 +74,9 @@ function mock() {
     const b = JSON.parse(req.body); dCalls.push(b);
     if (/blogs\(/.test(b.query)) return { status: 200, json: { data: { shop: { name: 'Test Store' }, blogs: { nodes: [{ id: 'gid://shopify/Blog/1', handle: 'journal', title: 'Journal' }] } } } };
     if (/articleCreate/.test(b.query)) return { status: 200, json: { data: { articleCreate: { article: { id: 'gid://shopify/Article/9', handle: 'a', title: 'A', isPublished: false, blog: { handle: 'journal' } }, userErrors: [] } } } };
-    if (/metafieldsSet/.test(b.query)) return { status: 200, json: { data: { metafieldsSet: { metafields: [], userErrors: [] } } } };
+    if (/metafieldsSet/.test(b.query)) return { status: 200, json: { data: { metafieldsSet: {
+      metafields: b.variables.metafields.map(({ namespace, key, value }, i) => ({ id: 'gid://shopify/Metafield/' + (i + 1), namespace, key, value })), userErrors: []
+    } } } };
     throw new Error('unexpected');
   } });
   const artOut = await dp.pushDraft({ owner: 'o@example.com', shopDomain: 'seo-test.myshopify.com', type: 'article', vaultResolve: async () => ({ accessToken: 't' }), clientFactory: dClient, fields: { title: 'My article title', content: 'Body', meta_title: 'MT title', meta_description: 'MD description' } });

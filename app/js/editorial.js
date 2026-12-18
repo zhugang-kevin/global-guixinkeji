@@ -22,7 +22,11 @@
   const blankBlog = () => ({ shop: '', rows: [], next: null, filter: 'all', loaded: false, request: 0 });
   let kind, drafts, owner, blog, bridge, task, editor;
   let needsLoad = true;
+  const persistTimers = {};
+  const dirty = new WeakSet(), pushing = new WeakSet();
+  const pendingSaves = new WeakMap();
   function reset() {
+    for (const timer of Object.values(persistTimers)) clearTimeout(timer);
     if (global.OPCPhoto) global.OPCPhoto.reset();
     if (task) task.stop = true;
     task = null;
@@ -36,7 +40,7 @@
   reset();
   function ensureUser() {
     const u = OPC.session.user() || {};
-    const id = JSON.stringify([u.username, u.owner, u.tenantId]);
+    const id = JSON.stringify([u.username, u.dataOwner, u.owner, u.tenantId]);
     if (owner !== id) { reset(); owner = id; }
   }
   function button(label, act, arg, style) {
@@ -109,7 +113,8 @@
           </div>
         </section>
         <section class="ed-block"><div class="ed-line"><span class="ed-index">02</span><h2>编辑英文稿</h2></div>
-          <p class="ed-sub">切换页面保留本次编辑；刷新或退出会清空。离开前请下载审稿包。</p>
+          <p class="ed-sub">切换页面保留本次编辑。重要内容请下载审稿包，并核对保存状态。</p>
+          ${kind === 'article' ? '<div class="ed-grid">' + input('cp_blog_handle', '博客栏目短名（可选）', '例如 news；默认 journal 或首个栏目') + input('cp_tags', '文章标签', '例如 Guides, Charging') + '</div>' : ''}
           ${keys(kind).map(output).join('')}
         </section>
       </div><aside>
@@ -134,7 +139,7 @@
       node.value = d[group][key] || '';
       node.addEventListener('input', () => {
         d[group][key] = node.value;
-        if (group === 'campaign') { updateCampaign(d); return; }
+        if (group === 'campaign') { updateCampaign(d); schedulePersist(kind); return; }
         if (group === 'output') d.notes[key] = node.value ? '手动编辑 · 待复核' : '';
         else {
           d.revision++;
@@ -146,6 +151,7 @@
     };
     spec.forEach(([k]) => bind('cp_' + k, 'source', k));
     keys(kind).forEach(k => bind('cp_out_' + k, 'output', k));
+    if (kind === 'article') ['blog_handle', 'tags'].forEach(k => bind('cp_' + k, 'output', k));
     campaignFields.forEach(([k]) => bind('cm_' + k, 'campaign', k));
     updateCampaign(d);
     const shopNode = el('cp_shop');
@@ -162,19 +168,12 @@
       return url.protocol === 'https:' && !url.username && !url.password ? url : null;
     } catch (_) { return null; }
   }
+  function scoreOf(d) {
+    return global.OPCContentScore.scoreContent({ ...d.output, question: d.source.question, reference: d.source.reference });
+  }
   function checks(d) {
-    const s = d.source, o = d.output;
-    const len = key => Array.from(clean(o[key])).length;
-    const meta = len('meta_description');
-    return [
-      ['基础', !!(len('title') && len('content') && len('excerpt')), '标题、摘要与正文', '补齐标题、摘要和正文', 'title'],
-      ['SEO', len('meta_title') >= 10 && len('meta_title') <= 70 && meta >= 80 && meta <= 200, '搜索标题与描述长度适中', '标题建议 10–70 字符，描述 80–200 字符', 'meta_title'],
-      ['AEO', !!clean(s.question) && len('answer') >= 30 && len('answer') <= 320, '已有简明问答', '填写买家问题，写一段 30–320 字符的回答', 'answer'],
-      ['GEO', !!httpsLink(s.reference), '已提供出处，需核对原文', '为关键事实附上可公开核对的出处链接', 'reference'],
-      ['AI 可读性', !!(len('content') && /(^|\n)##\s+\S/m.test(o.content)), '有可识别的小标题', '用 ## 加空格标明正文中的独立主题', 'content'],
-      ['图片', !!clean(s.alt_hint) && len('alt_text') > 4 && len('alt_text') <= 125 && !/\.(jpg|png|webp)$/i.test(clean(o.alt_text)), '已填写图片线索和说明', '按实际图片补充线索和说明', 'alt_text'],
-      ['转化', !!httpsLink(s.related), '已关联下一步页面', '补充相关商品或指南的网址', 'related']
-    ];
+    const focus = { question_answer: 'answer', headings: 'content' };
+    return scoreOf(d).checks.map(c => [c.area, c.ok, c.label, c.label, focus[c.id] || c.id]);
   }
   function queue(d) {
     return keys(kind).filter(k => !clean(d.output[k]) && (k !== 'answer' || clean(d.source.question)) &&
@@ -189,8 +188,9 @@
     el('cp_preview').innerHTML = `<div class="ed-result"><small>搜索结果示意 · ${esc(page ? page.hostname : modes[kind])}</small>
       <strong lang="en">${esc(clean(o.meta_title) || clean(o.title) || '搜索标题')}</strong>
       <p lang="en">${esc(clean(o.meta_description) || clean(o.excerpt) || '写好描述后，在这里检查买家会看到的第一句话。')}</p></div>`;
-    el('cp_checks').innerHTML = `<div class="ed-line"><b>已满足 ${count} / ${review.length} 项</b>
-      <progress value="${count}" max="${review.length}" aria-label="已满足的结构检查"></progress></div>` +
+    el('cp_checks').innerHTML = `<div class="ed-line"><b>结构评分 ${scoreOf(d).score} 分 · 已满足 ${count} / ${review.length} 项</b>
+      <progress value="${count}" max="${review.length}" aria-label="已满足的结构检查"></progress></div>
+      <p class="ed-sub">${httpsLink(d.source.related) ? '已关联下一步页面' : '建议补充相关商品或指南网址'} · ${clean(d.source.alt_hint) ? '请核对图片说明' : '请提供真实图片线索'}（不计入结构分）</p>` +
       review.map(([area, ok, done, action, key]) => `<button type="button" class="ed-check ${ok ? 'is-done' : ''}" data-act="act.copy.focus" data-arg="${key}">
         <b>${ok ? '✓' : '○'} ${area}</b><span>${ok ? done : action}</span></button>`).join('');
     for (const k of keys(kind)) {
@@ -198,7 +198,7 @@
       el('cp_warn_' + k).textContent = d.notes[k] || '';
     }
     el('cp_calls').textContent = '最多使用模型 ' + queue(d).filter(k => k !== 'category').length + ' 次';
-    el('cp_status').textContent = d.status;
+    el('cp_status').textContent = d.status + (d.saveFailed ? ' · 草稿未保存，请检查网络或下载审稿包。' : '');
     const panel = el('cp_workspace');
     panel.querySelectorAll('[data-act="act.copy.gen"], [data-act="act.copy.polish"], [data-act="act.copy.fill"]').forEach(b => { b.disabled = !!task; });
     panel.querySelector('[data-act="act.copy.stop"]').hidden = !task || !task.batch;
@@ -404,31 +404,51 @@
   }
 
   function persist(type) {
-    if (!bridge || typeof bridge.saveDrafts !== 'function') return;
     const d = drafts[type];
-    if (!d) return;
-    Promise.resolve().then(() => bridge.saveDrafts(type, {
-      source: d.source, output: d.output, notes: d.notes, campaign: d.campaign, shop: d.shop,
-      revision: d.revision, status: d.status, origin: d.origin
-    })).catch(() => {});
+    if (!d || !bridge || typeof bridge.saveDrafts !== 'function') return;
+    dirty.add(d);
+    const snapshot = JSON.parse(JSON.stringify({ source: d.source, output: d.output, notes: d.notes, campaign: d.campaign,
+      shop: d.shop, revision: d.revision, status: d.status, origin: d.origin }));
+    const save = (pendingSaves.get(d) || Promise.resolve()).then(async () => {
+      if (drafts[type] !== d) return;
+      try {
+        const res = await bridge.saveDrafts(type, snapshot);
+        if (!res?.ok) throw Error();
+        if (drafts[type] === d && d.saveFailed && pendingSaves.get(d) === save) {
+          d.saveFailed = false;
+          if (kind === type && el('cp_status')) el('cp_status').textContent = d.status;
+        }
+      } catch {
+        if (drafts[type] !== d) return;
+        d.saveFailed = true;
+        if (kind === type && el('cp_status')) el('cp_status').textContent = '草稿未保存，请检查网络或下载审稿包。';
+      }
+    });
+    pendingSaves.set(d, save);
   }
-  const persistTimers = {};
   function schedulePersist(type) {
+    dirty.add(drafts[type]);
     if (!bridge || typeof bridge.saveDrafts !== 'function') return;
     clearTimeout(persistTimers[type]);
     persistTimers[type] = setTimeout(() => persist(type), 500);
   }
   async function loadDrafts() {
     if (!bridge || typeof bridge.loadDrafts !== 'function') return;
+    const initial = drafts;
     try {
       const res = await bridge.loadDrafts();
-      if (!res || res.ok === false || !res.drafts) return;
+      if (drafts !== initial || !res?.ok || !res.drafts) return;
+      let redraw = false;
       for (const t of Object.keys(modes)) {
         const saved = res.drafts[t];
-        if (saved && typeof saved === 'object') drafts[t] = Object.assign(emptyDraft(), saved);
+        if (!saved || typeof saved !== 'object' || dirty.has(drafts[t]) || (t === kind && task)) continue;
+        drafts[t] = Object.assign(emptyDraft(), saved);
+        if (kind === t) redraw = true;
       }
-      if (el('cp_workspace')) viewCopy(editor);
-    } catch (_) { /* 读取失败就继续用内存草稿 */ }
+      if (redraw && el('cp_workspace')) viewCopy(editor);
+    } catch (_) {
+      if (drafts === initial && el('cp_status')) el('cp_status').textContent = '历史草稿读取失败，请先刷新核对。';
+    }
   }
 
   function replaceDraft(type, next) {
@@ -469,27 +489,34 @@
     OPC.on('act.copy.push', async () => {
       const d = drafts[kind];
       const msg = el('cp_push_msg');
-      if (!d || kind === 'collection') return;
+      if (!d || kind === 'collection' || pushing.has(d)) return;
+      const type = kind;
       const shop = clean(d.shop || (el('cp_shop') && el('cp_shop').value));
       const o = d.output;
       if (!shop) { if (msg) msg.textContent = '请先填写店铺域名。'; return; }
       if (!clean(o.title)) { if (msg) msg.textContent = '请先写或生成标题。'; return; }
       if (!clean(o.content)) { if (msg) msg.textContent = '请先写或生成正文。'; return; }
       if (global.confirm && !global.confirm('将在 Shopify 新建一条草稿（不会发布）。继续吗？')) return;
+      pushing.add(d);
       if (msg) msg.textContent = '正在推送…';
       try {
         const res = await OPC.apiPost('/api/copy/push-draft', { type: kind, shop, fields: {
           title: o.title || '', content: o.content || '', excerpt: o.excerpt || '',
-          meta_title: o.meta_title || '', meta_description: o.meta_description || '' } });
+          question: d.source.question || '', answer: o.answer || '',
+          reference: d.source.reference || '', related: d.source.related || '',
+          meta_title: o.meta_title || '', meta_description: o.meta_description || '',
+          ...(kind === 'article' ? { blog_handle: o.blog_handle || '', tags: o.tags || '' } : {}) } });
         if (!res || res.ok === false) throw res || new Error('没有收到结果');
+        if (drafts[type] !== d) return;
         if (msg) msg.innerHTML = '已建草稿（未发布）：' + esc(res.id || '') + (res.handle ? ' · ' + esc(res.handle) : '') +
           (res.adminUrl ? ' <a href="' + esc(res.adminUrl) + '" target="_blank" rel="noopener">在 Shopify 后台查看 →</a>' : '') +
           (res.warnings && res.warnings.length ? ' · ' + esc(res.warnings.join('；')) : '');
-        d.status = '已推送为 Shopify 草稿' + (res.id ? ' ' + res.id : '') + '（未发布）';
-        update(d); persist(kind);
+        d.status = '已推送为 Shopify 草稿' + (res.id ? ' ' + res.id : '') + '（未发布）' + (res.warnings?.length ? ' · ' + res.warnings.join('；') : '');
+        if (kind === type && el('cp_workspace')) update(d);
+        persist(type);
       } catch (e) {
         if (msg) msg.textContent = '推送失败：' + (e.msg || e.message || '请稍后重试');
-      }
+      } finally { pushing.delete(d); }
     });
     OPC.on('act.copy.fill', () => generate(queue(drafts[kind]), 'write', true));
     OPC.on('act.copy.stop', () => {

@@ -72,6 +72,7 @@ function normalizeOrder(raw) {
   const customer = o.customer || {};
   return {
     shopifyId: String(o.id == null ? '' : o.id),
+    customerId: String(customer.id || o.customer_id || ''),
     name: trim(o.name),
     createdAt: trim(o.created_at) || null,
     currency: trim(o.currency) || null,

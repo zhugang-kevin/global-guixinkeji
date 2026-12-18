@@ -39,7 +39,8 @@
         history.replaceState(null, '', location.pathname);
         setTimeout(function () {
           if (sc === 'ok') {
-            OPC.toastOk('Shopify 店铺已连接：' + scShop + '，渠道和库存地点已自动绑定');
+            OPC.toastOk('Shopify 店铺已连接：' + scShop);
+            if (qp.get('hooks') !== 'ready' || qp.get('target') !== 'ready') OPC.toastWarn('渠道、库存地点或同步通知尚未确认，请在店铺设置核对。');
           } else {
             OPC.toastErr('Shopify 连接失败：' + (scMsg || '请稍后重试'));
           }
@@ -82,7 +83,8 @@
       try { sessionStorage.removeItem('opc_shopify_pending_install'); } catch (e) { /* ignore */ }
       try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
       if (res && res.ok) {
-        OPC.toastOk('Shopify 店铺已连接：' + (res.shop || info.shop || '') + '，渠道和库存地点已自动绑定');
+        OPC.toastOk('Shopify 店铺已连接：' + (res.shop || info.shop || '') + '，默认只上传草稿。');
+        if (!res.webhooks?.ok || !res.meta?.publicationId || !res.meta?.locationId) OPC.toastWarn('请核对渠道、库存地点和同步通知。');
         if (Shell.navigate) Shell.navigate('stores');
       }
     }).catch(function (e) {
@@ -131,7 +133,7 @@
     // 统一账号票据：从规芯门户跳进来时，用一次性票据换本地会话。
     // 票据只用一次，先清掉地址栏参数，避免刷新时重复核销。
     var ssoTicket = new URLSearchParams(location.search).get('ticket');
-    if (ssoTicket) {
+    if (ssoTicket && location.hostname !== 'global.guixinkeji.cn') {
       history.replaceState(null, '', location.pathname);
       if (global.OPCAuth) global.OPCAuth.renderAuth();
       fetch('/api/auth/sso?ticket=' + encodeURIComponent(ssoTicket)).then(function (r) {

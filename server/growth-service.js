@@ -1,13 +1,22 @@
 // growth-service.js — 增长工作台的 owner 隔离持久化与业务编排
 "use strict";
 const store = require('./store');
+const pii = require('./pii-crypto');
 const core = require('./growth-core');
 const mission = require('./growth-mission');
 const flow = require('./flow-service');
 const FILE = 'growth.json';
 function empty() { return { signals: [], recipes: [], publishes: [], events: [], inquiries: [], experiments: [], followups: [], economics: [], batches: [], missionPlans: [], missionDaily: [], missionApprovals: [] }; }
-function load() { const d = store.load(FILE, empty()); return Object.assign(empty(), d && typeof d === 'object' ? d : {}); }
-function save(d) { store.save(FILE, d); return d; }
+function load() {
+  const d = Object.assign(empty(), store.load(FILE, empty(), { throwOnCorrupt: true }));
+  d.inquiries = d.inquiries.map(({ contactEnc, ...q }) => contactEnc ? { ...q, ...pii.decryptJson(contactEnc) } : q);
+  return d;
+}
+function save(d) {
+  const inquiries = d.inquiries.map(({ buyer, text, ...q }) => ({ ...q, contactEnc: pii.encryptJson({ buyer, text }) }));
+  store.save(FILE, { ...d, inquiries });
+  return d;
+}
 function mine(list, owner) { return (list || []).filter((x) => x.owner === owner); }
 function stamp(x, owner) { return Object.assign({}, x, { owner, createdAt: x.createdAt || new Date().toISOString() }); }
 
@@ -16,7 +25,7 @@ function analyze(owner, input) {
   if (!r.ok) return r;
   const d = load();
   const fresh = r.signals.map((s) => stamp(s, owner));
-  d.signals = mine(d.signals, owner).concat(fresh).slice(-300);
+  d.signals = d.signals.filter(x => x.owner !== owner).concat(mine(d.signals, owner).concat(fresh).slice(-300));
   save(d);
   return Object.assign({}, r, { signals: fresh });
 }
@@ -66,7 +75,7 @@ function addInquiry(owner, input) {
   const exist = mine(d.inquiries, owner).find((q) => q.key === key && q.status === 'open');
   if (exist) return { ok: true, inquiry: exist, deduped: true };
   const hours = Number(input.dueHours) > 0 ? Number(input.dueHours) : 4;
-  const rec = stamp({ id: 'inq-' + Date.now().toString(36), key, productId: input.productId || null, buyer: String(input.buyer || '').slice(0, 80), text: text.slice(0, 2000), source: String(input.source || 'manual').slice(0, 80), status: 'open', assignee: String(input.assignee || owner), dueAt: new Date(Date.now() + hours * 3600 * 1000).toISOString(), next: '待回复' }, owner);
+  const rec = stamp({ id: 'inq-' + require('crypto').randomUUID(), key, productId: input.productId || null, buyer: String(input.buyer || '').slice(0, 254), text: text.slice(0, 2000), source: String(input.source || 'manual').slice(0, 80), status: 'open', assignee: String(input.assignee || owner), dueAt: new Date(Date.now() + hours * 3600 * 1000).toISOString(), next: '待回复' }, owner);
   d.inquiries.push(rec); save(d);
   addEvent(owner, { type: 'inquiry', productId: rec.productId, inquiryId: rec.id, source: 'system:inquiry', at: rec.createdAt });
   return { ok: true, inquiry: rec, deduped: false };

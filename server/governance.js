@@ -42,8 +42,16 @@ const rules = [
       : { ok: false, reason: ctx.boundaryReason || '越界写' }
   },
   {
-    id: 'authorized', desc: '操作者必须持有已授权会话（免费探索会话只允许写明确声明的单一域）',
+    id: 'authorized', desc: '会话授权；公开注册和已发布页面询盘只允许固定契约、身份与目标',
     check: (ctx) => {
+      if (ctx.tier === 'public') {
+        const registration = ctx.actor === 'registration-visitor' && ctx.contractId === 'auth.register' &&
+          ctx.moduleId === 'auth' && ctx.target === 'users';
+        const inquiry = ctx.actor === 'landing-visitor' && ctx.contractId === 'growth.inquiry.landing' &&
+          ctx.moduleId === 'growth' && ctx.target === 'growth_inquiries';
+        return registration || inquiry ? { ok: true, detail: 'public: ' + ctx.contractId }
+          : { ok: false, reason: '不允许的公开操作' };
+      }
       if (ctx.authorized) return { ok: true, detail: 'actor=' + (ctx.actor || 'unknown') };
       // 探索模式的唯一例外：free 会话可以写线索台账，其余业务域仍然必须激活。
       // 例外必须由调用方显式声明 freeWriteTarget，且 target 必须完全相等，不能前缀放行。

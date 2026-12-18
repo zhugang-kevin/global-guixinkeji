@@ -179,7 +179,7 @@ function load(file, def, opts) {
 
   let raw;
   try { raw = fs.readFileSync(f, 'utf8'); }
-  catch (e) { recordError(file, 'READ_FAILED', e); return def; }
+  catch (e) { recordError(file, 'READ_FAILED', e); if (opts && opts.throwOnCorrupt) throw e; return def; }
 
   const parsed = tryParse(raw);
   if (parsed.ok) return parsed.value;
@@ -227,7 +227,7 @@ function save(file, obj, opts = {}) {
   const text = JSON.stringify(obj, null, 2);
 
   // 备份"上一版"——只有当上一版可解析时才值得备份（不把损坏文件滚成 .bak）
-  if (!opts.noBackup && fs.existsSync(f)) {
+  if (!opts.noBackup && !opts.redaction && fs.existsSync(f)) {
     try {
       const prev = fs.readFileSync(f, 'utf8');
       if (prev && prev.trim() && tryParse(prev).ok) {
@@ -248,6 +248,8 @@ function save(file, obj, opts = {}) {
   }
 
   try {
+    // Never restore the just-erased data from the local recovery copy.
+    if (opts.redaction) atomicWriteFile(f + '.bak', text, opts);
     atomicWriteFile(f, text, opts);
   } catch (e) {
     recordError(file, 'WRITE_FAILED', e);

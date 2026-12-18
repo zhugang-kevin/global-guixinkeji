@@ -24,10 +24,7 @@ const { createSandbox } = require('./mini-dom');
 
 const APP_HTML = path.join(__dirname, '..', 'app', 'index.html');
 const APP_JS_DIR = path.join(__dirname, '..', 'app', 'js');
-const APP_JS_FILES = ['core.js', 'table.js', 'shell.js', 'outcomes.js', 'photo.js', 'editorial.js', 'experience.js', 'views.js', 'explore.js', 'auth.js', 'app.js'];
-const PORT = 3996;
-const API_PORT = 3995;
-const API_BASE = 'http://127.0.0.1:' + API_PORT;
+const APP_JS_FILES = ['core.js', 'table.js', 'shell.js', 'outcomes.js', 'photo.js', 'content-score-shared.js', 'editorial.js', 'experience.js', 'views.js', 'explore.js', 'auth.js', 'app.js'];
 
 let pass = 0, fail = 0;
 function ok(name, cond, extra) {
@@ -72,9 +69,12 @@ function mountShell(doc) {
 
 
   // 1) 起后端（真实 HTTP，无 mock）
-  process.env.PORT = String(API_PORT);
   const { server } = require('./platform-api');
-  await new Promise(r => server.listen(API_PORT, r));
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => { server.off('error', reject); resolve(); });
+  });
+  const API_BASE = 'http://127.0.0.1:' + server.address().port;
 
   // 2) 准备一个已付费用户 + 真实业务数据（用真实 HTTP 造）
   const login = async (path_, body, token) => {
@@ -168,10 +168,11 @@ function mountShell(doc) {
   console.log('\n[E] 仪表盘 KPI 必须是后端真实数据');
   // 进入工作台
   await sb.OPCApp.enterApp();
-  await waitFor(() => {
+  const ready = await waitFor(() => {
     const t = doc.getElementById('dash_kpis') ? doc.getElementById('dash_kpis').textContent : '';
-    return /Listing1/.test(t.replace(/\s+/g, ''));
+    return /我的商品1/.test(t.replace(/\s+/g, '')) && /¥1,800/.test(t);
   }, 4000, 'KPI 载入');
+  ok('真实商品和结算指标在等待期内完成渲染', ready);
   const kpis = doc.getElementById('dash_kpis');
   const kpiText = kpis ? kpis.textContent : '';
   const kpiFlat = kpiText.replace(/\s+/g, '');
@@ -416,6 +417,8 @@ function mountShell(doc) {
     return mine && /待审稿/.test(mine.textContent);
   }, 5000, '提交后签收单显示待审稿');
   const mineAfterSubmit = doc.getElementById('sgn_mine');
+  ok('已成功提交的审稿人不再算未保存输入，不能写入跨账号本地缓存',
+    doc.getElementById('sgn_reviewer').defaultValue === 'reviewer' && !sb.OPC.lsGet('opc.reviewer'));
   ok('前端提交后显示「待审稿」（来自服务端记录）', /待审稿/.test(mineAfterSubmit.textContent),
     mineAfterSubmit.textContent.slice(0, 100));
 
@@ -441,12 +444,14 @@ function mountShell(doc) {
   // 用户有未提交输入时前端会改为「提示条」而不是自动重载（这是有意的保护），
   // 本段先清掉上一步残留的输入状态，验证自动重载这条主路径。
   try { doc.activeElement = null; } catch (e) { }
-  doc.querySelectorAll('#content input, #content textarea, #content select').forEach(el => { el.value = ''; });
+  const clearPanelInputs = () => doc.querySelectorAll('#content input, #content textarea, #content select').forEach(el => { el.value = ''; });
+  clearPanelInputs();
   const revOf = () => fetch(API_BASE + '/api/system/rev', { headers: { authorization: 'Bearer ' + U } }).then(r => r.json());
   // 先手动同步一次基线版本号：前端的第一次有效轮询可能晚于本段写入，
-  // 不先对齐基线就测不出「后台发生变化」这件事。
+  // 不先对齐基线就测不出「后台发生变化」这件事。同步后清掉可能被重新回填的审稿人输入。
   sb.OPC.realtime.tick();
   await new Promise(r => setTimeout(r, 400));
+  clearPanelInputs();
   const revBefore = await revOf();
   let refreshed = 0;
   const origRefresh = sb.OPCShell.refresh;

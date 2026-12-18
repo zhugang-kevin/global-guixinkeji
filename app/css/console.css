@@ -100,8 +100,55 @@
 .nav-group-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nav-item[aria-current="page"] { background: var(--nav-active); color: #fff; }
 
+/* —— 质量颜色进度 / 套餐用量 / 复盘 —— */
+.qprog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+.qprog-bar { height: 10px; border-radius: 999px; background: #e5e9ee; overflow: hidden; width: 100%; }
+.qprog-bar span { display: block; height: 100%; border-radius: 999px; transition: width .3s ease; }
+.qbg-green { background: #1f8a5b; }
+.qbg-teal { background: #1f7a8c; }
+.qbg-amber { background: #b7791f; }
+.qbg-red { background: #b42318; }
+.qband { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.qband-green { background: #e6f4ec; color: #146c43; }
+.qband-teal { background: #e6f4f7; color: #155e75; }
+.qband-amber { background: #fdf3e2; color: #92400e; }
+.qband-red { background: #fdebe9; color: #b42318; }
+.qprog-legend { font-size: 11.5px; color: var(--ink-3); margin-top: 6px; }
+.step-missing { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.step-miss { font-size: 11px; color: #92400e; background: #fdf3e2; border-radius: 6px; padding: 1px 6px; }
+.qdot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+.plan-current { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.plan-kicker { font-size: 12px; color: var(--ink-3); }
+.plan-price { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.plan-usage { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 10px 0; }
+.usage-row { display: flex; flex-direction: column; gap: 4px; }
+.usage-label { font-size: 12px; color: var(--ink-2); }
+.usage-num { font-size: 12px; font-weight: 600; }
+.plan-services { margin-top: 10px; }
+.plan-services ul { margin: 6px 0 0 18px; padding: 0; }
+.plan-services li { margin: 3px 0; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+.plan-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fff; }
+.plan-card.current { border-color: #0d9488; box-shadow: 0 0 0 2px rgba(13,148,136,.12); }
+.plan-card-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.plan-card-head h3 { margin: 0; font-size: 15px; }
+.plan-card-head b { display: block; font-size: 14px; }
+.plan-card-head span { font-size: 11.5px; color: var(--ink-3); }
+.plan-limits { margin: 8px 0; padding-left: 18px; font-size: 12px; color: var(--ink-2); }
+.plan-card ul { margin: 6px 0 0 18px; padding: 0; font-size: 12px; }
+.plan-card li { margin: 3px 0; }
+.retro-focus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.retro-focus-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fff; }
+.retro-focus-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.retro-question { font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }
+.retro-focus-card ul { margin: 6px 0 8px 18px; padding: 0; font-size: 12px; }
+.retro-section { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.retro-section-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.retro-history-row { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.retro-history-row:last-child { border-bottom: 0; }
+
 @media (prefers-reduced-motion: reduce) {
-  .tp-bar span, .step-card { transition: none; }
+  .tp-bar span, .qprog-bar span, .step-card { transition: none; }
 }
 
 /* —— 内容工场：推送 Shopify 草稿条 —— */

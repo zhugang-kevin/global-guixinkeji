@@ -320,6 +320,13 @@ define({
   body: { csv: S(false), rateCard: O(false) },
   response: { required: ['ok'] }
 });
+define({
+  id: 'logistics.ratecard.set', method: 'POST', path: '/api/logistics/ratecard', write: true,
+  module: 'logistics', target: 'ratecard', requireSuperAdmin: true, requireContext: true, event: 'logistics.ratecardImported',
+  desc: '保存经人工核对的货代费率对象，不接受 CSV 文本作为替代',
+  body: { rateCard: O(true) },
+  response: { required: ['ok'] }
+});
 
 // ---------- 上中下游 ----------
 define({
@@ -487,6 +494,13 @@ define({
   response: { required: ['ok'] }
 });
 define({
+  id: 'growth.inquiry.landing', method: 'POST', path: '/api/landing/inquiry', write: true,
+  module: 'growth', target: 'growth_inquiries', event: 'growth.inquiry.created',
+  desc: '仅向已发布商家页面的归属账号提交咨询',
+  body: { slug: S(true), email: S(true), message: S(true), consent: { type: 'bool', required: true, enum: [true] } },
+  response: { required: ['ok'] }
+});
+define({
   id: 'growth.inquiry.create', method: 'POST', path: '/api/growth/inquiries', write: true,
   module: 'growth', target: 'growth_inquiries', event: 'growth.inquiry.created',
   desc: '导入询盘，去重、归属负责人、设置超时',
@@ -564,6 +578,13 @@ define({
   body: { date: S(true), visits: N(true), orders: N(true), revenue: N(true), adSpend: N(true), note: S(false) },
   response: { required: ['ok'] }
 });
+define({
+  id: 'growth.retrospective.save', method: 'POST', path: '/api/retrospective', write: true,
+  module: 'growth', target: 'growth_retrospectives', event: 'growth.retrospective.saved',
+  desc: '保存经营复盘记录：周期、结论、分项判断与下一步动作，并保留当时真实数据快照',
+  body: { periodType: S(false), periodStart: S(false), periodEnd: S(false), summary: S(false), sections: O(false), nextActions: A('object', false) },
+  response: { required: ['ok'] }
+});
 
 define({
   id: 'landing.save', method: 'POST', path: '/api/landing/pages', write: true,
@@ -594,7 +615,7 @@ define({
   id: 'distribution.create', method: 'POST', path: '/api/distribution/create', write: true,
   module: 'growth', target: 'content_distributions', event: 'distribution.created',
   desc: '生成多渠道内容分发包（平台文案 + UTM + 排期）',
-  body: { sourceType: S(false), title: S(true), summary: S(false), points: S(false), sourceUrl: S(false), campaign: S(false), scheduledAt: S(false), channels: A('string', false) },
+  body: { shopDomain: S(false), sourceType: S(false), title: S(true), summary: S(false), points: S(false), sourceUrl: S(false), campaign: S(false), scheduledAt: S(false), channels: A('string', false) },
   response: { required: ['ok'] }
 });
 define({

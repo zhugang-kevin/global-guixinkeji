@@ -20,6 +20,8 @@
   var VIEWS = [
     { group: '总览', items: [
       { id: 'dash',       icon: '◧', label: '仪表盘',       key: '1', desc: '做到哪一步、下一步做什么' },
+      { id: 'retrospective', icon: '↺', label: '经营复盘',  key: '',  desc: '按真实数据找缺口、原因和下一步动作' },
+      { id: 'plan',       icon: '◎', label: '套餐与用量',   key: '',  desc: '查看当前套餐、服务内容和额度使用情况' },
       { id: 'console',    icon: '◉', label: '运行台',       key: '',  desc: '系统在干嘛、AI 用了哪个模型、花了多少钱', platform: true }
     ]},
     { group: '商品与内容', items: [

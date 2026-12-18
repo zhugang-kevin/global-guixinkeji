@@ -182,7 +182,9 @@ function authorizeLocalGate(id) {
 
 (async () => {
   console.log('=== ① 创建与隔离 ===');
-  const c = D.create(owner, { clientName: '测试客户', market: 'Taiwan', shopDomain: shop, supportEmail: 'a@b.com', returnDays: 7 });
+  // This suite exercises the full historical package and its validator; select it
+  // explicitly. New projects must not inherit that merchant's theme.
+  const c = D.create(owner, { clientName: '测试客户', market: 'Taiwan', shopDomain: shop, supportEmail: 'a@b.com', returnDays: 7, themePackage: 'dorjea' });
   ok(c.ok === true, '创建交付项目', c);
   ok(c.project && c.project.shopDomain === shop, '店铺域名已归一化', c.project);
   authorizeLocalGate(c.project.id);
@@ -294,7 +296,8 @@ function authorizeLocalGate(id) {
   ok(/preview_theme_id=2/.test(packageOut.theme.previewUrl), '返回预览地址', packageOut.theme);
   ok(packageOut.theme.editorUrl === 'https://admin.shopify.com/store/delivery-test/themes/2/editor', '返回当前 Shopify Admin 编辑器地址', packageOut.theme.editorUrl);
 
-  const raceProject = D.create(owner, { clientName: 'Main Race', shopDomain: shop });
+  // Multi-batch race requires >20 files. The 3C starter is a single batch.
+  const raceProject = D.create(owner, { clientName: 'Main Race', shopDomain: shop, themePackage: 'dorjea' });
   authorizeLocalGate(raceProject.project.id);
   const raceThemes = [
     { id: 'gid://shopify/OnlineStoreTheme/1', name: 'Horizon', role: 'MAIN' },
@@ -418,6 +421,8 @@ function authorizeLocalGate(id) {
   const noReadThemeScope = await D.installThemePackage(c.project.id, owner, { client: mockClient({ scopes: allScopes.filter(x => x !== 'read_themes') }), resolveCredential: cred });
   ok(noReadThemeScope.ok === false && noReadThemeScope.code === 'SHOPIFY_SCOPES_MISSING', '缺少 read_themes 不能假装完成回读', noReadThemeScope);
   const packageMissing = await D.installThemePackage(c.project.id, owner, { themeRoot: path.join(tmp, 'no-theme'), client: mockClient(), resolveCredential: cred });
+  const swapped = await D.installThemePackage(c.project.id, owner, { themePackage: '3c-v1', client: mockClient(), resolveCredential: cred });
+  ok(!swapped.ok && swapped.code === 'THEME_PACKAGE_UNKNOWN', '不能在安装时替换已授权的主题包');
   ok(packageMissing.ok === false && packageMissing.code === 'THEME_PACKAGE_MISSING', '服务器缺主题包时明确拒绝', packageMissing);
   const packagePartial = await D.installThemePackage(c.project.id, owner, { client: mockClient({ packageError: true }), resolveCredential: cred });
   ok(packagePartial.ok === false && packagePartial.code === 'THEME_PACKAGE_PARTIAL' && packagePartial.theme.written === 0, '写入失败返回部分完成', packagePartial);
@@ -531,6 +536,19 @@ function authorizeLocalGate(id) {
   const claimed = D.claim(pub.id, owner);
   ok(claimed.ok === true && claimed.project.owner === owner, '团队可认领公开需求');
   ok(D.claim(pub.id, owner).code === 'NOT_INTAKE', '已认领项目不能重复认领');
+
+  const starter = D.create(owner, { clientName: 'Neutral Starter', shopDomain: shop });
+  ok(starter.ok && starter.project.themePackage === '3c-v1', '新客户不指定主题时不继承历史商家');
+  authorizeLocalGate(starter.project.id);
+  const starterClient = mockClient();
+  const starterResult = await D.installThemePackage(starter.project.id, owner, { client: starterClient, resolveCredential: cred, sleep: async () => {} });
+  const sentFiles = starterClient.requests.filter(x => x.query.includes('DeliveryThemePackageFiles')).flatMap(x => x.variables.files);
+  ok(starterResult.ok && starterResult.requiresPublish && starterResult.theme.verified &&
+    starterResult.theme.written === sentFiles.length && sentFiles.some(f => f.filename === 'sections/compatibility-center.liquid'),
+    '默认 3C 包写入隔离客户端并逐文件回读，保持未发布', starterResult.code);
+  const starterRace = await D.installThemePackage(starter.project.id, owner,
+    { client: mockClient({ readbackRole: 'MAIN' }), resolveCredential: cred, sleep: async () => {} });
+  ok(!starterRace.ok && !starterRace.theme?.verified, '3C 单批写入后回读时角色变为 MAIN 不能视为未发布副本通过');
 
   console.log('=== 结果 ===');
   console.log('PASS ' + pass + ' / FAIL ' + fail);

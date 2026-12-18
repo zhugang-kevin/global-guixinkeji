@@ -80,9 +80,11 @@ function fakeShopify() {
         state.product = {
           id: 'gid://shopify/Product/9001',
           handle: input.handle,
+          seo: input.seo,
           title: input.title,
           status: 'DRAFT',
-          variants: { nodes: input.variants.map((v) => ({ id: 'gid://shopify/ProductVariant/1', sku: v.sku, price: v.price, taxable: true, inventoryQuantity: 0 })) },
+          variants: { nodes: input.variants.map((v) => ({ id: 'gid://shopify/ProductVariant/1', sku: v.sku, price: v.price, taxable: true, inventoryQuantity: 0,
+            selectedOptions: v.optionValues.map(o => ({ name: o.optionName, value: o.name })) })) },
           media: { nodes: [] }
         };
         return { json: { data: { productSet: { product: state.product, userErrors: [] } } } };

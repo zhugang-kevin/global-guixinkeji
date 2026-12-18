@@ -107,12 +107,20 @@ function signed(topic, eventId, payload) {
   ok(regBadTopic.ok === false && regBadTopic.code === 'SHOPIFY_WEBHOOK_TOPIC_INVALID', '拒绝未知主题', regBadTopic);
 
   const dupClient = {
-    request: async () => ({
-      json: { data: { webhookSubscriptionCreate: { webhookSubscription: null, userErrors: [{ field: ['webhookSubscription'], message: 'Address for this topic has already been taken' }] } } }
-    })
+    request: async (_path, req) => {
+      const { query, variables } = JSON.parse(req.body);
+      if (query.includes('webhookSubscriptions') && variables.topics[0] === 'ORDERS_CREATE') {
+        return { json: { data: { webhookSubscriptions: { nodes: [{ id: 'gid://shopify/WebhookSubscription/42',
+          uri: 'https://example.com/api/shopify/webhook', topic: 'ORDERS_CREATE', format: 'JSON' }] } } } };
+      }
+      return { json: { data: { webhookSubscriptionCreate: { webhookSubscription: null, userErrors: [{ field: ['webhookSubscription'], message: 'Address for this topic has already been taken' }] } } } };
+    }
   };
   const regDup = await webhook.registerWebhooks({ client: dupClient, callbackUrl: 'https://example.com/api/shopify/webhook', topics: ['orders/create'] });
   ok(regDup.ok === true && regDup.subscriptions[0].existing === true, '重复注册视为已存在', regDup);
+  ok(regDup.subscriptions[0].id === 'gid://shopify/WebhookSubscription/42', '重复订阅须回读真实编号', regDup);
+  const otherUrl = await webhook.registerWebhooks({ client: dupClient, callbackUrl: 'https://other.example.com/hook', topics: ['orders/create'] });
+  ok(!otherUrl.ok, '不能认领相同主题、不同地址的订阅', otherUrl);
 
   // 端点覆盖测试会扫描这些路径字符串
   const routes = ['/api/shopify/webhook', '/api/shopify/webhook/register'];

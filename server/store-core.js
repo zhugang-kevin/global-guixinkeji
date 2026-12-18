@@ -100,7 +100,7 @@ function addStore(rec, owner) {
     shopifyDomain,
     shopifyPublicationId,
     shopifyLocationId: txt(rec.shopifyLocationId),
-    shopifyAutoPublish: rec.shopifyAutoPublish !== false,
+    shopifyAutoPublish: rec.shopifyAutoPublish === true,
     country: txt(rec.country),
     status,
     openedAt: openedAt || '',
@@ -152,7 +152,7 @@ function updateStore(id, patch, owner) {
     s.shopifyPublicationId = pub;
   }
   if (patch.shopifyLocationId !== undefined) s.shopifyLocationId = txt(patch.shopifyLocationId);
-  if (patch.shopifyAutoPublish !== undefined) s.shopifyAutoPublish = patch.shopifyAutoPublish !== false;
+  if (patch.shopifyAutoPublish !== undefined) s.shopifyAutoPublish = patch.shopifyAutoPublish === true;
   if (patch.country !== undefined) s.country = txt(patch.country);
   if (patch.note !== undefined) s.note = txt(patch.note);
   if (patch.openedAt !== undefined) {

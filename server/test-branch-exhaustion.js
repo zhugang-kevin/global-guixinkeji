@@ -106,8 +106,11 @@ const PUBLIC = new Set([
   'POST /api/explore/compliance', 'POST /api/explore/preflight', 'GET /api/explore/providers', 'POST /api/auth/free-login',
   // 公开需求表：客户不登录提交独立站需求
   'POST /api/delivery/intake',
+  'POST /api/landing/inquiry',
   // 安全入口：验证码、二次验证第二步、邮箱验证都不是已登录会话才能走的
   'GET /api/auth/captcha', 'POST /api/auth/mfa/verify', 'POST /api/auth/email/verify', 'POST /api/auth/email/resend',
+  // 独立账号邮箱确认回调：没有平台会话，只带邮箱确认令牌
+  'POST /api/auth/supabase/exchange',
   // Shopify 服务器到服务器通知 / OAuth 回调：没有登录会话，只靠 HMAC/state 验签
   'POST /api/shopify/webhook', 'GET /api/shopify/oauth/callback'
 ]);
@@ -169,6 +172,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   const LID = ls.body && ls.body.listing && ls.body.listing.id;
   const shopStore = await request('POST', '/api/stores/add', {
     name: 'Branch Shopify', platform: 'Shopify', status: 'active',
+    shopifyAutoPublish: true,
     shopUrl: 'https://branch-test.myshopify.com',
     shopifyDomain: 'branch-test.myshopify.com',
     shopifyPublicationId: 'gid://shopify/Publication/123',
@@ -226,6 +230,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('GET', '/api/shopify/delivery', null);
   setValid('POST', '/api/shopify/delivery', { clientName: 'Branch Delivery ' + Date.now() });
   setValid('POST', '/api/delivery/intake', { name: 'Branch Public ' + Date.now(), email: 'branch-public@example.com', market: 'US', category: '3C', consent: true });
+  setValid('POST', '/api/landing/inquiry', { slug: 'branch-land', email: 'branch@example.test', message: 'Question', consent: true });
   setValid('POST', '/api/shopify/auto-queue', { listingId: SHOP_LID });
   setValid('POST', '/api/shopify/webhook', {});
   setValid('POST', '/api/shopify/webhook/register', {});
@@ -361,6 +366,11 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/growth/mission/daily', { date: '2026-12-17', visits: 10, orders: 1, revenue: 100, adSpend: 10 });
   setValid('GET', '/api/shopify/compliance/requests', null);
   setValid('GET', '/api/theme-packages', null);
+  setValid('GET', '/api/plans', null);
+  setValid('GET', '/api/onboarding/progress', null);
+  setValid('GET', '/api/retrospective', null);
+  setValid('POST', '/api/retrospective', { periodType: 'week', summary: '分支复盘', sections: { goal: { note: '检查', nextAction: '下一步' } } });
+  setValid('POST', '/api/auth/supabase/exchange', { accessToken: 'branch-invalid-token' });
   setValid('GET', '/api/shopify/oauth/status', null);
   setValid('POST', '/api/shopify/oauth/start', { shopDomain: 'branch-test.myshopify.com' });
   setValid('POST', '/api/shopify/oauth/complete', { installId: 'NO-SUCH' });
@@ -1136,6 +1146,8 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   const mrec = mland.save('branch-land@example.com', { templateSlug: 'electronics', brandName: 'Branch Land', publicSlug: 'branch-land', title: 'Branch land head', subtitle: 'Branch land sub' });
   const mpub = mland.publishLocal('branch-land@example.com', mrec.page.id);
   const mhtml = mland.render(mland.getPublic('branch-land'));
+  const lead = await request('POST', '/api/landing/inquiry', { slug: 'branch-land', email: 'branch@example.test', message: 'Question', consent: true });
+  ok('商家落地页真实询盘进入增长工作台', lead.status === 201 && gsvc.listInquiries('branch-land@example.com').some(q => q.source === 'landing:branch-land'));
   const cdist = require('./content-distribution');
   const cd = cdist.create('branch-dist@example.com', { title: 'Branch content', summary: 'Facts', sourceUrl: 'https://example.com/a', campaign: 'branch', channels: ['linkedin', 'x', 'email'] });
   const cdu = cdist.updateVariant('branch-dist@example.com', cd.distribution.id, { channel: 'x', status: 'published', externalUrl: 'https://x.com/a/1' });
@@ -1161,21 +1173,101 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   await jobs.notifyAlerts('nobody', {});
   await jobs.checkDrift('nobody', {});
   ok('凭证金库与任务队列分支真实执行', vErr.length === 4);
-  try {
-    const emptySite = { slug: 'empty-brand', name: 'Empty Brand', industry: '3C', lang: 'en', brand: {}, seo: {}, palette: {}, series: [], products: [], scenes: [], news: [], scenarios: [], contact: {}, quality: {}, manufacturing: {}, certifications: [], footerNote: '' };
-    ['', 'products', 'manufacturing', 'scenarios', 'news', 'contact'].forEach(pg => osites.renderPage(emptySite, pg));
-  } catch (e) { /* fallback branch coverage */ }
+  const emptySite = { slug: 'empty-brand', name: 'Empty Brand', industry: '3C', lang: 'en', brand: {}, seo: {}, palette: {}, series: [], products: [], scenes: [], news: [], scenarios: [], contact: {}, quality: {}, manufacturing: {}, certifications: [], footerNote: '' };
+  const emptyPages = ['', 'products', 'manufacturing', 'scenarios', 'news', 'contact'].map(pg => osites.renderPage(emptySite, pg));
+  ok('空数据官网六页仍可呈现，且不暴露空字段', emptyPages.every(html => /<html/.test(html) && !/undefined|\[object Object\]/.test(html)));
   const syncMod = require('./shopify-sync');
-  syncMod.applyEvent({});
-  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'unknown/topic', payload: {} });
-  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'orders/edited', payload: {} });
-  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'refunds/create', payload: { id: 1 } });
-  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'fulfillments/create', payload: { id: 1 } });
-  syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic: 'products/delete', payload: {} });
-  syncMod.htmlToText('<p>A &amp; B</p>');
+  const syncEmpty = (topic, payload = {}) => syncMod.applyEvent({ owner: 'branch', shopDomain: 'branch-test.myshopify.com', topic, payload });
+  ok('同步桥拒绝缺失店铺与订单，忽略未知主题', syncMod.applyEvent({}).code === 'OWNER_OR_SHOP_REQUIRED' &&
+    syncEmpty('unknown/topic').action === 'skipped' && !syncEmpty('orders/edited').ok &&
+    !syncEmpty('refunds/create', { id: 1 }).ok && !syncEmpty('fulfillments/create', { id: 1 }).ok &&
+    !syncEmpty('products/delete').ok && syncMod.htmlToText('<p>A &amp; B</p>') === 'A & B');
   const rp = require('./rulepack-core');
   if (typeof rp.defaultPack === 'function') rp.defaultPack();
-  ok('空数据官网与同步桥兜底分支真实执行', true);
+  {
+    const shopDomain = 'isolated-check.myshopify.com', owner = 'branch-check@example.test';
+    const up = require('./shopify-upload');
+    const p = { approved: true, title: 'Fixture', handle: 'branch-receipt', variants: [{ sku: 'SKU-1', price: '10.00',
+      inventoryQuantities: [{ locationId: 'gid://shopify/Location/12', name: 'available', quantity: 0 }] }],
+      images: [{ url: 'https://example.test/sku.jpg', alt: 'Front' }], seo: { title: 'Search' },
+      metafields: [{ namespace: 'c3_specs', key: 'power_w', type: 'number_integer', value: '5' }] };
+    let state = null, writes = 0;
+    const client = { shopDomain, request: async (_, options) => {
+      const { query, variables } = JSON.parse(options.body);
+      let data;
+      if (query.includes('query Existing')) data = { product: state };
+      else if (query.includes('mutation Upload')) {
+        writes++;
+        const input = variables.input;
+        state = { id: 'gid://shopify/Product/721', title: input.title, handle: input.handle, status: input.status, seo: input.seo,
+          variants: { nodes: [{ sku: input.variants[0].sku, price: '10.0', inventoryItem: { loc0: { quantities: [{ name: 'available', quantity: 0 }] } } }] },
+          media: { nodes: [{ status: 'READY', alt: input.files[0].alt }] } };
+        data = { productSet: { product: state, userErrors: [] } };
+      } else if (query.includes('metafieldsSet')) {
+        state.metafields = { nodes: variables.metafields };
+        data = { metafieldsSet: { metafields: variables.metafields, userErrors: [] } };
+      } else throw Error('unexpected operation');
+      return { status: 200, json: { data } };
+    } };
+    const first = await up.upload(owner, shopDomain, p, client);
+    const again = await up.upload(owner, shopDomain, p, client);
+    ok('离线商品回执：库存零值、图片、搜索与属性核实，重试无重复创建', first.ok && first.record.status === 'verified' &&
+      again.ok && again.unchanged && writes === 1 && state?.metafields?.nodes[0].value === '5', first.code || first.errors);
+    if (state) state.seo = null;
+    const drift = await up.upload(owner, shopDomain, p, client);
+    ok('已核验的商品远端搜索字段丢失后不可继续显示已核验', !drift.ok && drift.record?.status === 'needs_reconciliation' && writes === 1);
+    const article = async receipt => draftPush.pushDraft({ owner, shopDomain, type: 'article',
+      fields: { title: 'Fixture', content: 'Details', blog_handle: 'guides', meta_title: 'Search' },
+      vaultResolve: async () => ({}), clientFactory: () => ({ request: async (_, options) => {
+        const { query, variables } = JSON.parse(options.body);
+        let data;
+        if (query.includes('DraftBlogs')) data = { blogs: { nodes: [{ id: 'gid://shopify/Blog/1', handle: 'guides' }] } };
+        else if (query.includes('articleCreate') && variables.article.isPublished === false)
+          data = { articleCreate: { article: { id: 'gid://shopify/Article/1', isPublished: false, blog: { handle: 'guides' } } } };
+        else data = { metafieldsSet: { metafields: receipt ? variables.metafields : [] } };
+        return { status: 200, json: { data } };
+      } }) });
+    const written = await article(true), missing = await article(false);
+    ok('离线文章草稿：有值回执与空回执明确区分', written.ok && written.seoWritten && missing.ok && !missing.seoWritten && missing.warnings.length > 0);
+    const local = mland.save(owner, { templateSlug: 'electronics', brandName: 'Sample',
+      title: 'Shop facts', subtitle: 'Sample information', publicSlug: 'branch-remote', shopDomain,
+      ctaUrl: 'https://example.test/contact' });
+    let page = null, pageWrites = 0;
+    const pageClient = { request: async (_, options) => {
+      const { query, variables } = JSON.parse(options.body);
+      if (query.includes('LandingPagesLookup')) {
+        const next = !variables.cursor;
+        return { json: { data: { pages: { nodes: !next && page ? [page] : [],
+          pageInfo: { hasNextPage: next, endCursor: next ? 'page-two' : null } } } } };
+      }
+      const input = variables.page;
+      if (input.seo || !query.includes('metafield(') || (page && variables.id !== page.id)) throw Error('wrong page contract');
+      pageWrites++;
+      page = { id: 'gid://shopify/Page/123', title: input.title, handle: input.handle, isPublished: input.isPublished,
+        seoTitle: { value: input.metafields.find(x => x.key === 'title_tag').value },
+        seoDescription: { value: input.metafields.find(x => x.key === 'description_tag').value } };
+      return { json: { data: { [variables.id ? 'pageUpdate' : 'pageCreate']: { page, userErrors: [] } } } };
+    } };
+    const sendPage = publish => mland.publishShopify(owner, local.page.id, { publish },
+      { vaultResolve: async () => ({}), clientFactory: () => pageClient });
+    const draft = await sendPage(false), live = await sendPage(true), withdraw = await sendPage(false);
+    ok('离线分页定位同一页面并更新；禁止以草稿撤回已发布页面', draft.ok && !draft.shopify.isPublished &&
+      live.ok && live.shopify.id === draft.shopify.id && live.shopify.isPublished && !withdraw.ok &&
+      pageWrites === 2 && mland.getPublic('branch-remote') === null, draft.msg || live.msg);
+    const subs = require('./shopify-webhook');
+    const callbackUrl = 'https://example.test/api/shopify/webhook';
+    const register = async valid => subs.registerWebhooks({ callbackUrl, client: { request: async (_, options) => {
+      const { query, variables } = JSON.parse(options.body);
+      if (query.includes('webhookSubscriptionCreate')) {
+        return { json: { data: { webhookSubscriptionCreate: { userErrors: [{ message: 'already exists' }] } } } };
+      }
+      return { json: { data: { webhookSubscriptions: { nodes: [{ id: 'gid://shopify/WebhookSubscription/23',
+        topic: variables.topics[0], uri: valid ? callbackUrl : 'https://other.invalid/hook', format: 'JSON' }] } } } };
+    } } });
+    const present = await register(true), elsewhere = await register(false);
+    ok('离线订阅回读逐条核对 11 个主题，错误地址全部拒绝', present.ok && present.total === 11 &&
+      present.subscriptions.every(x => x.existing && x.id) && !elsewhere.ok && elsewhere.failed === 11);
+  }
 
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();

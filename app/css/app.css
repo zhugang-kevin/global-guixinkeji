@@ -1067,9 +1067,11 @@ input[type=date]:focus, input[type=email]:focus, select:focus, textarea:focus {
 .slide-stage {
   position: relative; border-radius: 9px; overflow: hidden;
   border: 1px solid var(--line); background: #0f2b33;
+  touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .slide-bg, .slide-bg svg { display: block; width: 100%; height: 100%; }
-.slide-piece { position: absolute; left: 0; width: 52px; height: 52px; will-change: left; filter: drop-shadow(0 2px 4px rgba(0,0,0,.28)); }
+.slide-piece { position: absolute; left: 0; width: 52px; height: 52px; will-change: left; filter: drop-shadow(0 2px 4px rgba(0,0,0,.28)); cursor: grab; touch-action: none; }
+.slide-piece:active { cursor: grabbing; }
 .slide-piece svg { display: block; width: 100%; height: 100%; }
 .slide-range { width: 100%; margin-top: 8px; accent-color: var(--brand); }
 .slide-hint { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }

@@ -23,10 +23,10 @@ const ORDER_FILE = 'orders.json';
 function loadSupply() { return store.load(SUPPLY_FILE, []); }
 function saveSupply(a) { store.save(SUPPLY_FILE, a); }
 function loadOrders() {
-  const arr = store.load(ORDER_FILE, []);
+  const arr = store.load(ORDER_FILE, [], { throwOnCorrupt: true });
   return Array.isArray(arr) ? arr.map(pii.unsealOrder) : [];
 }
-function saveOrders(a) { store.save(ORDER_FILE, (Array.isArray(a) ? a : []).map(pii.sealOrder)); }
+function saveOrders(a, options) { store.save(ORDER_FILE, (Array.isArray(a) ? a : []).map(pii.sealOrder), options); }
 
 const ALL = '*';
 function visibleSupply(owner) {
@@ -142,6 +142,7 @@ function addOrder(rec, owner) {
     zip: norm.zip || '',
     country: norm.country || '',
     externalId: norm.externalId || '',
+    customerId: norm.customerId || '',
     fulfillmentStatus: norm.fulfillmentStatus || 'unfulfilled',
     trackingNumbers: norm.trackingNumbers || [],
     trackingUrls: norm.trackingUrls || [],
@@ -217,7 +218,7 @@ function updateOrder(orderNo, patch, owner) {
     if (!Number.isFinite(n) || n < 0) return { ok: false, code: 'INVALID', msg: '金额非法' };
     arr[i].amountUsd = n;
   }
-  for (const f of ['currency', 'listingId', 'externalId', 'buyerName', 'destCountry', 'email', 'phone',
+  for (const f of ['currency', 'listingId', 'externalId', 'customerId', 'buyerName', 'destCountry', 'email', 'phone',
     'shippingName', 'address1', 'address2', 'city', 'province', 'zip', 'country', 'fulfillmentStatus', 'note']) {
     if (patch[f] !== undefined) arr[i][f] = String(patch[f] == null ? '' : patch[f]);
   }
@@ -296,18 +297,14 @@ function redactShopOrders(shopDomain, matcher) {
   const match = typeof matcher === 'function' ? matcher : () => true;
   const arr = loadOrders();
   let redacted = 0;
-  const piiFields = ['buyerName', 'email', 'phone', 'shippingName', 'address1', 'address2', 'city', 'province', 'zip', 'country'];
   for (const o of arr) {
     if (!String(o.orderNo || '').toLowerCase().startsWith(prefix)) continue;
     if (!match(o)) continue;
-    for (const f of piiFields) o[f] = '';
-    o.note = '';
-    o.piiMissing = true;
-    o.piiRedactedAt = new Date().toISOString();
-    o.updatedAt = new Date().toISOString();
+    if (o.piiDecryptError) throw new Error('PII_DECRYPT_FAILED');
+    pii.redactOrder(o);
     redacted++;
   }
-  if (redacted) saveOrders(arr);
+  if (redacted) saveOrders(arr, { redaction: true });
   return { ok: true, redacted };
 }
 
@@ -316,7 +313,7 @@ function purgeShopOrders(shopDomain) {
   const arr = loadOrders();
   const kept = arr.filter(o => !String(o.orderNo || '').toLowerCase().startsWith(prefix));
   const removed = arr.length - kept.length;
-  if (removed) saveOrders(kept);
+  if (removed) saveOrders(kept, { redaction: true });
   return { ok: true, removed };
 }
 

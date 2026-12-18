@@ -18,12 +18,14 @@ const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="(js\/[\w.-]+\.js)(?:\?[^"]*)?"/g)].map(m => [m[1], fs.readFileSync(path.join(dir, m[1]), 'utf8')]);
 const password = 'LocalSample123';
 const browsers = [];
+process.env.OPC_AUTH_PROVIDER = 'local';
 let origin;
 test.before(async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   origin = 'http://127.0.0.1:' + server.address().port;
 });
 test.afterEach(() => {
+  process.env.OPC_AUTH_PROVIDER = 'local';
   for (const b of browsers.splice(0)) b.w.OPC.realtime.stop();
   for (const key of ['OPC_PUBLIC_MODE','OPC_CAPTCHA','OPC_REQUIRE_EMAIL_VERIFIED','OPC_EMAIL_ENDPOINT','OPC_EMAIL_KEY','OPC_EMAIL_FROM']) delete process.env[key];
 });
@@ -71,6 +73,85 @@ async function register(p, email) {
   p.fill('reg_pwd', password);
   p.click('btn_reg');
 }
+test('独立注册：等待确认时可体验；刷新仍用链接，不显示旧验证码；回登录免重填邮箱', async t => {
+  const mail = require('./supabase-auth');
+  process.env.OPC_AUTH_PROVIDER = 'supabase';
+  const email = 'preview-link@example.test';
+  t.mock.method(mail, 'config', () => ({ configured: true }));
+  const signup = t.mock.method(mail, 'signUp', async fields => ({
+    ok: true, user: { id: 'smoke-link', email: fields.email }, verificationRequired: true,
+    verificationNote: '已提交发信请求。'
+  }));
+  const p = page({ publicSite: true });
+  await register(p, email);
+  p.click('btn_reg');
+  await until(() => p.get('btn_email_resend'), '独立邮箱确认页');
+  assert.equal(signup.mock.callCount(), 1);
+  assert.ok(!p.get('email_code'));
+  const next = page({ publicSite: true, storage: p.w._storage });
+  await until(() => next.get('btn_email_resend'), '刷新恢复邮箱确认');
+  assert.ok(!next.get('email_code'), '邮件链接用户不应被要求输入数字验证码');
+  assert.ok(!next.get('pending_box'));
+  assert.doesNotMatch(next.get('auth_body').textContent, /已经发送|已送达/);
+  next.click('btn_verify_try');
+  assert.ok(next.get('try_title'));
+  next.click('try_done');
+  assert.equal(next.w.OPC.session.get(), '');
+  assert.equal(next.w.OPC.session.verifying(), email);
+  next.click('btn_email_back');
+  assert.equal(next.get('login_user').value, email);
+  assert.equal(next.get('login_pwd').value, '');
+  assert.ok(!next.w.OPC.session.verifying());
+  assert.ok(!JSON.stringify(next.w._storage).includes(password));
+  assert.equal(require('./shopify-jobs').all().length, 0);
+});
+test('独立认证未就绪：注册和找回均不误导提交，保留体验和恢复入口', async t => {
+  process.env.OPC_AUTH_PROVIDER = 'supabase';
+  let configured = false;
+  t.mock.method(require('./supabase-auth'), 'config', () => ({ configured }));
+  const p = page({ publicSite: true });
+  p.tab('register');
+  await until(() => p.get('btn_reg') || p.get('reg_retry'), '注册加载结果');
+  assert.ok(!p.get('btn_reg'));
+  assert.ok(p.get('reg_retry'));
+  assert.doesNotMatch(p.get('auth_body').textContent, /进入待开通/);
+  p.click('btn_try');
+  assert.ok(p.get('try_title'));
+  p.click('try_done');
+  p.tab('reset');
+  assert.ok(!p.get('btn_rs_request'));
+  assert.ok(p.get('reg_retry'));
+  configured = true;
+  p.click('reg_retry');
+  await until(() => p.get('btn_rs_request'), '账号服务恢复');
+  p.tab('register');
+  await until(() => p.get('btn_reg'), '恢复可注册');
+  assert.equal(p.requests.filter(r => /\/api\/auth\//.test(r)).length, 0);
+});
+test('独立确认页：确认成功后只清除当前待验证邮箱，回登录或直接打开免登录体验', async () => {
+  const w = createSandbox(), doc = w.document, email = 'after-confirm@example.test';
+  const callback = fs.readFileSync(path.join(dir, 'auth-callback.html'), 'utf8');
+  const client = fs.readFileSync(path.join(dir, 'js/auth-callback.js'), 'utf8');
+  doc.body.innerHTML = callback.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1].replace(/<script[\s\S]*?<\/script>/g, '');
+  w._storage.opc_verifying = email;
+  w._storage.opc_verify_kind = 'link';
+  w.location = { pathname: '/auth-callback.html', hash: '#type=signup&access_token=fixture', search: '' };
+  w.history = { replaceState() { w.location.hash = ''; } };
+  w.URLSearchParams = URLSearchParams;
+  w.fetch = async (url, init) => {
+    assert.equal(url, '/api/auth/supabase/exchange');
+    assert.equal(init.method, 'POST');
+    assert.equal(w.location.hash, '');
+    return Response.json({ ok: true, emailVerified: true, user: { email, authorized: false } });
+  };
+  vm.createContext(w);
+  vm.runInContext(client, w);
+  await until(() => doc.getElementById('result').textContent.includes('已验证'), '确认成功');
+  assert.ok(!w._storage.opc_verifying);
+  assert.ok(!w._storage.opc_verify_kind);
+  assert.ok(!w._storage.opc_token);
+  assert.equal(doc.getElementById('callback_try').getAttribute('href'), '/#experience');
+});
 test('official site: standalone login and registration stay on site without a mail gateway', async () => {
   process.env.OPC_PUBLIC_MODE = '1';
   process.env.OPC_EMAIL_ENDPOINT = '';
@@ -83,15 +164,15 @@ test('official site: standalone login and registration stay on site without a ma
   await until(() => p.get('reg_note') && /邮箱验证暂未开启/.test(p.get('reg_note').textContent), '未开邮箱提示');
   await until(() => p.get('reg_captcha_img') && (p.get('reg_captcha_img').innerHTML || '').length > 0, '人机验证');
   p.tab('login');
-  assert.equal(p.get('portal_login').getAttribute('href'), 'https://guixinkeji.cn/login.html?from=global');
+  assert.ok(!p.get('portal_login'), '登录页不再跳转 guixinkeji.cn');
   assert.ok(p.get('login_pwd'), '独立登录表单默认可见');
   assert.ok(p.get('login_user'), '账号输入框默认可见');
   assert.ok(!p.doc.querySelector('details #login_pwd'), '独立登录不在折叠区');
   assert.ok(p.get('exp_copy') && p.get('exp_margin') && p.get('exp_photo') && p.get('exp_explore'), '公开体验区四个入口可见');
   p.tab('reset');
-  assert.equal(p.get('portal_reset').getAttribute('href'), 'https://guixinkeji.cn/forgot.html?from=global');
-  await until(() => p.get('rs_pwd'), '旧账号重置入口');
-  assert.ok(p.doc.querySelector('details #rs_pwd'));
+  assert.ok(!p.get('portal_reset'), '找回密码不再跳转 guixinkeji.cn');
+  await until(() => p.get('rs_email') && p.get('btn_rs_request'), '站内找回密码表单');
+  assert.ok(p.get('rs_pwd') && !p.doc.querySelector('details #rs_pwd'));
 });
 test('official site registration form shows a retry instead of jumping to the portal when config is unavailable', async () => {
   const p = page({ publicSite: true, intercept: r => r === '/api/config/public' ? new Response('{}', { status: 503 }) : null });
@@ -239,7 +320,8 @@ test('public preview: close lands on an experience home, not a second sign-in; c
   assert.doesNotMatch(p.get('try_saving').textContent, /USD/);
   p.click('try_done');
   assert.ok(!p.get('login_pwd'));
-  assert.equal(p.get('experience_portal').getAttribute('href'), 'https://guixinkeji.cn/portal.html');
+  assert.ok(p.get('experience_login'));
+  assert.ok(!p.get('experience_portal'), '体验区不再跳转 guixinkeji.cn 门户');
   p.click('btn_try');
   assert.ok(p.get('try_title'));
   assert.equal(p.w.OPC.session.get(), '');

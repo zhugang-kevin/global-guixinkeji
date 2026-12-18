@@ -1,6 +1,6 @@
 # 规芯全球跨境电商平台 · 当前架构与质量链路（2026-12-17）
 
-> 本文描述当前代码与生产实际结构，替代早期仅面向“藏区手作/出海帮”阶段的历史规格。历史文档保留用于追溯，不作为当前功能边界依据。
+> 本文描述代码与目标架构，并非部署证明。以[本地复验](../audit/2026-12-18-retest.md)及[入口逐项清单](../audit/2026-12-18-routes.md)为准；历史单一商家材料不能当作平台默认值或经营数据。
 
 ## 1. 分层与职责
 
@@ -20,10 +20,10 @@
 1. **Shopify 连接**：`stores` → `shopify/oauth/start` → Shopify 授权 → `/api/shopify/oauth/callback` → 金库加密保存 → 店铺/渠道/地点绑定 → 自动注册 11 个业务 Webhook；待绑定票据加密落盘 20 分钟 TTL；同店跨账号绑定拒绝。
 2. **商品上传**：`listing` + 双签（`signoff`/`review` 内容指纹）→ `shopify-optimize.prepareQueue` → `shopify-jobs.enqueue` → `shopify-upload.upload`：`handle` 自动生成、`productSet`（含 `seo`）、`metafieldsSet`（`c3_specs`）+ 回读、图片/变体/库存/渠道校验；成功/失败/重放状态落盘。
 3. **文章内容**：`copy-engine` → 内容工场/博客 → 发布前结构检查与 `content-score` → `shopify-draft-push` 建草稿（商品写 `seo`；文章写 `global.title_tag/description_tag`，失败 warning 不冒充成功）。
-4. **落地页**：`landing-pages` 模板库 → `merchant-landing` 选模板/保存资料 → `/l/<slug>` SSR（canonical/OG/FAQPage JSON-LD）→ Shopify Page create/update（`seo`、可选草稿/发布）。
+4. **落地页**：`landing-pages` → `merchant-landing`。平台 SSR 仅展示已发布快照；有真实问答才输出 FAQPage。表单进入对应商家询盘。Shopify Page 为独立发布通道，在 2026-10 通过 `metafields` 写 global.title_tag/description_tag 并核实字段，不查询不存在的 Page.seo。
 5. **内容分发**：`content-distribution` 多渠道文案 + UTM + 排期；人工复制/回填外部链接；不冒充自动登录第三方。
 6. **增长**：`growth-service` 信号/内容/询盘/实验/回访/经营账/30 天营收任务；`growth-mission` 计算计划/贡献/ROAS/CAC 与每日看板；预算超贡献或非所有者提交走审批。
-7. **合规**：`shopify-compliance` 处理三类强制 Webhook；`customers/redact` 清理服务/台账/嵌套地址/重放载荷；`shop/data_request` 导出仅归店铺 owner；`shop/redact` 全量清理并留审计摘要。
+7. **合规**：`shopify-compliance` 处理三类强制 Webhook；`customers/redact` 清理已识别的嵌套客户资料及重放载荷；`customers/data_request` 白名单导出；`shop/redact` 清理可定位的关联数据。历史数据和备份的完整擦除仍需验证。
 
 ## 3. 契约与边界覆盖
 
@@ -33,15 +33,15 @@
 
 ## 4. 数据与安全
 
-- 生产数据目录 `/opt/guixin-global/server/data`（不进 Git）；租户字段 `owner` 全链路隔离。
-- 订单 PII（`shopify.json`/`orders.json`）AES-256-GCM 静态加密；生产密钥通过 systemd drop-in `OPC_DATA_KEY` 注入（权限 600）。
+- 生产数据目录约定 `/opt/guixin-global/server/data`（不进 Git）；租户按团队或个人 owner 隔离，所有旁路和迁移需单独复验。
+- 订单 PII（`shopify.json`/`orders.json`）AES-256-GCM 静态加密；公网/生产需独立注入 `OPC_DATA_KEY`，本地测试不证明生产配置。
 - 合规审计不存明文客户邮箱；请求日志仅内存环形缓冲。
 - 公共增长页/官网模板显式标注平台方法与商家数据边界。
 
 ## 5. 测试、CI 与部署
 
-- `server/package.json`：`npm test` 覆盖全部 93 个 `test-*.js` 套件（含前端模拟、生态、契约、端点/分支穷举、PII、合规、落地页、分发、APP 推荐等）。
-- `.github/workflows/ci.yml`：push/PR 运行 `cd server && npm test`。
+- `server/package.json`：用 `node tools/audit-platform-surface.js --check` 核对脚本清单。测试文件、辅助文件、套件、断言与 V8 块范围不是同一口径。
+- `.github/workflows/ci.yml` 配置主分支 push/PR 运行 `cd server && npm test`；门户联测依赖相邻仓库及身份服务，单仓 checkout 不具备这些文件。未取得远程通过证据。
 - 专项：`npm run test:new-automation`；分支穷举从 `platform-api.js` 实时抽路由并统计 V8 覆盖率；`test-reality-audit.js`/`test-eight-fakes.js`/`test-ux-language.js` 守住真实性与用户文案。
 - 部署：ECS `47.93.122.222` `/opt/guixin-global`，systemd `guixin-global`；修改后提交推送、同步文件哈希、重启并验证 `/health` 与关键公开路由。
 

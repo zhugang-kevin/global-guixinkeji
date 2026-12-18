@@ -16,6 +16,7 @@ const crypto = require('crypto');
 const core = require('./redline-core');
 const rulepacks = require('./rulepack-core');
 const auth = require('./auth-core');
+const supabaseAuth = require('./supabase-auth');
 const flow = require('./flow-service');
 const growth = require('./growth-service');
 const settlement = require('./settlement-core');
@@ -34,11 +35,11 @@ const freightApi = require('./freight-api');
 const pingpongSync = require('./pingpong-sync');
 const pingpongApi = require('./pingpong-api');
 const store = require('./store');
+const planLimits = require('./plan-limits');
 const security = require('./security-core');
 const backup = require('./backup-core');
 const shopifyJobs = require('./shopify-jobs');
 const shopifyOptimize = require('./shopify-optimize');
-const shopifyUpload = require('./shopify-upload');
 const shopifyCore = require('./shopify-core');
 const shopifyVault = require('./shopify-vault');
 const shopifyClient = require('./shopify-client');
@@ -61,9 +62,10 @@ const shopifyBlog = require('./shopify-blog');
 const merchantLanding = require('./merchant-landing');
 const contentDistribution = require('./content-distribution');
 const appRecommendations = require('./app-recommendations');
-const productIntelligence = require('./product-intelligence');
 const productSchema = require('./product-schema');
 const contentScore = require('./content-score');
+const onboardingProgress = require('./onboarding-progress');
+const retrospective = require('./retrospective');
 
 // 生态系统层
 const bus = require('./ecosystem-bus');
@@ -103,6 +105,39 @@ const SSO_APP_KEYS = { 'global.guixinkeji.cn': 'global', 'ecom.guixinkeji.cn': '
 function ssoAppKeyOf(req) {
   const h = hostOf(req && req.headers && req.headers.host);
   return SSO_APP_KEYS[h] || 'global';
+}
+// GLOBAL 站点默认独立认证（Supabase）；其他站点/本地测试保留原方式。
+// 显式设置 OPC_AUTH_PROVIDER=supabase|local 可覆盖，避免生产误回退到门户。
+function authProviderFor(req) {
+  const env = String(process.env.OPC_AUTH_PROVIDER || '').trim().toLowerCase();
+  if (env === 'supabase' || env === 'local') return env;
+  const h = hostOf(req && req.headers && req.headers.host);
+  return h === 'global.guixinkeji.cn' ? 'supabase' : 'local';
+}
+function identityFailureStatus(code) {
+  if (code === 'RATE_LIMITED') return 429;
+  if (['AUTH_NOT_CONFIGURED', 'AUTH_SERVICE_UNAVAILABLE', 'AUTH_SERVICE_ERROR'].includes(code)) return 503;
+  if (code === 'ACCOUNT_CONFLICT') return 409;
+  if (code === 'EMAIL_NOT_VERIFIED') return 403;
+  return 400;
+}
+async function registerIndependent(fields) {
+  if (!supabaseAuth.config().configured) return { ok: false, code: 'AUTH_NOT_CONFIGURED', msg: '账号服务尚未配置，请联系平台负责人' };
+  const email = String(fields.email || '').trim().toLowerCase();
+  const { displayName, password } = fields;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return { ok: false, code: 'INVALID', msg: '邮箱格式不正确' };
+  if (password.length < 6 || password.length > 200) return { ok: false, code: 'WEAK_PASSWORD', msg: '密码请使用 6–200 位' };
+  const out = await supabaseAuth.signUp({ email, password, displayName });
+  if (!out.ok) return { ok: false, code: out.code, msg: out.msg };
+  const bound = auth.bindSupabaseUser({ supabaseUser: out.user, displayName, registration: out.verificationRequired });
+  if (!bound.ok) return bound;
+  // "delivered" is the historical provider-acceptance flag, not inbox delivery.
+  return {
+    ok: true, user: { username: email, email, role: 'user', authorized: false, plan: 'starter', emailVerified: !!bound.user.emailVerified },
+    authProvider: 'supabase', verificationRequired: out.verificationRequired,
+    delivered: out.verificationRequired, mailStatus: out.verificationRequired ? 'accepted' : 'not_required',
+    verificationNote: out.verificationNote, mailService: 'supabase'
+  };
 }
 // 同一套应用两个站点，品牌名必须跟着域名走，否则 ecom 打开还是“外贸系统”。
 // global 沿用后台可改的品牌（brand.json），ecom 固定为“出海帮”。
@@ -419,6 +454,7 @@ function statusFor(r) {
   const code = (r && r.code) || '';
   const stage = (r && r.meta && r.meta.stage) || '';
   if (code === 'FORBIDDEN') return 403;
+  if (code.indexOf('PLAN_LIMIT_') === 0) return 403;
   if (['NOT_FOUND', 'LANDING_NOT_FOUND', 'DISTRIBUTION_NOT_FOUND', 'MISSION_PLAN_NOT_FOUND'].includes(code)) return 404;
   if (['LANDING_SLUG_TAKEN', 'SHOPIFY_SHOP_ALREADY_BOUND', 'MISSION_PLAN_NOT_PENDING'].includes(code)) return 409;
   if (code === 'NO_SESSION' || code === 'EXPIRED' || code === 'NOT_AUTHORIZED') return 401;
@@ -517,6 +553,7 @@ const requestHandler = async (req, res) => {
   try { url = new URL(req.url, 'http://localhost'); }
   catch (e) { return send(res, 400, { ok: false, code: 'BAD_URL', msg: 'bad url' }); }
   const p = url.pathname;
+  const safePath = p.replace(/^\/api\/flow\/confirm\/.*$/, '/api/flow/confirm/[redacted]');
 
   // ---- 每请求：域名隔离硬校验 / CORS 头 / 请求 ID / 计时 / 内存请求日志 ----
   res.__cors = corsHeaders(req);
@@ -550,14 +587,14 @@ const requestHandler = async (req, res) => {
   res.on('finish', () => {
     const ms = Date.now() - startedAt;
     requestLog.push({
-      id: requestId, method: req.method, path: p,
+      id: requestId, method: req.method, path: safePath,
       status: res.statusCode, ms, ts: new Date().toISOString()
     });
     if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
     try {
       obs.counter('http.' + Math.floor(res.statusCode / 100) + 'xx');
       obs.timer('http.request', ms);
-      if (res.statusCode >= 400) obs.log('warn', 'http.error', { id: requestId, method: req.method, path: p, status: res.statusCode, ms });
+      if (res.statusCode >= 400) obs.log('warn', 'http.error', { id: requestId, method: req.method, path: safePath, status: res.statusCode, ms });
     } catch (e) { /* 指标失败不影响响应 */ }
   });
 
@@ -572,6 +609,7 @@ const requestHandler = async (req, res) => {
     if (p.startsWith('/api/')) {
       let cat = 'api';
       if (p === '/api/auth/register') cat = 'register';
+      else if (p === '/api/landing/inquiry') cat = 'inquiry';
       else if (p.indexOf('/api/auth/password-reset/') === 0 || p.indexOf('/api/auth/email/') === 0) cat = 'reset';
       else if (p === '/api/auth/captcha') cat = 'captcha';
       else if (p === '/api/auth/mfa/verify') cat = 'mfa';
@@ -627,8 +665,6 @@ const requestHandler = async (req, res) => {
         }
         res.writeHead(200, Object.assign({}, baseHeaders, { 'Content-Length': vst.size }));
         if (req.method === 'HEAD') res.end(); else fs.createReadStream(vfile).pipe(res);
-        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
         return;
       }
       // Shopify App Store / Admin 安装入口：App URL 收到 shop 参数后立即发起 OAuth（不先要求登录）
@@ -641,16 +677,12 @@ const requestHandler = async (req, res) => {
             if (url.searchParams.has('hmac') && !shopifyOAuth.verifyQueryHmac(url.searchParams, cfg.clientSecret)) {
               res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
               res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Invalid install request</title></head><body style="font-family:sans-serif;padding:40px"><h1>Invalid install request</h1><p>The Shopify install signature could not be verified. Please reinstall the app from your Shopify admin.</p></body></html>');
-              requestLog.push({ id: requestId, method: req.method, path: p, status: 400, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-              if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
               return;
             }
             const installState = shopifyOAuth.signState({ pending: true, shop: installShop, storeName: 'Shopify 店铺 ' + installShop }, cfg.stateSecret);
             const installUrl = shopifyOAuth.buildAuthorizeUrl(installShop, installState, cfg);
             res.writeHead(302, { Location: installUrl, 'Cache-Control': 'no-store' });
             res.end();
-            requestLog.push({ id: requestId, method: req.method, path: p, status: 302, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-            if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
             return;
           }
         }
@@ -663,8 +695,6 @@ const requestHandler = async (req, res) => {
         if (disc) {
           res.writeHead(200, { 'Content-Type': disc.type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
           if (req.method === 'HEAD') res.end(); else res.end(disc.body);
-          requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-          if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
           return;
         }
       }
@@ -673,8 +703,6 @@ const requestHandler = async (req, res) => {
         const html = growthSystem.render();
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
         res.end(html);
-        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
         return;
       }
       // Guixin Connector 公开法律与支持页面（Shopify App Store 合规）
@@ -683,8 +711,6 @@ const requestHandler = async (req, res) => {
         const html = legalPages[legalMatch[1]]();
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
         if (req.method === 'HEAD') res.end(); else res.end(html);
-        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
         return;
       }
       // 品牌官网模板（多页：首页/产品/工厂品控/合作场景/新闻/联系，购买链接跳 Shopify）
@@ -693,8 +719,6 @@ const requestHandler = async (req, res) => {
         const html = officialSites.renderGallery();
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
         if (req.method === 'HEAD') res.end(); else res.end(html);
-        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
         return;
       }
       if (siteMatch) {
@@ -704,8 +728,6 @@ const requestHandler = async (req, res) => {
         res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
         const out = html || '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found</title></head><body style="font-family:sans-serif;padding:40px"><h1>Page not found</h1><p><a href="/site">Brand official site templates</a></p></body></html>';
         if (req.method === 'HEAD') res.end(); else res.end(out);
-        requestLog.push({ id: requestId, method: req.method, path: p, status, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
         return;
       }
       // 多行业 Landing Page 模板库（服务端渲染，SEO/OG/JSON-LD 与留资表单）
@@ -722,8 +744,6 @@ const requestHandler = async (req, res) => {
         }
         res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
         if (req.method === 'HEAD') res.end(); else res.end(html);
-        requestLog.push({ id: requestId, method: req.method, path: p, status, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
         return;
       }
       // 商家自助落地页（平台托管，发布后公开）
@@ -735,13 +755,9 @@ const requestHandler = async (req, res) => {
         res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
         const out = html || '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>页面不存在</title></head><body style="font-family:sans-serif;padding:40px"><h1>页面不存在或尚未发布</h1><p><a href="/">返回规芯科技</a></p></body></html>';
         if (req.method === 'HEAD') res.end(); else res.end(out);
-        requestLog.push({ id: requestId, method: req.method, path: p, status, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
         return;
       }
       if (serveStatic(req, res, url)) {
-        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
-        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
         return;
       }
       // 非 API 路径但没有对应静态文件 → 直接 404，不要掉进业务区的鉴权分支
@@ -785,7 +801,7 @@ const requestHandler = async (req, res) => {
         resolveSecret: (owner, shop) => shopifyVault.resolveWebhookSecret(owner, shop),
         ingest: (owner, ev) => shopifyService.ingestWebhook(owner, ev)
       });
-      if (out.ok) {
+      if (out.ok && !out.syncOk) {
         try {
           out.sync = shopifySync.applyEvent({
             owner: out.owner, shopDomain: out.shopDomain,
@@ -793,14 +809,17 @@ const requestHandler = async (req, res) => {
           });
         } catch (e) {
           out.sync = { ok: false, code: 'SHOPIFY_SYNC_FAILED' };
-          obs.log('error', 'shopify.sync', { message: String(e.message || e), eventId: out.eventId });
+          obs.log('error', 'shopify.sync', { code: 'SHOPIFY_SYNC_FAILED' });
         }
         shopifyService.markSync(out.owner, out.shopDomain, out.eventId, out.sync, out.sync.ok ? null : out.payload);
-        if (out.sync && out.sync.piiMissing) obs.log('warn', 'shopify.pii_missing', { owner: out.owner, shopDomain: out.shopDomain, orderNo: out.sync.orderNo });
+        if (out.sync && out.sync.piiMissing) obs.log('warn', 'shopify.pii_missing', { event: 'orders' });
       }
       // 同步失败且可重试时返回 503，让 Shopify 重推；事件已落盘，重推会幂等重放。
       const syncFailed = out.ok && out.sync && out.sync.ok === false && shopifyReconcile.retryable(out.sync.code);
-      return send(res, syncFailed ? 503 : (out.status || (out.ok ? 200 : 401)), out);
+      return send(res, syncFailed ? 503 : (out.status || (out.ok ? 200 : 401)), {
+        ok: out.ok === true && out.sync?.ok !== false, duplicate: !!out.duplicate,
+        code: out.code || (out.sync?.ok === false ? 'SHOPIFY_SYNC_FAILED' : undefined)
+      });
     }
 
     // ---- Shopify OAuth 一键连接回调：公开路由，用签名 state + Shopify HMAC 校验 ----
@@ -829,15 +848,12 @@ const requestHandler = async (req, res) => {
           return redirectWith({ shopify_connect: 'pending', shop: pendingToken.shop, install: inst.id }), undefined;
         }
         const out = await shopifyConnect.connectFromCode({
-          email: st.payload.email, shop: st.payload.shop, code: url.searchParams.get('code') || '', cfg
+          email: st.payload.email, shop: st.payload.shop, code: url.searchParams.get('code') || '', cfg,
+          bind: true, storeName: st.payload.storeName, autoPublish: st.payload.autoPublish === true
         });
         if (!out.ok) return redirectWith({ shopify_connect: 'error', message: out.msg || 'Shopify 连接失败' }), undefined;
-        const bound = shopifyConnect.bindStore({
-          owner: st.payload.email, shop: out.shop, meta: out.meta,
-          storeName: st.payload.storeName, autoPublish: st.payload.autoPublish !== false
-        });
-        if (!bound.ok) return redirectWith({ shopify_connect: 'error', message: bound.msg || 'Shopify 已授权，但店铺绑定失败' }), undefined;
-        return redirectWith({ shopify_connect: 'ok', shop: out.shop }), undefined;
+        return redirectWith({ shopify_connect: 'ok', shop: out.shop, hooks: out.webhooks?.ok ? 'ready' : 'pending',
+          target: out.meta.publicationId && out.meta.locationId ? 'ready' : 'pending' }), undefined;
       } catch (e) {
         return redirectWith({ shopify_connect: 'error', message: 'Shopify 连接失败，请稍后重试' }), undefined;
       }
@@ -846,7 +862,7 @@ const requestHandler = async (req, res) => {
     // 统一账号授权复查：SSO 会话每 10 秒最多向账号中心确认一次（同时是 /api/system/rev 的来源）。
     // 免费探索/公开配置不受影响；取消勾选后最多 10 秒业务接口即被拒绝。
     const ssoToken = getToken(req);
-    if (ssoToken && p.startsWith('/api/')
+    if (authProviderFor(req) !== 'supabase' && ssoToken && p.startsWith('/api/')
       && p.indexOf('/api/auth/') !== 0
       && p.indexOf('/api/explore/') !== 0
       && p !== '/api/config/public') {
@@ -863,6 +879,9 @@ const requestHandler = async (req, res) => {
     }
     // 统一账号票据登录：票据一次性、60 秒有效，由规芯账号中心核销并校验开通状态。
     if (req.method === 'GET' && p === '/api/auth/sso') {
+      if (authProviderFor(req) === 'supabase') {
+        return send(res, 410, { ok: false, code: 'AUTH_PROVIDER_SUPABASE', msg: '当前站点使用独立账号，不再接受门户登录票据，请直接在本站登录' });
+      }
       if (!SSO_SECRET) return send(res, 503, { ok: false, code: 'SSO_NOT_CONFIGURED', msg: '统一登录尚未配置' });
       const ticket = String(url.searchParams.get('ticket') || '');
       if (!ticket) return send(res, 400, { ok: false, code: 'TICKET_REQUIRED', msg: '缺少登录票据，请从规芯门户进入' });
@@ -871,7 +890,8 @@ const requestHandler = async (req, res) => {
         const r = await fetch(IDENTITY_URL + '/api/sso/redeem', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-SSO-Secret': SSO_SECRET },
-          body: JSON.stringify({ ticket, app: ssoAppKeyOf(req) })
+          body: JSON.stringify({ ticket, app: ssoAppKeyOf(req) }),
+          signal: AbortSignal.timeout(5000)
         });
         data = await r.json().catch(() => ({}));
         if (!r.ok || !data.ok) return send(res, 401, { ok: false, code: 'SSO_DENIED', msg: data.error || '票据无效或已过期' });
@@ -880,7 +900,10 @@ const requestHandler = async (req, res) => {
       }
       const out = auth.ssoLogin({
         email: data.user && data.user.email,
-        displayName: data.user && data.user.name
+        displayName: data.user && data.user.name,
+        dataOwner: data.user && data.user.dataOwner,
+        role: data.user && data.user.role,
+        app: ssoAppKeyOf(req)
       });
       if (!out.ok) return send(res, 400, out);
       obs.counter('login.sso.ok');
@@ -894,16 +917,23 @@ const requestHandler = async (req, res) => {
         const cap = security.verifyCaptcha(b.captchaId, b.captchaAnswer);
         if (!cap.ok) return send(res, 400, cap);
       }
+      const independent = authProviderFor(req) === 'supabase';
       if (cfg.publicMode) {
         // 公网自助注册必须留下真实邮箱；未配置邮件网关时不发验证邮件，
         // 账号以未开通状态进入待开通队列，由平台负责人核对后开通。
         if (!String(b.email || '').trim()) return send(res, 400, { ok: false, code: 'EMAIL_REQUIRED', msg: '公网注册必须填写邮箱' });
       }
-      const r = await auth.registerUser(b);
+      // The public entry may create an unentitled account only. Never accept a caller's
+      // role, team, paid tier or change-context ID. Do not put an email into chain refs.
+      const r = await exec.write({
+        contractId: 'auth.register', chainType: 'auth',
+        payload: { username: b.username, email: b.email, password: b.password, displayName: b.displayName },
+        ctx: { actor: 'registration-visitor', role: 'visitor', tier: 'public', authorized: false },
+        handler: independent ? registerIndependent : fields => auth.registerUser(fields)
+      });
+      delete r.meta;
+      if (independent) return send(res, r.ok ? 200 : identityFailureStatus(r.code), r);
       if (r.ok) {
-        obs.counter('write.ok.auth.register');
-        obs.log('info', 'auth.registered', { username: r.user.username });
-        hc.append('auth', 'register', { username: r.user.username });
         if (r.user && r.user.email && cfg.emailConfigured && (cfg.emailVerificationRequired || cfg.emailConfigured)) {
           const sent = await auth.requestEmailVerification(r.user.email);
           r.verificationRequired = true;
@@ -915,9 +945,33 @@ const requestHandler = async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/auth/login') {
       const b = await readBody(req);
+      if (authProviderFor(req) === 'supabase') {
+        const email = String(b.email || b.username || '').trim().toLowerCase();
+        const password = String(b.password || '');
+        if (!email || !password) return send(res, 400, { ok: false, code: 'INVALID', msg: '邮箱和密码都要填写' });
+        const out = await supabaseAuth.loginWithPassword({ email, password });
+        const r = out.ok
+          ? await auth.completeSupabaseLogin({
+            supabaseUser: out.user,
+            displayName: out.user && out.user.user_metadata && out.user.user_metadata.display_name
+          })
+          : out;
+        obs.counter('login.supabase.' + (r.ok ? 'ok' : (r.code || 'fail')));
+        if (r.ok) obs.log('info', 'auth.login', { provider: 'supabase', username: r.user && r.user.username });
+        let code = 200;
+        if (!r.ok) {
+          if (r.code === 'AUTH') code = 401;
+          else if (r.code === 'RATE_LIMITED') code = 429;
+          else if (r.code === 'NOT_AUTHORIZED' || r.code === 'EXPIRED' || r.code === 'EMAIL_NOT_VERIFIED') code = 403;
+          else if (r.code === 'MFA_REQUIRED') code = 401;
+          else if (r.code === 'AUTH_NOT_CONFIGURED' || r.code === 'AUTH_SERVICE_UNAVAILABLE') code = 503;
+          else code = 400;
+        }
+        return send(res, code, r);
+      }
       const loginCfg = security.config();
       let r = await auth.login(b, clientKey(req), { requireEmailVerified: loginCfg.emailVerificationRequired && loginCfg.emailConfigured });
-      // 本地账号表里没有该邮箱时，回退到统一账号密码校验（仅信任共享密钥的服务端调用）。
+      // 本地兼容模式保留统一账号回退；GLOBAL 的 Supabase 模式不会走到这里。
       if (!r.ok && r.code === 'AUTH') {
         const loginEmail = String(b.email || b.username || '').trim();
         if (loginEmail.indexOf('@') > 0 && SSO_SECRET && IDENTITY_URL) {
@@ -969,7 +1023,21 @@ const requestHandler = async (req, res) => {
       return send(res, r.code === 'MFA_EXPIRED' ? 401 : 400, r);
     }
     // ---- 邮箱验证 ----
+    if (req.method === 'POST' && p === '/api/auth/supabase/exchange') {
+      if (authProviderFor(req) !== 'supabase') return send(res, 400, { ok: false, code: 'AUTH_PROVIDER_LOCAL', msg: '当前站点不使用独立邮箱确认' });
+      const b = await readBody(req);
+      const got = await supabaseAuth.getUser(String(b.accessToken || ''));
+      if (!got.ok) return send(res, got.code === 'AUTH_NOT_CONFIGURED' || got.code === 'AUTH_SERVICE_UNAVAILABLE' ? 503 : 401, { ok: false, code: got.code === 'AUTH_NOT_CONFIGURED' || got.code === 'AUTH_SERVICE_UNAVAILABLE' ? got.code : 'AUTH', msg: got.msg || '邮件链接无效或已过期，请重新申请' });
+      const bound = auth.bindSupabaseUser({
+        supabaseUser: got.user,
+        displayName: got.user && got.user.user_metadata && got.user.user_metadata.display_name
+      });
+      if (!bound.ok) return send(res, identityFailureStatus(bound.code), bound);
+      hc.append('auth', 'supabase.emailVerified', { provider: 'supabase' });
+      return send(res, 200, { ok: true, emailVerified: true, user: auth.publicUser(bound.user), authProvider: 'supabase' });
+    }
     if (req.method === 'POST' && p === '/api/auth/email/verify') {
+      if (authProviderFor(req) === 'supabase') return send(res, 410, { ok: false, code: 'AUTH_PROVIDER_SUPABASE', msg: '请打开邮箱里的确认链接完成验证' });
       const b = await readBody(req);
       const r = auth.verifyEmailCode(b.email, b.code);
       obs.counter('auth.email.verify.' + (r.ok ? 'ok' : 'fail'));
@@ -978,6 +1046,13 @@ const requestHandler = async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/auth/email/resend') {
       const b = await readBody(req);
+      if (authProviderFor(req) === 'supabase') {
+        const email = String(b.email || '').trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { ok: false, code: 'INVALID', msg: '邮箱格式不正确' });
+        const out = await supabaseAuth.resendConfirmation(email);
+        if (!out.ok) return send(res, identityFailureStatus(out.code), { ok: false, code: out.code, msg: out.msg });
+        return send(res, 200, { ok: true, delivered: true, mailStatus: 'accepted', mailService: 'supabase', note: out.note });
+      }
       const r = await auth.requestEmailVerification(b.email);
       // 不暴露"这个邮箱是否注册过"：没注册也返回同样的 200 外壳。
       return send(res, 200, {
@@ -987,14 +1062,23 @@ const requestHandler = async (req, res) => {
       });
     }
 
-    // ---- 找回密码（不假设有邮件服务）----
-    // 用户没登录、没有会话，所以这两步不能走统一写执行器（治理会以「未授权」拒绝），
-    // 但必须进哈希链留痕；且**绝不把 6 位码写进链路，也不在响应里返回**。
+    // ---- 找回密码 ----
+    // 用户没登录、没有会话，所以这两步不走统一写执行器（治理会以「未授权」拒绝），
+    // 但必须进哈希链留痕；且**绝不把验证码写进链路，也不在响应里返回**。
     if (req.method === 'POST' && p === '/api/auth/password-reset/request') {
       const b = await readBody(req);
       if (security.config().captchaRequired) {
         const cap = security.verifyCaptcha(b.captchaId, b.captchaAnswer);
         if (!cap.ok) return send(res, 400, cap);
+      }
+      if (authProviderFor(req) === 'supabase') {
+        const email = String(b.email || '').trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return send(res, 400, { ok: false, code: 'INVALID', msg: '邮箱格式不正确' });
+        const out = await supabaseAuth.requestPasswordReset(email);
+        if (!out.ok) return send(res, identityFailureStatus(out.code), { ok: false, code: out.code, msg: out.msg });
+        obs.counter('auth.reset.request.supabase');
+        hc.append('auth', 'password-reset:requested', { provider: 'supabase', mailStatus: 'accepted' });
+        return send(res, 200, { ok: true, delivered: true, mailStatus: 'accepted', mailService: 'supabase', note: out.note });
       }
       const r = auth.requestPasswordReset(b);
       obs.counter('auth.reset.request.' + (r.ok ? 'ok' : 'fail'));
@@ -1003,6 +1087,21 @@ const requestHandler = async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/auth/password-reset/confirm') {
       const b = await readBody(req);
+      if (authProviderFor(req) === 'supabase') {
+        const pwd = String(b.newPassword || '');
+        if (pwd.length < 6 || pwd.length > 200) return send(res, 400, { ok: false, code: 'WEAK_PASSWORD', msg: '新密码需 6–200 位' });
+        const out = await supabaseAuth.updatePassword(String(b.accessToken || ''), pwd);
+        if (!out.ok) {
+          const unavailable = out.code === 'AUTH_NOT_CONFIGURED' || out.code === 'AUTH_SERVICE_UNAVAILABLE';
+          return send(res, unavailable ? 503 : 401, { ok: false, code: unavailable ? out.code : 'AUTH', msg: unavailable ? out.msg : '重设链接无效或已过期，请重新申请找回密码' });
+        }
+        const bound = auth.bindSupabaseUser({ supabaseUser: out.user });
+        if (!bound.ok) return send(res, identityFailureStatus(bound.code), bound);
+        const revoked = auth.revokeUserSessions(bound.user.username);
+        obs.counter('auth.reset.confirm.supabase');
+        hc.append('auth', 'password-reset:completed', { username: bound.user.username, provider: 'supabase' });
+        return send(res, 200, { ok: true, username: bound.user.username, email: bound.user.email || '', revokedSessions: revoked });
+      }
       const r = await auth.resetPassword(b);
       obs.counter('auth.reset.confirm.' + (r.ok ? 'ok' : 'fail'));
       if (r.ok) hc.append('auth', 'password-reset:completed', { username: r.username });
@@ -1032,9 +1131,10 @@ const requestHandler = async (req, res) => {
         brand: brandForHost(req), tagline: rulepacks.tagline(),
         security: {
           publicMode: security.config().publicMode,
+          authProvider: authProviderFor(req),
           captchaRequired: security.config().captchaRequired,
-          emailVerificationRequired: security.config().emailVerificationRequired,
-          emailConfigured: security.config().emailConfigured,
+          emailVerificationRequired: authProviderFor(req) === 'supabase' ? true : security.config().emailVerificationRequired,
+          emailConfigured: authProviderFor(req) === 'supabase' ? supabaseAuth.config().configured : security.config().emailConfigured,
           https: security.isSecureRequest(req)
         }
       });
@@ -1059,6 +1159,28 @@ const requestHandler = async (req, res) => {
     }
 
     // ---- 公开需求表：客户不登录提交独立站需求，进入待认领池 ----
+    if (req.method === 'POST' && p === '/api/landing/inquiry') {
+      const b = await readBody(req, 12000);
+      const slug = String(b?.slug || '');
+      const email = String(b?.email || '').trim().toLowerCase();
+      const message = String(b?.message || '').trim();
+      if (!/^[a-z0-9-]{1,60}$/.test(slug) || typeof b.email !== 'string' || email.length > 254 ||
+          !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || typeof b.message !== 'string' ||
+          !message || message.length > 2000 || b.consent !== true || b.website) {
+        return send(res, 400, { ok: false, code: 'INVALID' });
+      }
+      const page = merchantLanding.getPublic(slug);
+      if (!page?.owner) return send(res, 404, { ok: false, code: 'LANDING_NOT_FOUND' });
+      // Only the published record selects the recipient. Do not accept actor, assignee,
+      // product, workspace or change-context IDs from an anonymous visitor.
+      const out = await exec.write({
+        contractId: 'growth.inquiry.landing', payload: { slug, email, message, consent: true },
+        ctx: { actor: 'landing-visitor', owner: page.owner, scope: page.owner, role: 'visitor', tier: 'public', authorized: false },
+        chainType: 'business', refOf: r => r.inquiry?.id,
+        handler: () => growth.addInquiry(page.owner, { buyer: email, text: message, source: 'landing:' + slug })
+      });
+      return send(res, out.ok ? 201 : statusFor(out), out.ok ? { ok: true } : { ok: false, code: out.code });
+    }
     if (req.method === 'POST' && p === '/api/delivery/intake') {
       const b = await readBody(req);
       const out = shopifyDelivery.intake(b);
@@ -1181,16 +1303,27 @@ const requestHandler = async (req, res) => {
       return send(res, 200, { ok: true, modules: bus.getModules(), pipelines: pipeline.list() });
     }
     if (req.method === 'GET' && p === '/api/system/health') {
+      const { session } = auth.requireAnySession(getToken(req));
+      const owner = session.dataOwner || session.username;
+      const admin = session.role === 'superadmin';
+      const health = obs.health(), storage = store.health(), chain = hc.verify();
+      if (!admin) {
+        // Global event buffers include other workspaces and internal error details.
+        const ownSummaries = rows => rows.filter(e => e.meta?.actor === session.username &&
+          ['write.ok', 'change.bound'].includes(e.msg)).map(({ ts, level, msg }) => ({ ts, level, msg }));
+        health.recentEvents = ownSummaries(health.recentEvents);
+        health.recentErrors = ownSummaries(health.recentErrors);
+      }
       return send(res, 200, {
         ok: true,
-        observability: obs.health(),
-        hashchain: hc.verify(),
+        observability: health,
+        hashchain: admin ? chain : { ok: chain.ok, count: chain.count, brokenAt: chain.brokenAt },
         contracts: contracts.selftest(),
         boundaries: boundary.load(),
         governanceRules: governance.rules.map(r => ({ id: r.id, desc: r.desc })),
-        changes: changes.summary(sess0Owner(req)),
-        rpa: rpa.summarize(sess0Owner(req)),
-        store: store.health()
+        changes: changes.summary(owner),
+        rpa: rpa.summarize(owner),
+        store: admin ? storage : { ok: storage.ok }
       });
     }
     // 数据版本号：前端每 8 秒查一次，变了就重载当前视图（准实时跟进后台改动）
@@ -1325,8 +1458,12 @@ const requestHandler = async (req, res) => {
       return send(res, 200, { ok: true, pipelines: pipeline.list() });
     }
     if (req.method === 'POST' && p === '/api/pipeline/run') {
+      const sess = auth.requireSession(getToken(req));
+      if (!sess.ok) return send(res, 401, sess);
+      if (sess.session.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
       const b = await readBody(req);
-      const r = await pipeline.run(b.id, b.input, b.ctx || {});
+      const owner = sess.session.dataOwner || sess.session.username;
+      const r = await pipeline.run(b.id, b.input, { owner, scope: owner, actor: sess.session.username });
       return send(res, r.ok ? 200 : 400, r);
     }
 
@@ -1489,6 +1626,43 @@ const requestHandler = async (req, res) => {
     if (req.method === 'GET' && p === '/api/theme-packages') {
       return send(res, 200, { ok: true, packages: themePackages.list(), defaultId: themePackages.defaultId() });
     }
+    if (req.method === 'GET' && p === '/api/plans') {
+      const planOwner = ctxBase.role === 'superadmin' ? me : ctxBase.owner;
+      const planId = planLimits.planOf(planOwner);
+      const plan = planLimits.getPlan(planId);
+      const localUser = auth.loadUsers().find(u => String(u.username || '').toLowerCase() === String(planOwner || '').toLowerCase() || String(u.email || '').toLowerCase() === String(planOwner || '').toLowerCase());
+      const usage = {
+        stores: storeCore.list(planOwner).length,
+        landingPages: merchantLanding.list(planOwner).length,
+        distributionItems: contentDistribution.list(planOwner).length
+      };
+      return send(res, 200, {
+        ok: true, plans: planLimits.listPublic(),
+        current: {
+          id: plan.id, label: plan.label, tagline: plan.tagline, price: plan.price,
+          limits: plan.limits, services: plan.services, notes: plan.notes,
+          authorized: !!(localUser && localUser.authorized),
+          expiresAt: (localUser && localUser.expiresAt) || null
+        },
+        usage
+      });
+    }
+    if (req.method === 'GET' && p === '/api/onboarding/progress') {
+      const out = onboardingProgress.get(ctxBase.owner);
+      return send(res, out.ok ? 200 : 400, out);
+    }
+    if (req.method === 'GET' && p === '/api/retrospective') {
+      const focus = retrospective.getFocus(ctxBase.owner);
+      if (!focus.ok) return send(res, 400, focus);
+      return send(res, 200, Object.assign({}, focus, { history: retrospective.list(ctxBase.owner) }));
+    }
+    if (req.method === 'POST' && p === '/api/retrospective') {
+      return doWrite(req, res, url, {
+        contractId: 'growth.retrospective.save', chainType: 'business',
+        handler: (b) => retrospective.save(ctxBase.owner, b),
+        refOf: (r) => (r && r.review ? r.review.id : null)
+      });
+    }
     if (req.method === 'GET' && p === '/api/shopify/delivery') {
       const includeIntake = ctxBase.role === 'superadmin';
       return send(res, 200, { ok: true, list: shopifyDelivery.listFor(ctxBase.owner, includeIntake), checklist: shopifyDelivery.CHECKLIST, intakeOwner: includeIntake ? shopifyDelivery.INTAKE_OWNER : null, role: ctxBase.role });
@@ -1594,32 +1768,34 @@ const requestHandler = async (req, res) => {
       const out = shopifyJobs.retry(ctxBase.owner, b.id);
       if (out.ok) {
         obs.counter('shopify.job.retry');
-        shopifyJobs.tick().catch(e => obs.log('error', 'shopify.jobs', { message: String(e.message || e) }));
+        shopifyJobs.tick({ owner: ctxBase.owner }).catch(e => obs.log('error', 'shopify.jobs', { message: String(e.message || e) }));
       }
       return send(res, out.ok ? 200 : 409, out);
     }
     if (req.method === 'POST' && p === '/api/shopify/jobs/check-drift') {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
       const out = await shopifyJobs.checkDrift(ctxBase.owner);
-      return send(res, 200, out);
+      return send(res, out.ok ? 200 : 502, out);
     }
     if (req.method === 'POST' && p === '/api/shopify/jobs/replay') {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
       const b = await readBody(req);
-      const out = shopifyReconcile.replayFailed({ limit: b.limit, dryRun: !!b.dryRun });
-      return send(res, 200, out);
+      const out = shopifyReconcile.replayFailed({ owners: [ctxBase.owner], limit: b.limit, dryRun: !!b.dryRun });
+      return send(res, out.failed ? 409 : 200, out.failed ? { ...out, ok: false, msg: '部分事件重放失败，请查看失败记录' } : out);
     }
     if (req.method === 'POST' && p === '/api/shopify/reconcile') {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
       const b = await readBody(req);
-      const out = await shopifyReconcile.reconcileAll({ owners: b.owner ? [ctxBase.owner] : undefined, dryRun: !!b.dryRun });
-      return send(res, 200, out);
+      const out = await shopifyReconcile.reconcileAll({ owners: [ctxBase.owner], dryRun: !!b.dryRun });
+      return send(res, out.failed || out.skipped ? 409 : 200, out.failed || out.skipped ? { ...out, ok: false, msg: out.skipped ? '已有对账任务正在进行' : '部分店铺对账失败，请查看失败记录' } : out);
     }
     if (req.method === 'GET' && p === '/api/shopify/compliance/requests') {
+      if (!['owner', 'admin'].includes(ctxBase.dataRole)) return send(res, 403, { ok: false, code: 'FORBIDDEN' });
       return send(res, 200, { ok: true, requests: shopifyCompliance.listRequests(ctxBase.owner) });
     }
     const compExportMatch = p.match(/^\/api\/shopify\/compliance\/requests\/([^/]+)\/export$/);
     if (req.method === 'GET' && compExportMatch) {
+      if (!['owner', 'admin'].includes(ctxBase.dataRole)) return send(res, 403, { ok: false, code: 'FORBIDDEN' });
       let id = '';
       try { id = decodeURIComponent(compExportMatch[1]); } catch (e) { id = ''; }
       const out = shopifyCompliance.exportRequest(ctxBase.owner, id);
@@ -1644,7 +1820,7 @@ const requestHandler = async (req, res) => {
       const state = shopifyOAuth.signState({
         email: ctxBase.owner, shop,
         storeName: String(b.storeName || '').trim().slice(0, 80),
-        autoPublish: b.autoPublish !== false
+        autoPublish: b.autoPublish === true
       }, cfg.stateSecret);
       let authorizeUrl;
       try { authorizeUrl = shopifyOAuth.buildAuthorizeUrl(shop, state, cfg); }
@@ -1693,8 +1869,10 @@ const requestHandler = async (req, res) => {
       let shopDomain;
       try { shopDomain = shopifyCore.normalizeShopDomain(b.shopDomain); }
       catch (e) { return send(res, 400, { ok: false, code: e.code, msg: e.message }); }
-      const callbackUrl = String(b.callbackUrl || process.env.SHOPIFY_WEBHOOK_URL || '').trim();
-      if (!callbackUrl) return send(res, 400, { ok: false, code: 'SHOPIFY_WEBHOOK_URL_REQUIRED', msg: '请填写公网 HTTPS 的 Webhook 回调地址' });
+      const callbackUrl = String(process.env.SHOPIFY_WEBHOOK_URL || 'https://global.guixinkeji.cn/api/shopify/webhook').trim();
+      if (b.callbackUrl != null && b.callbackUrl !== callbackUrl) {
+        return send(res, 400, { ok: false, code: 'SHOPIFY_WEBHOOK_URL_INVALID', msg: '仅允许使用平台配置的店铺事件接收地址' });
+      }
       let credential;
       try { credential = await shopifyVault.resolve(ctxBase.owner, shopDomain); }
       catch (e) { return send(res, 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg: '门户 Shopify 凭证未通过验证，不能注册 Webhook' }); }
@@ -1724,8 +1902,10 @@ const requestHandler = async (req, res) => {
       const ownedStore = preSource.storeId && storeCore.get(preSource.storeId, ctxBase.owner);
       if (!ownedStore || ownedStore.status !== 'active' || ownedStore.platform !== 'Shopify') return send(res, 409, { ok: false, code: 'SHOPIFY_STORE_REQUIRED', msg: '请先把商品归到本人启用中的 Shopify 店铺' });
       let storedDomain = '';
-      try { storedDomain = shopifyCore.normalizeShopDomain(ownedStore.shopUrl); } catch (e) { /* shopUrl may be a custom storefront domain */ }
-      if (storedDomain && storedDomain !== shopDomain) return send(res, 409, { ok: false, code: 'SHOPIFY_STORE_MISMATCH', msg: '店铺台账域名与上传目标不一致' });
+      try { storedDomain = shopifyCore.normalizeShopDomain(ownedStore.shopifyDomain || ownedStore.shopUrl); } catch {}
+      if (!storedDomain || storedDomain !== shopDomain) return send(res, 409, { ok: false, code: 'SHOPIFY_STORE_MISMATCH', msg: '请核对商品所属店铺和目标域名' });
+      const locked = ['handle', 'sku', 'publicationId', 'variants', 'attributes', 'metafields', 'images', 'seo', 'metaTitle', 'metaDescription', 'autoPublish'];
+      if (locked.some(k => Object.hasOwn(b, k))) return send(res, 409, { ok: false, code: 'APPROVAL_REQUIRED', msg: '不能在提交时替换签收资料。请先保存商品或店铺设置，再核对并签收。' });
       const prepared = await shopifyOptimize.prepareQueue({
         owner: ctxBase.owner,
         listingId: b.listingId,
@@ -1750,45 +1930,16 @@ const requestHandler = async (req, res) => {
       }
       const source = prepared.listing;
       const approval = prepared.approval;
-      const handle = String(b.handle || '').trim() || shopifyUpload.deriveHandle(source.title, b.sku || source.shopifySku || source.id);
-      const metaTitle = String(b.metaTitle || source.metaTitle || source.title || '').replace(/\s+/g, ' ').trim().slice(0, 70);
-      let metaDesc = String(b.metaDescription || source.metaDescription || source.desc || '').replace(/\s+/g, ' ').trim();
-      if (metaDesc.length < 50) metaDesc = [source.title, metaDesc, source.type, source.material].filter(Boolean).join(' — ').replace(/\s+/g, ' ').trim();
-      metaDesc = metaDesc.slice(0, 200);
-      let metafields = Array.isArray(b.metafields) ? b.metafields : [];
-      if (!metafields.length && b.attributes && typeof b.attributes === 'object' && !Array.isArray(b.attributes)) {
-        const conv = productIntelligence.toShopifyMetafields(b.attributes);
-        if (!conv.ok) return send(res, 400, { ok: false, code: 'ATTRIBUTES_INVALID', msg: '商品属性不符合 3C 属性字典', errors: conv.errors });
-        metafields = conv.metafields;
-      }
-      if (!metafields.length && source.facts && typeof source.facts === 'object') {
-        const attrs = source.facts.c3_specs || source.facts.attributes;
-        if (attrs && typeof attrs === 'object') {
-          const conv = productIntelligence.toShopifyMetafields(attrs);
-          if (!conv.ok) return send(res, 400, { ok: false, code: 'ATTRIBUTES_INVALID', msg: '商品规格不符合 3C 属性字典', errors: conv.errors });
-          metafields = conv.metafields;
-        }
-      }
-      const product = {
-        approved: true,
-        handle,
-        title: source.title,
-        descriptionHtml: String(source.desc || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'),
-        tags: source.tags,
-        productType: source.type,
-        variants: [{ sku: String(b.sku || source.shopifySku || '').trim(), price: String(source.priceUsd || ''), optionValues: [] }],
-        images: Array.isArray(b.images) ? b.images.slice(0, 20).map(x => ({ url: String(x.url || ''), alt: String(x.alt || '') })) : [],
-        seo: { title: metaTitle, description: metaDesc },
-        metafields,
-        autoPublish: true,
-        publicationId: String(b.publicationId || '').trim()
-      };
+      const config = shopifyAuto.resolveConfig(source, storeCore.get(source.storeId, ctxBase.owner));
+      if (!config.ok) return send(res, 409, config);
+      if (config.shopDomain !== shopDomain) return send(res, 409, { ok: false, code: 'SHOPIFY_STORE_MISMATCH' });
+      const { product, handle } = config;
+      const { title: metaTitle, description: metaDesc } = product.seo || {};
       const result = shopifyJobs.enqueue(ctxBase.owner, source.id, shopDomain, product, approval.contentHash);
       if (result.ok) {
-        shopifyService.ensureShop(ctxBase.owner, shopDomain);
         obs.counter('shopify.queue');
         if (prepared.optimized) obs.counter('shopify.optimized_queue');
-        shopifyJobs.tick().catch(e => obs.log('error', 'shopify.jobs', { message: String(e.message || e) }));
+        shopifyJobs.tick({ owner: ctxBase.owner }).catch(e => obs.log('error', 'shopify.jobs', { message: String(e.message || e) }));
       }
       const schemaInfo = productSchema.buildProductSchema(source, { url: 'https://' + shopDomain + '/products/' + handle });
       return send(res, result.ok ? 202 : 400, Object.assign({}, result, {
@@ -1850,6 +2001,27 @@ const requestHandler = async (req, res) => {
     // 修改本人登录密码（含超级管理员）：必须走统一写执行器，不绕过契约/边界/治理/哈希链。
     // 请求体里的口令由 exec.digest 脱敏后才进审计链。
     if (req.method === 'POST' && p === '/api/auth/password') {
+      if (authProviderFor(req) === 'supabase') {
+        return doWrite(req, res, url, {
+          contractId: 'auth.password', chainType: 'auth',
+          handler: async (b) => {
+            const sess = auth.requireAnySession(getToken(req));
+            if (!sess.ok) return sess;
+            const u = auth.loadUsers().find(x => x.username === sess.session.username);
+            if (!u || !u.email) return { ok: false, code: 'NO_SESSION', msg: '账号缺少邮箱，请先联系平台负责人补齐' };
+            if (!b || !b.oldPassword || !b.newPassword) return { ok: false, code: 'INVALID', msg: '当前密码与新密码必填' };
+            if (String(b.newPassword).length < 6 || String(b.newPassword).length > 200) return { ok: false, code: 'WEAK_PASSWORD', msg: '新密码需 6–200 位' };
+            if (b.oldPassword === b.newPassword) return { ok: false, code: 'SAME_PASSWORD', msg: '新密码不能与当前密码相同' };
+            const check = await supabaseAuth.loginWithPassword({ email: u.email, password: b.oldPassword });
+            if (!check.ok) return { ok: false, code: check.code === 'AUTH' ? 'BAD_OLD_PASSWORD' : check.code, msg: check.code === 'AUTH' ? '当前密码不正确' : check.msg };
+            const up = await supabaseAuth.updatePassword(check.accessToken, b.newPassword);
+            if (!up.ok) return { ok: false, code: up.code || 'AUTH_SERVICE_ERROR', msg: up.msg || '修改密码失败，请稍后重试' };
+            const revoked = auth.revokeOtherSessions(u.username, getToken(req));
+            return { ok: true, username: u.username, pwdChangedAt: new Date().toISOString(), revokedSessions: revoked };
+          },
+          refOf: (r) => (r && r.username ? r.username : null)
+        });
+      }
       return doWrite(req, res, url, {
         contractId: 'auth.password', chainType: 'auth',
         handler: (b) => auth.changePassword(getToken(req), b),
@@ -2026,6 +2198,9 @@ const requestHandler = async (req, res) => {
       if (ss.session.role !== 'superadmin') {
         return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只有平台负责人能看找回密码请求' });
       }
+      if (authProviderFor(req) === 'supabase') {
+        return send(res, 200, { ok: true, count: 0, resets: [], mode: 'supabase', note: '当前站点由独立账号服务发送找回密码邮件，不需要人工转达重置码。' });
+      }
       return send(res, 200, auth.listPasswordResets());
     }
     // 给老账号补登录邮箱（邮箱唯一、不跨账号复用）
@@ -2051,15 +2226,30 @@ const requestHandler = async (req, res) => {
         contextImpact: () => '登录页、导航、页面标题、页脚那句话会一起变；不影响任何业务数据'
       });
     }
-    // 负责人直接重置某账号密码（本阶段没有邮件服务时的主要通路）
+    // 负责人直接重置某账号密码：独立认证站点改发找回密码邮件
     if (req.method === 'POST' && p === '/api/admin/user/reset-password') {
       return doWrite(req, res, url, {
         contractId: 'auth.password.adminReset', superAdmin: true,
-        handler: (b) => auth.adminResetPassword(getToken(req), b),
+        handler: async (b) => {
+          if (authProviderFor(req) === 'supabase') {
+            const u = auth.loadUsers().find(x => x.username === b.username || (x.email && x.email === b.username));
+            if (!u) return { ok: false, code: 'NOT_FOUND', msg: '账号不存在' };
+            if (!u.email) return { ok: false, code: 'EMAIL_REQUIRED', msg: '该账号还没有邮箱，请先补齐邮箱后再发送找回密码邮件' };
+            const sent = await supabaseAuth.requestPasswordReset(u.email);
+            if (!sent.ok) return sent;
+            return {
+              ok: true, username: u.username, email: u.email,
+              revokedSessions: auth.revokeUserSessions(u.username),
+              mode: 'supabase-email', temporaryPassword: null,
+              msg: '已向该账号邮箱发送重设密码邮件，并让其旧登录会话下线。'
+            };
+          }
+          return auth.adminResetPassword(getToken(req), b);
+        },
         refOf: (r) => (r && r.username ? r.username : null),
-        contextTitle: (b) => '负责人重置账号密码：' + (b.username || b.email || ''),
-        contextWhy: (b) => (b.newPassword ? '负责人指定了新密码' : '负责人用系统生成的临时口令交给对方（本阶段不接邮件服务）'),
-        contextImpact: (b) => ('账号 ' + (b.username || b.email || '') + ' 全部已登录设备下线，旧重置码作废，下次登录须改密')
+        contextTitle: (b) => '负责人发送找回密码邮件：' + (b.username || b.email || ''),
+        contextWhy: () => '独立认证站点由账号服务向用户邮箱发送重设密码邮件',
+        contextImpact: (b) => ('账号 ' + (b.username || b.email || '') + ' 的旧登录会话将下线，用户需从邮箱重设密码')
       });
     }
     if (req.method === 'POST' && p === '/api/admin/users') {
@@ -2207,7 +2397,7 @@ const requestHandler = async (req, res) => {
           const chk = core.scanRedline([b.title, b.desc, b.type, b.material, b.craft, b.story].join(' '));
           if (chk.block) return { ok: false, code: 'BLOCKED', msg: core.suggestionFor(chk.hits), hits: chk.hits };
           const norm = semantic.normalize('listing', b);
-          return listing.add(norm, ctxBase.owner, norm.source === photoWorkflow.sourceName ? rulepacks.packForOwner(ctxBase.owner).pack : null);
+          return listing.add(norm, ctxBase.owner, norm.source === photoWorkflow.sourceName ? rulepacks.packForOwner(ctxBase.owner).pack : null, { merchantEdit: true });
         },
         refOf: (r) => (r.listing ? r.listing.id : null),
         eventPayload: (b) => ({ title: b.title })
@@ -2220,7 +2410,7 @@ const requestHandler = async (req, res) => {
           if (listing.get(b.id, scope)?.source === photoWorkflow.sourceName) {
             return { ok: false, code: 'INVALID', msg: '请从原图建品补齐资料，不能手动更改上架状态' };
           }
-          return listing.update(b.id, semantic.normalize('listing', b), scope);
+          return listing.update(b.id, semantic.normalize('listing', b), scope, { merchantEdit: true });
         },
         refOf: (r) => (r.listing ? r.listing.id : null)
       });
@@ -2668,7 +2858,7 @@ const requestHandler = async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/logistics/ratecard') {
       return doWrite(req, res, url, {
-        contractId: 'logistics.ratecard.import', superAdmin: true,
+        contractId: 'logistics.ratecard.set', superAdmin: true,
         handler: (b) => {
           if (b.rateCard && isExampleRateCardObject(b.rateCard))
             return { ok: false, code: 'EXAMPLE_TEMPLATE', msg: '该费率卡对象全部来自示例模板，已拒绝写入' };
@@ -2962,7 +3152,9 @@ const requestHandler = async (req, res) => {
 
     // ---- 内容分发中心 ----
     if (req.method === 'GET' && p === '/api/distribution/list') {
-      return send(res, 200, { ok: true, channels: contentDistribution.CHANNELS, distributions: contentDistribution.list(ctxBase.owner) });
+      const shops = storeCore.list(ctxBase.owner).filter(s => s.platform === 'Shopify' && s.shopifyDomain)
+        .map(s => ({ name: s.name, shopDomain: s.shopifyDomain }));
+      return send(res, 200, { ok: true, shops, channels: contentDistribution.CHANNELS, distributions: contentDistribution.list(ctxBase.owner) });
     }
     if (req.method === 'POST' && p === '/api/distribution/create') {
       return doWrite(req, res, url, { contractId: 'distribution.create', chainType: 'business', handler: (b) => contentDistribution.create(ctxBase.owner, b), refOf: (r) => (r && r.distribution ? r.distribution.id : null) });
@@ -3014,7 +3206,7 @@ const requestHandler = async (req, res) => {
     }
     // 真正崩溃：留痕但不把内部堆栈当成正常返回
     try {
-      obs.log('error', 'request.crash', { id: requestId, method: req.method, path: p, message: String((e && e.message) || e) });
+      obs.log('error', 'request.crash', { id: requestId, method: req.method, path: safePath, message: String((e && e.message) || e) });
     } catch (e2) { /* ignore */ }
     console.error('[request.crash]', requestId, req.method, p, (e && e.stack) || e);
     if (res.headersSent) { try { res.end(); } catch (e3) { /* ignore */ } return; }
@@ -3039,12 +3231,6 @@ function createPrimaryServer() {
   return https.createServer({ key, cert, minVersion: 'TLSv1.2' }, requestHandler);
 }
 const server = createPrimaryServer();
-
-// 当前会话用户名（用于 /api/system/health 的 RPA 汇总）
-function sess0Owner(req) {
-  const s = auth.requireSession(getToken(req));
-  return s.ok ? s.session.username : '*';
-}
 
 // ============================================================
 // 桌面运行时：优雅关闭 + 崩溃兜底 + 实例锁

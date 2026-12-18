@@ -21,13 +21,13 @@ const PACKAGES = {
 
 function defaultId() {
   const env = String(process.env.GUIXIN_THEME_PACKAGE || '').trim();
-  if (env && PACKAGES[env]) return env;
-  return 'dorjea';
+  if (Object.hasOwn(PACKAGES, env) && !PACKAGES[env].legacy) return env;
+  return '3c-v1';
 }
 function get(id) {
   const key = String(id || '').trim();
+  if (!Object.hasOwn(PACKAGES, key)) return null;
   const pkg = PACKAGES[key];
-  if (!pkg) return null;
   const dir = path.join(ROOT, pkg.dir);
   return Object.assign({}, pkg, { root: dir, exists: fs.existsSync(dir) });
 }
@@ -66,7 +66,8 @@ function validateGeneric(root) {
   return { ok: errors.length === 0, checks, warnings: 0, errors: errors.length, output };
 }
 function validateLocal(id, root) {
-  const pkg = get(id) || get(defaultId());
+  const pkg = get(id || defaultId());
+  if (!pkg) return { ok: false, code: 'THEME_PACKAGE_UNKNOWN', msg: '请先选择已登记的主题包' };
   const target = root || (pkg && pkg.root);
   if (!target || !fs.existsSync(target)) return { ok: false, code: 'THEME_PACKAGE_MISSING', msg: '服务器上没有主题包目录', validation: { ok: false, checks: 0, warnings: 0, errors: 1, output: '目录不存在' } };
   if (pkg && pkg.validator === 'dorjea') {

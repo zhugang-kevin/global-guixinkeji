@@ -14,13 +14,27 @@ function mock(opts) {
     if (query.includes('query Existing')) return { json: { data: { product: state.remote } } };
     if (query.includes('mutation Upload')) {
       state.mutations++;
-      state.remote = { id: 'gid://shopify/Product/1', handle: variables.input.handle, title: variables.input.title, status: 'DRAFT', variants: { nodes: variables.input.variants.map(v => ({ id: 'v1', sku: v.sku, price: v.price, taxable: v.taxable, inventoryQuantity: v.inventoryQuantities && v.inventoryQuantities.length ? v.inventoryQuantities[0].quantity : null })) }, media: { nodes: (variables.input.files || []).map(f => ({ id: 'm1', alt: f.alt, status: state.mediaStatus })) } };
+      const p = variables.input;
+      const locations = [...new Set(p.variants.flatMap(v => (v.inventoryQuantities || []).map(q => q.locationId)))];
+      state.remote = { id: 'gid://shopify/Product/1', handle: p.handle, title: p.title, status: 'DRAFT',
+        remoteRef: p.metafields?.find(x => x.namespace === 'guixin_sync'), seo: p.seo,
+        variants: { nodes: p.variants.map((v, i) => ({
+          id: 'v' + i, sku: v.sku, price: v.price, taxable: v.taxable,
+          selectedOptions: v.optionValues.map(x => ({ name: x.optionName, value: x.name })),
+          inventoryQuantity: v.inventoryQuantities?.[0]?.quantity ?? null,
+          inventoryItem: Object.fromEntries(locations.map((location, index) => ['loc' + index, {
+            quantities: v.inventoryQuantities.filter(q => q.locationId === location).map(({ name, quantity }) => ({ name, quantity }))
+          }]))
+        })) }, media: { nodes: (p.files || []).map(f => ({ id: 'm1', alt: f.alt, status: state.mediaStatus })) } };
       if (state.failAfterMutation) { state.failAfterMutation = false; throw Error('connection reset'); }
       return { json: { data: { productSet: { product: state.remote, userErrors: [] } } } };
     }
     if (query.includes('mutation Activate')) { state.remote.status = 'ACTIVE'; return { json: { data: { productSet: { product: state.remote, userErrors: [] } } } }; }
-    if (query.includes('mutation Publish')) return { json: { data: { publishablePublish: { userErrors: [] } } } };
-    if (query.includes('query Check')) return { json: { data: { product: { id: state.remote.id, status: state.remote.status, publishedOnPublication: true } } } };
+    if (query.includes('mutation Publish')) {
+      state.live = true;
+      return { json: { data: { publishablePublish: { userErrors: [] } } } };
+    }
+    if (query.includes('query Check')) return { json: { data: { product: { id: state.remote.id, status: state.remote.status, publishedOnPublication: !!state.live } } } };
     throw Error('Unexpected query');
   } };
   return { client, state };
@@ -52,12 +66,29 @@ function mock(opts) {
   const rows = upload.records();
   const interruptedRow = rows.find(x => x.owner === 'interrupted@example.com');
   interruptedRow.status = 'verified';
+  delete interruptedRow.publishedAt;
+  delete interruptedRow.publicationId;
+  interrupted.state.live = false;
   require('./store').save(upload.FILE || 'shopify_uploads.json', rows);
   interrupted.state.remote.status = 'DRAFT';
   r = await upload.upload('interrupted@example.com', interrupted.client.shopDomain, interruptedProduct, interrupted.client);
   ok(r.ok && r.record.status === 'published' && interrupted.state.remote.status === 'ACTIVE' && interrupted.state.mutations === 1);
+  for (const status of ['ACTIVE', 'DRAFT']) {
+    const removed = mock(), merchant = 'removed-' + status + '@example.test';
+    const run = () => upload.upload(merchant, removed.client.shopDomain, live, removed.client);
+    ok((await run()).ok && removed.state.live);
+    removed.state.live = false;
+    removed.state.remote.status = status;
+    for (let n = 0; n < 2; n++) {
+      const check = await run();
+      ok(!check.ok && !removed.state.live && removed.state.remote.status === status && removed.state.mutations === 1);
+    }
+  }
   const stale = mock();
-  r = await upload.upload('stale@example.com', stale.client.shopDomain, { ...product, handle: 'stale-approval', autoPublish: true, publicationId: 'gid://shopify/Publication/123' }, stale.client, { checkApproval: () => false });
+  const staleProduct = { ...product, handle: 'stale-approval', autoPublish: true, publicationId: 'gid://shopify/Publication/123' };
+  r = await upload.upload('stale@example.com', stale.client.shopDomain, staleProduct, stale.client, { checkApproval: () => false });
+  ok(!r.ok && r.code === 'APPROVAL_EXPIRED' && stale.state.remote === null && stale.state.mutations === 0);
+  r = await upload.upload('stale@example.com', stale.client.shopDomain, staleProduct, stale.client, { checkApproval: () => !stale.state.remote });
   ok(!r.ok && r.code === 'APPROVAL_EXPIRED' && stale.state.remote.status === 'DRAFT');
   r = await upload.upload('merchant@example.com', a.client.shopDomain, { ...live, title: 'New live text' }, a.client);
   assert(!r.ok && r.code === 'LIVE_CHANGE_REVIEW_REQUIRED' && a.state.mutations === 3, JSON.stringify({ r, mutations: a.state.mutations })); checks++;

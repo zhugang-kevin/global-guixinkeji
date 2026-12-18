@@ -8,7 +8,9 @@ const listing = require('./listing-core');
 const signoff = require('./signoff-core');
 const FILE = 'shopify_jobs.json';
 const ALERT_FILE = 'shopify_alert_state.json';
-const DRIFT_QUERY = `query Drift($id: ID!) { product(id: $id) { id handle title status variants(first: 100) { nodes { sku price inventoryQuantity } } } }`;
+const DRIFT_QUERY = `query Drift($id: ID!) { product(id: $id) { id handle title status variants(first: 100) { nodes { sku price } pageInfo { hasNextPage } } } }`;
+const CHANNEL_DRIFT_QUERY = DRIFT_QUERY.replace('$id: ID!', '$id: ID!, $publicationId: ID!')
+  .replace('status variants', 'status publishedOnPublication(publicationId: $publicationId) variants');
 const BLOCKED = ['awaiting_credentials', 'needs_reconciliation', 'awaiting_media', 'manual_review', 'approval_expired', 'published_stale'];
 let running = false;
 function all() { return store.load(FILE, []); }
@@ -31,6 +33,19 @@ function enqueue(owner, listingId, shopDomain, product, contentHash) {
   save(rows);
   return { ok: true, job: publicJob(job) };
 }
+function targetUnchanged(job, source) {
+  if (!source?.storeId) return false;
+  const shop = require('./store-core').get(source.storeId, job.owner);
+  if (!shop || shop.platform !== 'Shopify' || shop.status !== 'active') return false;
+  let domain;
+  try { domain = require('./shopify-core').normalizeShopDomain(shop.shopifyDomain || shop.shopUrl); }
+  catch { return false; }
+  return domain === job.shopDomain &&
+    (shop.shopifyAutoPublish === true) === (job.product.autoPublish === true) &&
+    String(shop.shopifyPublicationId || '').trim() === job.product.publicationId &&
+    job.product.variants.every(v => (v.inventoryQuantities || []).every(q =>
+      q.locationId === String(shop.shopifyLocationId || '').trim()));
+}
 async function processOne(job, deps) {
   const d = deps || {};
   const rows = all(), current = rows.find(j => j.id === job.id);
@@ -45,22 +60,27 @@ async function processOne(job, deps) {
       current.status = 'manual_review'; current.lastError = '需要核对真实店铺授权';
       current.updatedAt = new Date().toISOString(); save(rows); return publicJob(current);
     }
-    if (!source || source.platform !== 'Shopify' || !approval || approval.deliveryLocked || approval.contentHash !== current.contentHash) {
+    if (!source || source.platform !== 'Shopify' || !approval || approval.deliveryLocked || approval.contentHash !== current.contentHash || !targetUnchanged(current, source)) {
       current.status = 'approval_expired'; current.lastError = 'Listing 已变更或双签失效，必须重新批准';
       current.updatedAt = new Date().toISOString(); save(rows); return publicJob(current);
     }
     const credentials = await (d.resolve || vault.resolve)(current.owner, current.shopDomain);
     const client = (d.createClient || createClient)({ shopDomain: current.shopDomain, accessToken: credentials.accessToken });
-    const result = await (d.upload || upload.upload)(current.owner, current.shopDomain, current.product, client, {
-      listingId: current.listingId,
-      checkApproval: () => {
-        const latest = listing.get(current.listingId, current.owner);
-        if (latest?.source === 'merchant-photos' &&
-            (!photoAuthorized() || !require('./photo-workflow').matches(latest, require('./store-core').get(latest.storeId, current.owner)))) return false;
-        const status = latest && latest.platform === 'Shopify' && signoff.statusFor(current.owner, latest, current.listingId);
-        return !!(status && !status.deliveryLocked && status.contentHash === current.contentHash);
-      }
-    });
+    const checkApproval = () => {
+      const pending = all().find(j => j.id === current.id);
+      if (!pending || pending.paused || pending.status !== 'running' || pending.digest !== current.digest) return false;
+      const latest = listing.get(current.listingId, current.owner);
+      if (!targetUnchanged(current, latest)) return false;
+      if (latest.source === 'merchant-photos' &&
+          (!photoAuthorized() || !require('./photo-workflow').matches(latest, require('./store-core').get(latest.storeId, current.owner)))) return false;
+      const status = latest.platform === 'Shopify' && signoff.statusFor(current.owner, latest, current.listingId);
+      return !!(status && !status.deliveryLocked && status.contentHash === current.contentHash);
+    };
+    const result = checkApproval()
+      ? await (d.upload || upload.upload)(current.owner, current.shopDomain, current.product, client, {
+          listingId: current.listingId, checkApproval
+        })
+      : { ok: false, code: 'APPROVAL_EXPIRED', record: { status: 'approval_expired' }, msg: '任务已暂停或店铺及商品资料已变化，请重新核对' };
     current.status = result.ok ? (result.record && result.record.status || 'verified')
       : (result.code === 'LIVE_CHANGE_REVIEW_REQUIRED' ? 'manual_review' : (result.record && result.record.status || 'needs_reconciliation'));
     if (current.status === 'credential_error') current.status = 'awaiting_credentials';
@@ -68,8 +88,7 @@ async function processOne(job, deps) {
     current.lastError = result.ok ? null : (result.msg || result.code);
     if (result.ok && current.status === 'published') {
       const latest = listing.get(current.listingId, current.owner);
-      const stillApproved = latest && signoff.statusFor(current.owner, latest, current.listingId);
-      if (stillApproved && !stillApproved.deliveryLocked && stillApproved.contentHash === current.contentHash) listing.update(current.listingId, { status: 'listed' }, current.owner);
+      if (latest && checkApproval()) listing.update(current.listingId, { status: 'listed' }, current.owner);
       else { current.status = 'published_stale'; current.lastError = '远端已发布，但本地内容在上传期间变更，必须人工核对并处理远端商品'; }
     }
   } catch (e) {
@@ -86,6 +105,7 @@ async function processOne(job, deps) {
   const latestRows = all();
   const index = latestRows.findIndex(j => j.id === current.id);
   if (index >= 0 && latestRows[index].status === 'running' && latestRows[index].digest === current.digest) {
+    current.paused = latestRows[index].paused;
     latestRows[index] = current;
     save(latestRows);
   }
@@ -96,11 +116,12 @@ async function tick(deps) {
   running = true;
   try {
     const rows = all();
+    const selected = rows.filter(j => !deps?.owner || j.owner === deps.owner);
     let recovered = false;
-    for (const j of rows) if (j.status === 'running') { j.status = 'needs_reconciliation'; j.lastError = '进程中断，先核对 Shopify 远端状态'; j.nextAttemptAt = null; recovered = true; }
+    for (const j of selected) if (j.status === 'running') { j.status = 'needs_reconciliation'; j.lastError = '进程中断，先核对 Shopify 远端状态'; j.nextAttemptAt = null; recovered = true; }
     if (recovered) save(rows);
     const out = [];
-    for (const j of rows.filter(x => !x.paused && ['queued', 'awaiting_credentials', 'needs_reconciliation', 'awaiting_media'].includes(x.status) && (!x.nextAttemptAt || Date.parse(x.nextAttemptAt) <= Date.now())).slice(0, 10)) {
+    for (const j of selected.filter(x => !x.paused && ['queued', 'awaiting_credentials', 'needs_reconciliation', 'awaiting_media'].includes(x.status) && (!x.nextAttemptAt || Date.parse(x.nextAttemptAt) <= Date.now())).slice(0, 10)) {
       const result = await processOne(j, deps);
       if (result) out.push(result);
     }
@@ -173,7 +194,7 @@ async function checkDrift(owner, deps) {
   const d = deps || {};
   const rows = all();
   const mine = rows.filter(j => j.owner === owner && j.status === 'published' && j.shopifyId);
-  const byShop = {};
+  const byShop = Object.create(null);
   for (const j of mine) (byShop[j.shopDomain] = byShop[j.shopDomain] || []).push(j);
   const out = [];
   for (const shopDomain of Object.keys(byShop)) {
@@ -182,23 +203,27 @@ async function checkDrift(owner, deps) {
       const credential = await (d.resolve || vault.resolve)(owner, shopDomain);
       client = (d.createClient || createClient)({ shopDomain, accessToken: credential.accessToken });
     } catch (e) {
-      out.push({ shopDomain, ok: false, code: 'SHOPIFY_DRIFT_AUTH_FAILED', msg: String(e.message || e) });
+      out.push({ shopDomain, ok: false, code: 'SHOPIFY_DRIFT_AUTH_FAILED' });
       continue;
     }
-    for (const j of byShop[shopDomain].slice(0, 10)) {
+    for (const j of byShop[shopDomain]) {
       try {
-        const r = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query: DRIFT_QUERY, variables: { id: j.shopifyId } }) });
-        if (r.json && r.json.errors) throw Error('Shopify 远端查询失败');
-        const p = r.json && r.json.data && r.json.data.product;
+        const publicationId = j.product?.publicationId || undefined;
+        const query = publicationId ? CHANNEL_DRIFT_QUERY : DRIFT_QUERY;
+        const r = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query, variables: { id: j.shopifyId, publicationId } }) });
+        const p = r?.json?.data?.product;
+        if (r?.json?.errors?.length || p === undefined || (p !== null && (p.id !== j.shopifyId || !p.status ||
+            (publicationId && typeof p.publishedOnPublication !== 'boolean')))) throw Error('Shopify 远端查询失败');
         let drift = null;
         if (!p) drift = 'deleted';
-        else if (p.status !== 'ACTIVE') drift = 'unpublished';
+        else if (p.status !== 'ACTIVE' || (publicationId && !p.publishedOnPublication)) drift = 'unpublished';
         else {
           const expected = j.product || {};
-          const remote = (p.variants && p.variants.nodes) || [];
-          const remoteBySku = new Map(remote.map(v => [String(v.sku), String(v.price)]));
-          const changed = String(p.title) !== String(expected.title) || String(p.handle) !== String(expected.handle) ||
-            (expected.variants || []).some(v => remoteBySku.get(String(v.sku)) !== String(v.price));
+          const remote = p.variants.nodes;
+          const remoteBySku = new Map(remote.map(v => [String(v.sku), v.price]));
+          const changed = p.variants.pageInfo?.hasNextPage || remote.length !== expected.variants.length ||
+            String(p.title) !== String(expected.title) || String(p.handle) !== String(expected.handle) ||
+            expected.variants.some(v => !upload.equalPrice(remoteBySku.get(String(v.sku)), v.price));
           if (changed) drift = 'changed';
         }
         j.drift = drift;
@@ -208,13 +233,24 @@ async function checkDrift(owner, deps) {
       } catch (e) {
         j.drift = 'check_failed';
         j.driftAt = new Date().toISOString();
-        j.driftDetail = { error: String(e.message || e).slice(0, 200) };
+        j.driftDetail = { error: '未取得完整远端回执' };
         out.push({ id: j.id, shopifyId: j.shopifyId, drift: 'check_failed' });
       }
     }
   }
-  if (mine.length) save(rows);
-  return { ok: true, checked: out.length, items: out };
+  const latest = all();
+  const unavailable = new Set(out.filter(x => x.ok === false).map(x => x.shopDomain));
+  const done = new Map(mine.filter(j => !unavailable.has(j.shopDomain)).map(j => [j.id, j]));
+  for (const j of latest) {
+    const checked = done.get(j.id);
+    if (!checked || j.owner !== owner || j.status !== 'published' || j.digest !== checked.digest ||
+        j.shopifyId !== checked.shopifyId || (j.driftAt && j.driftAt > checked.driftAt)) continue;
+    Object.assign(j, { drift: checked.drift, driftAt: checked.driftAt, driftDetail: checked.driftDetail });
+  }
+  if (done.size) save(latest);
+  const failed = out.some(x => x.ok === false || x.drift === 'check_failed');
+  return { ok: !failed, checked: done.size, items: out,
+    ...(failed ? { code: 'SHOPIFY_SYNC_FAILED', msg: '有店铺或商品未能完成核对，请检查授权并重试。' } : {}) };
 }
 
 module.exports = { FILE, all, list, enqueue, processOne, tick, pause, resume, retry, alerts, notifyAlerts, checkDrift };

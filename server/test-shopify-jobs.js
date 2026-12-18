@@ -9,7 +9,10 @@ const listing = require('./listing-core');
 const signoff = require('./signoff-core');
 const jobs = require('./shopify-jobs');
 const vault = require('./shopify-vault');
-const source = { id: 'L1', owner: 'merchant@example.com', platform: 'Shopify' };
+const source = { id: 'L1', owner: 'merchant@example.com', platform: 'Shopify', storeId: 'S1' };
+const target = { platform: 'Shopify', status: 'active', shopifyDomain: 'test.myshopify.com', shopifyAutoPublish: true,
+  shopifyPublicationId: 'gid://shopify/Publication/123', shopifyLocationId: 'gid://shopify/Location/5' };
+require('./store-core').get = (id, owner) => id === source.storeId && owner === source.owner ? target : null;
 listing.get = () => source;
 listing.update = (_id, patch) => { source.status = patch.status; return { ok: true }; };
 signoff.statusFor = () => ({ deliveryLocked: false, contentHash: 'signed-hash' });
@@ -61,6 +64,27 @@ const product = { approved: true, title: 'Test', handle: 'test-product', variant
   });
   assert.equal(credentialResult.status, 'awaiting_credentials');
   assert(credentialResult.nextAttemptAt);
+  for (const [k, value] of Object.entries({ shopifyDomain: 'other.myshopify.com', shopifyAutoPublish: false,
+    shopifyLocationId: 'gid://shopify/Location/6', shopifyPublicationId: 'gid://shopify/Publication/55', status: 'inactive' })) {
+    const prev = target[k];
+    const next = jobs.enqueue(source.owner, 'stale-' + k, 'test.myshopify.com', { ...product,
+      variants: [{ ...product.variants[0], inventoryQuantities: [{ name: 'available', quantity: 1, locationId: target.shopifyLocationId }] }] }, 'signed-hash');
+    target[k] = value;
+    let called = false;
+    const stopped = await jobs.processOne(next.job, { ...deps, resolve: async () => { called = true; return {}; } });
+    assert.equal(stopped.status, 'approval_expired', k);
+    assert(!called, k);
+    target[k] = prev;
+  }
+  const waiting = jobs.enqueue(source.owner, 'in-flight', 'test.myshopify.com', product, 'signed-hash');
+  let before, after;
+  const stopped = await jobs.processOne(waiting.job, { ...deps, upload: async (_o, _s, _p, _c, options) => {
+    before = options.checkApproval();
+    jobs.pause(source.owner, waiting.job.id);
+    after = options.checkApproval();
+    return { ok: false, record: { status: 'approval_expired' } };
+  } });
+  assert(before && !after && stopped.paused && jobs.list(source.owner).find(x => x.id === waiting.job.id).paused);
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('Shopify jobs: PASS (including concurrent enqueue and credential retry)');
 })().catch(e => { console.error(e); process.exitCode = 1; });

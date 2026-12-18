@@ -350,7 +350,17 @@ function deliverySnapshot(l) {
     use: clean(f.use || o.use),
     region: clean(f.region || o.region),
     type: clean(f.type || o.type),
-    // Only the new workflow includes these keys. Preserve legacy fingerprints.
+    // All Shopify delivery inputs are approval-bound. Older, narrower signatures
+    // intentionally require a new review. Generated defaults resolve identically
+    // before and after the queue writes them back.
+    ...(o.platform === 'Shopify' && o.source !== 'merchant-photos' ? {
+      platform: o.platform, storeId: clean(o.storeId),
+      shopifySku: clean(o.shopifySku) || require('./shopify-identity').defaultSku(o),
+      shopifyHandle: clean(o.shopifyHandle) || require('./shopify-identity').defaultHandle(o),
+      shopifyVariants: o.shopifyVariants || [], shopifyImages: o.shopifyImages || [],
+      facts: { c3_specs: f.c3_specs || f.attributes || {} },
+      shopifyTarget: o.shopifyTarget || null
+    } : {}),
     ...(o.source === 'merchant-photos' ? {
       source: o.source, storeId: clean(o.storeId), photoTarget: o.photoTarget || null,
       shopifySku: clean(o.shopifySku), shopifyHandle: clean(o.shopifyHandle),

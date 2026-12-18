@@ -13,7 +13,9 @@ const AUDIT_FILE = 'shopify-compliance.json';
 const REQUEST_FILE = 'shopify-compliance-requests.json';
 const MAX_AUDIT = 200;
 const MAX_REQUESTS = 100;
-const PII_FIELDS = ['buyerName', 'email', 'phone', 'shippingName', 'address1', 'address2', 'city', 'province', 'zip', 'country'];
+const pii = require('./pii-crypto');
+const media = require('./photo-media');
+const SAFE_ORDER_FIELDS = ['shopifyId', 'externalId', 'createdAt', 'currency', 'totalPrice', 'amountUsd', 'qty', 'financialStatus', 'fulfillmentStatus', 'refundStatus', 'refundedAmount', 'status'];
 
 function header(headers, name) {
   const h = headers || {};
@@ -43,25 +45,33 @@ function saveAudit(d) {
   store.save(AUDIT_FILE, d);
 }
 function loadRequests() {
-  const d = store.load(REQUEST_FILE, { requests: [] });
-  return { requests: Array.isArray(d && d.requests) ? d.requests : [] };
+  const d = store.load(REQUEST_FILE, { requests: [] }, { throwOnCorrupt: true });
+  if (!Array.isArray(d?.requests)) throw new Error('PII_REQUESTS_INVALID');
+  return { requests: d.requests.map(({ ordersEnc, orders, ...r }) => {
+    const rows = ordersEnc ? pii.decryptJson(ordersEnc) : orders;
+    if (!Array.isArray(rows)) throw new Error('PII_REQUESTS_INVALID');
+    return { ...r, orders: rows.map(scrubOrderPii) };
+  }) };
 }
 function saveRequests(d) {
   if (d.requests.length > MAX_REQUESTS) d.requests.length = MAX_REQUESTS;
-  store.save(REQUEST_FILE, d);
+  const requests = d.requests.map(({ orders, ...r }) => ({ ...r, ordersEnc: pii.encryptJson(orders.map(scrubOrderPii)) }));
+  store.save(REQUEST_FILE, { requests }, { redaction: true });
 }
 
 function customerMatcher(payload) {
   const p = payload || {};
   const c = p.customer || {};
-  const ids = new Set((Array.isArray(p.orders_to_redact) ? p.orders_to_redact : []).map(String));
-  if (c.id != null) ids.add(String(c.id));
+  const customer = String(c.id ?? p.customer_id ?? '');
+  const ids = new Set([p.orders_requested, p.orders_to_redact].flatMap(v => Array.isArray(v) ? v.map(String).filter(Boolean) : []));
   const email = normEmail(c.email || p.email);
   const phone = normPhone(c.phone || p.phone);
   return function match(o) {
     const ord = o || {};
-    if (ord.shopifyId && ids.has(String(ord.shopifyId))) return true;
-    if (ord.externalId && ids.has(String(ord.externalId))) return true;
+    const orderId = String(ord.shopifyId || ord.externalId || '');
+    if (customer && ord.customerId && String(ord.customerId) !== customer) return false;
+    if (ids.size) return ids.has(orderId);
+    if (customer && ord.customerId) return String(ord.customerId) === customer;
     if (email && normEmail(ord.email) === email) return true;
     if (phone && normPhone(ord.phone) === phone) return true;
     return false;
@@ -73,17 +83,24 @@ function collectCustomerOrders(shopDomain, payload) {
   let owner = '';
   try { const oe = shopifyService.ownerForShop(shopDomain); if (oe && oe.ok) owner = oe.owner; } catch (e) { owner = ''; }
   const match = customerMatcher(p);
-  const svcOrders = shopifyService.load().orders.filter(o => o.shopDomain === shopDomain && (match(o) || p.customer_id != null && String(o.customerId || '') === String(p.customer_id)));
+  const shopOrders = shopifyService.load().orders.filter(o => o.shopDomain === shopDomain && o.owner === owner);
+  if (shopOrders.some(o => o.piiDecryptError)) throw new Error('PII_DECRYPT_FAILED');
+  const svcOrders = shopOrders.filter(match);
   let ledgerOrders = [];
   if (owner) {
-    ledgerOrders = nodes.listOrders(owner).filter(o => String(o.orderNo || '').startsWith(shopDomain + '/') && match(o));
+    const rows = nodes.listOrders(owner).filter(o => String(o.orderNo || '').startsWith(shopDomain + '/'));
+    if (rows.some(o => o.piiDecryptError)) throw new Error('PII_DECRYPT_FAILED');
+    ledgerOrders = rows.filter(match);
   }
   return { owner, orders: svcOrders.concat(ledgerOrders) };
 }
 
 function scrubOrderPii(order) {
-  const out = Object.assign({}, order || {});
-  for (const f of PII_FIELDS) out[f] = '';
+  const out = {};
+  for (const key of SAFE_ORDER_FIELDS) {
+    const v = order?.[key];
+    if (typeof v === 'number' || typeof v === 'string') out[key] = v;
+  }
   return out;
 }
 
@@ -91,7 +108,7 @@ function handleDataRequest(shopDomain, payload) {
   const p = payload || {};
   const found = collectCustomerOrders(shopDomain, p);
   const requestId = String((p.data_request && p.data_request.id) || p.id || '');
-  const customerHash = hashId((p.customer && (p.customer.id || p.customer.email || p.customer.phone)) || '');
+  const customerHash = hashId(p.customer?.id || p.customer_id || normEmail(p.customer?.email || p.email) || normPhone(p.customer?.phone || p.phone));
   const reqs = loadRequests();
   const existing = reqs.requests.findIndex(r => r.shopDomain === shopDomain && r.requestId === requestId && r.customerHash === customerHash);
   const exportId = 'cdr-' + hashId(shopDomain + '|' + requestId + '|' + customerHash);
@@ -121,9 +138,8 @@ function handleCustomerRedact(shopDomain, payload) {
   const before = reqs.requests.length;
   reqs.requests = reqs.requests.filter(r => {
     if (r.shopDomain !== shopDomain) return true;
-    const hitOrder = (r.orders || []).some(o => match(o) || (!o.email && !o.phone && !o.buyerName && !o.shippingName));
-    const hashHit = (p.customer && hashId(p.customer.id || p.customer.email || p.customer.phone) === r.customerHash);
-    return !(hitOrder && hashHit);
+    const customerHash = hashId(p.customer?.id || p.customer_id || normEmail(p.customer?.email || p.email) || normPhone(p.customer?.phone || p.phone));
+    return !(customerHash && r.customerHash === customerHash) && !r.orders.some(match);
   });
   if (reqs.requests.length !== before) saveRequests(reqs);
   return { redacted: (svc.redacted || 0) + (led.redacted || 0), storeRecords: svc.redacted || 0, ledgerRecords: led.redacted || 0, requestRecords: before - reqs.requests.length };
@@ -132,7 +148,14 @@ function handleCustomerRedact(shopDomain, payload) {
 function purgeRelatedData(shopDomain) {
   const shop = String(shopDomain || '').toLowerCase();
   const out = { stores: 0, listings: 0, jobs: 0, uploads: 0, deliveries: 0, optimize: 0, drafts: 0, signoffs: 0, growth: 0, aiRuns: 0 };
-  const stores = store.load('stores.json', []);
+  // Do not infer ownership from a display name or remove another store's rows.
+  for (const [field, file] of [['landingPages', 'merchant_landings.json'], ['appStatus', 'app_installations.json'], ['distributions', 'content_distributions.json']]) {
+    const rows = store.load(file, [], { throwOnCorrupt: true });
+    const kept = rows.filter(r => r.shopDomain !== shop && r.live?.shopDomain !== shop && r.shopifyPage?.shopDomain !== shop);
+    out[field] = rows.length - kept.length;
+    if (out[field]) store.save(file, kept, { redaction: true });
+  }
+  const stores = store.load('stores.json', [], { throwOnCorrupt: true });
   const removedStores = Array.isArray(stores) ? stores.filter(s => String(s && s.shopifyDomain || '').toLowerCase() === shop) : [];
   const storeIds = new Set(removedStores.map(s => String(s.id)));
   const owners = new Set(removedStores.map(s => s.owner).filter(Boolean));
@@ -149,7 +172,10 @@ function purgeRelatedData(shopDomain) {
   const removedListings = Array.isArray(listings) ? listings.filter(l => storeIds.has(String(l && l.storeId)) || (l && l.facts && String(l.facts.shopifyDomain || '').toLowerCase() === shop)) : [];
   const listingIds = new Set(removedListings.map(l => String(l.id)));
   if (removedListings.length) {
-    store.save('listings.json', listings.filter(l => !removedListings.includes(l)));
+    for (const l of removedListings) {
+      if (Array.isArray(l.shopifyImages)) media.remove({ ...l, shopifyImages: l.shopifyImages.filter(x => media.ref(x?.url)) });
+    }
+    store.save('listings.json', listings.filter(l => !removedListings.includes(l)), { redaction: true });
     out.listings = removedListings.length;
   }
 
@@ -256,7 +282,7 @@ function listRequests(owner) {
 function exportRequest(owner, id) {
   const email = normEmail(owner);
   const reqs = loadRequests();
-  const r = reqs.requests.find(x => x.id === String(id || '') && normEmail(x.owner) === email);
+  const r = reqs.requests.find(x => email && x.id === String(id || '') && normEmail(x.owner) === email);
   if (!r) return { ok: false, code: 'NOT_FOUND', status: 404, msg: '数据请求不存在或不属于当前账号' };
   if (!r.exportedAt) { r.exportedAt = new Date().toISOString(); r.status = 'exported'; saveRequests(reqs); }
   return { ok: true, request: Object.assign({}, r, { exportedAt: r.exportedAt, status: r.status }) };
@@ -296,7 +322,11 @@ async function handle(input, deps) {
 
   const shopRaw = header(headers, 'x-shopify-shop-domain') || (payload && payload.shop_domain) || '';
   let shopDomain;
-  try { shopDomain = core.normalizeShopDomain(shopRaw); }
+  try {
+    shopDomain = core.normalizeShopDomain(shopRaw);
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+        (payload.shop_domain && core.normalizeShopDomain(payload.shop_domain) !== shopDomain)) throw new Error('shop mismatch');
+  }
   catch (e) {
     return { ok: false, code: 'INVALID_SHOP_DOMAIN', status: 400, msg: 'Invalid shop domain' };
   }

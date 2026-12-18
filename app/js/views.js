@@ -203,35 +203,28 @@
     Promise.all([
       safeGet('/api/dashboard/kpi'),
       safeGet('/api/stores'),
+      safeGet('/api/onboarding/progress'),
       safeGet('/api/ai/status'),
       safeGet('/api/shopify/delivery')
     ]).then(function (all) {
       if (!target || target !== document.getElementById('dash_hero')) return;
-      var kres = all[0] || {}, sres = all[1] || {}, ares = all[2] || {}, dres = all[3] || {};
+      var kres = all[0] || {}, sres = all[1] || {}, pg = all[2] || {}, ares = all[3] || {}, dres = all[4] || {};
       var k = kres.kpi || {};
-      var stores = (sres.stores || []);
-      var aiStatus = ares.status || {};
-      var runs = ares.runs || [];
-      var keyOk = ares.key_required === false && (aiStatus.activeProvider || 'rules') !== 'rules';
-      var deliveries = (dres.list || []);
-      var steps = [
-        { n: '开通店铺', d: '至少建一家自己的店铺，商品和订单才有归属', done: stores.length > 0, view: 'stores', extra: stores.length ? ('已开 ' + stores.length + ' 家') : '' },
-        { n: '添加第一个商品', d: '把要卖的东西录进系统', done: (k.listingsTotal || 0) > 0, view: 'listings', extra: (k.listingsTotal || 0) > 0 ? ((k.listingsTotal || 0) + ' 个商品') : '' },
-        { n: '写好英文介绍', d: '用内容工场或文案润色生成 / 润色英文文案', done: runs.length > 0, view: 'copy', extra: runs.length ? ('已有 ' + runs.length + ' 条 AI 记录') : '' },
-        { n: '接通 AI 模型', d: '在规芯门户「模型接入」录入并测试你自己的模型 Key（BYOK）', done: keyOk, view: 'ai', extra: keyOk ? ('当前：' + ((aiStatus.minimax && aiStatus.minimax.name) || aiStatus.activeProvider)) : '未接通' },
-        { n: '建店交付', d: '独立站需求、自动检查与上线门禁', done: deliveries.length > 0, view: 'delivery', extra: deliveries.length ? ('已有 ' + deliveries.length + ' 个项目') : '' },
-        { n: '记第一笔回款', d: '钱到账后记一笔，系统算出能拿到多少人民币', done: (k.settlements || 0) > 0, view: 'settlement', extra: (k.settlements || 0) > 0 ? ((k.settlements || 0) + ' 笔') : '' },
-        { n: '走第一票报关', d: '货合法送出中国需要的单据', done: (k.customsBatches || 0) > 0, view: 'customs', extra: (k.customsBatches || 0) > 0 ? ((k.customsBatches || 0) + ' 票') : '' },
-        { n: '发第一单货', d: '记单号、算运费、查货到哪了', done: (k.shipments || 0) > 0, view: 'logistics', extra: (k.shipments || 0) > 0 ? ((k.shipments || 0) + ' 单') : '' }
-      ];
+      var stores = sres.stores || [];
+      var steps = (pg.steps || []).map(function (s) { return s; });
+      var overall = pg.overall || { percent: 0, color: 'red', label: '待启动 · 需重点完善' };
+      var next = pg.next || null;
+      var nextStep = next ? (steps.filter(function (s) { return s.key === next.key; })[0] || null) : null;
       var done = steps.filter(function (s) { return s.done; });
       var todo = steps.filter(function (s) { return !s.done; });
-      var next = todo[0] || null;
 
       var pr = document.getElementById('dash_progress');
       if (pr) {
-        var pct = Math.round((done.length / steps.length) * 100);
-        pr.innerHTML = '<div class="tp-bar"><span style="width:' + pct + '%"></span></div><span class="tp-label">已完成 ' + done.length + ' / ' + steps.length + ' 步</span>';
+        pr.innerHTML =
+          '<div class="qprog-head"><b>入驻进度 ' + OPC.esc(overall.percent) + '%</b>' +
+          '<span class="qband qband-' + OPC.esc(overall.color) + '">' + OPC.esc(overall.label) + '</span></div>' +
+          '<div class="qprog-bar"><span class="qbg-' + OPC.esc(overall.color) + '" style="width:' + Number(overall.percent || 0) + '%"></span></div>' +
+          '<div class="qprog-legend">颜色代表完成质量：100% 绿色 · 80–99% 蓝绿色 · 50–79% 橙色 · 50% 以下红色。点下方阶段可去补缺项。</div>';
       }
       var metaEl = document.getElementById('dash_meta');
       if (metaEl) {
@@ -244,29 +237,34 @@
       var heroD = document.getElementById('dash_next_desc');
       var heroC = document.getElementById('dash_next_cta');
       if (next) {
-        if (heroT) heroT.textContent = next.n;
-        if (heroD) heroD.textContent = next.d;
+        if (heroT) heroT.textContent = next.title;
+        if (heroD) heroD.textContent = nextStep && nextStep.missing && nextStep.missing.length
+          ? nextStep.missing.join('；')
+          : (nextStep && nextStep.description) || '按下一步引导继续完善。';
         if (heroC) {
-          heroC.innerHTML = btn('去完成 →', 'go.' + next.view, 'primary') +
+          heroC.innerHTML = btn(next.label || '去完成 →', 'go.' + next.view, 'primary') +
             (!stores.length && global.OPCExperience ? '<button type="button" class="btn ghost" id="dash_try">先用样品试一遍</button>' : '');
           var demo = heroC.querySelector('#dash_try');
           if (demo) demo.addEventListener('click', global.OPCExperience.open);
         }
       } else {
-        if (heroT) heroT.textContent = '开店流程全部完成';
-        if (heroD) heroD.textContent = '继续保持：用内容工场继续写，或到学习与问答看看下一步怎么优化。';
-        if (heroC) heroC.innerHTML = btn('打开内容工场', 'go.copy', 'primary');
+        if (heroT) heroT.textContent = '入驻流程全部完成';
+        if (heroD) heroD.textContent = '继续保持：按经营复盘看真实数据，找出下一步最值得做的事。';
+        if (heroC) heroC.innerHTML = btn('打开经营复盘', 'go.retrospective', 'primary');
       }
 
       var stepsBox = document.getElementById('dash_steps');
       if (stepsBox) {
-        stepsBox.innerHTML = steps.map(function (s, i) {
-          return '<button type="button" class="step-card ' + (s.done ? 'done' : (s === next ? 'next' : 'todo')) + '" data-act="go.' + s.view + '">' +
-            '<span class="step-no">' + (s.done ? '✓' : (i + 1)) + '</span>' +
-            '<span class="step-t">' + OPC.esc(s.n) + '</span>' +
-            '<span class="pill ' + (s.done ? 'ok' : (s === next ? 'warn' : '')) + '">' + (s.done ? '已完成' : (s === next ? '下一步' : '待办')) + '</span>' +
-            '<span class="step-d">' + OPC.esc(s.extra || s.d) + '</span>' +
-            '<span class="step-go">' + (s.done ? '查看 →' : '去做 →') + '</span>' +
+        stepsBox.innerHTML = steps.map(function (s) {
+          var isNext = next && s.key === next.key;
+          var missingHtml = (s.missing || []).slice(0, 2).map(function (m) { return '<span class="step-miss">' + OPC.esc(m) + '</span>'; }).join('');
+          return '<button type="button" class="step-card ' + (s.done ? 'done' : (isNext ? 'next' : 'todo')) + '" data-act="go.' + OPC.esc(s.nextAction && s.nextAction.view || 'dash') + '">' +
+            '<span class="step-no qdot qbg-' + OPC.esc(s.color) + '" aria-hidden="true"></span>' +
+            '<span class="step-t">' + OPC.esc(s.title) + '</span>' +
+            '<span class="qband qband-' + OPC.esc(s.color) + '">' + OPC.esc(s.percent) + '% · ' + OPC.esc(s.label) + '</span>' +
+            '<span class="step-d">' + OPC.esc(s.description) + '</span>' +
+            (missingHtml ? '<span class="step-missing">' + missingHtml + '</span>' : '') +
+            '<span class="step-go">' + OPC.esc((s.nextAction && s.nextAction.label) || (s.done ? '查看 →' : '去做 →')) + '</span>' +
             '</button>';
         }).join('');
       }
@@ -280,11 +278,11 @@
 
       var dn = document.getElementById('dash_done'), dt = document.getElementById('dash_todo');
       if (dn) dn.innerHTML = done.length
-        ? done.map(function (s) { return '<div class="dash-row done"><span class="tick">✓</span><b>' + OPC.esc(s.n) + '</b><span class="sub">' + OPC.esc(s.extra || '') + '</span><button type="button" class="btn ghost sm" data-act="go.' + s.view + '">查看</button></div>'; }).join('')
+        ? done.map(function (s) { return '<div class="dash-row done"><span class="tick">✓</span><b>' + OPC.esc(s.title) + '</b><span class="sub">' + OPC.esc(s.percent + '% · ' + s.label) + '</span><button type="button" class="btn ghost sm" data-act="go.' + OPC.esc(s.nextAction && s.nextAction.view || 'dash') + '">查看</button></div>'; }).join('')
         : '<p class="hint">还没完成任何一步。从上面的「下一步」开始。</p>';
       if (dt) dt.innerHTML = todo.length
-        ? todo.map(function (s) { return '<div class="dash-row todo"><span class="tick">○</span><b>' + OPC.esc(s.n) + '</b><span class="sub">' + OPC.esc(s.d) + '</span><button type="button" class="btn ghost sm" data-act="go.' + s.view + '">去做 →</button></div>'; }).join('')
-        : '<p class="hint">全部完成。有新任务时这里会出现提醒。</p>';
+        ? todo.map(function (s) { return '<div class="dash-row todo"><span class="tick">○</span><b>' + OPC.esc(s.title) + '</b><span class="sub">' + OPC.esc((s.missing || []).join('；') || s.description) + '</span><button type="button" class="btn ghost sm" data-act="go.' + OPC.esc(s.nextAction && s.nextAction.view || 'dash') + '">' + OPC.esc((s.nextAction && s.nextAction.label) || '去做 →') + '</button></div>'; }).join('')
+        : '<p class="hint">全部阶段已完成。有新任务时这里会出现提醒。</p>';
       var dnn = document.getElementById('dash_done_n'), dtn = document.getElementById('dash_todo_n');
       if (dnn) dnn.textContent = done.length + ' 步';
       if (dtn) dtn.textContent = todo.length + ' 步';
@@ -292,8 +290,8 @@
       Shell.setStatus([
         { k: '当前', v: '仪表盘' },
         { k: '账号', v: (u && u.username) || '-' },
-        { k: '商品', v: String(k.listingsTotal || 0) },
-        { k: '结算单', v: String(k.settlements || 0) }
+        { k: '入驻进度', v: overall.percent + '%' },
+        { k: '商品', v: String(k.listingsTotal || 0) }
       ]);
     });
   }
@@ -977,6 +975,10 @@
     return '<div class="row" style="justify-content:space-between;align-items:flex-start;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
       '<div style="min-width:0">' +
       '<div><b>' + OPC.esc(r.title || '—') + '</b> ' + signoffPill(r) + '</div>' +
+      (r.shopifyTarget ? '<div class="hint" style="overflow-wrap:anywhere"><b>' +
+        (r.shopifyTarget.publish ? '签收后公开发布' : '签收后仅上传草稿') + '</b> · ' +
+        OPC.esc(r.shopifyTarget.domain || '未设置店铺') + ' · 渠道 ' + OPC.esc(r.shopifyTarget.publication || '未确认') +
+        ' · 地点 ' + OPC.esc(r.shopifyTarget.location || '未确认') + '</div>' : '') +
       '<div class="hint">' + OPC.esc(r.reasonText || '') + '</div>' +
       '<div class="hint">' + OPC.esc(who) + ' · 核对码 ' +
       OPC.esc(String(r.contentHash || '').replace(/^sha256:/, '').slice(0, 10)) + '</div>' +
@@ -1005,9 +1007,8 @@
       return session === OPC.session.get() && summary === document.getElementById('sgn_summary');
     }
     loadSignoffListings();
-    var savedReviewer = OPC.lsGet('opc.reviewer') || '';
-    var inp = document.getElementById('sgn_reviewer');
-    if (inp && !inp.value) inp.value = savedReviewer;
+    // Reviewer names belong to this form, not to the next account on this device.
+    OPC.lsDel('opc.reviewer');
 
     OPC.guard(OPC.apiGet('/api/listing/signoff/list')).then(function (res) {
       if (!res || !current()) return null;
@@ -1056,9 +1057,13 @@
     var reviewer = String(OPC.value('sgn_reviewer') || '').trim();
     if (!reviewer) { OPC.toastWarn('请先填审稿人账号（不能是你自己）'); return; }
     if (!listingId) { OPC.toastWarn('先把这条存进商品库，再提交审稿'); return; }
-    OPC.lsSet('opc.reviewer', reviewer);
+    var submittedInput = document.getElementById('sgn_reviewer');
+    var submittingSession = OPC.session.get();
     OPC.guard(OPC.apiPost('/api/listing/signoff/submit', { listingId: listingId, reviewer: reviewer })).then(function (res) {
-      if (!res) return;
+      if (!res || !res.ok || submittingSession !== OPC.session.get()) return;
+      if (submittedInput && submittedInput === document.getElementById('sgn_reviewer') && submittedInput.value === reviewer) {
+        submittedInput.defaultValue = reviewer;
+      }
       if (card) card.signStatus = res.status;
       if (target !== undefined) refreshCard(target, i);
       loadSignoff();
@@ -1624,7 +1629,7 @@
      页面 7：平台管理
      ========================================================= */
   function planLabel(id) {
-    var map = { standard: '标准版', starter: '入门版', basic: '基础版', pro: '专业版', professional: '专业版', flagship: '旗舰版', 'platform-owner': '平台负责人' };
+    var map = { standard: '启航版', starter: '启航版', basic: '启航版', pro: '成长版', professional: '成长版', flagship: '旗舰版 / 服务机构版', 'platform-owner': '平台内部账号' };
     return map[id] || id;
   }
   function viewAdmin(host) {
@@ -1791,7 +1796,7 @@
               return '<span class="pill warn">未开通</span>' + tmp;
             }
           },
-          { key: 'plan', label: '套餐', render: function (r) { return r.plan ? OPC.esc(planLabel(r.plan)) : '<span class="muted">标准版</span>'; } },
+          { key: 'plan', label: '套餐', render: function (r) { return r.plan ? OPC.esc(planLabel(r.plan)) : '<span class="muted">启航版</span>'; } },
           { key: 'paymentMethod', label: '怎么付的' },
           { key: 'paymentAmount', label: '付了多少（元）', align: 'num', render: function (r) { return r.paymentAmount === null || r.paymentAmount === undefined ? '—' : OPC.esc(r.paymentAmount); } },
           {
@@ -1805,8 +1810,8 @@
               if (r.role === 'superadmin') return '—';
               var pay = '<input data-pay="' + OPC.esc(r.username) + '" placeholder="对公流水号/备注" style="width:96px;padding:3px 6px;font-size:11.5px">';
               var amt = '<input data-amt="' + OPC.esc(r.username) + '" placeholder="实收金额" style="width:76px;padding:3px 6px;font-size:11.5px">';
-              var curPlan = r.plan || 'standard';
-              var planSel = '<select data-plan="' + OPC.esc(r.username) + '" style="padding:3px 4px;font-size:11.5px">' + [['standard', '标准版'], ['pro', '专业版'], ['flagship', '旗舰版']].map(function (x) { return '<option value="' + x[0] + '"' + (curPlan === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
+              var curPlan = r.plan === 'standard' || r.plan === 'basic' ? 'starter' : (r.plan === 'professional' ? 'pro' : (r.plan || 'starter'));
+              var planSel = '<select data-plan="' + OPC.esc(r.username) + '" style="padding:3px 4px;font-size:11.5px">' + [['starter', '启航版'], ['pro', '成长版'], ['flagship', '旗舰版 / 服务机构版']].map(function (x) { return '<option value="' + x[0] + '"' + (curPlan === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
               var acts = (r.authorized
                 ? btn('停用', 'act.admin.authorize', 'danger sm', r.username + '|0') + btn('续期', 'act.admin.renew', 'teal sm', r.username)
                 : btn('开通', 'act.admin.authorize', 'teal sm', r.username + '|1')) +
@@ -2489,6 +2494,29 @@
   function registerActions() {
     var A = function (name, fn) { OPC.on(name, fn); };
     A('act.console.reload', function () { loadConsole(); });
+    A('act.plan.reload', function () { loadPlan(); });
+    A('act.retro.reload', function () { loadRetrospective(); });
+    A('act.retro.save', function () {
+      var summary = OPC.value('retro_summary');
+      var sections = {};
+      var notes = document.querySelectorAll('[data-retro-note]');
+      for (var i = 0; i < notes.length; i++) {
+        var key = notes[i].getAttribute('data-retro-note');
+        var actEl = document.querySelector('[data-retro-action="' + key + '"]');
+        sections[key] = {
+          note: notes[i].value || '',
+          nextAction: actEl ? (actEl.value || '') : ''
+        };
+      }
+      if (!summary && !Object.keys(sections).some(function (k) { return sections[k].note || sections[k].nextAction; })) {
+        OPC.toastWarn('请至少写下一条复盘结论或下一步动作');
+        return;
+      }
+      OPC.guard(OPC.apiPost('/api/retrospective', { periodType: OPC.value('retro_period') || 'week', summary: summary, sections: sections })).then(function (res) {
+        OPC.toastOk((res && res.note) || '复盘已保存');
+        loadRetrospective();
+      });
+    });
     A('go.growth', function () { Shell.navigate('growth'); });
     A('act.listings.bySales', function () {
       T.saveState('listings-sales', {});
@@ -2509,7 +2537,7 @@
     });
 
     /* 导航 */
-    ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash', 'console', 'copy', 'blog', 'landing', 'distribution']
+    ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash', 'console', 'copy', 'blog', 'landing', 'distribution', 'retrospective', 'plan']
       .forEach(function (id) { A('go.' + id, function () { Shell.navigate(id); }); });
 
     /* 规则切换（按当前登录账号，服务端不信任请求体里的身份） */
@@ -2741,7 +2769,7 @@
           '<div class="form-grid c2" style="margin-top:12px">' +
           '<div class="field"><label for="sc_shop">Shopify 店铺域名</label><input id="sc_shop" type="text" placeholder="your-store.myshopify.com" autocomplete="off"></div>' +
           '<div class="field"><label for="sc_name">店铺名称（可选）</label><input id="sc_name" type="text" maxlength="80" placeholder="例如：CUTETALKERS 手机数据线商城" autocomplete="off"></div>' +
-          '<div class="field"><label for="sc_mode">连接后默认</label><select id="sc_mode"><option value="publish">最终签收后自动发布</option><option value="draft">仅上传草稿（试运行）</option></select></div>' +
+          '<div class="field"><label for="sc_mode">连接后默认</label><select id="sc_mode"><option value="draft">仅上传草稿（试运行）</option><option value="publish">最终签收后自动发布</option></select></div>' +
           '</div>' +
           '<div id="sc_msg" class="hint" style="margin-top:10px">正在检查平台 Shopify 应用配置…</div>' +
           '<div class="row" style="margin-top:14px"><button id="sc_go" class="btn primary" type="button" disabled>打开 Shopify 安装授权</button><button id="sc_cancel" class="btn ghost" type="button">取消</button></div>'
@@ -2840,7 +2868,7 @@
           field('销售渠道', '<input id="ss_pub" value="' + OPC.esc(s.shopifyPublicationId || '') + '" placeholder="gid://shopify/Publication/…">' + btn('读取渠道', 'act.store.pubs', 'ghost sm') + '<div id="ss_channels" class="hint"></div>') +
           field('库存地点（可选）', '<input id="ss_loc" value="' + OPC.esc(s.shopifyLocationId || '') + '" placeholder="gid://shopify/Location/…">', '', 2) +
           field('最终签收后', '<select id="ss_mode"><option value="draft">仅上传草稿（试运行）</option><option value="publish"' +
-            (s.shopifyAutoPublish !== false ? ' selected' : '') + '>上传并对买家发布</option></select>', '', 2) +
+            (s.shopifyAutoPublish === true ? ' selected' : '') + '>上传并对买家发布</option></select>', '', 2) +
           '</div>' +
           '<div class="hint" style="margin-top:6px">税率和运费属于 Shopify 店铺设置，商品资料只同步“是否可税”和库存；请在 Shopify 后台设置税率与运费模板。</div>' +
           '<div class="row" style="margin-top:8px">' + btn('启用订单/商品实时同步', 'act.store.webhook', 'ghost sm') + '</div>' +
@@ -2884,7 +2912,7 @@
         if (box) { box.className = 'alert warn'; box.textContent = '实时同步需要公网可访问的加密地址；本地预览不能注册。'; }
         return;
       }
-      OPC.apiPost('/api/shopify/webhook/register', { shopDomain: domain, callbackUrl: location.origin + '/api/shopify/webhook' }).then(function (res) {
+      OPC.apiPost('/api/shopify/webhook/register', { shopDomain: domain }).then(function (res) {
         if (!box) return;
         if (!res || !res.ok) { box.className = 'alert warn'; box.textContent = '部分订阅没有注册成功：' + ((res && res.failed) || '') + ' 条，请检查权限后重试。'; return; }
         box.className = 'alert ok'; box.textContent = '已启用订单/商品实时同步。';
@@ -2927,41 +2955,18 @@
     A('act.listing.publish', function (arg) {
       var item = (S.listings.rows || []).find(function (x) { return x.id === arg; });
       if (item && item.platform === 'Shopify') {
-        OPC.openModal({ title: '上传并自动发布到 Shopify', wide: true,
-          body: '<p class="hint">先在门户保存 Shopify 店铺授权凭证，并完成该商品审稿人及负责人双签。勾选“上传前优化文案”后，系统会先用 AI（没有模型 Key 时用规则模板）改写标题/描述/标签，做红线与搜索优化门禁，通过后写回商品；内容变化会使已完成的签收失效，需要重新双签。</p>' +
-            '<div class="form-grid c2">' +
-            field('店铺域名', input('sh_domain', 'your-store.myshopify.com')) +
-            field('商品网址短名', input('sh_handle', 'sku-001')) +
-            field('SKU（商品货号）', input('sh_sku', 'SKU-001')) +
-            field('目标销售渠道', input('sh_publication', '先读取渠道，再选择') + btn('读取渠道', 'act.shopify.publications', 'ghost sm') + '<div id="sh_channels" class="hint"></div>') +
-            field('图片安全网址（每行一张）', '<textarea id="sh_images" rows="4" placeholder="https://.../product.jpg"></textarea>', '', 2) +
-            field('搜索标题（可空自动生成）', input('sh_seo_title', '例如：240W USB-C Cable | Brand')) +
-            field('搜索描述（可空自动生成）', input('sh_seo_desc', '一到两句真实产品说明，不堆关键词')) +
-            field('输入端类型（可选）', input('sh_conn_from', '例如 USB-C')) +
-            field('设备端类型（可选）', input('sh_conn_to', '例如 USB-C')) +
-            field('最大充电功率 W（可选）', input('sh_power', '例如 240', 'number')) +
-            field('数据速率 Gbps（可选）', input('sh_data', '例如 40', 'number')) +
-            field('视频输出（可选）', input('sh_video', 'none / 4K@60Hz / 8K@60Hz')) +
-            field('协议（逗号分隔，可选）', input('sh_protocols', '例如 PD 3.1, USB4')) +
-            field('线长 cm（可选）', input('sh_length', '例如 120', 'number')) +
-            field('适用设备类型（逗号分隔，可选）', input('sh_devices', '例如 phone, laptop')) +
-            '</div>' +
-            '<label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;margin-top:10px"><input type="checkbox" id="sh_optimize" checked style="margin-top:2px"> <span>上传前先优化文案（AI/规则；会写入商品，已双签需重新签收）</span></label>' +
-            '<p class="hint">请核对商品标题、描述、价格、货号、图片和目标渠道。系统会自动生成搜索标题与搜索描述，并预览商品结构化数据；已登记的 3C 规格会同步为 Shopify 属性；商品文案门禁只看标题（10–60 字）和描述（50–160 字），不通过不会入队；图片和店铺政策仍以 Shopify 实际处理结果为准。</p>',
-          actions: [{ label: '取消', kind: 'ghost' }, { label: '确认提交刊登任务', kind: 'primary', onClick: function (h) {
-            var images = String(OPC.value('sh_images') || '').split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (url) { return { url: url, alt: item.title }; });
+        var dest = (S.stores.rows || []).find(function (x) { return x.id === item.storeId; });
+        if (!dest || !(dest.shopifyDomain || dest.shopUrl)) return OPC.toastWarn('请先在「我的店铺」核对该商品的 Shopify 店铺和发布设置。');
+        var isLive = dest.shopifyAutoPublish === true;
+        OPC.openModal({ title: isLive ? '确认提交并公开商品' : '提交 Shopify 草稿', wide: true,
+          body: '<p class="hint">只提交已通过审核的商品资料。修改货号、图片、变体、库存、搜索信息和规格后，需要重新签收。</p>' +
+            '<dl><dt>商品</dt><dd>' + OPC.esc(item.title) + '</dd><dt>店铺</dt><dd>' + OPC.esc(dest.shopifyDomain || dest.shopUrl) +
+            '</dd><dt>变体 / 图片</dt><dd>' + ((item.shopifyVariants || []).length || 1) + ' / ' + (item.shopifyImages || []).length +
+            '</dd><dt>提交方式</dt><dd>' + (isLive ? '核对通过后向买家公开 · ' + OPC.esc(dest.shopifyPublicationId || '未绑定渠道') : '仅创建或更新草稿，不向买家公开') + '</dd></dl>' +
+            '<label><input type="checkbox" id="sh_optimize"> 先优化文案并写回商品（内容变化后须重新签收）</label>',
+          actions: [{ label: '取消', kind: 'ghost' }, { label: isLive ? '确认发布' : '确认提交草稿', kind: 'primary', onClick: function (h) {
             var optEl = document.getElementById('sh_optimize');
-            function sv(id) { return String(OPC.value(id) || '').trim(); }
-            var attrs = {};
-            if (sv('sh_conn_from')) attrs.connectorFrom = sv('sh_conn_from');
-            if (sv('sh_conn_to')) attrs.connectorTo = sv('sh_conn_to');
-            if (sv('sh_power')) attrs.powerW = Number(sv('sh_power'));
-            if (sv('sh_data')) attrs.dataRateGbps = Number(sv('sh_data'));
-            if (sv('sh_video')) attrs.videoResolution = sv('sh_video');
-            if (sv('sh_protocols')) attrs.protocols = sv('sh_protocols').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-            if (sv('sh_length')) attrs.lengthCm = Number(sv('sh_length'));
-            if (sv('sh_devices')) attrs.deviceTypes = sv('sh_devices').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-            var payload = { listingId: arg, shopDomain: OPC.value('sh_domain'), handle: OPC.value('sh_handle'), sku: OPC.value('sh_sku'), publicationId: OPC.value('sh_publication'), images: images, metaTitle: sv('sh_seo_title'), metaDescription: sv('sh_seo_desc'), attributes: Object.keys(attrs).length ? attrs : undefined, optimize: !!(optEl && optEl.checked) };
+            var payload = { listingId: arg, shopDomain: dest.shopifyDomain || dest.shopUrl, optimize: !!(optEl && optEl.checked) };
             OPC.apiPost('/api/shopify/queue', payload).then(function (res) {
               if (!res || !res.ok) return;
               h.close(); OPC.toastOk(res.optimized ? '内容已优化并通过门禁，已提交上传任务' : (res.reused ? '沿用上次优化结果，已提交上传任务' : '已提交 Shopify 刊登任务；系统会自动检查凭证并上传')); loadListings();
@@ -3046,7 +3051,8 @@
       OPC.apiPost('/api/shopify/jobs/check-drift', {}).then(function (r) {
         if (!r || !r.ok) return;
         var changed = (r.items || []).filter(function (x) { return x.drift; });
-        if (!changed.length) OPC.toastOk('远端商品与本地一致');
+        if (!r.checked) OPC.toastWarn('暂无可核对的已发布商品。');
+        else if (!changed.length) OPC.toastOk('已核对 ' + r.checked + ' 件，未发现标题、短名、规格价格或上架状态变化。');
         else OPC.toastWarn('发现 ' + changed.length + ' 个远端变化，已在任务列表标出');
         loadListings();
       }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
@@ -3786,24 +3792,30 @@
         loadLanding();
       }).catch(function (e) { OPC.toastErr('保存落地页失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
     });
-    A('act.landing.publish_local', function () {
+    A('act.landing.publish_local', async function () {
       if (!S.landing.selected) { OPC.toastWarn('先保存落地页'); return; }
-      OPC.apiPost('/api/landing/pages/publish-local', { id: S.landing.selected }).then(function (r) {
+      var saved = lndSelected();
+      if (!saved || S.landing.dirty) return OPC.toastWarn('请先保存改动，再确认发布。');
+      if (!await OPC.confirmDialog({ title: '确认公开平台页面', message: '将公开已保存的「' + saved.title + '」，网址为 /l/' + saved.publicSlug + '。不会同步到 Shopify。', okText: '确认公开' })) return;
+      OPC.apiPost('/api/landing/pages/publish-local', { id: saved.id }).then(function (r) {
         if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '发布失败'); return; }
         OPC.toastOk('已发布到平台页面：' + (r.url || ''));
         loadLanding();
       }).catch(function (e) { OPC.toastErr('发布失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
     });
-    A('act.landing.publish_shopify', function () {
+    A('act.landing.publish_shopify', async function () {
       if (!S.landing.selected) { OPC.toastWarn('先保存落地页'); return; }
       var shopEl = document.getElementById('lnd_shop');
       var shop = shopEl ? String(shopEl.value || '').trim() : '';
       if (!shop) { OPC.toastWarn('请填写 Shopify 店铺域名'); return; }
       var pubEl = document.getElementById('lnd_shop_publish');
       var publish = !!(pubEl && pubEl.checked);
-      OPC.apiPost('/api/landing/pages/publish-shopify', { id: S.landing.selected, shopDomain: shop, publish: publish }).then(function (r) {
+      var saved = lndSelected();
+      if (!saved || S.landing.dirty) return OPC.toastWarn('请先保存改动，再确认推送。');
+      if (!await OPC.confirmDialog({ title: publish ? '确认发布到 Shopify' : '确认推送 Shopify 草稿', message: '目标：' + shop + ' · ' + saved.title + (publish ? '，将对买家公开。' : '，不会对买家公开。'), okText: publish ? '确认发布' : '推送草稿' })) return;
+      OPC.apiPost('/api/landing/pages/publish-shopify', { id: saved.id, shopDomain: shop, publish: publish }).then(function (r) {
         if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '发布到 Shopify 失败'); return; }
-        OPC.toastOk('已发布到 Shopify 页面：' + ((r.shopify && r.shopify.url) || ''));
+        OPC.toastOk(r.shopify && r.shopify.isPublished ? '已发布到 Shopify：' + r.shopify.url : 'Shopify 草稿已保存，尚未公开。');
         loadLanding();
       }).catch(function (e) { OPC.toastErr('发布到 Shopify 失败：' + ((e && (e.msg || e.message)) || '请稍后重试')); });
     });
@@ -3825,7 +3837,9 @@
       var channels = Array.prototype.slice.call(document.querySelectorAll('.dist_ch:checked')).map(function (x) { return x.value; });
       if (!v('dist_title')) { OPC.toastWarn('请填写内容标题'); return; }
       if (!channels.length) { OPC.toastWarn('至少选择一个分发渠道'); return; }
-      OPC.apiPost('/api/distribution/create', { sourceType: v('dist_type'), title: v('dist_title'), summary: v('dist_summary'), points: v('dist_points'), sourceUrl: v('dist_url'), campaign: v('dist_campaign'), scheduledAt: v('dist_at'), channels: channels }).then(function (r) {
+      var schedule = v('dist_at');
+      if (schedule && !Number.isFinite(Date.parse(schedule))) return OPC.toastWarn('请填写有效的当地日期与时间。');
+      OPC.apiPost('/api/distribution/create', { shopDomain: v('dist_shop'), sourceType: v('dist_type'), title: v('dist_title'), summary: v('dist_summary'), points: v('dist_points'), sourceUrl: v('dist_url'), campaign: v('dist_campaign'), scheduledAt: schedule ? new Date(schedule).toISOString() : '', channels: channels }).then(function (r) {
         if (!r || !r.ok) { OPC.toastWarn((r && (r.msg || r.code)) || '生成失败'); return; }
         OPC.toastOk('分发包已生成');
         loadDistribution();
@@ -4718,6 +4732,8 @@
     lndEnsureState();
     var box = document.getElementById('lnd_form');
     if (!box) return;
+    S.landing.dirty = false;
+    box.oninput = function (ev) { if (ev.target.id !== 'lnd_shop_publish') S.landing.dirty = true; };
     var tpls = S.landing.templates || [];
     if (!tpls.length) { box.innerHTML = '<div class="alert warn">当前没有可用行业模板。</div>'; return; }
     var p = lndSelected() || {};
@@ -4741,9 +4757,9 @@
       '</div>' +
       '<div class="row" style="margin-top:10px">' + btn('保存落地页', 'act.landing.save', 'primary') +
       btn('发布到平台域名', 'act.landing.publish_local', 'teal') +
-      btn('发布到 Shopify 页面', 'act.landing.publish_shopify', 'ghost') +
+      btn('推送到 Shopify', 'act.landing.publish_shopify', 'ghost') +
       (p.id ? btn('删除', 'act.landing.remove', 'danger') + btn('新建落地页', 'act.landing.new', 'ghost') : '') + '</div>' +
-      '<label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px"><input type="checkbox" id="lnd_shop_publish"> 同时在 Shopify 页面发布（不勾选则创建草稿页面）</label>' +
+      '<label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px"><input type="checkbox" id="lnd_shop_publish"> 确认时在 Shopify 公开页面（默认仅草稿；与平台发布分开）</label>' +
       '<p class="hint" id="lnd_msg" style="margin-top:8px">保存后可在下方点“编辑”；发布到平台域名后页面在 /l/短名 可访问；发布到 Shopify 需要该店已连接 Guixin Connector 且有内容写入权限。</p>';
   }
   function lndRenderList() {
@@ -4753,9 +4769,9 @@
     var rows = S.landing.pages || [];
     if (!rows.length) { box.innerHTML = '<p class="hint">还没有落地页。填写上方资料并保存即可创建。</p>'; return; }
     box.innerHTML = rows.map(function (p) {
-      var status = p.status === 'published' ? '<span class="pill ok">已发布</span>' : '<span class="pill warn">草稿</span>';
+      var status = p.status === 'published' ? (p.unpublishedChanges ? '<span class="pill warn">平台有未发布修改</span>' : '<span class="pill ok">平台已发布</span>') : '<span class="pill warn">草稿</span>';
       var links = '';
-      if (p.status === 'published') links += ' <a class="btn ghost sm" href="/l/' + OPC.esc(p.publicSlug) + '" target="_blank" rel="noopener">看平台页面</a>';
+      if (p.status === 'published') links += ' <a class="btn ghost sm" href="/l/' + OPC.esc((p.live || p).publicSlug) + '" target="_blank" rel="noopener">看平台页面</a>';
       if (p.shopifyPage && p.shopifyPage.isPublished && p.shopifyPage.url) links += ' <a class="btn ghost sm" href="' + OPC.esc(p.shopifyPage.url) + '" target="_blank" rel="noopener">看 Shopify 页面</a>';
       else if (p.shopifyPage && p.shopifyPage.adminUrl) links += ' <a class="btn ghost sm" href="' + OPC.esc(p.shopifyPage.adminUrl) + '" target="_blank" rel="noopener">Shopify 后台草稿</a>';
       return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px">' +
@@ -4800,11 +4816,14 @@
       return '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;font-size:12px"><input type="checkbox" class="dist_ch" value="' + OPC.esc(k) + '" checked> ' + OPC.esc(channels[k].label || k) + '</label>';
     }).join('');
     form.innerHTML = '<div class="form-grid c3">' +
+      field('所属店铺', '<select id="dist_shop"><option value="">不关联店铺</option>' + (S.dist.shops || []).map(function (s) {
+        return '<option value="' + OPC.esc(s.shopDomain) + '">' + OPC.esc((s.name || '') + ' · ' + s.shopDomain) + '</option>';
+      }).join('') + '</select>') +
       field('内容类型', '<select id="dist_type"><option value="article">博客文章</option><option value="product">商品</option><option value="manual">其他内容</option></select>') +
       field('内容标题', '<input id="dist_title" placeholder="文章或商品标题">') +
       field('原文链接', '<input id="dist_url" placeholder="https://你的网站/文章">') +
       field('活动名（用于来源统计）', '<input id="dist_campaign" placeholder="例如 spring-guide">') +
-      field('计划发布时间（可空）', '<input id="dist_at" type="datetime-local">') +
+      field('计划时间（当地时间，不会自动发布）', '<input id="dist_at" type="datetime-local">') +
       field('分发渠道', '<div>' + checks + '</div>', '', 2) +
       field('摘要/核心事实', '<textarea id="dist_summary" rows="2" placeholder="只写可核对的事实，不编造"></textarea>', '', 2) +
       field('要点（每行一条）', '<textarea id="dist_points" rows="3" placeholder="要点一\n要点二"></textarea>', '', 2) +
@@ -4816,13 +4835,13 @@
       var vs = (d.variants || []).map(function (v) {
         var key = d.id + '|' + v.channel;
         return '<div style="border-top:1px solid var(--line);padding:8px 0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + OPC.esc(v.label || v.channel) + '</b>' +
-          (v.published ? '<span class="pill ok">已发布</span>' : '') +
+          (v.published ? '<span class="pill ok">已手动登记发布</span>' : '') +
           '<span style="margin-left:auto">' + btn('复制文案', 'act.dist.copy', 'ghost sm', key) + (v.published ? '' : btn('标记已发布', 'act.dist.published', 'ghost sm', key)) + '</span></div>' +
           '<div class="hint" style="white-space:pre-wrap;margin-top:4px">' + OPC.esc(v.text || '') + '</div>' +
           (v.externalUrl ? '<div class="hint">发布链接：' + OPC.esc(v.externalUrl) + '</div>' : '') + '</div>';
       }).join('');
       return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + OPC.esc(d.title) + '</b><span class="pill">' + OPC.esc(d.status) + '</span>' +
-        '<span class="hint">' + OPC.esc(d.scheduledAt ? ('计划 ' + d.scheduledAt) : '未排期') + '</span>' +
+        '<span class="hint">' + OPC.esc((d.shopDomain ? d.shopDomain + ' · ' : '') + (d.scheduledAt ? ('计划 ' + new Date(d.scheduledAt).toLocaleString()) : '未排期')) + '</span>' +
         '<span style="margin-left:auto">' + btn('删除', 'act.dist.remove', 'danger sm', d.id) + '</span></div>' + vs + '</div>';
     }).join('');
   }
@@ -4830,6 +4849,7 @@
     lndEnsureState();
     OPC.apiGet('/api/distribution/list').then(function (r) {
       S.dist.channels = (r && r.channels) || {};
+      S.dist.shops = (r && r.shops) || [];
       S.dist.rows = (r && r.distributions) || [];
       S.dist.loaded = true;
       distRender();
@@ -4856,9 +4876,9 @@
       if (!r || !r.ok) { box.innerHTML = '<div class="alert warn">' + OPC.esc((r && r.msg) || '读取失败') + '</div>'; return; }
       var items = r.items || [];
       box.innerHTML = '<p class="hint">' + OPC.esc(r.note || '') + '</p>' + items.map(function (a) {
-        var st = a.status === 'installed' ? '<span class="pill ok">已安装</span>' : (a.status === 'skipped' ? '<span class="pill warn">暂不需要</span>' : '<span class="pill">未开始</span>');
+        var st = a.status === 'installed' ? '<span class="pill ok">' + (a.evidence === 'oauth' ? '曾授权连接' : '商家已确认') + '</span>' : (a.status === 'skipped' ? '<span class="pill warn">暂不需要</span>' : '<span class="pill">未开始</span>');
         return '<div style="border-bottom:1px solid var(--line);padding:8px 0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + OPC.esc(a.name) + '</b>' + (a.required ? '<span class="pill info">必需</span>' : '') + st +
-          '<span style="margin-left:auto">' + btn('已安装', 'act.apps.status', 'teal sm', shop + '|' + a.id + '|installed') +
+          '<span style="margin-left:auto">' + (a.required ? (a.evidence === 'oauth' ? (a.webhooksReady ? '已登记同步通知' : '同步通知待核对') : '请在我的店铺连接') : btn('我已安装', 'act.apps.status', 'teal sm', shop + '|' + a.id + '|installed')) +
           (a.required ? '' : btn('暂不需要', 'act.apps.status', 'ghost sm', shop + '|' + a.id + '|skipped')) + '</span></div>' +
           '<div class="hint">' + OPC.esc(a.purpose) + '</div><div class="hint">安装方式：' + OPC.esc(a.installHint) + '</div></div>';
       }).join('');
@@ -4868,7 +4888,114 @@
   function viewBlog(host) { global.OPCEditorial.viewBlog(host); }
   function viewCopy(host) { global.OPCEditorial.viewCopy(host); }
 
+  function viewPlan(host) {
+    host.innerHTML = pageHead('套餐与用量',
+      '查看当前套餐、服务内容和额度使用情况。价格与服务以合同为准，系统不会自动扣款。',
+      btn('刷新', 'act.plan.reload', 'ghost'));
+    host.appendChild(el('div', '<div id="plan_body" class="card"><div class="body">正在读取套餐…</div></div>'));
+    loadPlan();
+  }
+  function usageRow(label, used, limit) {
+    var lim = (limit === null || limit === undefined || limit === Infinity) ? '不限' : String(limit);
+    var pct = (Number.isFinite(limit) && limit > 0) ? Math.min(100, Math.round(Number(used || 0) / limit * 100)) : 0;
+    var color = pct >= 100 ? 'red' : (pct >= 80 ? 'amber' : 'teal');
+    return '<div class="usage-row"><span class="usage-label">' + OPC.esc(label) + '</span>' +
+      '<span class="usage-num">' + OPC.esc(used || 0) + ' / ' + OPC.esc(lim) + '</span>' +
+      '<div class="qprog-bar"><span class="qbg-' + color + '" style="width:' + pct + '%"></span></div></div>';
+  }
+  function loadPlan() {
+    var box = document.getElementById('plan_body');
+    if (!box) return;
+    OPC.guard(OPC.apiGet('/api/plans')).then(function (res) {
+      if (!document.getElementById('plan_body')) return;
+      var cur = res.current || {}, usage = res.usage || {}, plans = res.plans || [];
+      var price = cur.price ? ('建议价 ' + cur.price.monthly + ' 元/月 或 ' + cur.price.yearly + ' 元/年') : '内部账号';
+      var status = cur.authorized ? ('已开通' + (cur.expiresAt ? ' · 到期 ' + OPC.fmtDate(cur.expiresAt) : ' · 长期有效')) : '尚未开通，请联系平台负责人开通';
+      var html =
+        '<div class="plan-current"><div><div class="plan-kicker">当前套餐</div><h2>' + OPC.esc(cur.label || '启航版') + '</h2>' +
+        '<div class="hint">' + OPC.esc(cur.tagline || '') + '</div></div>' +
+        '<div class="plan-price"><b>' + OPC.esc(price) + '</b><span class="pill ' + (cur.authorized ? 'ok' : 'warn') + '">' + OPC.esc(status) + '</span></div></div>' +
+        '<div class="plan-usage">' +
+        usageRow('店铺', usage.stores || 0, (cur.limits || {}).stores) +
+        usageRow('落地页', usage.landingPages || 0, (cur.limits || {}).landingPages) +
+        usageRow('内容分发', usage.distributionItems || 0, (cur.limits || {}).distributionItems) +
+        '</div>' +
+        '<div class="plan-services"><b>当前套餐包含的服务</b><ul>' + (cur.services || []).map(function (s) { return '<li>' + OPC.esc(s) + '</li>'; }).join('') + '</ul>' +
+        (cur.notes ? '<div class="hint">' + OPC.esc(cur.notes) + '</div>' : '') + '</div>' +
+        '<div class="plan-grid">' + plans.map(function (p) {
+          var pr = p.price ? ('<b>' + p.price.monthly + ' 元/月</b><span>或 ' + p.price.yearly + ' 元/年</span>') : '<b>内部账号</b>';
+          var lim = p.limits || {};
+          return '<div class="plan-card' + (p.id === cur.id ? ' current' : '') + '"><div class="plan-card-head"><h3>' + OPC.esc(p.label) + '</h3>' + pr + '</div>' +
+            '<div class="hint">' + OPC.esc(p.tagline) + '</div>' +
+            '<ul class="plan-limits"><li>店铺上限：' + OPC.esc(lim.stores) + '</li><li>落地页上限：' + OPC.esc(lim.landingPages) + '</li><li>内容分发上限：' + OPC.esc(lim.distributionItems) + '</li></ul>' +
+            '<ul>' + (p.services || []).map(function (s) { return '<li>' + OPC.esc(s) + '</li>'; }).join('') + '</ul>' +
+            (p.notes ? '<div class="hint">' + OPC.esc(p.notes) + '</div>' : '') + '</div>';
+        }).join('') + '</div>';
+      box.innerHTML = html;
+    }).catch(function (e) {
+      if (box) box.innerHTML = '<div class="alert danger">读取套餐失败：' + OPC.esc((e && e.msg) || '请稍后重试') + '</div>';
+    });
+  }
+
+  var RETRO_STATUS = { critical: ['danger', '需立即处理'], warning: ['warn', '需关注'], missing: ['warn', '缺数据'], ok: ['ok', '正常'] };
+  function viewRetrospective(host) {
+    host.innerHTML = pageHead('经营复盘',
+      '复盘不是写感想：先看真实数据和缺口，再写原因与下一步动作。没有数据的地方会如实标出。',
+      btn('刷新', 'act.retro.reload', 'ghost'));
+    host.appendChild(el('div', '<div id="retro_focus">正在读取真实数据…</div>'));
+    host.appendChild(el('div', '<div id="retro_form" style="margin-top:14px"></div>'));
+    host.appendChild(el('div', '<div id="retro_history" style="margin-top:14px"></div>'));
+    loadRetrospective();
+  }
+  function loadRetrospective() {
+    var focusBox = document.getElementById('retro_focus');
+    if (!focusBox) return;
+    OPC.guard(OPC.apiGet('/api/retrospective')).then(function (res) {
+      if (!document.getElementById('retro_focus')) return;
+      var focus = res.focus || [], sections = res.sections || [], history = res.history || [];
+      var focusHtml = '<div class="card"><header><h2>本期先看这些</h2><span class="desc">按真实数据排序的重点</span></header><div class="body">' +
+        (focus.length ? '<div class="retro-focus-grid">' + focus.map(function (f) {
+          var st = RETRO_STATUS[f.status] || ['info', f.status || '提示'];
+          return '<div class="retro-focus-card"><div class="retro-focus-head"><span class="pill ' + st[0] + '">' + OPC.esc(st[1]) + '</span><b>' + OPC.esc(f.title) + '</b></div>' +
+            '<div class="retro-question">' + OPC.esc(f.question || '') + '</div>' +
+            '<ul>' + (f.evidence || []).map(function (x) { return '<li>' + OPC.esc(x) + '</li>'; }).join('') + '</ul>' +
+            (f.next ? btn(f.next.label, 'go.' + f.next.view, 'teal sm') : '') + '</div>';
+        }).join('') + '</div>' : '<div class="alert ok">本期真实数据没有明显缺口，可以按下面的问题做持续优化。</div>') +
+        '</div></div>';
+      focusBox.innerHTML = focusHtml;
+
+      var form = document.getElementById('retro_form');
+      form.innerHTML = '<div class="card"><header><h2>写下本期复盘</h2><span class="desc">保存时会记录当时的真实数据和缺口</span></header><div class="body">' +
+        '<div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap"><div class="field" style="min-width:160px"><label>复盘周期</label>' +
+        select('retro_period', [['week', '本周'], ['month', '本月']], '') + '</div></div>' +
+        '<div class="field" style="margin-top:10px"><label for="retro_summary">本期总结（可以先写一句最重要的结论）</label>' +
+        '<textarea id="retro_summary" rows="3" placeholder="例如：本周流量有起色，但商品页还没有解决信任说明；下周先补主图和问答。"></textarea></div>' +
+        sections.map(function (s) {
+          return '<div class="retro-section" data-section="' + OPC.esc(s.key) + '"><div class="retro-section-head"><b>' + OPC.esc(s.title) + '</b><span class="hint">' + OPC.esc(s.question || '') + '</span></div>' +
+            '<div class="hint">' + OPC.esc((s.evidence || []).join('；')) + '</div>' +
+            '<div class="row" style="gap:10px;flex-wrap:wrap;margin-top:6px"><div class="field" style="flex:1;min-width:220px"><label>发现 / 原因</label><input data-retro-note="' + OPC.esc(s.key) + '" placeholder="写你看到的真实情况"></div>' +
+            '<div class="field" style="flex:1;min-width:220px"><label>下一步动作</label><input data-retro-action="' + OPC.esc(s.key) + '" placeholder="谁在什么时候做什么"></div></div></div>';
+        }).join('') +
+        '<div class="btnrow" style="margin-top:12px">' + btn('保存复盘', 'act.retro.save', 'primary') + '</div>' +
+        '<div class="hint" style="margin-top:6px">没有真实数据支撑的判断请不要写成结论；缺失的数据先补，再复盘。</div></div></div>';
+
+      var hist = document.getElementById('retro_history');
+      hist.innerHTML = '<div class="card"><header><h2>历史复盘</h2><span class="desc">按保存时间倒序</span></header><div class="body' + (history.length ? ' tight' : '') + '">' +
+        (history.length ? history.map(function (r) {
+          return '<div class="retro-history-row"><div><b>' + OPC.esc(r.periodStart + ' ~ ' + r.periodEnd) + '</b><span class="hint"> · ' + OPC.esc(OPC.fmtDate(r.createdAt)) + '</span></div>' +
+            '<div style="margin-top:4px">' + OPC.esc(r.summary || '（未填写总结）') + '</div>' +
+            (r.nextActions && r.nextActions.length ? '<div class="hint" style="margin-top:4px">下一步：' + OPC.esc(r.nextActions.map(function (a) { return a.text; }).join('；')) + '</div>' : '') +
+            '</div>';
+        }).join('') : '<div style="padding:14px 18px"><div class="alert info" style="margin:0">还没有保存过复盘记录。先处理上面的缺项，再写第一条。</div></div>') +
+        '</div></div>';
+    }).catch(function (e) {
+      if (focusBox) focusBox.innerHTML = '<div class="card"><div class="body"><div class="alert danger">读取复盘数据失败：' + OPC.esc((e && e.msg) || '请稍后重试') + '</div></div></div>';
+    });
+  }
+
   function install() {
+    Shell.register('retrospective', viewRetrospective);
+    Shell.register('plan', viewPlan);
     Shell.register('delivery', viewDelivery);
     Shell.register('select', viewSelect);
     Shell.register('preflight', viewPreflight);

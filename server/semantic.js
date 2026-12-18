@@ -138,6 +138,7 @@ const ENTITIES = {
       zip: { type: 'string' },
       country: { type: 'string' },
       externalId: { type: 'string' },
+      customerId: { type: 'string' },
       fulfillmentStatus: { type: 'string' },
       trackingNumbers: { type: 'array', of: 'string' },
       trackingUrls: { type: 'array', of: 'string' },

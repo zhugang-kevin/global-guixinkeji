@@ -27,11 +27,15 @@ function list(owner, shopDomain) {
   let shop = '';
   try { shop = shopDomain ? core.normalizeShopDomain(shopDomain) : ''; } catch (e) { return { ok: false, code: 'INVALID_SHOP_DOMAIN', msg: '店铺域名必须是 xxx.myshopify.com' }; }
   const rows = loadAll();
+  const connected = shop && require('./shopify-service').status(owner).connections.find(c => c.shopDomain === shop && c.oauthVerifiedAt);
   const items = CATALOG.map(app => {
+    if (app.required) return { ...app, shopDomain: shop, status: connected ? 'installed' : 'not_started',
+      evidence: connected ? 'oauth' : 'none', updatedAt: connected?.oauthVerifiedAt || null,
+      webhooksReady: connected?.webhooksReady === true };
     const hit = shop ? rows.find(x => x.owner === owner && x.shopDomain === shop && x.appId === app.id) : null;
     return Object.assign({}, app, {
       shopDomain: shop,
-      status: hit ? hit.status : 'not_started',
+      status: hit ? hit.status : 'not_started', evidence: hit ? 'merchant' : 'none',
       note: hit ? hit.note || '' : '',
       updatedAt: hit ? hit.updatedAt : null
     });
@@ -50,7 +54,7 @@ function setStatus(owner, input) {
   if (!app) return { ok: false, code: 'APP_NOT_FOUND', msg: '推荐清单里没有这个 APP' };
   const status = clean(b.status);
   if (!STATUSES.includes(status)) return { ok: false, code: 'APP_STATUS_INVALID', msg: '安装状态不支持' };
-  if (app.required && status === 'skipped') return { ok: false, code: 'APP_REQUIRED', msg: 'Guixin Connector 是平台连接必需项，不能标记跳过' };
+  if (app.required) return { ok: false, code: 'APP_REQUIRED', msg: '连接器状态由 Shopify 店铺授权产生，不能手工标记。' };
   const arr = loadAll();
   const hit = arr.find(x => x.owner === owner && x.shopDomain === shop && x.appId === app.id);
   const rec = hit || { owner, shopDomain: shop, appId: app.id, createdAt: now() };

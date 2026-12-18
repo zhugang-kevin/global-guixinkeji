@@ -110,6 +110,7 @@ function studio(extra) {
     esc: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     toastWarn() {}, toastOk() {}, session: { user: () => ({ username: 'editor' }) }
   };
+  vm.runInNewContext(read('app/js/content-score-shared.js'), w);
   vm.runInNewContext(read('app/js/editorial.js'), w);
   const ui = w.OPCEditorial;
   ui.install(Object.assign({ navigate: () => ui.viewCopy(host), download() {}, listing: () => null }, extra || {}));
@@ -382,6 +383,23 @@ test('draft push creates Shopify drafts only: product DRAFT, article hidden, col
   assert.equal((await pushDraft.pushDraft({ ...base, type: 'product', fields: { title: '', content: 'x' } })).code, 'TITLE_REQUIRED');
 });
 
+test('draft actually contains approved answers and references, and never renders a dangerous link or raw HTML', async () => {
+  let saved;
+  const r = await pushDraft.pushDraft({ owner: 'sample', shopDomain: 'sample.myshopify.com', type: 'product',
+    fields: { title: 'A guide', content: 'Details', question: 'What?', answer: '<script>test</script>',
+      reference: 'https://example.test/source', related: 'javascript:alert(1)' },
+    vaultResolve: async () => ({}), clientFactory: () => ({ request: async (_, req) => {
+      saved = JSON.parse(req.body).variables.input;
+      return { status: 200, json: { data: { productCreate: { product: { id: 'gid://shopify/Product/9', status: 'DRAFT' }, userErrors: [] } } } };
+    } }) });
+  assert.equal(r.ok, true);
+  assert.match(saved.descriptionHtml, /What\?/);
+  assert.match(saved.descriptionHtml, /&lt;script&gt;/);
+  assert.match(saved.descriptionHtml, /https:\/\/example\.test\/source/);
+  assert.doesNotMatch(saved.descriptionHtml, /<script>|javascript:/);
+  assert.ok(r.warnings.length);
+});
+
 test('copy-draft and push routes are wired in platform-api', () => {
   const src = read('server/platform-api.js');
   assert.ok(src.includes("p === '/api/copy/drafts'"));
@@ -424,6 +442,60 @@ test('drafts load from and save to the editor bridge', async () => {
   fill('cp_title', 'Edited Title');
   await new Promise(r => setTimeout(r, 650));
   assert.ok(saved.some(x => x.type === 'product' && x.draft.source.title === 'Edited Title'));
+});
+
+test('editor and API apply identical scoring, and draft push includes supported facts, links and blog classification', async () => {
+  const { w, fill, byId, actions } = studio();
+  actions['act.copy.type']('article');
+  const input = { title: 'How to choose', content: '## Details\n' + 'x'.repeat(320), excerpt: 'A'.repeat(51),
+    meta_title: 'Choosing a cable', meta_description: 'B'.repeat(60), answer: 'See the specification for the stated power rating.', alt_text: 'Cable on a desk' };
+  for (const [key, value] of Object.entries(input)) fill('cp_out_' + key, value);
+  fill('cp_question', 'Power?');
+  fill('cp_reference', 'https://example.test/source');
+  fill('cp_related', 'https://example.test/product');
+  const result = require('./content-score').scoreContent({ ...input, question: 'Power?', reference: 'https://example.test/source' });
+  assert.equal(result.score, 100);
+  assert.match(byId('cp_checks').textContent, /100\s*分/);
+  assert.equal(require('./content-score').scoreContent({ reference: 'https://user@example.test' }).checks.find(x => x.id === 'reference').ok, false);
+  fill('cp_blog_handle', 'guides');
+  fill('cp_tags', 'How-to, Cable');
+  fill('cp_shop', 'article.myshopify.com');
+  let sent;
+  w.OPC.apiPost = async (url, body) => { sent = body; return { ok: true, warnings: ['SEO not verified'] }; };
+  await actions['act.copy.push']();
+  assert.equal(sent.fields.blog_handle, 'guides');
+  assert.equal(sent.fields.question, 'Power?');
+  assert.equal(sent.fields.reference, 'https://example.test/source');
+  assert.match(byId('cp_status').textContent, /SEO not verified/);
+});
+
+test('delayed draft reads cannot erase newer typed edits or resurrect the previous account', async () => {
+  let finish;
+  const { ui, fill, byId, host } = studio({ loadDrafts: () => new Promise(resolve => { finish = resolve; }) });
+  fill('cp_title', 'New input');
+  const answer = title => ({ ok: true, drafts: { product: { source: { title }, output: {}, notes: {}, campaign: {} } } });
+  finish(answer('Old input'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(byId('cp_title').value, 'New input');
+  ui.reset(); ui.viewCopy(host);
+  const first = finish;
+  ui.reset(); ui.viewCopy(host);
+  first(answer('Different account'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(byId('cp_title').value, '');
+});
+
+test('draft save failures remain visible; repeated push while in flight does not create a second article', async () => {
+  const { w, actions, fill, byId } = studio({ saveDrafts: async () => { throw Error('network'); } });
+  fill('cp_shop', 'article.myshopify.com');
+  fill('cp_out_title', 'QA title');
+  fill('cp_out_content', 'QA facts');
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.match(byId('cp_status').textContent, /未保存/);
+  let submitted = 0;
+  w.OPC.apiPost = async () => { submitted++; await new Promise(resolve => setImmediate(resolve)); return { ok: true }; };
+  await Promise.all([actions['act.copy.push'](), actions['act.copy.push']()]);
+  assert.equal(submitted, 1);
 });
 
 test('unconfigured provider status never shows a model name', () => {

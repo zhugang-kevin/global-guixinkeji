@@ -21,14 +21,13 @@ const http = require('http');
 let pass = 0, fail = 0;
 function ok(name, cond) { if (cond) { pass++; console.log('  ✅', name); } else { fail++; console.log('  ❌', name); } }
 
-const PORT = 3997;
 const { server } = require('./platform-api');
 
 function req(method, p, body, token) {
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : null;
     const r = http.request({
-      host: 'localhost', port: PORT, path: p, method,
+      host: '127.0.0.1', port: server.address().port, path: p, method,
       headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { authorization: 'Bearer ' + token } : {})
     }, res => {
       let d = ''; res.on('data', c => d += c);
@@ -39,7 +38,7 @@ function req(method, p, body, token) {
 }
 
 (async () => {
-  await new Promise(r => server.listen(PORT, r));
+  await new Promise((r, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', () => { server.off('error', reject); r(); }); });
 
   console.log('[A] 付费门控：注册 → 未激活 → 授权 → 可登录');
   const admin = await req('POST', '/api/auth/login', { username: 'superadmin', password: process.env.SUPERADMIN_PWD });

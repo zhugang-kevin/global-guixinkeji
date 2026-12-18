@@ -1,4 +1,6 @@
 'use strict';
+require('./test-setup');
+require('./test-isolate');
 const assert = require('assert');
 const oauth = require('./shopify-oauth');
 const connect = require('./shopify-connect');

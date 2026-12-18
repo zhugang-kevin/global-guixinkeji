@@ -12,7 +12,7 @@ function esc(v) {
 }
 function safeUrl(v, fallback) {
   const s = String(v == null ? '' : v).trim();
-  if (/^(https:\/\/|\/(?!\/))/i.test(s)) return s;
+  if (/^(https:\/\/|\/(?!\/)|#[a-z][\w-]*$)/i.test(s)) return s;
   return fallback || '#';
 }
 function loadCatalog() {
@@ -211,6 +211,40 @@ function renderGallery() {
 </body></html>`;
 }
 
+function merchantInquiry(t) {
+  return `<section class="lp-lead" id="lead"><div class="lp-wrap lp-lead-grid">
+<div class="lp-lead-copy"><span class="lp-eyebrow">CONTACT</span><h2>Ask ${esc(t.brand.name)}</h2>
+<p>Send your question directly to the merchant.</p></div>
+<form class="lp-lead-form" id="lp-lead-form" data-slug="${esc(t.slug)}">
+<div class="lp-field"><label for="lp_email">Your email</label><input id="lp_email" name="email" type="email" maxlength="254" autocomplete="email" required></div>
+<div class="lp-field"><label for="lp_message">Question</label><textarea id="lp_message" name="message" maxlength="2000" required></textarea></div>
+<div class="lp-hp"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<label class="lp-consent"><input type="checkbox" name="consent" required><span>I agree to share my email and message with ${esc(t.brand.name)} for a reply.</span></label>
+<button class="lp-btn primary" type="submit">Send question</button><p role="status" aria-live="polite"></p></form>
+</div></section>`;
+}
+
+const MERCHANT_JS = `(function(){
+  const form = document.getElementById('lp-lead-form');
+  const status = form.querySelector('[role="status"]'), submit = form.querySelector('button');
+  form.addEventListener('submit', async function(event) {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const data = new FormData(form);
+    submit.disabled = true;
+    status.textContent = 'Sending…';
+    try {
+      const r = await fetch('/api/landing/inquiry', { method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({slug:form.dataset.slug, email:data.get('email'), message:data.get('message'),
+          consent:data.has('consent'), website:data.get('website')}) });
+      if (!r.ok || !(await r.json()).ok) throw Error();
+      form.reset();
+      status.textContent = 'Your question has been sent.';
+    } catch (_) { status.textContent = 'Not sent. Please check your email and message, then try again.'; }
+    finally { submit.disabled = false; }
+  });
+})();`;
+
 function renderTemplate(t, opts) {
   const o = opts || {};
   const p = t.palette || {};
@@ -238,14 +272,15 @@ function renderTemplate(t, opts) {
 <meta name="description" content="${esc(seo.description || '')}">
 <link rel="canonical" href="${canonical}">
 <meta property="og:title" content="${esc(seo.title || t.name)}"><meta property="og:description" content="${esc(seo.description || '')}"><meta property="og:type" content="website"><meta property="og:url" content="${canonical}">
-<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="${esc(p.bg || '#070b16')}">
+${hero.image ? '<meta property="og:image" content="' + esc(new URL(safeUrl(hero.image), BASE_URL).href) + '">' : ''}
+<meta name="twitter:card" content="${hero.image ? 'summary_large_image' : 'summary'}"><meta name="theme-color" content="${esc(p.bg || '#070b16')}">
 ${orgLd}${faqLd}
 <style>${CSS}</style></head>
 <body class="layout-${layout}" style="${themeVars(p)}">
 <header class="lp-nav"><div class="lp-wrap lp-nav-inner">
 <a class="lp-brand" href="${esc(brandHref)}"><span class="lp-mark">${esc(brand.mark || '规')}</span>${esc(brand.name || '规芯科技')}</a>
 <nav class="lp-nav-links">${(t.nav || []).map(x => `<a href="${esc(safeUrl(x.href))}">${esc(x.label)}</a>`).join('')}</nav>
-<div class="lp-nav-cta"><a class="lp-btn ghost small" href="#lead">获取方案</a><a class="lp-btn primary small" href="${esc(safeUrl(hero.ctaPrimary && hero.ctaPrimary.href, '#lead'))}">${esc((hero.ctaPrimary && hero.ctaPrimary.label) || '立即咨询')}</a></div>
+<div class="lp-nav-cta">${o.merchant ? '' : '<a class="lp-btn ghost small" href="#lead">获取方案</a>'}<a class="lp-btn primary small" href="${esc(safeUrl(hero.ctaPrimary && hero.ctaPrimary.href, '#lead'))}">${esc((hero.ctaPrimary && hero.ctaPrimary.label) || '立即咨询')}</a></div>
 </div></header>
 <main>
 <section class="lp-hero"><div class="lp-wrap lp-hero-inner">
@@ -258,7 +293,7 @@ ${orgLd}${faqLd}
 </div></section>
 ${stats ? `<section class="lp-stats"><div class="lp-wrap lp-stats-inner">${stats}</div></section>` : ''}
 ${pains}${steps}${features}${showcase}${faqs}
-<section class="lp-lead" id="lead"><div class="lp-wrap lp-lead-grid">
+${o.merchant ? merchantInquiry(t) : `<section class="lp-lead" id="lead"><div class="lp-wrap lp-lead-grid">
 <div class="lp-lead-copy"><span class="lp-eyebrow">${esc(lead.eyebrow || 'GET STARTED')}</span><h2>${esc(lead.title || '想用这套模板做你的行业落地页？')}</h2><p>${esc(lead.desc || '填写需求，我们会在 1 个工作日内联系你。我们会按你的行业替换图片、标题、案例与联系方式，并给出交付方案。')}</p><p style="font-size:12px">${esc(t.footerNote || '不承诺流量、销量或平台审核结果；具体交付以双方确认范围为准。')}</p></div>
 <form class="lp-lead-form" id="lp-lead-form" data-success="${esc(lead.successText || '需求已提交，我们会在 1 个工作日内联系你。')}" data-btn="${esc(lead.submitLabel || '提交需求')}" novalidate>
 <div class="lp-form-grid">
@@ -274,10 +309,10 @@ ${pains}${steps}${features}${showcase}${faqs}
 <button class="lp-btn primary" id="lp-lead-submit" type="submit" style="width:100%;margin-top:10px">${esc(lead.submitLabel || '提交需求')}</button>
 <div class="lp-form-msg" id="lp-lead-msg" role="status"></div>
 </form>
-</div></section>
+</div></section>`}
 </main>
 <footer class="lp-footer"><div class="lp-wrap lp-footer-inner"><span>© ${new Date().getFullYear()} ${esc(brand.name || '规芯科技')} · ${esc(t.industry || '')}</span><span>${o.footerHtml !== undefined ? o.footerHtml : (o.merchant ? 'Powered by Guixin Technology platform' : '<a href="/lp">更多行业模板</a> · <a href="/">外贸系统</a>')}</span></div></footer>
-<script>${FORM_JS}</script>
+<script>${o.merchant ? MERCHANT_JS : FORM_JS}</script>
 </body></html>`;
 }
 
