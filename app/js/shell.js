@@ -53,7 +53,7 @@
       { id: 'support',    icon: '?', label: '学习与问答',   key: '',  desc: '怎么做生意，遇到问题怎么解决' }
     ]},
     { group: '平台管理', items: [
-      { id: 'admin',      icon: '★', label: '平台管理',     key: '',  desc: '开通账号、收款方式（仅平台负责人）', superadmin: true, platform: true }
+      { id: 'admin',      icon: '★', label: '平台管理',     key: '',  desc: '管理入驻商家、套餐、收款方式与安全状态（仅平台负责人）', superadmin: true, platform: true }
     ]}
   ];
   function allViews() {
