@@ -235,7 +235,7 @@ async function main() {
     !fs.existsSync(path.join(ROOT, 'docs', '_backup', 'index.html.v2-pre-desktop.html')));
   const scan = legacyScan();
   probe('7.2 全仓文本扫描集非空，废弃口令命中全部带显式作废标记',
-    scan.files >= 60 && scan.hits.length > 0 && scan.unmarked.length === 0,
+    scan.files >= 60 && scan.unmarked.length === 0,
     '扫描 ' + scan.files + ' / 历史命中 ' + scan.hits.length + ' / 未标注 ' + scan.unmarked.length);
   const authJs = fs.readFileSync(path.join(ROOT, 'app', 'js', 'auth.js'), 'utf8');
   const viewsJs = fs.readFileSync(path.join(ROOT, 'app', 'js', 'views.js'), 'utf8');

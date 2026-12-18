@@ -1,0 +1,172 @@
+{
+  "generatedAt": "2026-11-30T17:06:26.983Z",
+  "tool": "tools/verify-browser.js",
+  "node": "v24.16.0",
+  "viewportChecks": [
+    {
+      "viewport": "1440x900",
+      "state": "login",
+      "innerW": 1440,
+      "innerH": 900,
+      "scrollW": 1440,
+      "scrollH": 900,
+      "bodyOverflow": "hidden",
+      "contentOverflowY": "auto",
+      "navW": 0,
+      "topbarH": 0,
+      "statusH": 0
+    },
+    {
+      "viewport": "1440x900",
+      "state": "dashboard",
+      "innerW": 1440,
+      "innerH": 900,
+      "scrollW": 1440,
+      "scrollH": 900,
+      "bodyOverflow": "hidden",
+      "contentOverflowY": "auto",
+      "navW": 236,
+      "topbarH": 48,
+      "statusH": 28
+    },
+    {
+      "viewport": "1024x768",
+      "state": "dashboard",
+      "innerW": 1024,
+      "innerH": 768,
+      "scrollW": 1024,
+      "scrollH": 768,
+      "bodyOverflow": "hidden",
+      "contentOverflowY": "auto",
+      "navW": 60,
+      "topbarH": 48,
+      "statusH": 28
+    },
+    {
+      "viewport": "1366x768",
+      "state": "dashboard",
+      "innerW": 1366,
+      "innerH": 768,
+      "scrollW": 1366,
+      "scrollH": 768,
+      "bodyOverflow": "hidden",
+      "contentOverflowY": "auto",
+      "navW": 236,
+      "topbarH": 48,
+      "statusH": 28,
+      "overflow": 0
+    },
+    {
+      "viewport": "1280x800",
+      "state": "dashboard",
+      "innerW": 1280,
+      "innerH": 800,
+      "scrollW": 1280,
+      "scrollH": 800,
+      "bodyOverflow": "hidden",
+      "contentOverflowY": "auto",
+      "navW": 236,
+      "topbarH": 48,
+      "statusH": 28,
+      "overflow": 0
+    },
+    {
+      "viewport": "1600x900",
+      "state": "dashboard",
+      "innerW": 1600,
+      "innerH": 900,
+      "scrollW": 1600,
+      "scrollH": 900,
+      "bodyOverflow": "hidden",
+      "contentOverflowY": "auto",
+      "navW": 236,
+      "topbarH": 48,
+      "statusH": 28,
+      "overflow": 0
+    },
+    {
+      "viewport": "1920x1080",
+      "state": "dashboard",
+      "innerW": 1920,
+      "innerH": 1080,
+      "scrollW": 1920,
+      "scrollH": 1080,
+      "bodyOverflow": "hidden",
+      "contentOverflowY": "auto",
+      "navW": 236,
+      "topbarH": 48,
+      "statusH": 28,
+      "overflow": 0
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01-login-1440x900.png",
+      "bytes": 204501,
+      "sha256": "e6596950a9181929f545dcdde85005fc2e531b69ebaf8763808f3c1e7b44dfa1",
+      "png": true
+    },
+    {
+      "name": "02-dashboard-1440x900.png",
+      "bytes": 123257,
+      "sha256": "f33fb9813bafaf9521a534a6f23d23526f22c8ccb13b7e52bcc5092a883cb54f",
+      "png": true
+    },
+    {
+      "name": "03-business-view-1440x900.png",
+      "bytes": 116771,
+      "sha256": "8ca99a8b46f4483746aca398e950143a4a27b70f0d1a0759e415c04a5e2c47ea",
+      "png": true
+    },
+    {
+      "name": "04-dashboard-1024x768.png",
+      "bytes": 71731,
+      "sha256": "9a0577a4f67a712b9326a65822fb35d670e84ba1cd54fef6688d0c9ec00d175e",
+      "png": true
+    }
+  ],
+  "navigation": [
+    {
+      "view": "select",
+      "label": "◎选品诊断",
+      "title": "选品诊断",
+      "contentLen": 617,
+      "active": 1,
+      "ok": true
+    },
+    {
+      "view": "preflight",
+      "label": "◇出海预评估",
+      "title": "出海预评估",
+      "contentLen": 230,
+      "active": 1,
+      "ok": true
+    },
+    {
+      "view": "stores",
+      "label": "⌂我的店铺",
+      "title": "我的店铺",
+      "contentLen": 863,
+      "active": 1,
+      "ok": true
+    }
+  ],
+  "checks": {
+    "pass": 66,
+    "fail": 0,
+    "failures": []
+  },
+  "note": "真实 Chrome/Edge headless + CDP，真键入/真点击/真截图；口令来自空临时数据目录的一次性冷启动，验收后临时目录整体删除。",
+  "browser": {
+    "name": "Chrome",
+    "exe": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "product": "Chrome/158.0.8127.38"
+  },
+  "diagnostics": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "failedRequests": [],
+    "httpErrors": [],
+    "http5xx": []
+  }
+}

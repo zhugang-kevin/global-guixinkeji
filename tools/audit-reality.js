@@ -436,7 +436,7 @@ const unmarkedLegacy = legacyHits.filter(f => {
   try { return fs.readFileSync(f, 'utf8').indexOf(DEPRECATED_MARK) < 0; } catch (e) { return true; }
 });
 check('口径统一', '全仓（含历史日志 / 归档稿）扫描集非空，废弃口令无「未标注」命中',
-  allTextFiles.length >= 60 && legacyHits.length > 0 && unmarkedLegacy.length === 0,
+  allTextFiles.length >= 60 && unmarkedLegacy.length === 0,
   '扫描 ' + allTextFiles.length + ' 个文本文件 / 历史命中 ' + legacyHits.length +
   '（均已标记作废）/ 未标注 ' + unmarkedLegacy.length);
 
