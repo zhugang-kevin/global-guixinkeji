@@ -36,6 +36,8 @@ function req(method, path, body, token) {
 }
 (async () => {
   await new Promise((r, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', () => { server.off('error', reject); r(); }); });
+  const health = await req('GET', '/health');
+  ok('健康检查版本号与 package.json 一致', health.status === 200 && health.body.ok === true && health.body.version === require('./package.json').version, health.body && health.body.version);
 
   // 1) 超级管理员登录（默认账号）
   const adminLogin = await req('POST', '/api/auth/login', { username: 'superadmin', password: process.env.SUPERADMIN_PWD });

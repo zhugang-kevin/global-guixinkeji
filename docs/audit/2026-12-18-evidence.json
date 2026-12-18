@@ -1,0 +1,248 @@
+{
+  "project": "global.guixinkeji.cn",
+  "baseCommit": "6580d4e197bd2fc29623d72cf20423e2c3895002",
+  "branchAtTest": "audit/platform-evidence-20261218",
+  "scope": "本地隔离与共享工作树综合复验，不是发布凭证；日志名只用于本机查验，不公开原文。",
+  "allowedToRelease": false,
+  "source": {
+    "fileCount": 811,
+    "sha256Before": "80ccb6b37879332e3074d6b2daea1ad34c7932f1c4e3637e72acc1def9d751e0",
+    "sha256After": "80ccb6b37879332e3074d6b2daea1ad34c7932f1c4e3637e72acc1def9d751e0",
+    "codeFileCountExcludingDocs": 707,
+    "codeSha256": "e6997608f0eb22619b25cd49998407558b34ca193bc11c363911f52f27adf00e",
+    "stagingSourceSha256": "80ccb6b37879332e3074d6b2daea1ad34c7932f1c4e3637e72acc1def9d751e0",
+    "historicalVisualFixtureSha256": "c9516bea2689970ef2ebcb95dcf7763bf0a2151df91e75d9c8f2a1bcc8651c49",
+    "externalSourcesSampleSha256": "08ab658faf46abc0322a6cd8eaf3c96ce59e3eb8ea0ed7716fc5a19f75bf5174"
+  },
+  "commands": {
+    "test": {
+      "file": "gx-final-test-aa139280-c09d-4f9a-a6ad-f82c80f9d8e4.log",
+      "sha256": "4064db0464b51d447fe91bbe1f26bfbd91fab9db35da6041b5dbb3f2a3dff6cf",
+      "command": "npm.cmd test",
+      "scriptFiles": 100,
+      "exit": 0,
+      "nodeTest": {
+        "tests": [
+          27,
+          14,
+          9,
+          1,
+          15,
+          6,
+          46,
+          12,
+          1
+        ],
+        "passed": [
+          27,
+          14,
+          9,
+          1,
+          15,
+          6,
+          46,
+          12,
+          1
+        ],
+        "failed": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "skipped": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "failedLines": 0,
+      "blocks": {
+        "covered": 5581,
+        "total": 9261,
+        "pct": 60.26
+      }
+    },
+    "onboarding": {
+      "file": "gx-final-smoke-onboarding-7691beaf-0d7f-4228-abfb-62a36d29b722.log",
+      "sha256": "071f8031ff33206f32918c8c7fbd4adc5561229b5b5048eddc0c6289e397f158",
+      "command": "npm.cmd run smoke:onboarding",
+      "scriptFiles": 2,
+      "exit": 0,
+      "nodeTest": {
+        "tests": [
+          21
+        ],
+        "passed": [
+          21
+        ],
+        "failed": [
+          0
+        ],
+        "skipped": [
+          0
+        ]
+      },
+      "failedLines": 0
+    },
+    "automation": {
+      "file": "gx-final-test-new-automation-b619cd70-6343-4115-94b2-b4920af79001.log",
+      "sha256": "a6f40b90e3c351af8054ac6e7b0799952ba71e9538d8209de7969901f8af3f44",
+      "command": "npm.cmd run test:new-automation",
+      "scriptFiles": 17,
+      "exit": 0,
+      "nodeTest": {
+        "tests": [
+          46,
+          12,
+          1
+        ],
+        "passed": [
+          46,
+          12,
+          1
+        ],
+        "failed": [
+          0,
+          0,
+          0
+        ],
+        "skipped": [
+          0,
+          0,
+          0
+        ]
+      },
+      "failedLines": 0
+    },
+    "core": {
+      "file": "gx-final-test-core-e4c2d3af-34af-453d-a83f-7d06a55a2bfb.log",
+      "sha256": "9e1357d838e9bf0935585088659d0680918a8ba8262e64128280b4e5ebf6a743",
+      "command": "npm.cmd run test:core",
+      "scriptFiles": 10,
+      "exit": 0,
+      "nodeTest": {
+        "tests": [],
+        "passed": [],
+        "failed": [],
+        "skipped": []
+      },
+      "failedLines": 0,
+      "blocks": {
+        "covered": 5581,
+        "total": 9261,
+        "pct": 60.26
+      }
+    }
+  },
+  "counting": "scriptFiles 含直接列名的辅助 test-isolate.js；nodeTest 只计打印 Node test 摘要的进程，不能用来汇总其余自定义用例。子套件复跑不能重复相加。",
+  "checks": {
+    "registered": {
+      "exit": 0,
+      "modules": 17,
+      "contracts": 78,
+      "matched": 78,
+      "unmatched": 0,
+      "fixed": 229,
+      "post": 126,
+      "dynamicTemplates": 14,
+      "missingSameNameHandlers": 41
+    },
+    "activeWorkspace": {
+      "npmTestBusinessScripts": 99,
+      "frontend": {
+        "pass": 96,
+        "fail": 0
+      },
+      "endpoint": {
+        "pass": 146,
+        "fail": 0
+      },
+      "branches": {
+        "pass": 193,
+        "fail": 0,
+        "declared": 1305
+      },
+      "independentDefenseCases": 46,
+      "registrationAndPortal": 21,
+      "independentAuth": 12,
+      "webhooks": 21,
+      "compliance": 26,
+      "security": 68,
+      "shopifyDelivery": 153
+    },
+    "staging": {
+      "command": "node tools/verify-local.js --json",
+      "exit": 1,
+      "pass": 105,
+      "fail": 1,
+      "total": 106,
+      "failed": [
+        "交付代码（app/server）无同名文件"
+      ],
+      "status": "保留红灯，源目录潜在扁平化打包冲突。未改断言。",
+      "duplicateBasenames": {
+        "01.jpg": 10,
+        "02.jpg": 10,
+        "03.jpg": 10,
+        "04.jpg": 10,
+        "05.jpg": 10,
+        "catalog.json": 2
+      }
+    },
+    "earlierStaging": {
+      "sha256": "a77c230cdfd4d2629dff84d93ba41687e27cd60fce7459767dd5ab38106362ab",
+      "npmTestExit": 1,
+      "why": "仅复制源码，缺被忽略的四张旧截图和 manifest；工作树原有旧截图不作为本次视觉证据。"
+    },
+    "publicAssets": {
+      "command": "node docs/audit/verify-assets.js",
+      "exit": 0,
+      "catalogs": 2,
+      "templates": 8,
+      "photos": 50,
+      "entrypoints": 3,
+      "resources": 17,
+      "photosReferencedByCatalogs": 11
+    },
+    "shopifyDocReview": {
+      "exit": 0,
+      "version": "2026-10",
+      "docs": 44,
+      "directedChecks": 200,
+      "issues": 0,
+      "liveAPI": false
+    },
+    "productionBaselineOnly": {
+      "publicGet200": 17,
+      "staticMatchesBeforeEdits": 5,
+      "emailConfigured": false,
+      "remoteCIHttp": 403
+    },
+    "syntax": {
+      "topLevelJsFiles": 245,
+      "exit": 0
+    },
+    "gitDiffCheck": 0
+  },
+  "pending": [
+    "真实浏览器体验与无障碍",
+    "真实身份服务投递及迁移",
+    "Shopify 开发店全链路与发布授权",
+    "客户数据备份与恢复演练",
+    "CI 环境与资源布局规范",
+    "生产发布后核验",
+    "商家实际成交额、利润、转化与节支"
+  ]
+}

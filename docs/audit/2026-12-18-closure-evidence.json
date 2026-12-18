@@ -1,0 +1,11 @@
+{
+  "project": "global.guixinkeji.cn",
+  "generatedAt": "2026-12-18T14:56:32.344Z",
+  "scope": "closure source snapshot; excludes docs/audit; see 2026-12-18-closure.md",
+  "source": {
+    "fileCount": 822,
+    "sha256": "c2ca904aef9beff3f6cebbea5e02e018885c05f0e70bcfb850cf8d8b00248001",
+    "codeFileCountExcludingDocs": 712,
+    "codeSha256": "d7d1e95a44475af8e677e7f75eb4b63a06af8806d9769ee56c2ba3204ad8be6c"
+  }
+}

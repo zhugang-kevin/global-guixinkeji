@@ -34,6 +34,12 @@ function ok(c, name, extra) { if (c) { pass++; console.log('  ✓ ' + name); } e
   ok(discovery.listPublicRoutes().some(r => r.loc === '/site'), 'sitemap 包含平台官网模板库入口');
   const api = fs.readFileSync(path.join(__dirname, 'platform-api.js'), 'utf8');
   ok(api.includes('/api/theme-packages') && api.includes('officialSites.renderGallery()') && !api.includes("Location: '/site/cutetalkers'"), '平台 API 不再把 /site 重定向到单一商家');
+  const pkg = require('./package.json');
+  ok(api.includes("PLATFORM_VERSION = require('./package.json').version") && api.includes('version: PLATFORM_VERSION'), '健康检查版本号直接读取 package.json，避免版本漂移');
+  const dedicated = require('./dedicated-routes');
+  const dedicatedKeys = Object.keys(dedicated);
+  ok(dedicatedKeys.length >= 23 && dedicatedKeys.every(k => dedicated[k].category && dedicated[k].reason && dedicated[k].tests.every(t => fs.existsSync(path.join(__dirname, t)))),
+    '未走统一写执行器的专用入口逐条登记分类、原因和守护测试', dedicatedKeys.length);
   const oldEnv = process.env.APP_SUPPORT_EMAIL;
   process.env.APP_SUPPORT_EMAIL = 'support-test@guixinkeji.cn';
   const supportHtml = legal.support();

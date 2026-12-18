@@ -13,6 +13,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const PLATFORM_VERSION = require('./package.json').version;
 const core = require('./redline-core');
 const rulepacks = require('./rulepack-core');
 const auth = require('./auth-core');
@@ -632,7 +633,7 @@ const requestHandler = async (req, res) => {
     // ---- 探活（桌面端启动即用；含运行时关键指标） ----
     if (req.method === 'GET' && p === '/health') {
       return send(res, 200, {
-        ok: true, service: 'platform-api', version: '2.1.0', ts: new Date().toISOString(),
+        ok: true, service: 'platform-api', version: PLATFORM_VERSION, ts: new Date().toISOString(),
         uptimeMs: Date.now() - STARTED_AT,
         host: HOST, port: PORT,
         apiBase: (security.config().httpsConfigured ? 'https://' : 'http://') + (HOST === '0.0.0.0' ? '127.0.0.1' : HOST) + ':' + PORT,

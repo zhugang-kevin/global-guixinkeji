@@ -20,18 +20,20 @@ function list(owner) { return all().filter(j => j.owner === owner).map(publicJob
 function enqueue(owner, listingId, shopDomain, product, contentHash) {
   const errors = upload.validate(product);
   if (errors.length) return { ok: false, code: 'UPLOAD_INVALID', errors };
-  const rows = all();
-  const key = owner + '|' + shopDomain + '|' + listingId;
-  const digest = crypto.createHash('sha256').update(JSON.stringify({ product, contentHash })).digest('hex');
-  const existing = rows.find(j => j.key === key);
-  if (existing && existing.digest === digest && ['queued', 'running', 'published'].includes(existing.status)) return { ok: true, unchanged: true, job: publicJob(existing) };
-  if (existing && existing.status === 'running') return { ok: false, code: 'SHOPIFY_JOB_RUNNING', msg: '此商品正在上传，请等待当前任务完成后再修改' };
-  if (!existing && rows.filter(j => j.owner === owner && ['queued', 'awaiting_credentials', 'needs_reconciliation', 'awaiting_media'].includes(j.status)).length >= 100) return { ok: false, code: 'SHOPIFY_QUEUE_FULL', msg: '待处理任务已到上限，请先处理失败或等待任务完成' };
-  const job = existing || { id: 'SHJ-' + crypto.randomUUID(), key, owner, listingId, shopDomain, createdAt: new Date().toISOString(), attempts: 0 };
-  Object.assign(job, { digest, product, handle: product.handle, contentHash, status: 'queued', paused: false, nextAttemptAt: null, updatedAt: new Date().toISOString(), lastError: null });
-  if (!existing) rows.push(job);
-  save(rows);
-  return { ok: true, job: publicJob(job) };
+  return store.withFileLock(FILE, () => {
+    const rows = all();
+    const key = owner + '|' + shopDomain + '|' + listingId;
+    const digest = crypto.createHash('sha256').update(JSON.stringify({ product, contentHash })).digest('hex');
+    const existing = rows.find(j => j.key === key);
+    if (existing && existing.digest === digest && ['queued', 'running', 'published'].includes(existing.status)) return { ok: true, unchanged: true, job: publicJob(existing) };
+    if (existing && existing.status === 'running') return { ok: false, code: 'SHOPIFY_JOB_RUNNING', msg: '此商品正在上传，请等待当前任务完成后再修改' };
+    if (!existing && rows.filter(j => j.owner === owner && ['queued', 'awaiting_credentials', 'needs_reconciliation', 'awaiting_media'].includes(j.status)).length >= 100) return { ok: false, code: 'SHOPIFY_QUEUE_FULL', msg: '待处理任务已到上限，请先处理失败或等待任务完成' };
+    const job = existing || { id: 'SHJ-' + crypto.randomUUID(), key, owner, listingId, shopDomain, createdAt: new Date().toISOString(), attempts: 0 };
+    Object.assign(job, { digest, product, handle: product.handle, contentHash, status: 'queued', paused: false, nextAttemptAt: null, updatedAt: new Date().toISOString(), lastError: null });
+    if (!existing) rows.push(job);
+    save(rows);
+    return { ok: true, job: publicJob(job) };
+  });
 }
 function targetUnchanged(job, source) {
   if (!source?.storeId) return false;
@@ -131,11 +133,14 @@ async function tick(deps) {
   if (running) return [];
   running = true;
   try {
-    const rows = all();
-    const selected = rows.filter(j => !deps?.owner || j.owner === deps.owner);
-    let recovered = false;
-    for (const j of selected) if (j.status === 'running') { j.status = 'needs_reconciliation'; j.lastError = '进程中断，先核对 Shopify 远端状态'; j.nextAttemptAt = null; recovered = true; }
-    if (recovered) save(rows);
+    const selected = store.withFileLock(FILE, () => {
+      const rows = all();
+      const list = rows.filter(j => !deps?.owner || j.owner === deps.owner);
+      let recovered = false;
+      for (const j of list) if (j.status === 'running') { j.status = 'needs_reconciliation'; j.lastError = '进程中断，先核对 Shopify 远端状态'; j.nextAttemptAt = null; recovered = true; }
+      if (recovered) save(rows);
+      return list;
+    });
     const out = [];
     for (const j of selected.filter(x => !x.paused && ['queued', 'awaiting_credentials', 'needs_reconciliation', 'awaiting_media'].includes(x.status) && (!x.nextAttemptAt || Date.parse(x.nextAttemptAt) <= Date.now())).slice(0, 10)) {
       const result = await processOne(j, deps);
@@ -145,29 +150,35 @@ async function tick(deps) {
   } finally { running = false; }
 }
 function pause(owner, id) {
-  const rows = all(), j = rows.find(x => x.id === String(id || '') && x.owner === owner);
-  if (!j) return { ok: false, code: 'NOT_FOUND' };
-  if (j.status === 'published') return { ok: false, code: 'SHOPIFY_JOB_NOT_PAUSABLE', msg: '已发布的任务不能暂停；要改商品请走变更审核' };
-  j.paused = true; j.updatedAt = new Date().toISOString(); save(rows);
-  return { ok: true, job: publicJob(j) };
+  return store.withFileLock(FILE, () => {
+    const rows = all(), j = rows.find(x => x.id === String(id || '') && x.owner === owner);
+    if (!j) return { ok: false, code: 'NOT_FOUND' };
+    if (j.status === 'published') return { ok: false, code: 'SHOPIFY_JOB_NOT_PAUSABLE', msg: '已发布的任务不能暂停；要改商品请走变更审核' };
+    j.paused = true; j.updatedAt = new Date().toISOString(); save(rows);
+    return { ok: true, job: publicJob(j) };
+  });
 }
 
 function resume(owner, id) {
-  const rows = all(), j = rows.find(x => x.id === String(id || '') && x.owner === owner);
-  if (!j) return { ok: false, code: 'NOT_FOUND' };
-  j.paused = false; j.nextAttemptAt = null; j.updatedAt = new Date().toISOString(); save(rows);
-  return { ok: true, job: publicJob(j) };
+  return store.withFileLock(FILE, () => {
+    const rows = all(), j = rows.find(x => x.id === String(id || '') && x.owner === owner);
+    if (!j) return { ok: false, code: 'NOT_FOUND' };
+    j.paused = false; j.nextAttemptAt = null; j.updatedAt = new Date().toISOString(); save(rows);
+    return { ok: true, job: publicJob(j) };
+  });
 }
 
 function retry(owner, id) {
-  const rows = all(), j = rows.find(x => x.id === String(id || '') && x.owner === owner);
-  if (!j) return { ok: false, code: 'NOT_FOUND' };
-  if (!['queued', 'awaiting_credentials', 'needs_reconciliation', 'awaiting_media', 'manual_review', 'approval_expired', 'published_stale'].includes(j.status)) {
-    return { ok: false, code: 'SHOPIFY_JOB_NOT_RETRYABLE', msg: '这个任务当前状态不能重试' };
-  }
-  j.paused = false; j.status = 'queued'; j.attempts = 0; j.nextAttemptAt = null; j.lastError = null; j.updatedAt = new Date().toISOString();
-  save(rows);
-  return { ok: true, job: publicJob(j) };
+  return store.withFileLock(FILE, () => {
+    const rows = all(), j = rows.find(x => x.id === String(id || '') && x.owner === owner);
+    if (!j) return { ok: false, code: 'NOT_FOUND' };
+    if (!['queued', 'awaiting_credentials', 'needs_reconciliation', 'awaiting_media', 'manual_review', 'approval_expired', 'published_stale'].includes(j.status)) {
+      return { ok: false, code: 'SHOPIFY_JOB_NOT_RETRYABLE', msg: '这个任务当前状态不能重试' };
+    }
+    j.paused = false; j.status = 'queued'; j.attempts = 0; j.nextAttemptAt = null; j.lastError = null; j.updatedAt = new Date().toISOString();
+    save(rows);
+    return { ok: true, job: publicJob(j) };
+  });
 }
 
 function alerts(owner) {
@@ -257,13 +268,16 @@ async function checkDrift(owner, deps) {
   const latest = all();
   const unavailable = new Set(out.filter(x => x.ok === false).map(x => x.shopDomain));
   const done = new Map(mine.filter(j => !unavailable.has(j.shopDomain)).map(j => [j.id, j]));
-  for (const j of latest) {
-    const checked = done.get(j.id);
-    if (!checked || j.owner !== owner || j.status !== 'published' || j.digest !== checked.digest ||
-        j.shopifyId !== checked.shopifyId || (j.driftAt && j.driftAt > checked.driftAt)) continue;
-    Object.assign(j, { drift: checked.drift, driftAt: checked.driftAt, driftDetail: checked.driftDetail });
-  }
-  if (done.size) save(latest);
+  if (done.size) store.withFileLock(FILE, () => {
+    const currentRows = all();
+    for (const j of currentRows) {
+      const checked = done.get(j.id);
+      if (!checked || j.owner !== owner || j.status !== 'published' || j.digest !== checked.digest ||
+          j.shopifyId !== checked.shopifyId || (j.driftAt && j.driftAt > checked.driftAt)) continue;
+      Object.assign(j, { drift: checked.drift, driftAt: checked.driftAt, driftDetail: checked.driftDetail });
+    }
+    save(currentRows);
+  });
   const failed = out.some(x => x.ok === false || x.drift === 'check_failed');
   return { ok: !failed, checked: done.size, items: out,
     ...(failed ? { code: 'SHOPIFY_SYNC_FAILED', msg: '有店铺或商品未能完成核对，请检查授权并重试。' } : {}) };

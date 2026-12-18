@@ -136,7 +136,7 @@ function publicRec(rec) {
   return Object.assign({}, rec, { checklist: checklistView(rec), realStoreAuthorization: authorizationView(rec) });
 }
 
-function authorizeRealStore(id, owner, role, input, accessOwner) {
+function authorizeRealStoreUnlocked(id, owner, role, input, accessOwner) {
   if (role !== "superadmin") return { ok: false, code: "SUPERADMIN_REQUIRED", msg: "只有平台负责人可以授权真实店铺验收" };
   const arr = loadAll();
   const rec = arr.find(r => r.id === id && (role === "superadmin" || own(r, accessOwner || owner)));
@@ -161,7 +161,7 @@ function authorizeRealStore(id, owner, role, input, accessOwner) {
   return { ok: true, project: publicRec(rec) };
 }
 
-function revokeRealStore(id, owner, role, reason, accessOwner) {
+function revokeRealStoreUnlocked(id, owner, role, reason, accessOwner) {
   if (role !== "owner" && role !== "superadmin") return { ok: false, code: "FORBIDDEN", msg: "只有项目负责人或平台负责人可以撤销授权" };
   const arr = loadAll();
   const rec = arr.find(r => r.id === id && (role === "superadmin" || own(r, accessOwner || owner)));
@@ -214,7 +214,7 @@ function listFor(owner, includeIntake) {
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).map(publicRec);
 }
 
-function claim(id, owner) {
+function claimUnlocked(id, owner) {
   const arr = loadAll();
   const rec = arr.find(r => r.id === id);
   if (!rec) return { ok: false, code: "NOT_FOUND", msg: "交付项目不存在" };
@@ -254,7 +254,7 @@ function get(id, owner) {
   return own(rec, owner) ? rec : null;
 }
 
-function create(owner, input) {
+function createUnlocked(owner, input) {
   const b = input || {};
   const clientName = txt(b.clientName);
   if (!clientName) return { ok: false, code: "CLIENT_REQUIRED", msg: "请填客户名称" };
@@ -302,7 +302,7 @@ function create(owner, input) {
   return { ok: true, project: publicRec(rec) };
 }
 
-function update(id, owner, patch) {
+function updateUnlocked(id, owner, patch) {
   const arr = loadAll();
   const rec = arr.find(r => r.id === id && own(r, owner));
   if (!rec) return { ok: false, code: "NOT_FOUND", msg: "交付项目不存在，或不属于当前账号" };
@@ -642,7 +642,7 @@ async function check(id, owner, opts) {
   return { ok: true, project: publicRec(rec) };
 }
 
-function markManual(id, owner, key, done, note) {
+function markManualUnlocked(id, owner, key, done, note) {
   const arr = loadAll();
   const rec = arr.find(r => r.id === id && own(r, owner));
   if (!rec) return { ok: false, code: "NOT_FOUND", msg: "交付项目不存在，或不属于当前账号" };
@@ -1526,6 +1526,14 @@ async function installThemePackage(id, owner, opts) {
     project: publicRec(rec)
   };
 }
+
+// 这些同步状态变更以文件锁包裹，跨进程并发时不互相覆盖；同一进程内可重入。
+function authorizeRealStore(id, owner, role, input, accessOwner) { return store.withFileLock(FILE, () => authorizeRealStoreUnlocked(id, owner, role, input, accessOwner)); }
+function revokeRealStore(id, owner, role, reason, accessOwner) { return store.withFileLock(FILE, () => revokeRealStoreUnlocked(id, owner, role, reason, accessOwner)); }
+function claim(id, owner) { return store.withFileLock(FILE, () => claimUnlocked(id, owner)); }
+function create(owner, input) { return store.withFileLock(FILE, () => createUnlocked(owner, input)); }
+function update(id, owner, patch) { return store.withFileLock(FILE, () => updateUnlocked(id, owner, patch)); }
+function markManual(id, owner, key, done, note) { return store.withFileLock(FILE, () => markManualUnlocked(id, owner, key, done, note)); }
 
 module.exports = {
   FILE, CHECKLIST, PAGE_HANDLES, REQUIRED_SCOPES, OPTIONAL_SCOPES, INTAKE_OWNER,

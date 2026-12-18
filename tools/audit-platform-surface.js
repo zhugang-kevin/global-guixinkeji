@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '..');
 require('../server/test-setup');
 require('../server/test-isolate');
 const contracts = require('../server/contracts');
+const dedicatedRoutes = require('../server/dedicated-routes');
 const bus = require('../server/ecosystem-bus');
 const { bootstrap, MODULES } = require('../server/ecosystem-bootstrap');
 bootstrap();
@@ -35,7 +36,8 @@ for (const m of fixed) {
     : diagnostics.has(route.replace(/^\/api\//, '')) ? '计算/检查'
     : /^\/api\/auth\//.test(route) ? '身份专用'
     : route.endsWith('/webhook') || route.endsWith('/oauth/callback') ? '外部回调'
-    : '专用路径';
+    : dedicatedRoutes[route] ? '专用:' + dedicatedRoutes[route].category
+    : '未登记专用';
   const id = block.match(/contractId:\s*'([^']+)'/)?.[1];
   const contract = all.find(c => c.method === method && c.path === route);
   const match = id && contract?.id === id;
@@ -59,7 +61,13 @@ const covered = rows.filter(r => r.match);
 const missing = writes.filter(c => !covered.some(r => r.id === c.id));
 const boundaries = writes.filter(c => !MODULES.some(m => m.id === c.module && m.boundaries.write.includes(c.target)));
 const inconsistent = rows.filter(r => (r.id || ['exec.write','doWrite'].includes(r.kind)) && !r.match);
-const files = fs.readdirSync(path.join(root, 'server')).filter(f => /^test-.*\.js$/.test(f));
+const dedicatedRows = rows.filter(r => r.kind.startsWith('专用:') || r.kind === '未登记专用');
+const unclassified = rows.filter(r => r.kind === '未登记专用');
+const testFiles = fs.readdirSync(path.join(root, 'server')).filter(f => /^test-.*\.js$/.test(f));
+const badDedicatedRefs = Object.entries(dedicatedRoutes).flatMap(([route, meta]) =>
+  (!meta || !meta.category || !meta.reason || !Array.isArray(meta.tests) || !meta.tests.length || meta.tests.some(t => !testFiles.includes(t))) ? [route] : []);
+const unusedDedicated = Object.keys(dedicatedRoutes).filter(route => !rows.some(r => r.route === route));
+const files = testFiles;
 const testScript = require('../server/package.json').scripts.test;
 const notRun = files.filter(f => !testScript.split(/\s+/).includes(f));
 const doc = [];
@@ -71,7 +79,8 @@ put('“计算/检查”仅为主要用途，可能附带日志；“专用”�
 const stats = {fixed: fixed.length, post: fixed.filter(r => r[1] === 'POST').length, dynamic: rows.filter(r => r.dynamic).length,
   modules: MODULES.length, contracts: all.length, writes: writes.length, doWrite: rows.filter(r => r.kind === 'doWrite').length,
   execWrite: rows.filter(r => r.kind === 'exec.write').length, contractMatches: covered.length,
-  unmatched: missing.length, boundaryExceptions: boundaries.length, handlerMissing: 0, testFiles: files.length, notRun};
+  unmatched: missing.length, boundaryExceptions: boundaries.length, handlerMissing: 0, testFiles: files.length, notRun,
+  dedicated: dedicatedRows.length, unclassified: unclassified.length, badDedicatedRefs: badDedicatedRefs.length, unusedDedicated: unusedDedicated.length};
 const ids = arr => arr.map(x => x.id).join('、') || '无';
 put('## 注册表与实际总线\n');
 put('|模块|声明能力数|有同名总线 handler|未找到同名 handler（可能由 API 直接调用）|声明写域|');
@@ -86,6 +95,8 @@ put('固定入口 '+stats.fixed+'，其中 POST '+stats.post+'；另列动态模
 put('- 未找到匹配入口的写契约：' + ids(missing));
 put('- 注册表边界未直接列出该目标：' + ids(boundaries) + '（需对照实际边界层的内建规则）。');
 put('- 统一入口契约不一致：' + (inconsistent.map(r => r.route).join('、') || '无'));
+put('- 未登记分类的专用入口：' + (unclassified.map(r => r.route).join('、') || '无'));
+put('- 专用入口登记中测试引用缺失/无效：' + (badDedicatedRefs.join('、') || '无') + '；登记但未匹配源码入口：' + (unusedDedicated.join('、') || '无') + '。');
 put('- test-*.js 文件 '+files.length+'；npm test 未直接列名：'+(notRun.join('、') || '无')+'。列名不代表运行结果，详见复验报告。');
 put('\n## 入口清单\n');
 put('|行|方法|路径|入口类型|写契约（方法、路径与 ID）|模块 → 目标|');
@@ -102,4 +113,4 @@ if (process.argv.includes('--check') && (!fs.existsSync(target) || fs.readFileSy
   process.exitCode = 1;
 }
 console.log(JSON.stringify(stats));
-if (!contracts.selftest().ok || inconsistent.length || missing.length || boundaries.length || stats.dynamic !== 14 || notRun.some(f => f !== 'test-setup.js')) process.exitCode = 1;
+if (!contracts.selftest().ok || inconsistent.length || missing.length || boundaries.length || unclassified.length || badDedicatedRefs.length || unusedDedicated.length || stats.dynamic !== 14 || notRun.some(f => f !== 'test-setup.js')) process.exitCode = 1;
