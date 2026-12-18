@@ -2,7 +2,8 @@
 /* Public English legal & support pages for the Guixin Connector Shopify app. */
 const COMPANY = 'Jiangxi Guixin AI Technology Limited Company';
 const ADDRESS = 'Xinzhou District, Shangrao, Jiangxi 334000, China';
-const EMAIL = 'cutetalkers@gmail.com';
+const DEFAULT_EMAIL = 'cutetalkers@gmail.com';
+const email = () => String(process.env.APP_SUPPORT_EMAIL || process.env.SUPPORT_EMAIL || DEFAULT_EMAIL).trim();
 const UPDATED = 'December 17, 2026';
 
 function esc(s) {
@@ -56,7 +57,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:8px}
 <body>
 <header><div class="wrap nav"><a class="brand" href="/"><span class="mark">G</span> Guixin Connector</a><nav><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/support">Support</a></nav></div></header>
 <main><div class="wrap">${body}</div></main>
-<footer><div class="wrap"><nav><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/support">Support</a></nav><div>© ${new Date().getFullYear()} ${esc(COMPANY)} · ${esc(ADDRESS)} · <a href="mailto:${EMAIL}">${EMAIL}</a></div></div></footer>
+<footer><div class="wrap"><nav><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/support">Support</a></nav><div>© ${new Date().getFullYear()} ${esc(COMPANY)} · ${esc(ADDRESS)} · <a href="mailto:${esc(email())}">${esc(email())}</a></div></div></footer>
 </body>
 </html>`;
 }
@@ -120,7 +121,7 @@ function privacy() {
 <li><strong>customers/redact:</strong> we remove or redact the identified customer's personal data (such as name, email, phone, and address) from stored order and ledger records within 30 days.</li>
 <li><strong>shop/redact:</strong> after a merchant uninstalls the App and Shopify sends this webhook, we erase the shop's stored data, credentials, and related records within 30 days.</li>
 </ul>
-<p>Individuals in the EEA, UK, California, and other jurisdictions may have rights to access, correct, delete, restrict or object to processing, portability, and non-discrimination. Merchants can contact us at <a href="mailto:${EMAIL}">${EMAIL}</a>; customers should contact the merchant that sold to them. We may need to verify identity and authority before acting. You may also lodge a complaint with your local data-protection authority.</p>
+<p>Individuals in the EEA, UK, California, and other jurisdictions may have rights to access, correct, delete, restrict or object to processing, portability, and non-discrimination. Merchants can contact us at <a href="mailto:${esc(email())}">${esc(email())}</a>; customers should contact the merchant that sold to them. We may need to verify identity and authority before acting. You may also lodge a complaint with your local data-protection authority.</p>
 
 <h2>9. Cookies and tracking</h2>
 <p>The App workspace uses strictly necessary cookies or local storage for login sessions, security, and preferences. The App does not inject advertising trackers into a merchant's storefront and we do not use third-party advertising cookies on merchant stores through the App.</p>
@@ -129,7 +130,7 @@ function privacy() {
 <p>We may update this Privacy Policy from time to time. We will post the updated version with a new effective date and, for material changes, provide notice through the App or by email where appropriate. Continued use of the App after an update means the updated policy applies.</p>
 
 <h2>11. Contact us</h2>
-<p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${EMAIL}">${EMAIL}</a></p>
+<p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${esc(email())}">${esc(email())}</a></p>
 <div class="notice">For Shopify merchants: you can also uninstall the App at any time from your Shopify admin. Uninstalling stops new data access and triggers Shopify's shop/redact process after the applicable waiting period.</div>
 </div>`;
   return layout('Privacy Policy', 'Privacy Policy for the Guixin Connector Shopify app operated by ' + COMPANY + '.', body);
@@ -190,7 +191,7 @@ function terms() {
 <p>These Terms are governed by the laws of the People's Republic of China, without regard to conflict-of-laws principles. The parties should first attempt in good faith to resolve any dispute through negotiation. If unresolved, the dispute shall be submitted to the competent court in Shangrao, Jiangxi, China, unless mandatory local consumer or data-protection law requires otherwise.</p>
 
 <h2>15. Contact</h2>
-<p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${EMAIL}">${EMAIL}</a></p>
+<p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${esc(email())}">${esc(email())}</a></p>
 </div>`;
   return layout('Terms of Service', 'Terms of Service for the Guixin Connector Shopify app provided by ' + COMPANY + '.', body);
 }
@@ -201,7 +202,7 @@ function support() {
 <h1>Support</h1>
 <p class="lead">Everything you need to connect your Shopify store, publish products, and keep store data in sync with Guixin Connector.</p>
 <div class="grid">
-<div class="tile"><b>Email support</b><span>Write to <a href="mailto:${EMAIL}">${EMAIL}</a>. We usually reply within 1–2 business days.</span></div>
+<div class="tile"><b>Email support</b><span>Write to <a href="mailto:${esc(email())}">${esc(email())}</a>. We usually reply within 1–2 business days.</span></div>
 <div class="tile"><b>Getting started</b><span>Install the app from the Shopify App Store, sign in to your Guixin workspace, and click "Connect Shopify".</span></div>
 <div class="tile"><b>Permissions</b><span>The app requests product, order, inventory, storefront content, theme, and file access only to run the features you enable.</span></div>
 <div class="tile"><b>Uninstall &amp; data deletion</b><span>Remove the app from your Shopify admin to stop access. See our <a href="/privacy">Privacy Policy</a> for deletion requests.</span></div>
@@ -219,13 +220,13 @@ function support() {
 <h3>Do you sell customer data or use it for advertising?</h3>
 <p>No. We do not sell personal information or share it for behavioral advertising. Customer information is used only to provide the app features requested by the merchant.</p>
 <h3>How do I request data access or deletion?</h3>
-<p>Merchants can email <a href="mailto:${EMAIL}">${EMAIL}</a>. Customers should contact the merchant that sold to them. We also process Shopify's mandatory privacy webhooks for customer access, customer redaction, and shop redaction.</p>
+<p>Merchants can email <a href="mailto:${esc(email())}">${esc(email())}</a>. Customers should contact the merchant that sold to them. We also process Shopify's mandatory privacy webhooks for customer access, customer redaction, and shop redaction.</p>
 <h3>Why was my store disconnected?</h3>
 <p>The merchant may have uninstalled the app, revoked permissions, or the store may be frozen. Reinstall the app from Shopify and reconnect from "My Stores". If the issue persists, contact us with your shop domain.</p>
 <h2>Contact</h2>
-<p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${EMAIL}">${EMAIL}</a></p>
+<p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${esc(email())}">${esc(email())}</a></p>
 </div>`;
   return layout('Support', 'Support and FAQ for the Guixin Connector Shopify app.', body);
 }
 
-module.exports = { privacy, terms, support, COMPANY, EMAIL };
+module.exports = { privacy, terms, support, COMPANY, get EMAIL() { return email(); } };

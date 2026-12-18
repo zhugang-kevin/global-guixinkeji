@@ -3,6 +3,7 @@
  * 不伪造一个计数；店铺数按套餐真实拦截。 */
 const auth = require('./auth-core');
 
+const PLAN_IDS = ['standard', 'starter', 'basic', 'pro', 'professional', 'flagship', 'platform-owner'];
 const LIMITS = {
   standard: { stores: 3 },
   starter: { stores: 3 },
@@ -36,4 +37,4 @@ function assertStoreQuota(owner, currentCount) {
   return { ok: true };
 }
 
-module.exports = { LIMITS, planOf, limitsFor, assertStoreQuota };
+module.exports = { PLAN_IDS, LIMITS, planOf, limitsFor, assertStoreQuota };

@@ -66,7 +66,7 @@ define({
   id: 'auth.renew', method: 'POST', path: '/api/admin/renew', write: true,
   module: 'auth', target: 'users', requireSuperAdmin: true, requireContext: true, event: 'auth.renewed',
   desc: '订阅续期（关键写，必须带变更上下文）',
-  body: { username: S(true), months: N(true), paymentAmount: N(false), paymentMethod: S(false), paymentNote: S(false) },
+  body: { username: S(true), months: N(true), paymentAmount: N(false), paymentMethod: S(false), paymentNote: S(false), plan: S(false) },
   response: { required: ['ok', 'user'] }
 });
 define({

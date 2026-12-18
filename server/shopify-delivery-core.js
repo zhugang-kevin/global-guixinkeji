@@ -11,6 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 const store = require("./store");
+const themePackages = require('./theme-packages');
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const shopifyCore = require("./shopify-core");
@@ -261,6 +262,14 @@ function create(owner, input) {
   let shopDomain = "";
   try { shopDomain = b.shopDomain ? shopifyCore.normalizeShopDomain(b.shopDomain) : ""; }
   catch (e) { return { ok: false, code: e.code, msg: e.message }; }
+  let themePackage = "";
+  if (b.themePackage !== undefined && b.themePackage !== null && String(b.themePackage).trim() !== "") {
+    const tp = themePackages.get(String(b.themePackage).trim());
+    if (!tp) return { ok: false, code: "THEME_PACKAGE_UNKNOWN", msg: "未知的主题包" };
+    themePackage = tp.id;
+  } else {
+    themePackage = themePackages.defaultId();
+  }
   const ownerKey = owner || "unknown";
   const arr = loadAll();
   const dup = arr.find(r => r.owner === ownerKey && r.clientName === clientName && r.status !== "archived");
@@ -279,6 +288,7 @@ function create(owner, input) {
     contactEmail: txt(b.contactEmail),
     returnDays: Number(b.returnDays) > 0 ? Math.min(365, Math.floor(Number(b.returnDays))) : 0,
     notes: txt(b.notes).slice(0, 2000),
+    themePackage,
     status: "draft",
     checks: {},
     pages: { appliedAt: null, ids: {}, published: false },
@@ -304,6 +314,15 @@ function update(id, owner, patch) {
   }
   for (const k of ["market", "category", "language", "supportEmail", "notes"]) {
     if (b[k] !== undefined) rec[k] = txt(b[k]);
+  }
+  if (b.themePackage !== undefined) {
+    const tp = themePackages.get(String(b.themePackage || "").trim());
+    if (!tp) return { ok: false, code: "THEME_PACKAGE_UNKNOWN", msg: "未知的主题包" };
+    if (tp.id !== rec.themePackage) {
+      rec.themePackage = tp.id;
+      rec.theme = Object.assign({}, rec.theme || {}, { appliedAt: null, themeId: null, verified: false });
+      revokeAuthorization(rec, "主题包已变更，需要重新完成验收");
+    }
   }
   if (b.shopDomain !== undefined) {
     let nextDomain = "";
@@ -1164,32 +1183,10 @@ function verifyThemeFiles(snapshot, expected) {
   };
 }
 
-function validateThemePackageLocal(root) {
-  const validator = path.join(__dirname, "..", "tools", "validate-dorjea-theme.js");
-  let result;
-  try {
-    result = spawnSync(process.execPath, [validator], {
-      env: Object.assign({}, process.env, { GUIXIN_THEME_DIR: root }),
-      encoding: "utf8",
-      timeout: 30000,
-      maxBuffer: 2 * 1024 * 1024
-    });
-  } catch (e) {
-    return { ok: false, code: "THEME_LOCAL_VALIDATION_FAILED", msg: String(e.message || e) };
-  }
-  const output = String(result.stdout || "") + String(result.stderr || "");
-  const count = /Checks:\s*(\d+)/.exec(output);
-  const warnings = /Warnings:\s*(\d+)/.exec(output);
-  const errors = /Errors:\s*(\d+)/.exec(output);
-  const validation = {
-    ok: result.status === 0 && !result.error,
-    checks: count ? Number(count[1]) : 0,
-    warnings: warnings ? Number(warnings[1]) : 0,
-    errors: errors ? Number(errors[1]) : 0,
-    output: output.slice(-2000)
-  };
-  if (!validation.ok) return { ok: false, code: "THEME_LOCAL_VALIDATION_FAILED", msg: "本地主题校验未通过；修复前不解析凭证、不调用 Shopify", validation };
-  return { ok: true, validation };
+function validateThemePackageLocal(root, pkgId) {
+  const out = themePackages.validateLocal(pkgId || themePackages.defaultId(), root);
+  if (!out.ok) return { ok: false, code: out.code || "THEME_LOCAL_VALIDATION_FAILED", msg: out.msg || "本地主题校验未通过；修复前不解析凭证、不调用 Shopify", validation: out.validation };
+  return { ok: true, validation: out.validation };
 }
 
 async function installThemeSection(id, owner, opts) {
@@ -1269,8 +1266,12 @@ async function installThemeSection(id, owner, opts) {
 const THEME_DIRS = ["assets", "config", "layout", "locales", "sections", "snippets", "templates"];
 const THEME_TEXT_EXT = new Set([".liquid", ".json", ".css", ".js", ".svg", ".txt", ".md", ".xml"]);
 
-function defaultThemeRoot() {
-  return process.env.GUIXIN_THEME_DIR || path.join(__dirname, "..", "dorjea-theme");
+function defaultThemeRoot(rec, opts) {
+  const o = opts || {};
+  if (o.themeRoot) return path.resolve(o.themeRoot);
+  if (process.env.GUIXIN_THEME_DIR) return path.resolve(process.env.GUIXIN_THEME_DIR);
+  const pkg = themePackages.get((rec && rec.themePackage) || themePackages.defaultId());
+  return pkg && pkg.root ? pkg.root : path.join(__dirname, "..", "shopify-3c-v1");
 }
 
 function themeFiles(root) {
@@ -1313,11 +1314,14 @@ async function installThemePackage(id, owner, opts) {
   if (!rec.shopDomain) return { ok: false, code: "SHOP_DOMAIN_REQUIRED", msg: "先填 Shopify 店铺域名" };
 
   const o = opts || {};
-  const root = path.resolve(o.themeRoot || defaultThemeRoot());
+  const pkgId = o.themePackage ? String(o.themePackage) : (rec.themePackage || themePackages.defaultId());
+  const pkg = themePackages.get(pkgId);
+  if (!pkg) return { ok: false, code: "THEME_PACKAGE_UNKNOWN", msg: "未知的主题包", themePackage: pkgId };
+  const root = path.resolve(o.themeRoot || defaultThemeRoot(rec, o));
   if (!fs.existsSync(root)) {
-    return { ok: false, code: "THEME_PACKAGE_MISSING", msg: "服务器上没有主题包目录，先部署 dorjea-theme", themeRoot: root };
+    return { ok: false, code: "THEME_PACKAGE_MISSING", msg: "服务器上没有主题包目录", themeRoot: root, themePackage: pkg.id };
   }
-  const local = validateThemePackageLocal(root);
+  const local = validateThemePackageLocal(root, pkg.id);
   if (!local.ok) return local;
   const files = themeFiles(root);
   if (!files.length) {

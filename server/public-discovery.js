@@ -13,7 +13,8 @@ function listPublicRoutes() {
   const routes = [
     { loc: '/', changefreq: 'weekly', priority: '1.0' },
     { loc: '/growth-system', changefreq: 'weekly', priority: '0.9' },
-    { loc: '/lp', changefreq: 'weekly', priority: '0.8' }
+    { loc: '/lp', changefreq: 'weekly', priority: '0.8' },
+    { loc: '/site', changefreq: 'weekly', priority: '0.7' }
   ];
   for (const t of landingPages.list()) {
     if (t && /^[a-z0-9][a-z0-9-]*$/.test(String(t.slug || ''))) {

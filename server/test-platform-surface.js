@@ -1,0 +1,45 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const tmp = path.join(__dirname, '.test-platform-surface-data');
+fs.rmSync(tmp, { recursive: true, force: true });
+process.env.OPC_DATA_DIR = tmp;
+const themePackages = require('./theme-packages');
+const officialSites = require('./official-sites');
+const legal = require('./legal-pages');
+const discovery = require('./public-discovery');
+const delivery = require('./shopify-delivery-core');
+let pass = 0, fail = 0;
+function ok(c, name, extra) { if (c) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra).slice(0, 240) : '')); } }
+
+(async () => {
+  console.log('\n== Platform Surface & Theme Packages ==\n');
+  const pkgs = themePackages.list();
+  ok(pkgs.some(x => x.id === '3c-v1' && !x.legacy) && pkgs.some(x => x.id === 'dorjea' && x.legacy), '平台主题包目录包含 3C 平台模板与历史兼容包', pkgs);
+  const v3 = themePackages.validateLocal('3c-v1');
+  ok(v3.ok === true && v3.validation && v3.validation.ok === true, '3c-v1 主题包通过本地通用校验', v3);
+  const miss = themePackages.validateLocal('3c-v1', path.join(tmp, 'missing-theme'));
+  ok(miss.ok === false && miss.validation && miss.validation.ok === false, '缺失主题目录明确失败');
+  ok(themePackages.get('no-such-package') === null, '未知主题包返回 null');
+  const p1 = delivery.create('surface-owner@example.com', { clientName: 'Platform Client', themePackage: '3c-v1' });
+  ok(p1.ok && p1.project.themePackage === '3c-v1', '创建交付项目可指定主题包', p1);
+  const bad = delivery.create('surface-owner@example.com', { clientName: 'Bad Theme Client', themePackage: 'nope' });
+  ok(bad.ok === false && bad.code === 'THEME_PACKAGE_UNKNOWN', '未知主题包拒绝创建');
+  const up = delivery.update(p1.project.id, 'surface-owner@example.com', { themePackage: 'dorjea' });
+  ok(up.ok && up.project.themePackage === 'dorjea', '交付项目可切换主题包并保留记录');
+  const gallery = officialSites.renderGallery();
+  ok(gallery.startsWith('<!doctype html>') && gallery.includes('/site/cutetalkers') && gallery.includes('品牌官网模板库') && /不代替商家作产品声明/.test(gallery), '平台官网模板库为独立入口且标明商家数据边界');
+  const landingCatalog = fs.readFileSync(path.join(__dirname, 'landing-pages', 'catalog.json'), 'utf8');
+  ok(landingCatalog.indexOf('CUTE 3C 示例') < 0 && landingCatalog.indexOf('规芯 3C 模板示例') >= 0, '行业模板不沿用单一商家示例品牌');
+  ok(discovery.listPublicRoutes().some(r => r.loc === '/site'), 'sitemap 包含平台官网模板库入口');
+  const api = fs.readFileSync(path.join(__dirname, 'platform-api.js'), 'utf8');
+  ok(api.includes('/api/theme-packages') && api.includes('officialSites.renderGallery()') && !api.includes("Location: '/site/cutetalkers'"), '平台 API 不再把 /site 重定向到单一商家');
+  const oldEnv = process.env.APP_SUPPORT_EMAIL;
+  process.env.APP_SUPPORT_EMAIL = 'support-test@guixinkeji.cn';
+  const supportHtml = legal.support();
+  ok(supportHtml.includes('support-test@guixinkeji.cn'), '平台支持邮箱可通过 APP_SUPPORT_EMAIL 配置');
+  if (oldEnv === undefined) delete process.env.APP_SUPPORT_EMAIL; else process.env.APP_SUPPORT_EMAIL = oldEnv;
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log('\n======== 结果：PASS ' + pass + ' / FAIL ' + fail + ' ========');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

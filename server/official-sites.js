@@ -315,4 +315,31 @@ function renderPage(site, page) {
   return null;
 }
 
-module.exports = { list, get, renderPage, pageUrl, PAGES };
+function renderGallery() {
+  const rows = list();
+  const cards = rows.map(site => {
+    const full = get(site.slug);
+    const p = (full && full.palette) || {};
+    return `<a class="osg-card" href="/site/${esc(site.slug)}" style="--card-bg:${esc(p.bg || '#090b10')};--card-accent:${esc(p.accent || '#d7b36a')};--card-ink:${esc(p.ink || '#f3efe6')};--card-muted:${esc(p.muted || '#98a0ae')}">
+      <span class="osg-tag">${esc(site.industry || 'Brand official site')}</span>
+      <h3>${esc(site.name || site.slug)}</h3>
+      <p>${esc(site.summary || '')}</p>
+      <b>Preview template →</b>
+    </a>`;
+  }).join('');
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>品牌官网模板库 · 规芯科技</title>
+<meta name="description" content="规芯科技品牌官网模板库：多页品牌官网模板示例，商品购买链接跳转商家 Shopify 店铺。">
+<link rel="canonical" href="${BASE_URL}/site">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080b10;color:#eef2f6;font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+a{color:inherit;text-decoration:none}.osg-wrap{width:min(1180px,100% - 32px);margin:0 auto}.osg-head{padding:56px 0 26px}.osg-kicker{font:700 12px/1 ui-monospace,monospace;letter-spacing:.14em;color:#d7b36a;text-transform:uppercase}.osg-head h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:14px 0 12px}.osg-head p{color:#9aa6b2;max-width:720px}.osg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding-bottom:60px}
+.osg-card{display:flex;flex-direction:column;gap:10px;min-height:260px;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:24px;background:linear-gradient(150deg,var(--card-bg),#111821);color:var(--card-ink)}
+.osg-card:hover{border-color:var(--card-accent);transform:translateY(-2px)}.osg-card .osg-tag{font:700 11px/1 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--card-accent)}.osg-card h3{font-size:22px;margin:0}.osg-card p{color:var(--card-muted);font-size:13px;margin:0;flex:1}.osg-card b{font-size:13px;color:var(--card-accent)}
+.osg-note{margin:18px 0 0;padding:14px 16px;border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#9aa6b2;font-size:12px}.osg-foot{border-top:1px solid rgba(255,255,255,.1);padding:22px 0 34px;color:#7f8b99;font-size:12px}
+@media(max-width:820px){.osg-grid{grid-template-columns:1fr}}
+</style></head><body><main class="osg-wrap"><section class="osg-head"><span class="osg-kicker">BRAND OFFICIAL SITE TEMPLATES</span><h1>品牌官网模板库</h1><p>多页品牌官网模板示例：展示品牌、产品系列、品控流程、合作场景与联系询盘；商品购买链接跳转商家 Shopify 店铺。</p><div class="osg-note">模板示例中的品牌、产品与价格属于对应商家；平台提供模板与建站能力，不代替商家作产品声明。</div></section>
+<section class="osg-grid">${cards || '<p>当前还没有官网模板。</p>'}</section></main><footer class="osg-foot"><div class="osg-wrap">© ${new Date().getFullYear()} 规芯科技 · <a href="/lp">行业落地页模板</a> · <a href="/growth-system">增长系统</a> · <a href="/">外贸系统</a></div></footer></body></html>`;
+}
+
+module.exports = { list, get, renderPage, renderGallery, pageUrl, PAGES };

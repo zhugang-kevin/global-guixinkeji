@@ -360,6 +360,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/growth/mission/approve', { planId: 'NO-SUCH', decision: 'approve' });
   setValid('POST', '/api/growth/mission/daily', { date: '2026-12-17', visits: 10, orders: 1, revenue: 100, adSpend: 10 });
   setValid('GET', '/api/shopify/compliance/requests', null);
+  setValid('GET', '/api/theme-packages', null);
   setValid('GET', '/api/shopify/oauth/status', null);
   setValid('POST', '/api/shopify/oauth/start', { shopDomain: 'branch-test.myshopify.com' });
   setValid('POST', '/api/shopify/oauth/complete', { installId: 'NO-SUCH' });

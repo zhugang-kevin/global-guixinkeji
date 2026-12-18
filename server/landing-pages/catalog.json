@@ -7,7 +7,7 @@
     "lang": "zh-CN",
     "palette": { "bg": "#070b16", "panel": "#101a2e", "ink": "#f4f7ff", "muted": "#98a7c0", "accent": "#19e3ff", "accent2": "#7c5cff", "line": "rgba(148,163,184,.2)" },
     "seo": { "title": "手机数据线 240W 快充独立站落地页模板 | 规芯模板库", "description": "面向手机数据线、充电配件品牌的独立站 Landing Page 模板：用真实产品图替换首屏图片即可展示 240W 快充、数显、USB4 等核心卖点，并自带留资表单。" },
-    "brand": { "mark": "规", "name": "CUTE 3C 示例" },
+    "brand": { "mark": "规", "name": "规芯 3C 模板示例" },
     "nav": [ { "label": "核心卖点", "href": "#features" }, { "label": "产品展示", "href": "#showcase" }, { "label": "常见问题", "href": "#lead" } ],
     "hero": {
       "eyebrow": "MOBILE ACCESSORY · LANDING TEMPLATE",

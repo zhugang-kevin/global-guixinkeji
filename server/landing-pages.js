@@ -199,7 +199,7 @@ function renderGallery() {
 <style>${CSS}</style></head>
 <body class="layout-tech" style="${themeVars(palette)}">
 <header class="lp-nav"><div class="lp-wrap lp-nav-inner"><a class="lp-brand" href="/lp"><span class="lp-mark">规</span>规芯模板库</a>
-<nav class="lp-nav-links"><a href="/lp">模板总览</a><a href="/growth-system">增长系统蓝图</a><a href="/site/cutetalkers">品牌官网示例</a><a href="/">返回外贸系统</a></nav>
+<nav class="lp-nav-links"><a href="/lp">模板总览</a><a href="/growth-system">增长系统蓝图</a><a href="/site">品牌官网模板</a><a href="/">返回外贸系统</a></nav>
 <div class="lp-nav-cta"><a class="lp-btn ghost small" href="/intake.html">提交需求</a></div></div></header>
 <main><section class="lp-hero"><div class="lp-wrap"><span class="lp-eyebrow">LANDING PAGE TEMPLATE LIBRARY</span>
 <h1 style="max-width:820px">多行业 <em>高端落地页模板</em>，换图即可上线。</h1>

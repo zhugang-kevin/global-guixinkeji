@@ -51,6 +51,7 @@ const shopifyDelivery = require('./shopify-delivery-core');
 const shopifyOAuth = require('./shopify-oauth');
 const shopifyConnect = require('./shopify-connect');
 const shopifyCompliance = require('./shopify-compliance');
+const themePackages = require('./theme-packages');
 const landingPages = require('./landing-pages');
 const officialSites = require('./official-sites');
 const legalPages = require('./legal-pages');
@@ -689,14 +690,19 @@ const requestHandler = async (req, res) => {
       // 品牌官网模板（多页：首页/产品/工厂品控/合作场景/新闻/联系，购买链接跳 Shopify）
       const siteMatch = p.match(/^\/site\/([a-z0-9][a-z0-9-]*)(?:\/([a-z0-9-]+))?\/?$/);
       if (p === '/site' || p === '/site/') {
-        res.writeHead(302, { Location: '/site/cutetalkers' }); res.end(); return;
+        const html = officialSites.renderGallery();
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        if (req.method === 'HEAD') res.end(); else res.end(html);
+        requestLog.push({ id: requestId, method: req.method, path: p, status: 200, ms: Date.now() - startedAt, ts: new Date().toISOString() });
+        if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
+        return;
       }
       if (siteMatch) {
         const site = officialSites.get(siteMatch[1]);
         const html = site ? officialSites.renderPage(site, siteMatch[2] || '') : null;
         const status = html ? 200 : 404;
         res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
-        const out = html || '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found</title></head><body style="font-family:sans-serif;padding:40px"><h1>Page not found</h1><p><a href="/site/cutetalkers">CUTETALKERS Official Site</a></p></body></html>';
+        const out = html || '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found</title></head><body style="font-family:sans-serif;padding:40px"><h1>Page not found</h1><p><a href="/site">Brand official site templates</a></p></body></html>';
         if (req.method === 'HEAD') res.end(); else res.end(out);
         requestLog.push({ id: requestId, method: req.method, path: p, status, ms: Date.now() - startedAt, ts: new Date().toISOString() });
         if (requestLog.length > REQUEST_LOG_MAX) requestLog.shift();
@@ -1480,6 +1486,9 @@ const requestHandler = async (req, res) => {
       freeWriteTarget: tier === 'free' ? 'explore_leads' : null
     };
 
+    if (req.method === 'GET' && p === '/api/theme-packages') {
+      return send(res, 200, { ok: true, packages: themePackages.list(), defaultId: themePackages.defaultId() });
+    }
     if (req.method === 'GET' && p === '/api/shopify/delivery') {
       const includeIntake = ctxBase.role === 'superadmin';
       return send(res, 200, { ok: true, list: shopifyDelivery.listFor(ctxBase.owner, includeIntake), checklist: shopifyDelivery.CHECKLIST, intakeOwner: includeIntake ? shopifyDelivery.INTAKE_OWNER : null, role: ctxBase.role });

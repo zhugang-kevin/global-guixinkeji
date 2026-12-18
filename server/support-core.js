@@ -1175,7 +1175,10 @@ const SCRIPTS = {
   LANDING_PUBLISH_FAILED: { scene: '落地页发布到 Shopify 失败', reply: 'Shopify 拒绝了页面写入或连接凭证不可用，系统没有把落地页标记为已发布到 Shopify。请检查域名、连接与内容权限。', steps: ['确认店铺域名正确', '确认已连接 Guixin Connector', '重试发布'], escalate: true },
   SCHEMA_TITLE_REQUIRED: { scene: '生成商品结构化数据缺少标题', reply: '商品没有标题，系统无法生成有效的商品结构化数据预览。请先补齐商品标题。', steps: ['打开我的商品', '补齐商品标题后重试'], escalate: false },
   DISTRIBUTION_URL_INVALID: { scene: '分发原文链接无效', reply: '原文链接必须是以 https:// 开头的公网地址，系统没有生成分发包。请检查链接后重试。', steps: ['填写完整的 https 原文链接', '重新生成分发包'], escalate: false },
-  LANDING_URL_INVALID: { scene: '落地页链接或图片地址无效', reply: '主图或按钮链接必须是 https 公网地址（主图也可用 /uploads/ 平台图片），系统没有保存这次修改。', steps: ['改成 https 地址或留空按钮链接', '重新保存落地页'], escalate: false }
+  LANDING_URL_INVALID: { scene: '落地页链接或图片地址无效', reply: '主图或按钮链接必须是 https 公网地址（主图也可用 /uploads/ 平台图片），系统没有保存这次修改。', steps: ['改成 https 地址或留空按钮链接', '重新保存落地页'], escalate: false },
+  THEME_PACKAGE_UNKNOWN: { scene: '主题包不存在', reply: '选择的主题包不在平台主题包目录中，系统没有创建或修改交付项目。请从可用主题包列表选择。', steps: ['刷新交付项目页面', '重新选择主题包后保存'], escalate: false },
+  THEME_LOCAL_VALIDATION_FAILED: { scene: '主题包文件检查未通过', reply: '主题包文件不完整或结构校验失败，系统没有解析凭证也没有写入 Shopify。请先修复主题包并重新校验。', steps: ['运行主题校验并修复错误', '重新安装主题包'], escalate: true },
+  PLAN_INVALID: { scene: '套餐取值不支持', reply: '选择的套餐不在平台支持清单内，系统没有修改账号套餐。请从标准版/专业版/旗舰版等可用套餐中选择。', steps: ['刷新平台管理页', '重新选择支持的套餐后保存'], escalate: false }
 
 };
 

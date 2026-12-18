@@ -243,7 +243,7 @@ footer{border-top:1px solid var(--line);padding:24px 0 38px;color:var(--dim);fon
 </style>
 </head>
 <body>
-<header class="gs-nav"><div class="gs-wrap gs-nav-in"><a class="gs-brand" href="/"><span class="gs-mark">规</span>规芯科技 · 全球电商增长系统</a><nav><a href="/">外贸系统</a><a href="/lp">行业模板</a><a href="/growth-system">增长系统</a><a href="/site/cutetalkers">品牌官网示例</a><a href="/intake.html">提交需求</a></nav></div></header>
+<header class="gs-nav"><div class="gs-wrap gs-nav-in"><a class="gs-brand" href="/"><span class="gs-mark">规</span>规芯科技 · 全球电商增长系统</a><nav><a href="/">外贸系统</a><a href="/lp">行业模板</a><a href="/growth-system">增长系统</a><a href="/site">品牌官网模板</a><a href="/intake.html">提交需求</a></nav></div></header>
 <main>
 <section class="hero"><div class="gs-wrap">
 <span class="eyebrow">GLOBAL E-COMMERCE GROWTH SYSTEM</span>

@@ -952,7 +952,11 @@ function authorizeUser(token, { username, authorized, paymentMethod, paymentNote
     if (!Number.isFinite(amt) || amt < 0) return { ok: false, code: 'INVALID', msg: 'paymentAmount 必须为非负数' };
     u.paymentAmount = amt;
   }
-  if (plan !== undefined && plan !== null && plan !== '') u.plan = String(plan);
+  if (plan !== undefined && plan !== null && plan !== '') {
+    const plans = require('./plan-limits').PLAN_IDS;
+    if (!plans.includes(String(plan))) return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
+    u.plan = String(plan);
+  }
   // 订阅期：months 为有效月数（0 或缺省 = 永久授权）
   if (authorized) {
     if (months !== undefined && months !== null && months !== '') {
@@ -974,7 +978,7 @@ function authorizeUser(token, { username, authorized, paymentMethod, paymentNote
 }
 
 // 续期：在现有到期日基础上顺延（不丢失已付周期）
-function renewUser(token, { username, months, paymentAmount, paymentMethod, paymentNote }) {
+function renewUser(token, { username, months, paymentAmount, paymentMethod, paymentNote, plan }) {
   const chk = requireSuperAdmin(token);
   if (!chk.ok) return chk;
   const users = loadUsers();
@@ -994,6 +998,11 @@ function renewUser(token, { username, months, paymentAmount, paymentMethod, paym
   if (paymentAmount !== undefined && paymentAmount !== null && paymentAmount !== '') u.paymentAmount = Number(paymentAmount);
   if (paymentMethod !== undefined && paymentMethod !== '') u.paymentMethod = paymentMethod;
   if (paymentNote !== undefined && paymentNote !== '') u.paymentNote = paymentNote;
+  if (plan !== undefined && plan !== null && plan !== '') {
+    const plans = require('./plan-limits').PLAN_IDS;
+    if (!plans.includes(String(plan))) return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
+    u.plan = String(plan);
+  }
   saveUsers(users);
   return { ok: true, user: publicUser(u) };
 }

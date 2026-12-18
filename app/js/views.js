@@ -23,7 +23,7 @@
     stores: { platforms: [], rows: [], unassigned: { products: 0, orders: 0 },
       filter: { storeId: '', platform: '', orderStatus: '', from: '', to: '', sort: 'date' } },
     ratecard: null,
-    delivery: { list: [], selected: '', intakeOwner: '' }
+    delivery: { list: [], selected: '', intakeOwner: '', themePackages: [] }
   };
 
   function pageHead(title, desc, actionsHtml) {
@@ -1623,6 +1623,10 @@
   /* =========================================================
      页面 7：平台管理
      ========================================================= */
+  function planLabel(id) {
+    var map = { standard: '标准版', starter: '入门版', basic: '基础版', pro: '专业版', professional: '专业版', flagship: '旗舰版', 'platform-owner': '平台负责人' };
+    return map[id] || id;
+  }
   function viewAdmin(host) {
     host.innerHTML = pageHead('平台管理',
       '开通账号、设置收款方式、看已登记的收款金额。这些操作会自动留下记录，事后查得到。');
@@ -1671,8 +1675,8 @@
     host.appendChild(el('div', '<div class="card"><header><h2>备案信息（上线前填）</h2>' +
       '<span class="desc">登录页底部会显示公司主体、备案号与联系邮箱</span></header><div class="body">' +
       '<div class="form-grid c2">' +
-      field('公司主体全称（与营业执照一致）', input('cfg_company', '例如：西藏规芯科技有限公司')) +
-      field('ICP备案号（与工信部一致）', input('cfg_icp', '例如：藏ICP备2026xxxxxx号-1')) +
+      field('公司主体全称（与营业执照一致）', input('cfg_company', '例如：江西规芯智能科技有限公司')) +
+      field('ICP备案号（与工信部一致）', input('cfg_icp', '例如：赣ICP备2026xxxxxx号-1')) +
       field('联系邮箱', input('cfg_legal_email', '例如：service@example.com', 'email')) +
       field('正式域名（只填主域名）', input('cfg_domain', '例如：guixinkeji.cn')) +
       '</div>' +
@@ -1787,6 +1791,7 @@
               return '<span class="pill warn">未开通</span>' + tmp;
             }
           },
+          { key: 'plan', label: '套餐', render: function (r) { return r.plan ? OPC.esc(planLabel(r.plan)) : '<span class="muted">标准版</span>'; } },
           { key: 'paymentMethod', label: '怎么付的' },
           { key: 'paymentAmount', label: '付了多少（元）', align: 'num', render: function (r) { return r.paymentAmount === null || r.paymentAmount === undefined ? '—' : OPC.esc(r.paymentAmount); } },
           {
@@ -1800,11 +1805,13 @@
               if (r.role === 'superadmin') return '—';
               var pay = '<input data-pay="' + OPC.esc(r.username) + '" placeholder="对公流水号/备注" style="width:96px;padding:3px 6px;font-size:11.5px">';
               var amt = '<input data-amt="' + OPC.esc(r.username) + '" placeholder="实收金额" style="width:76px;padding:3px 6px;font-size:11.5px">';
+              var curPlan = r.plan || 'standard';
+              var planSel = '<select data-plan="' + OPC.esc(r.username) + '" style="padding:3px 4px;font-size:11.5px">' + [['standard', '标准版'], ['pro', '专业版'], ['flagship', '旗舰版']].map(function (x) { return '<option value="' + x[0] + '"' + (curPlan === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
               var acts = (r.authorized
                 ? btn('停用', 'act.admin.authorize', 'danger sm', r.username + '|0') + btn('续期', 'act.admin.renew', 'teal sm', r.username)
                 : btn('开通', 'act.admin.authorize', 'teal sm', r.username + '|1')) +
                 btn('重置密码', 'act.admin.resetpwd', 'ghost sm', r.username);
-              return '<div class="row tight" style="justify-content:flex-end">' + pay + amt + acts + '</div>';
+              return '<div class="row tight" style="justify-content:flex-end">' + planSel + pay + amt + acts + '</div>';
             }
           }
         ]
@@ -3049,7 +3056,7 @@
     A('act.delivery.create', function () {
       var body = {
         clientName: OPC.value('dlv_client'), market: OPC.value('dlv_market'),
-        category: OPC.value('dlv_category'), shopDomain: OPC.value('dlv_shop'),
+        category: OPC.value('dlv_category'), shopDomain: OPC.value('dlv_shop'), themePackage: OPC.value('dlv_theme_package'),
         supportEmail: OPC.value('dlv_email'), returnDays: OPC.value('dlv_days'),
         notes: OPC.value('dlv_notes')
       };
@@ -3458,11 +3465,13 @@
       var username = parts[0], authorized = parts[1] === '1';
       var payEl = document.querySelector('[data-pay="' + username + '"]');
       var amtEl = document.querySelector('[data-amt="' + username + '"]');
+      var planEl = document.querySelector('[data-plan="' + username + '"]');
       var body = {
         username: username, authorized: authorized,
         paymentMethod: payEl ? payEl.value.trim() : '',
         paymentNote: authorized ? '已付费开通' : '已停用'
       };
+      if (planEl && planEl.value) body.plan = planEl.value;
       if (authorized && amtEl && amtEl.value.trim() !== '') body.paymentAmount = amtEl.value.trim();
       if (authorized) {
         var m = document.getElementById('cfg_months');
@@ -3476,8 +3485,10 @@
     });
     A('act.admin.renew', function (username) {
       var amtEl = document.querySelector('[data-amt="' + username + '"]');
+      var planEl = document.querySelector('[data-plan="' + username + '"]');
       var m = document.getElementById('cfg_months');
       var body = { username: username, months: (m && m.value.trim()) || 12 };
+      if (planEl && planEl.value) body.plan = planEl.value;
       if (amtEl && amtEl.value.trim() !== '') body.paymentAmount = amtEl.value.trim();
       OPC.guard(OPC.apiPostCtx('/api/admin/renew', body, '账号续期')).then(function (res) {
         if (!res) return;
@@ -4594,6 +4605,7 @@
       field('目标市场', input('dlv_market', '例如：台湾 / 美国')) +
       field('品类', input('dlv_category', '例如：3C 配件')) +
       field('Shopify 域名', input('dlv_shop', 'xxx.myshopify.com')) +
+      field('主题包', '<select id="dlv_theme_package"></select>') +
       field('客服邮箱', input('dlv_email', 'support@example.com')) +
       field('退货天数', input('dlv_days', '例如：7（没有就留空）', 'number')) +
       field('备注', input('dlv_notes', '发货方式、支付主体、特殊要求')) +
@@ -4660,14 +4672,26 @@
         '<div class="hint" style="margin-top:8px">检查时间：' + OPC.esc(selected.lastCheckAt || '尚未检查') + '。系统能读到的都读；读不到的明确标“人工”，不写成已通过。</div>');
     }
     box.innerHTML = h;
+    var tp = document.getElementById('dlv_theme_package');
+    if (tp) {
+      var pkgs = S.delivery.themePackages || [];
+      if (pkgs.length) {
+        tp.innerHTML = pkgs.map(function (x) { return '<option value="' + OPC.esc(x.id) + '">' + OPC.esc(x.name + (x.legacy ? '（历史兼容）' : '')) + '</option>'; }).join('');
+        tp.value = pkgs.some(function (x) { return x.id === '3c-v1'; }) ? '3c-v1' : pkgs[0].id;
+      } else tp.innerHTML = '<option value="">暂无主题包</option>';
+    }
   }
   function loadDelivery() {
-    OPC.guard(OPC.apiGet('/api/shopify/delivery'), function (e) {
+    var packagesP = OPC.apiGet('/api/theme-packages').then(function (tp) {
+      S.delivery.themePackages = (tp && tp.packages) || [];
+    }).catch(function () {});
+    var deliveryP = OPC.guard(OPC.apiGet('/api/shopify/delivery'), function (e) {
       var box = document.getElementById('dlv_body');
       if (box) box.innerHTML = '<div class="alert danger"><b>交付列表没有读出来</b>' +
         '<div class="hint">' + OPC.esc((e && (e.msg || e.message)) || '网络异常，请稍后刷新') + '</div></div>';
-    }).then(function (r) {
-      if (!r) return;
+    });
+    Promise.all([deliveryP, packagesP]).then(function (arr) {
+      var r = arr[0]; if (!r) return;
       S.delivery.list = r.list || [];
       S.delivery.intakeOwner = r.intakeOwner || '';
       if (!S.delivery.selected && S.delivery.list.length) S.delivery.selected = S.delivery.list[0].id;
