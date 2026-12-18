@@ -1634,13 +1634,13 @@
   }
   function viewAdmin(host) {
     host.innerHTML = pageHead('平台管理',
-      '开通账号、设置收款方式、看已登记的收款金额。这些操作会自动留下记录，事后查得到。');
+      '管理入驻商家、套餐、收款方式与安全状态；关键操作会自动留下记录，事后查得到。');
 
     host.appendChild(el('div', '<div class="card"><header><h2>收款概览（你自己登记的）</h2>' +
       '<span class="desc">不是银行流水，也没和收款账户核对过</span></header><div class="body" id="admin_rev"></div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>找回密码请求</h2>' +
-      '<span class="desc">有人忘了密码时，把这里的 6 位码告诉他；他填进「找回密码」页就能设新密码</span></header>' +
+      '<span class="desc">独立账号模式由邮箱自动发送找回邮件；未启用独立账号的站点才需要在这里转达重置码</span></header>' +
       '<div class="body tight" id="admin_resets"></div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>商家账号</h2></header><div class="body tight" id="admin_users"></div></div>'));
@@ -1666,10 +1666,19 @@
       '<span class="desc">看现状、开管理员二次验证；应用内加固不替代专业防护服务</span></header>' +
       '<div class="body" id="admin_sec">正在读取安全状态…</div></div>'));
 
+    // 独立账号模式下，商家账号由商家自助注册并由平台负责人开通，后台不再代建本地密码账号。
+    OPC.apiGet('/api/config/public', { auth: false }).then(function (cfg) {
+      if (!cfg || !cfg.security || cfg.security.authProvider !== 'supabase') return;
+      var card = document.getElementById('admin_create_card');
+      if (!card) return;
+      card.innerHTML = '<header><h2>商家入驻方式</h2><span class="desc">独立账号模式</span></header>' +
+        '<div class="body"><div class="alert info" style="margin:0">商家请在登录页自行注册并完成邮箱确认。你可以在上方“商家账号”里设置套餐并开通；系统不再在后台代建本地密码账号。</div></div>';
+    }).catch(function () { /* 保持原本地模式表单 */ });
+
     host.appendChild(el('div', '<div class="card"><header><h2>数据备份与监控</h2>' +
       '<span class="desc">本机备份 + 健康检查；不是异地多机房备份</span></header><div class="body" id="admin_backup">正在读取备份状态…</div></div>'));
 
-    host.appendChild(el('div', '<div class="card"><header><h2>帮他建一个账号</h2></header><div class="body">' +
+    host.appendChild(el('div', '<div class="card" id="admin_create_card"><header><h2>帮他建一个账号</h2></header><div class="body">' +
       '<div class="form-grid c3">' +
       field('账号', input('c_user', '给对方想一个')) +
       field('密码', '<input id="c_pwd" type="password" placeholder="先给个临时密码">') +
@@ -1698,7 +1707,7 @@
       '<label class="check" style="margin-top:12px"><input id="cfg_strict" type="checkbox"> 关键操作必须写清原因（开启后：开通账号、上架、导入报价、导入对账单都要先写清楚为什么做；不写就不让做）</label>' +
       '<div class="row" style="margin-top:12px">' + btn('保存收款方式', 'act.admin.savecfg', 'teal') + '</div>' +
       '<div id="admin_msg" class="hidden" style="margin-top:10px"></div>' +
-      '<div class="hint" style="margin-top:12px">管理员密码是第一次启动时系统自动生成的，只在你那台电脑上显示过一次。这里不会再显示，也不会写进任何记录。</div>' +
+      '<div class="hint" style="margin-top:12px">商家登录密码和邮箱验证由独立账号服务管理；平台负责人账号密码与二次验证请妥善保管，不会在页面显示。</div>' +
       '</div></div>'));
 
     loadAdmin();
@@ -1721,7 +1730,7 @@
         ['运行模式', sec.publicMode ? '公网模式' : '本地模式', sec.publicMode ? 'info' : ''],
         ['加密访问', sec.httpsConfigured ? '已启用' : (sec.trustProxy ? '由入口加密' : '未启用'), (sec.httpsConfigured || sec.trustProxy) ? 'ok' : 'warn'],
         ['人机验证', sec.captchaRequired ? '强制' : '本地免打扰', sec.captchaRequired ? 'ok' : 'warn'],
-        ['邮箱验证', sec.emailConfigured ? '能发验证码' : '还没配置发信', sec.emailConfigured ? 'ok' : 'warn'],
+        ['邮箱验证', sec.authProvider === 'supabase' ? '独立账号邮件已启用' : (sec.emailConfigured ? '能发验证码' : '还没配置发信'), sec.emailConfigured ? 'ok' : 'warn'],
         ['管理员二次验证', sec.admin2faRequired ? '要求开启' : '可选', sec.admin2faRequired ? 'ok' : 'warn'],
         ['备份健康', b.healthy ? '正常' : '要处理', b.healthy ? 'ok' : 'warn'],
         ['操作记录', sec.hashchain && sec.hashchain.ok ? '完好' : '有问题', sec.hashchain && sec.hashchain.ok ? 'ok' : 'no'],
@@ -1826,6 +1835,10 @@
     OPC.guard(OPC.apiGet('/api/admin/password-resets')).then(function (res) {
       var box = document.getElementById('admin_resets');
       if (!box || !res) return;
+      if (res.mode === 'supabase') {
+        box.innerHTML = '<div style="padding:14px 18px"><div class="alert info" style="margin:0">' + OPC.esc(res.note || '当前站点由独立账号服务自动发送找回密码邮件，不需要人工转达重置码。') + '</div></div>';
+        return;
+      }
       var rows = res.resets || [];
       if (!rows.length) {
         box.innerHTML = '<div style="padding:14px 18px"><div class="alert info" style="margin:0">目前没有人申请找回密码。</div></div>';
@@ -3516,19 +3529,28 @@
       });
     });
 
-    // 负责人直接重置某账号密码：本阶段不接邮件服务，临时口令当面/微信交给对方
+    // 负责人重置账号密码：独立账号模式发送找回邮件；旧本地模式生成临时密码
     A('act.admin.resetpwd', function (username) {
       OPC.openModal({
         title: '重置「' + username + '」的密码',
-        body: '<div class="alert warn"><div>重置之后：他所有设备会立刻下线，之前申请的找回码作废，下次登录必须自己改密码。</div></div>' +
-          '<div class="hint" style="margin-top:10px">系统会生成一个临时密码，只显示这一次。你把它发给对方，让他登录后改成自己的密码。</div>',
+        body: '<div class="alert warn"><div>操作后该账号所有已登录设备会立刻下线，旧登录凭证失效，需要重新验证。</div></div>' +
+          '<div class="hint" style="margin-top:10px">当前站点启用独立账号服务时，系统会向该账号邮箱发送找回密码邮件，由本人设置新密码；未启用时才生成一次性临时密码。</div>',
         actions: [
           { label: '取消', kind: 'ghost' },
           {
-            label: '生成临时密码并重置', kind: 'danger', onClick: function (h) {
+            label: '确认执行', kind: 'danger', onClick: function (h) {
               h.close();
               OPC.guard(OPC.apiPostCtx('/api/admin/user/reset-password', { username: username }, '重置账号密码')).then(function (res) {
                 if (!res) return;
+                if (res.mode === 'supabase-email') {
+                  OPC.openModal({
+                    title: '找回密码邮件已提交',
+                    body: '<div class="alert ok">已向 <b>' + OPC.esc(res.email || '') + '</b> 提交找回密码邮件，并让该账号旧登录会话下线。</div>' +
+                      '<div class="hint" style="margin-top:10px">请让对方打开邮箱里的重置链接设置自己的新密码。</div>'
+                  });
+                  loadAdmin();
+                  return;
+                }
                 OPC.openModal({
                   title: '临时密码（只显示这一次）',
                   body: '<div class="alert warn">' +

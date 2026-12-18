@@ -2164,14 +2164,22 @@ const requestHandler = async (req, res) => {
       if (!sa.ok) return send(res, 403, sa);
       const bs = backup.status();
       const hcHealth = hc.verify();
+      const posture = security.posture({
+        backup: bs,
+        sessions: auth.activeSessions().length,
+        hashchain: { ok: hcHealth.ok, count: hcHealth.count },
+        lastErrors: (obs.health().recent || []).filter(x => x.level === 'error').slice(-8)
+      });
+      posture.authProvider = authProviderFor(req);
+      if (posture.authProvider === 'supabase') {
+        posture.emailConfigured = supabaseAuth.config().configured;
+        posture.emailVerificationRequired = true;
+        posture.emailProvider = 'supabase';
+        posture.warnings = (posture.warnings || []).filter(w => !/邮件网关/.test(w));
+      }
       return send(res, 200, {
         ok: true,
-        security: security.posture({
-          backup: bs,
-          sessions: auth.activeSessions().length,
-          hashchain: { ok: hcHealth.ok, count: hcHealth.count },
-          lastErrors: (obs.health().recent || []).filter(x => x.level === 'error').slice(-8)
-        }),
+        security: posture,
         note: '应用层加固不替代 WAF / 反向代理 / 系统防火墙；公网部署必须同时配置 HTTPS 与专业风控。'
       });
     }
