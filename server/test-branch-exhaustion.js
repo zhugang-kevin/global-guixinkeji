@@ -1278,6 +1278,52 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     ok('效果链跨文件汇总分支真实执行', all.ok && Array.isArray(all.sources.files) && filtered.ok && filtered.counts.inquiry === 0 && empty.ok);
   }
 
+  // 密钥环 / 迁移 / 删除台账 / 备份恢复分支真实执行
+  {
+    const pii = require('./pii-crypto');
+    const mig = require('./data-key-migration');
+    const dx = require('./deletion-ledger');
+    const bak = require('./backup-core');
+    const st = require('./store');
+    const saved = { key: process.env.OPC_DATA_KEY, version: process.env.OPC_DATA_KEY_VERSION, ring: process.env.OPC_DATA_KEY_RING };
+    process.env.OPC_DATA_KEY = 'branch-old-key';
+    delete process.env.OPC_DATA_KEY_VERSION; delete process.env.OPC_DATA_KEY_RING;
+    const oldCipher = pii.encryptText('branch-secret');
+    const sameCipher = pii.rekeyText(oldCipher);
+    process.env.OPC_DATA_KEY = 'branch-new-key';
+    process.env.OPC_DATA_KEY_VERSION = 'v2';
+    process.env.OPC_DATA_KEY_RING = JSON.stringify({ v1: 'branch-old-key' });
+    const newCipher = pii.rekeyText(oldCipher);
+    const plain = pii.decryptText(newCipher);
+    const badRing = (() => { const prev = process.env.OPC_DATA_KEY_RING; process.env.OPC_DATA_KEY_RING = '{bad'; try { pii.decryptText(oldCipher); return false; } catch (e) { return e.message === 'PII_KEY_RING_INVALID'; } finally { process.env.OPC_DATA_KEY_RING = prev; } })();
+    let badCipher = false; try { pii.decryptText('v1.bad'); } catch (e) { badCipher = e.message === 'PII_CIPHER_INVALID'; }
+    const tmpMig = fs.mkdtempSync(path.join(os.tmpdir(), 'opc-branch-mig-'));
+    fs.writeFileSync(path.join(tmpMig, 'orders.json'), JSON.stringify([{ piiEnc: oldCipher }]));
+    const dry = mig.migrateDir(tmpMig, { dryRun: true });
+    const migrated = mig.migrateDir(tmpMig);
+    const rollback = mig.rollback(migrated.backupDir, tmpMig);
+    const missingDir = mig.migrateDir(path.join(tmpMig, 'nope'));
+    fs.rmSync(tmpMig, { recursive: true, force: true });
+    const entry = dx.append({ type: 'shop', shopDomain: 'branch-redact.myshopify.com' });
+    const merged = dx.merge(dx.load(), [entry], { entries: [{ type: 'customer', shopDomain: 'branch-redact.myshopify.com', customerId: '1', orderIds: ['1'] }] });
+    const badRestore1 = bak.restore('../escape', { targetDir: tmpMig });
+    const badRestore2 = bak.restore('20990101-000000-000', { targetDir: tmpMig });
+    const badRestore3 = bak.restore('20990101-000000-000', {});
+    const upd = st.update('branch-lock.json', { n: 0 }, d => { d.n++; return d; });
+    const noUpd = st.update('branch-lock.json', { n: 0 }, () => false);
+    const cipherVer = pii.cipherVersion(newCipher);
+    const cipherCurrent = pii.isEncryptedWithCurrent(newCipher);
+    if (saved.key === undefined) delete process.env.OPC_DATA_KEY; else process.env.OPC_DATA_KEY = saved.key;
+    if (saved.version === undefined) delete process.env.OPC_DATA_KEY_VERSION; else process.env.OPC_DATA_KEY_VERSION = saved.version;
+    if (saved.ring === undefined) delete process.env.OPC_DATA_KEY_RING; else process.env.OPC_DATA_KEY_RING = saved.ring;
+    ok('密钥环/迁移/删除台账/备份恢复/文件更新分支真实执行',
+      oldCipher.startsWith('v1.') && sameCipher === oldCipher && newCipher.startsWith('v2.v2.') && plain === 'branch-secret' &&
+      cipherVer === 'v2' && cipherCurrent && badRing && badCipher &&
+      dry.ok && dry.filesChanged === 1 && migrated.ok && migrated.valuesRekeyed >= 1 && rollback.ok && missingDir.code === 'MIGRATION_DIR_INVALID' &&
+      merged.entries.length >= 2 && badRestore1.code === 'BACKUP_NAME_INVALID' && badRestore2.code === 'BACKUP_NOT_FOUND' &&
+      badRestore3.code === 'BACKUP_NOT_FOUND' && upd.n === 1 && noUpd.n === 1);
+  }
+
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();
   const covDir = process.env.OPC_BRANCH_COV_DIR;

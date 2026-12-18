@@ -257,11 +257,16 @@ function acquireFileLock(file, opts) {
       if (fd !== undefined) { try { fs.closeSync(fd); } catch (e2) { /* ignore */ } }
       if (!e || e.code !== 'EEXIST') throw e;
       const current = readLock(lockFile);
-      let stale = !current;
+      let stale = false;
       if (current) {
         let age = 0;
         try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (e2) { age = 0; }
         if (!current.pid || !isAlive(current.pid) || age > 60000) stale = true;
+      } else {
+        // 锁文件刚被另一进程创建、内容尚未写完：等待而不是误判为死锁。
+        let age = 0;
+        try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (e2) { age = 0; }
+        if (age > 5000) stale = true;
       }
       if (stale) {
         try { fs.unlinkSync(lockFile); } catch (e2) { if (e2 && e2.code !== 'ENOENT') { /* 下一轮重试 */ } }
