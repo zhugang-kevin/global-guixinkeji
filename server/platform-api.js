@@ -1125,6 +1125,7 @@ const requestHandler = async (req, res) => {
       return send(res, 200, {
         ok: true, paymentQrUrl: c.paymentQrUrl, paymentNote: c.paymentNote,
         priceCny: c.priceCny, periodMonths: c.periodMonths, contactNote: c.contactNote,
+        plans: planLimits.listPublic(),
         legal: {
           companyName: c.companyName || '',
           icpNo: c.icpNo || '',

@@ -37,10 +37,10 @@ async function until(check, what) {
   }
   assert.fail('未到达：' + what);
 }
-function page({ hash = '', storage = {}, intercept, publicSite = false } = {}) {
+function page({ hash = '', storage = {}, intercept, publicSite = false, search = '' } = {}) {
   const w = createSandbox(), doc = w.document;
   const hostname = publicSite ? 'global.guixinkeji.cn' : 'local.example.test';
-  w.location = { origin: 'https://' + hostname, hostname, protocol: 'https:', search: '', pathname: '/', hash };
+  w.location = { origin: 'https://' + hostname, hostname, protocol: 'https:', search, pathname: '/', hash };
   w.history = { replaceState() { w.location.hash = ''; } };
   Object.assign(w._storage, storage);
   doc.body.innerHTML = html.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1].replace(/<script[\s\S]*?<\/script>/g, '');
@@ -277,6 +277,18 @@ test('email verification survives reload, failed delivery is not a false success
     assert.equal(next.w.OPC.session.pending(), email);
     assert.ok(!JSON.stringify(next.w._storage).includes(password));
   } finally { security.sendEmail = original; }
+});
+test('customer entry: register URL opens register tab and pending page lists three plans', async () => {
+  const entry = fs.readFileSync(path.join(dir, 'register.html'), 'utf8');
+  assert.match(entry, /location\.replace\('\/\?tab=register'\)/);
+  const p = page({ search: '?tab=register', publicSite: true });
+  await until(() => p.get('btn_reg') && p.get('reg_user'), '注册页直达');
+  assert.ok(p.doc.querySelector('[data-tab="register"]').classList.contains('active'), '注册标签处于选中状态');
+  const cfg = await (await fetch(origin + '/api/config/public')).json();
+  assert.ok(Array.isArray(cfg.plans) && cfg.plans.length === 3, '公开配置返回三档套餐');
+  const pending = page({ storage: { opc_pending: 'new-customer@example.test' }, publicSite: true });
+  await until(() => pending.doc.querySelectorAll('#pending_price .plan-card').length === 3, '等待开通页显示三档套餐');
+  assert.match(pending.get('pending_price').textContent, /启航版|成长版|旗舰版/);
 });
 test('activated account with an empty store enters the dashboard, logs out visibly and logs back in', async () => {
   const email = 'returning@example.test';

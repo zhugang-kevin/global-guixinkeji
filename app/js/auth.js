@@ -97,9 +97,13 @@
     var exCard = document.getElementById('exp_explore');
     if (exCard) exCard.addEventListener('click', openExplore);
     var verifying = OPC.session.verifying();
+    var requestedTab = '';
+    try { requestedTab = new URLSearchParams(location.search || '').get('tab') || ''; } catch (e) { requestedTab = ''; }
     if (verifying && OPC.session.verifyingByLink()) showVerifySent(verifying);
     else if (verifying) showVerifyEmail(verifying);
-    else showTab(pending ? 'pending' : 'login');
+    else if (pending) showTab('pending');
+    else if (requestedTab === 'register' || requestedTab === 'reset') showTab(requestedTab);
+    else showTab('login');
     loadFirstRun();
     loadSecurityInfo();
   }
@@ -435,6 +439,7 @@
         '<div class="field"><label for="reg_user">邮箱</label><input id="reg_user" type="email" autocomplete="username" placeholder="用于登录和找回密码"></div>' +
         '<div class="field" style="margin-top:10px"><label for="reg_pwd">密码（至少 6 位）</label><input id="reg_pwd" type="password" autocomplete="new-password" maxlength="200" placeholder="自己想一个，别用生日"></div>' +
         '<div class="field" style="margin-top:10px"><label for="reg_name">店铺名（可以不填）</label><input id="reg_name" type="text" placeholder="例如：小林手作"></div>' +
+        '<p class="auth-intro">注册并确认邮箱后，在「等待开通」页查看三档套餐与开通方式；平台负责人核对付款后为你开通账号和对应额度。</p>' +
         (officialSite && securityInfo && !securityInfo.emailConfigured
           ? '<p class="auth-intro" id="reg_note">邮箱验证暂未开启：提交后账号进入待开通状态，平台负责人核对后即可开通正式服务；未开通前可以先免费体验。</p>'
           : '') +
@@ -694,7 +699,18 @@
       if (!cfg) return;
       var p = document.getElementById('pending_price');
       var n = document.getElementById('pending_note');
-      if (p) p.textContent = cfg.paymentNote || '请确认当前套餐并联系平台负责人开通；对公付款方式与金额以平台合同或报价为准，不向个人账户转账。';
+      if (p) {
+        var plans = Array.isArray(cfg.plans) ? cfg.plans : [];
+        var planHtml = plans.length ? '<div class="plan-grid" style="margin-top:8px">' + plans.map(function (pl) {
+          var pr = pl.price ? ('<b>' + OPC.esc(pl.price.monthly) + ' 元/月</b> · ' + OPC.esc(pl.price.yearly) + ' 元/年') : '按合同报价';
+          var lim = pl.limits || {};
+          return '<div class="plan-card"><div class="plan-card-head"><h3>' + OPC.esc(pl.label || pl.id) + '</h3><span>' + pr + '</span></div>' +
+            '<div class="hint">' + OPC.esc(pl.tagline || '') + '</div>' +
+            '<div class="hint">店铺 ' + OPC.esc(lim.stores === undefined ? '—' : lim.stores) + ' · 落地页 ' + OPC.esc(lim.landingPages === undefined ? '—' : lim.landingPages) + ' · 内容分发 ' + OPC.esc(lim.distributionItems === undefined ? '—' : lim.distributionItems) + '</div></div>';
+        }).join('') + '</div>' : '';
+        p.innerHTML = (cfg.paymentNote ? '<div class="hint">' + OPC.esc(cfg.paymentNote) + '</div>' : '') + planHtml +
+          '<div class="hint">不向个人账户转账；对公付款方式与金额以平台负责人确认的合同/报价为准。</div>';
+      }
       if (n) n.textContent = cfg.contactNote || '对公转账后把回单/流水号发给管理员，核对到账后开通。';
     });
   }

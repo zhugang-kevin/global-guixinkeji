@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T14:33:24.101Z",
+  "generatedAt": "2026-12-18T15:13:45.424Z",
   "tool": "tools/verify-browser.js",
   "node": "v24.16.0",
   "viewportChecks": [
@@ -114,14 +114,14 @@
     },
     {
       "name": "03-business-view-1440x900.png",
-      "bytes": 99675,
-      "sha256": "d1b47f62f1fe3acf2ceda2c6a7c8d603fb3cf69593a805f413b89763eadc2840",
+      "bytes": 99551,
+      "sha256": "1d5b69cc5ded5b168bbef26a23340ecce0e0fd359522e016fb401c5e20b9d765",
       "png": true
     },
     {
       "name": "04-dashboard-1024x768.png",
-      "bytes": 69541,
-      "sha256": "cace36300e19cad6eed4d28c011ee815742dc5902182fb125bc1f5b1abd8f49d",
+      "bytes": 69431,
+      "sha256": "707ef9704c057bd5a62e778de81d62e484c824130ab5724196efb293c5f32e82",
       "png": true
     }
   ],
