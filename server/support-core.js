@@ -1192,7 +1192,8 @@ const SCRIPTS = {
   AUTH_SERVICE_ERROR: { scene: '账号服务返回异常', reply: '账号服务没有返回可用结果，请稍后重试；多次失败请联系平台负责人。', steps: ['稍后重试', '仍失败联系平台负责人'], escalate: false },
   AUTH_PROVIDER_SUPABASE: { scene: '当前站点使用独立账号', reply: '当前站点使用独立账号，不再接受其他站点的登录票据或旧验证码。请直接在本站登录、注册或找回密码。', steps: ['返回本站登录页', '使用本站注册邮箱和密码'], escalate: false },
   AUTH_PROVIDER_LOCAL: { scene: '当前站点未启用独立邮箱确认', reply: '当前站点不是独立账号模式，请使用本站原有的验证方式。', steps: ['返回登录页', '按页面提示完成验证'], escalate: false },
-  ACCOUNT_CONFLICT: { scene: '同一邮箱存在多个旧账号或身份绑定冲突', reply: '这个邮箱在平台里对应多个账号，或已经绑定过其他登录身份，系统没有自动合并或授权。请联系平台负责人核对后处理。', steps: ['核对当前登录邮箱', '联系平台负责人合并或解绑旧账号'], escalate: true }
+  ACCOUNT_CONFLICT: { scene: '同一邮箱存在多个旧账号或身份绑定冲突', reply: '这个邮箱在平台里对应多个账号，或已经绑定过其他登录身份，系统没有自动合并或授权。请联系平台负责人核对后处理。', steps: ['核对当前登录邮箱', '联系平台负责人合并或解绑旧账号'], escalate: true },
+  ACCOUNT_MIGRATION_REQUIRED: { scene: '旧账号尚未绑定独立账号', reply: '这个账号还没有绑定独立账号，不能直接发送找回密码邮件。请让商家先用同一邮箱在登录页完成注册并确认邮箱，绑定后再操作。', steps: ['让商家打开登录页用同一邮箱注册', '点击邮箱里的确认链接完成绑定', '由平台负责人重新发送找回密码邮件'], escalate: false }
 
 };
 
@@ -1395,6 +1396,7 @@ const SCRIPT_LABELS = {
   AUTH_PROVIDER_SUPABASE: '当前站点使用独立账号，不接受旧票据',
   AUTH_PROVIDER_LOCAL: '当前站点未启用独立邮箱确认',
   ACCOUNT_CONFLICT: '同一邮箱存在多个旧账号或身份绑定冲突',
+  ACCOUNT_MIGRATION_REQUIRED: '旧账号尚未绑定独立账号',
   SSO_NOT_CONFIGURED: '统一登录还没配置好',
   SSO_CONFIG_ERROR: '统一登录没通过',
   SSO_UNAVAILABLE: '授权中心暂时连不上',

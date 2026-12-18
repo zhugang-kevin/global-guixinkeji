@@ -370,7 +370,7 @@ function createCdp(wsUrl) {
       (afterLogin.user === su.displayName || afterLogin.user === su.username ||
        (!!su.displayName && afterLogin.user.indexOf(su.displayName) >= 0)),
       'topbar=' + afterLogin.user + ' session=' + String(afterLogin.sessionUser).slice(0, 160));
-    ok('左导航持久渲染出 ≥ 8 个真实视图入口', afterLogin.navItems >= 8, 'navItems=' + afterLogin.navItems);
+    ok('左导航持久渲染出平台负责人视图入口（≥ 4）', afterLogin.navItems >= 4, 'navItems=' + afterLogin.navItems);
     ok('内容区与状态栏均有真实文本（非空壳）',
       afterLogin.contentLen > 20 && afterLogin.statusLen > 0,
       'content=' + afterLogin.contentLen + ' status=' + afterLogin.statusLen);
@@ -386,6 +386,9 @@ function createCdp(wsUrl) {
       d1440.navW > 0 && d1440.topbarH > 0 && d1440.statusH > 0, JSON.stringify(d1440));
 
     section('D 真实点击导航切换视图');
+    // 平台负责人视图里「更多工具」默认折叠，先真实点开再逐个点击。
+    await evaluate(`(()=>{ document.querySelectorAll('.nav-group-toggle').forEach(b=>{ if (b.getAttribute('aria-expanded') !== 'true') b.click(); }); return 1; })()`);
+    await sleep(300);
     const navItems = await evaluate(`Array.from(document.querySelectorAll('.nav-item')).map(b=>({id:b.getAttribute('data-view'),text:(b.textContent||'').trim()}))`);
     const picks = [navItems[1], navItems[2], navItems[3]].filter(Boolean);
     const beforeTitle = afterLogin.title;
@@ -452,8 +455,8 @@ function createCdp(wsUrl) {
       })()`);
       if (modalTxt) break;
     }
-    ok('点「重置密码」真的弹出确认框，并写明后果（下线 / 作废旧码 / 必须改密）',
-      clicked === 'clicked' && /重置/.test(modalTxt) && /下线/.test(modalTxt) && /改密码/.test(modalTxt),
+    ok('点「重置密码」真的弹出确认框，并写明后果（下线 / 设置新密码 / 重新验证）',
+      clicked === 'clicked' && /重置/.test(modalTxt) && /下线/.test(modalTxt) && /设置新密码|改密码/.test(modalTxt),
       clicked + ' :: ' + modalTxt.slice(0, 120));
     // 关掉弹窗，避免影响后续截图
     await evaluate(`(()=>{ const b=document.querySelector('.modal-back .modal .x'); if(b) b.click(); return 1; })()`);

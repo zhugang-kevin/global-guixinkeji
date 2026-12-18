@@ -2243,6 +2243,9 @@ const requestHandler = async (req, res) => {
             const u = auth.loadUsers().find(x => x.username === b.username || (x.email && x.email === b.username));
             if (!u) return { ok: false, code: 'NOT_FOUND', msg: '账号不存在' };
             if (!u.email) return { ok: false, code: 'EMAIL_REQUIRED', msg: '该账号还没有邮箱，请先补齐邮箱后再发送找回密码邮件' };
+            if (!u.supabaseUserId) {
+              return { ok: false, code: 'ACCOUNT_MIGRATION_REQUIRED', status: 409, msg: '该账号尚未绑定独立账号：请让商家先在登录页用同一邮箱完成注册并确认邮箱，绑定后再由平台发送找回密码邮件' };
+            }
             const sent = await supabaseAuth.requestPasswordReset(u.email);
             if (!sent.ok) return sent;
             return {

@@ -1787,9 +1787,15 @@
       if (!res) return;
       var box = document.getElementById('admin_users');
       if (!box) return;
+      var allUsers = res.users || [];
+      Shell.setStatus([
+        { k: '当前', v: '平台管理' },
+        { k: '账号', v: String(allUsers.length) },
+        { k: '商家', v: String(allUsers.filter(function (x) { return x.role !== 'superadmin'; }).length) }
+      ]);
       T.mountTable(box, {
         id: 'admin-users',
-        rows: res.users || [],
+        rows: allUsers,
         emptyText: '还没有商家账号',
         searchPlaceholder: '搜账号或店铺名…',
         columns: [

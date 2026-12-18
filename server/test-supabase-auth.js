@@ -434,3 +434,15 @@ test('配置指定管理员邮箱：已确认后把既有本地账号提升为�
     delete process.env.OPC_BOOTSTRAP_ADMIN_EMAIL;
   }
 });
+
+test('未绑定独立账号的旧账号不能直接发送找回密码邮件', async () => {
+  await boot();
+  const email = 'legacy-unbound@example.test';
+  writeUsers([...usersFile(), { username: email, email, role: 'user', authorized: true, plan: 'starter', authProvider: 'sso' }]);
+  const auth = require('./auth-core');
+  const sa = await auth.login({ username: 'superadmin', password: process.env.SUPERADMIN_PWD }, '127.0.0.1');
+  assert.equal(sa.ok, true);
+  const out = await req('POST', '/api/admin/user/reset-password', { username: email }, sa.token);
+  assert.equal(out.body.ok, false);
+  assert.equal(out.body.code, 'ACCOUNT_MIGRATION_REQUIRED');
+});
