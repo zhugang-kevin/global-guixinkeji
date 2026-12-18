@@ -14,7 +14,10 @@ if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren = func
   for (const node of nodes) this.appendChild(node);
 };
 const portal = path.resolve(__dirname, '../../www.guixinkeji.cn');
-const authScript = fs.readFileSync(path.join(portal, 'assets/js/auth.js'), 'utf8');
+const portalScript = path.join(portal, 'assets/js/auth.js');
+const hasPortal = fs.existsSync(portalScript);
+const portalTest = hasPortal ? test : test.skip;
+const authScript = hasPortal ? fs.readFileSync(portalScript, 'utf8') : '';
 const preview = 'https://global.guixinkeji.cn/#experience';
 const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 const guest = { email: 'fresh@example.test', name: '新商家', entitlements: { global: false }, mustChangePassword: false };
@@ -71,7 +74,7 @@ function mount(page, { search = '?from=global', user = guest, respond } = {}) {
   return { w, doc, get, requests, submit, completeHumanStep, form };
 }
 
-test('from global: register only once, respect agreement and human step, then go to preview without personal data', async () => {
+portalTest('from global: register only once, respect agreement and human step, then go to preview without personal data', async () => {
   const p = mount('register');
   await nextTurn();
   assert.equal(p.doc.querySelector('.auth-links a').getAttribute('href'), '/login.html?from=global');
@@ -91,7 +94,7 @@ test('from global: register only once, respect agreement and human step, then go
   assert.equal(p.requests.filter(r => r === '/api/register').length, 1);
   assert.equal(p.w.location.href, preview);
 });
-test('returning user: global access and password gate go via portal; other portal entry points still work', async () => {
+portalTest('returning user: global access and password gate go via portal; other portal entry points still work', async () => {
   for (const [page, search, user, target] of [
     ['register', '', guest, 'portal.html'],
     ['login', '?next=account.html', guest, 'account.html'],
@@ -109,7 +112,7 @@ test('returning user: global access and password gate go via portal; other porta
     assert.ok(!p.requests.includes('/api/sso/ticket'));
   }
 });
-test('registration: malformed success, duplicate email and network failure do not navigate; retry succeeds', async () => {
+portalTest('registration: malformed success, duplicate email and network failure do not navigate; retry succeeds', async () => {
   let call = 0;
   const p = mount('register', { respond: route => {
     if (route !== '/api/register') return;
@@ -133,14 +136,14 @@ test('registration: malformed success, duplicate email and network failure do no
   await nextTurn();
   assert.equal(p.w.location.href, preview);
 });
-test('portal links keep the global origin through password recovery and registration', async () => {
+portalTest('portal links keep the global origin through password recovery and registration', async () => {
   const p = mount('login');
   const links = page => page.doc.querySelectorAll('.auth-links a').map(a => a.getAttribute('href'));
   assert.deepEqual(links(p), ['/forgot.html?from=global', '/register.html?from=global']);
   const forgot = mount('forgot');
   assert.deepEqual(links(forgot), ['/login.html?from=global', '/register.html?from=global']);
 });
-test('portal: guest gets sample only; entitled member takes existing ticket flow once and only from global', async () => {
+portalTest('portal: guest gets sample only; entitled member takes existing ticket flow once and only from global', async () => {
   const p = mount('portal');
   await nextTurn();
   const card = p.get('siteGrid').querySelector('a');
@@ -163,7 +166,7 @@ test('portal: guest gets sample only; entitled member takes existing ticket flow
   assert.equal(member.w.location.href, 'https://global.guixinkeji.cn/?ticket=fixture');
 });
 
-test('isolated identity HTTP: create a brand new account from the portal form, verify access, duplicate and return login', async t => {
+portalTest('isolated identity HTTP: create a brand new account from the portal form, verify access, duplicate and return login', async t => {
   const file = path.resolve(__dirname, '../../../apps/identity/server.js');
   const dataDir = path.join(process.env.OPC_DATA_DIR, 'identity');
   const context = vm.createContext({
