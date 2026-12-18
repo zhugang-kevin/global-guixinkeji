@@ -292,12 +292,20 @@
   function openUserMenu() {
     var u = OPC.session.user();
     if (!u) return;
-    var exp = u.expiresAt ? OPC.fmtDate(u.expiresAt) : '永久';
-    var days = (u.expiresAt && u.daysLeft !== null && u.daysLeft !== undefined) ? ('剩 ' + u.daysLeft + ' 天') : '';
+    function datesHtml(x) {
+      var act = x && x.authorized ? ((x.activatedAt || x.authorizedAt) ? OPC.fmtDate(x.activatedAt || x.authorizedAt) : '未记录') : '尚未激活';
+      var exp = '—';
+      if (x && x.authorized) {
+        if (!x.expiresAt) exp = '长期';
+        else if (x.expired) exp = OPC.fmtDate(x.expiresAt) + '（已到期）';
+        else exp = OPC.fmtDate(x.expiresAt) + (x.daysLeft !== null && x.daysLeft !== undefined ? '（剩 ' + x.daysLeft + ' 天）' : '');
+      }
+      return '激活日期：<b>' + OPC.esc(act) + '</b><br>服务到期日：<b>' + OPC.esc(exp) + '</b>';
+    }
     var html = '<div style="font-size:13px;line-height:1.9">' +
       '<div><b>' + OPC.esc(u.displayName || u.username) + '</b> <span class="muted">@' + OPC.esc(u.username) + '</span></div>' +
       '<div class="muted">身份：' + OPC.esc(u.role === 'superadmin' ? '平台负责人' : '商家') + '</div>' +
-      '<div class="muted">服务到期日：<b>' + OPC.esc(exp) + '</b> ' + OPC.esc(days) + '</div>' +
+      '<div class="muted" id="user_plan_dates">' + datesHtml(u) + '</div>' +
       '<div class="muted" id="sess_ttl">登录状态：已登录</div></div>';
     var h = OPC.openModal({
       title: '我的账号',
@@ -307,11 +315,17 @@
         { label: '退出登录', kind: 'danger', onClick: function (hh) { hh.close(); logout(); } }
       ]
     });
-    // 会话有效期来自服务端（持久化会话的真实剩余时间，不是前端猜的）
+    // 会话有效期与账号日期来自服务端（平台负责人续期后无需重新登录即可看到最新日期）
     OPC.apiGet('/api/auth/session').then(function (r) {
       var box = document.getElementById('sess_ttl');
       if (box && r && r.ok && r.session) {
         box.textContent = '登录状态：已登录（' + r.session.ttlMinutes + ' 分钟后自动续期）';
+      }
+      if (r && r.ok && r.user) {
+        OPC.session.updateUser(r.user);
+        var dates = document.getElementById('user_plan_dates');
+        if (dates) dates.innerHTML = datesHtml(r.user);
+        updateTopbar();
       }
     }).catch(function () { /* 服务端不可达时保留默认文案 */ });
     return h;

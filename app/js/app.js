@@ -21,6 +21,9 @@
     if (Shell.rebuildNav) Shell.rebuildNav();
     Shell.updateTopbar();
     Shell.paintConn(OPC.isConnected());
+    if (OPC.refreshSession) OPC.refreshSession().then(function (freshUser) {
+      if (freshUser && Shell.updateTopbar && OPC.session.get()) Shell.updateTopbar();
+    });
 
     var u = OPC.session.user();
     var isPlatform = !!(u && u.role === 'superadmin');

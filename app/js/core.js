@@ -54,6 +54,13 @@
     user: function () {
       try { return JSON.parse(global.sessionStorage.getItem('opc_user') || 'null'); } catch (e) { return null; }
     },
+    updateUser: function (user) {
+      if (!user || typeof user !== 'object') return;
+      try {
+        var cur = session.user() || {};
+        global.sessionStorage.setItem('opc_user', JSON.stringify(Object.assign({}, cur, user)));
+      } catch (e) { }
+    },
     pending: function () { try { return global.sessionStorage.getItem('opc_pending') || ''; } catch (e) { return ''; } },
     setPending: function (u) {
       try {
@@ -367,6 +374,19 @@
   }
   function apiGet(path, opts) { return api('GET', path, undefined, opts); }
   function apiPost(path, body, opts) { return api('POST', path, body === undefined ? {} : body, opts); }
+
+  /* 刷新当前账号资料（授权/到期日/套餐可能已被平台负责人更新） */
+  function refreshSession() {
+    var token = session.get();
+    if (!token) return Promise.resolve(null);
+    return apiGet('/api/auth/session').then(function (r) {
+      if (r && r.ok && r.user && token === session.get()) {
+        session.updateUser(r.user);
+        return r.user;
+      }
+      return null;
+    }).catch(function () { return null; });
+  }
 
   // ============================================================
   // 严格模式兜底：关键写要求「谁 / 为何 / 影响」显式留痕。
@@ -695,6 +715,7 @@
   global.OPC = {
     API_BASE: API_BASE,
     api: api, apiGet: apiGet, apiPost: apiPost, apiPostCtx: apiPostCtx, guard: guard,
+    refreshSession: refreshSession,
     explain: explain, looksTechnical: looksTechnical, EXPLAIN: EXPLAIN,
     ApiError: ApiError, setUnauthorizedHandler: setUnauthorizedHandler,
     checkApi: checkApi, isConnected: isConnected, apiBase: apiBase,

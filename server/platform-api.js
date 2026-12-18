@@ -1631,6 +1631,7 @@ const requestHandler = async (req, res) => {
       const planId = planLimits.planOf(planOwner);
       const plan = planLimits.getPlan(planId);
       const localUser = auth.loadUsers().find(u => String(u.username || '').toLowerCase() === String(planOwner || '').toLowerCase() || String(u.email || '').toLowerCase() === String(planOwner || '').toLowerCase());
+      const planUser = localUser ? auth.publicUser(localUser) : null;
       const usage = {
         stores: storeCore.list(planOwner).length,
         landingPages: merchantLanding.list(planOwner).length,
@@ -1641,8 +1642,12 @@ const requestHandler = async (req, res) => {
         current: {
           id: plan.id, label: plan.label, tagline: plan.tagline, price: plan.price,
           limits: plan.limits, services: plan.services, notes: plan.notes,
-          authorized: !!(localUser && localUser.authorized),
-          expiresAt: (localUser && localUser.expiresAt) || null
+          authorized: planUser ? planUser.authorized : false,
+          activatedAt: planUser ? planUser.activatedAt : null,
+          authorizedAt: planUser ? planUser.authorizedAt : null,
+          expiresAt: planUser ? planUser.expiresAt : null,
+          expired: planUser ? planUser.expired : false,
+          daysLeft: planUser ? planUser.daysLeft : null
         },
         usage
       });

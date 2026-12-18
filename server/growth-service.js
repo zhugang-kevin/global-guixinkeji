@@ -65,7 +65,136 @@ function addEvent(owner, input) {
   return { ok: true, event: ev };
 }
 function listEvents(owner) { return mine(load().events, owner).slice(-500); }
-function funnel(owner, productId) { return core.effectFunnel(mine(load().events, owner).filter((e) => !productId || e.productId === productId)); }
+function normKey(v) { return String(v || '').trim().toLowerCase(); }
+function productMatch(rec, productId) { return !productId || (rec && rec.productId === productId); }
+function isSystemMirror(e) { return /^system:/.test(String(e && e.source || '')); }
+
+// 效果链不是只看 growth.json 的事件：直接汇总经营流程、订单台账、结算单与增长询盘，
+// 系统自动写入的镜像事件只作对账参考，避免重复计数或事件丢失导致漏斗断链。
+function funnel(owner, productId) {
+  const pid = String(productId || '').trim() || null;
+  const d = load();
+  const counts = { impression: 0, click: 0, inquiry: 0, quote: 0, accepted: 0, order: 0 };
+  const manual = { inquiry: 0, quote: 0, accepted: 0, order: 0 };
+  const mirror = { inquiry: 0, quote: 0, accepted: 0, order: 0 };
+  let manualEventCount = 0;
+  const events = mine(d.events, owner).filter(e => productMatch(e, pid));
+  for (const e of events) {
+    const type = String(e.type || '');
+    const n = Number(e.value);
+    const val = Number.isFinite(n) ? Math.max(0, n) : 1;
+    if (type === 'impression' || type === 'click') {
+      counts[type] += val;
+      if (!isSystemMirror(e)) manualEventCount += 1;
+      continue;
+    }
+    if (!Object.prototype.hasOwnProperty.call(manual, type)) continue;
+    if (isSystemMirror(e)) { mirror[type] += val; continue; }
+    manual[type] += val;
+    counts[type] += val;
+    manualEventCount += 1;
+  }
+
+  const flowDb = require('./flow-store').load();
+  const flowInquiries = (flowDb.inquiries || []).filter(x => x.owner === owner && productMatch(x, pid));
+  const flowQuotes = (flowDb.quotes || []).filter(x => x.owner === owner && productMatch(x, pid));
+  const quoteProduct = new Map();
+  for (const q of (flowDb.quotes || [])) if (q.owner === owner) quoteProduct.set(q.quoteId || q.id, q.productId);
+  const quoteIds = new Set(flowQuotes.map(q => q.quoteId || q.id).filter(Boolean));
+  const flowAcceptances = (flowDb.acceptances || []).filter(a =>
+    a.owner === owner && a.decision === 'accept' && (!pid || quoteProduct.get(a.quoteId) === pid));
+  const acceptedKeys = new Set(flowAcceptances.map(a => [a.quoteId, a.quoteVersion || 1].join('::')));
+  const flowOrders = (flowDb.orders || []).filter(x => x.owner === owner && productMatch(x, pid));
+  const growthInquiries = mine(d.inquiries, owner).filter(x => productMatch(x, pid));
+
+  counts.inquiry += growthInquiries.length + flowInquiries.length;
+  counts.quote += quoteIds.size;
+  counts.accepted += acceptedKeys.size;
+
+  const nodes = require('./ecosystem-nodes');
+  const flowOrderById = new Map();
+  for (const o of (flowDb.orders || [])) if (o.owner === owner && o.orderId) flowOrderById.set(normKey(o.orderId), o);
+  const ledgerAllRaw = nodes.listOrders(owner);
+  const ledgerAll = ledgerAllRaw.filter(o => o && o.status !== 'cancelled');
+  const ledgerOrders = ledgerAll.filter(o => {
+    if (!pid) return true;
+    const linked = flowOrderById.get(normKey(o.orderNo));
+    return o.productId === pid || o.listingId === pid || !!(linked && linked.productId === pid);
+  });
+  const ledgerKeys = new Set(ledgerOrders.map(o => normKey(o.orderNo || o.externalId || o.id)).filter(Boolean));
+  let extraFlowOrders = 0;
+  for (const o of flowOrders) {
+    const key = normKey(o.orderId);
+    if (key && ledgerKeys.has(key)) continue;
+    extraFlowOrders++;
+  }
+  counts.order += ledgerOrders.length + extraFlowOrders;
+
+  const settlement = require('./settlement-core');
+  const allSettlements = settlement.list(owner);
+  const matchedOrderNos = new Set(ledgerOrders.map(o => normKey(o.orderNo)).filter(Boolean));
+  const settlements = pid ? allSettlements.filter(s => s.orderNo && matchedOrderNos.has(normKey(s.orderNo))) : allSettlements;
+  let cnyNet = 0;
+  for (const s of settlements) cnyNet += Number(s.cnyNet) || 0;
+  const settledNos = new Set(settlements.map(s => normKey(s.orderNo)).filter(Boolean));
+  const settledOrders = ledgerOrders.filter(o => settledNos.has(normKey(o.orderNo))).length;
+  const ordersWithoutSettlement = ledgerOrders.filter(o => !settledNos.has(normKey(o.orderNo))).length;
+  const flowOrderRevenueCny = flowOrders.reduce((sum, o) => sum + (Number(o.revenueCny) || 0), 0);
+
+  const plans = mine(d.missionPlans, owner).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const activePlan = plans.find(p => p.status === 'active') || null;
+  let missionReported = null;
+  if (!pid && activePlan) {
+    const daily = mine(d.missionDaily, owner).filter(x => x.planId === activePlan.id);
+    missionReported = {
+      planId: activePlan.id,
+      daysRecorded: daily.length,
+      orders: daily.reduce((s, x) => s + (Number(x.orders) || 0), 0),
+      visits: daily.reduce((s, x) => s + (Number(x.visits) || 0), 0),
+      revenue: Math.round(daily.reduce((s, x) => s + (Number(x.revenue) || 0), 0) * 100) / 100
+    };
+  }
+
+  const hasData = Object.values(counts).some(v => v > 0);
+  const note = hasData
+    ? '汇总自增长事件、经营流程、订单台账与结算单；未接入的渠道不推断。'
+    : '样本不足：还没有曝光、点击、咨询、报价、接受或订单记录';
+  const out = core.funnelFromCounts(counts, note);
+  return Object.assign(out, {
+    scope: { productId: pid },
+    sources: {
+      files: ['growth.json', 'business_flow.json', 'orders.json', 'settlements.json'],
+      growthInquiries: growthInquiries.length,
+      flowInquiries: flowInquiries.length,
+      flowQuotes: quoteIds.size,
+      flowAcceptances: acceptedKeys.size,
+      flowOrders: flowOrders.length,
+      ledgerOrders: ledgerOrders.length,
+      cancelledLedgerOrders: ledgerAllRaw.filter(o => o && o.status === 'cancelled').length,
+      settlements: settlements.length,
+      manualEvents: manualEventCount,
+      systemMirrorEvents: Object.values(mirror).reduce((a, b) => a + b, 0)
+    },
+    revenue: {
+      settlements: settlements.length,
+      cnyNet: Math.round(cnyNet * 100) / 100,
+      settledOrders,
+      ordersWithoutSettlement,
+      flowOrderRevenueCny: Math.round(flowOrderRevenueCny * 100) / 100
+    },
+    reconciliation: {
+      recordCounts: {
+        inquiry: growthInquiries.length + flowInquiries.length,
+        quote: quoteIds.size,
+        accepted: acceptedKeys.size,
+        order: ledgerOrders.length + extraFlowOrders
+      },
+      manualEventCounts: manual,
+      systemEventCounts: mirror
+    },
+    mission: missionReported
+  });
+}
 
 function addInquiry(owner, input) {
   const text = String(input.text || '').trim();

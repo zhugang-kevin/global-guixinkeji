@@ -1269,6 +1269,15 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
       present.subscriptions.every(x => x.existing && x.id) && !elsewhere.ok && elsewhere.failed === 11);
   }
 
+  // 效果链跨文件分支：空 owner、无商品筛选与指定商品筛选都真实执行
+  {
+    const gsvc = require('./growth-service');
+    const all = gsvc.funnel('superadmin');
+    const filtered = gsvc.funnel('superadmin', 'NO-SUCH-PRODUCT');
+    const empty = gsvc.funnel('branch-missing-owner', 'NO-SUCH-PRODUCT');
+    ok('效果链跨文件汇总分支真实执行', all.ok && Array.isArray(all.sources.files) && filtered.ok && filtered.counts.inquiry === 0 && empty.ok);
+  }
+
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();
   const covDir = process.env.OPC_BRANCH_COV_DIR;

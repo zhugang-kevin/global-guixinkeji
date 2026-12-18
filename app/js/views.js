@@ -205,10 +205,12 @@
       safeGet('/api/stores'),
       safeGet('/api/onboarding/progress'),
       safeGet('/api/ai/status'),
-      safeGet('/api/shopify/delivery')
+      safeGet('/api/shopify/delivery'),
+      OPC.refreshSession ? OPC.refreshSession() : Promise.resolve(null)
     ]).then(function (all) {
       if (!target || target !== document.getElementById('dash_hero')) return;
       var kres = all[0] || {}, sres = all[1] || {}, pg = all[2] || {}, ares = all[3] || {}, dres = all[4] || {};
+      var freshUser = all[5] || OPC.session.user() || u;
       var k = kres.kpi || {};
       var stores = sres.stores || [];
       var steps = (pg.steps || []).map(function (s) { return s; });
@@ -228,9 +230,19 @@
       }
       var metaEl = document.getElementById('dash_meta');
       if (metaEl) {
-        var uname = (u && (u.displayName || u.username)) || '你';
-        var days = (u && u.expiresAt) ? Math.ceil((new Date(u.expiresAt) - new Date()) / 86400000) : null;
-        metaEl.textContent = uname + ' · ' + (days === null ? '服务长期有效' : ('服务到期 ' + OPC.fmtDate(u.expiresAt) + '（剩 ' + days + ' 天）'));
+        var uname = (freshUser && (freshUser.displayName || freshUser.username)) || '你';
+        var isAuthorized = !!(freshUser && freshUser.authorized);
+        var activated = freshUser && (freshUser.activatedAt || freshUser.authorizedAt);
+        var activatedText = !isAuthorized ? '尚未激活' : (activated ? OPC.fmtDate(activated) : '未记录');
+        var expiresText = '—';
+        if (isAuthorized) {
+          if (!freshUser.expiresAt) expiresText = '长期有效';
+          else if (freshUser.expired) expiresText = OPC.fmtDate(freshUser.expiresAt) + '（已到期）';
+          else expiresText = OPC.fmtDate(freshUser.expiresAt) + (freshUser.daysLeft !== null && freshUser.daysLeft !== undefined ? '（剩 ' + freshUser.daysLeft + ' 天）' : '');
+        }
+        metaEl.innerHTML = '<span class="dash-account-name">' + OPC.esc(uname) + '</span> · ' +
+          '<span class="dash-account-date" data-account-date="activated">激活日期：<b>' + OPC.esc(activatedText) + '</b></span> · ' +
+          '<span class="dash-account-date" data-account-date="expires">到期日期：<b>' + OPC.esc(expiresText) + '</b></span>';
       }
 
       var heroT = document.getElementById('dash_next_title');
@@ -4354,7 +4366,7 @@
         '</div><div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="gr_recipe">生成内容配方</button></div><div id="gr_recipe_out" class="hint" style="margin-top:8px"></div>' +
         '<div class="form-grid c2" style="margin-top:12px"><label>已生成内容<select id="gr_recipe_sel"></select></label>' + field('发布链接/凭证', input('gr_pub_url', 'https://…')) + '</div>' +
         '<div class="row" style="margin-top:8px"><button type="button" class="btn" id="gr_publish">标记已发布</button></div><div id="gr_pub_out" class="hint" style="margin-top:8px"></div>') +
-      card('效果链', '只看本系统或你导入的事件；缺数据的段显示为空。', '<button type="button" class="btn" id="gr_funnel">刷新效果链</button><div id="gr_funnel_out" class="hint" style="margin-top:8px"></div>') +
+      card('效果链', '汇总增长事件、经营流程、订单台账和结算单；缺数据的段显示为空，系统镜像事件不重复计数。', '<button type="button" class="btn" id="gr_funnel">刷新效果链</button><div id="gr_funnel_out" class="hint" style="margin-top:8px">读取中…</div>') +
       card('内容实验 / 回访 / 经营账', '样本不足不下结论；经营账没有来源和期间只能算估算。', '<div class="form-grid c3">' +
         field('实验名称', input('gr_exp_name', '如：首图 A/B')) + field('版本 A', '<select id="gr_exp_a"></select>') + field('版本 B', '<select id="gr_exp_b"></select>') +
         '</div><div class="row" style="margin-top:8px"><button type="button" class="btn" id="gr_exp">创建实验</button></div><div id="gr_exp_out" class="hint" style="margin-top:6px"></div>' +
@@ -4368,7 +4380,11 @@
         field('咨询内容', '<textarea id="gr_text" rows="2" placeholder="买方原话"></textarea>', '', 2) +
         '</div><div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="gr_add_inq">加入接力箱</button></div><div id="gr_inq_list" class="hint" style="margin-top:8px"></div>');
     if (global.OPCOutcomes) global.OPCOutcomes.mount(document.getElementById('growth_outcomes'), hoDownload);
-    flowLoadProducts('gr');
+    flowLoadProducts('gr', function () {
+      var sel = document.getElementById('gr_product');
+      if (sel) sel.onchange = refreshFunnel;
+      refreshFunnel();
+    });
     function refreshToday() {
       OPC.apiGet('/api/growth/today').then(function (r) {
         var out = document.getElementById('gr_today'); if (!out || !r || !r.ok) return;
@@ -4478,21 +4494,40 @@
         refreshToday();
       }).catch(function (e) { OPC.toastErr('发布记录失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
-    document.getElementById('gr_funnel').onclick = function () {
-      var productId = document.getElementById('gr_product').value;
+    function refreshFunnel() {
+      var out = document.getElementById('gr_funnel_out'); if (!out) return;
+      var sel = document.getElementById('gr_product');
+      var productId = sel ? sel.value : '';
       OPC.apiGet('/api/growth/funnel' + (productId ? '?productId=' + encodeURIComponent(productId) : '')).then(function (r) {
-        var out = document.getElementById('gr_funnel_out'); if (!r || !r.ok) { out.textContent = '读取失败'; return; }
-        var c = r.counts || {};
-        out.innerHTML = '曝光 ' + (c.impression || 0) + ' · 点击 ' + (c.click || 0) + ' · 咨询 ' + (c.inquiry || 0) + ' · 报价 ' + (c.quote || 0) + ' · 接受 ' + (c.accepted || 0) + ' · 订单 ' + (c.order || 0) + '<br>' + OPC.esc(r.note || '');
+        if (!out || !document.getElementById('gr_funnel_out')) return;
+        if (!r || !r.ok) { out.textContent = '读取失败'; return; }
+        var c = r.counts || {}, rates = r.rates || {}, rev = r.revenue || {};
+        function pct(v) { return (v === null || v === undefined) ? '—' : OPC.esc(v) + '%'; }
+        out.innerHTML =
+          '<div class="funnel-counts"><b>曝光</b> ' + OPC.esc(c.impression || 0) + ' · <b>点击</b> ' + OPC.esc(c.click || 0) +
+          ' → <b>咨询</b> ' + OPC.esc(c.inquiry || 0) + ' → <b>报价</b> ' + OPC.esc(c.quote || 0) +
+          ' → <b>接受</b> ' + OPC.esc(c.accepted || 0) + ' → <b>订单</b> ' + OPC.esc(c.order || 0) + '</div>' +
+          '<div class="funnel-rates">点击率 ' + pct(rates.ctr) + ' · 咨询率 ' + pct(rates.inquiry_rate) +
+          ' · 报价率 ' + pct(rates.quote_rate) + ' · 接受率 ' + pct(rates.accept_rate) + ' · 成单率 ' + pct(rates.order_rate) + '</div>' +
+          '<div class="funnel-revenue">回款：结算单 ' + OPC.esc(rev.settlements || 0) + ' 笔 · 净结汇 ¥' + OPC.esc(OPC.fmtNum(rev.cnyNet || 0, 2)) +
+          ' · 已回写订单 ' + OPC.esc(rev.settledOrders || 0) + ' · 未回写 ' + OPC.esc(rev.ordersWithoutSettlement || 0) +
+          (rev.flowOrderRevenueCny ? (' · 流程订单收入 ¥' + OPC.esc(OPC.fmtNum(rev.flowOrderRevenueCny, 2))) : '') + '</div>' +
+          '<div class="hint">数据来源：增长事件 / 经营流程 / 订单台账 / 结算单' +
+          '（增长询盘 ' + OPC.esc((r.sources || {}).growthInquiries || 0) + ' · 流程询盘 ' + OPC.esc((r.sources || {}).flowInquiries || 0) +
+          ' · 流程报价 ' + OPC.esc((r.sources || {}).flowQuotes || 0) + ' · 流程订单 ' + OPC.esc((r.sources || {}).flowOrders || 0) +
+          ' · 台账订单 ' + OPC.esc((r.sources || {}).ledgerOrders || 0) + ' · 结算单 ' + OPC.esc((r.sources || {}).settlements || 0) + '）</div>' +
+          (r.mission ? '<div class="hint">任务看板自报：' + OPC.esc(r.mission.daysRecorded) + ' 天 · 订单 ' + OPC.esc(r.mission.orders) + ' · 营收 $' + OPC.esc(r.mission.revenue) + '</div>' : '') +
+          (r.note ? '<div class="hint">' + OPC.esc(r.note) + '</div>' : '');
       }).catch(function (e) { OPC.toastErr('效果链读取失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
-    };
+    }
+    document.getElementById('gr_funnel').onclick = refreshFunnel;
     document.getElementById('gr_add_inq').onclick = function () {
       var text = (document.getElementById('gr_text').value || '').trim();
       if (!text) { OPC.toastWarn('先填咨询内容'); return; }
       OPC.apiPost('/api/growth/inquiries', { productId: document.getElementById('gr_product').value || null, buyer: document.getElementById('gr_buyer').value, text: text, source: 'manual', dueHours: OPC.num('gr_due') }).then(function (r) {
         if (!r || !r.ok) { OPC.toastWarn((r && (r.code || r.msg)) || '加入失败'); return; }
         document.getElementById('gr_text').value = '';
-        refreshInquiries(); refreshToday();
+        refreshInquiries(); refreshToday(); refreshFunnel();
         if (r.deduped) OPC.toastWarn('已有相同询盘，未重复创建');
       }).catch(function (e) { OPC.toastErr('加入失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
@@ -4523,7 +4558,7 @@
           out.innerHTML = r && r.ok ? '<span>已记账，按已填项目估算的收支差额 ¥' + OPC.esc(r.economics.profitCny) + '，不代表完整利润。</span>' : '<span style="color:#b3261e">记录失败</span>';
       }).catch(function (e) { OPC.toastErr('经营账记录失败：' + (e && (e.msg || e.message) || '请稍后重试')); });
     };
-    refreshToday(); refreshRecipes(); refreshInquiries(); refreshMission();
+    refreshToday(); refreshRecipes(); refreshInquiries(); refreshMission(); refreshFunnel();
   }
 
   function viewPreflight(host) {
@@ -4938,7 +4973,13 @@
       if (!document.getElementById('plan_body')) return;
       var cur = res.current || {}, usage = res.usage || {}, plans = res.plans || [];
       var price = cur.price ? ('建议价 ' + cur.price.monthly + ' 元/月 或 ' + cur.price.yearly + ' 元/年') : '内部账号';
-      var status = cur.authorized ? ('已开通' + (cur.expiresAt ? ' · 到期 ' + OPC.fmtDate(cur.expiresAt) : ' · 长期有效')) : '尚未开通，请联系平台负责人开通';
+      var status = cur.authorized
+        ? ('已开通' +
+          (cur.activatedAt ? ' · 激活 ' + OPC.fmtDate(cur.activatedAt) : '') +
+          (cur.expiresAt
+            ? (' · 到期 ' + OPC.fmtDate(cur.expiresAt) + (cur.expired ? '（已到期）' : (cur.daysLeft !== null && cur.daysLeft !== undefined ? '（剩 ' + cur.daysLeft + ' 天）' : '')))
+            : ' · 长期有效'))
+        : '尚未开通，请联系平台负责人开通';
       var html =
         '<div class="plan-current"><div><div class="plan-kicker">当前套餐</div><h2>' + OPC.esc(cur.label || '启航版') + '</h2>' +
         '<div class="hint">' + OPC.esc(cur.tagline || '') + '</div></div>' +

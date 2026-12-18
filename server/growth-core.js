@@ -71,13 +71,16 @@ function buildRecipe(input) {
   };
 }
 
-function effectFunnel(events) {
-  const list = Array.isArray(events) ? events : [];
-  const count = (t) => list.filter((e) => e.type === t).reduce((s, e) => s + (num(e.value) || 1), 0);
-  const impressions = count('impression'), clicks = count('click'), inquiries = count('inquiry'), quotes = count('quote'), accepted = count('accepted'), orders = count('order');
+function emptyFunnelCounts() { return { impression: 0, click: 0, inquiry: 0, quote: 0, accepted: 0, order: 0 }; }
+function funnelCount(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; }
+function funnelFromCounts(input, note) {
+  const counts = emptyFunnelCounts();
+  const src = input || {};
+  for (const k of Object.keys(counts)) counts[k] = funnelCount(src[k]);
+  const impressions = counts.impression, clicks = counts.click, inquiries = counts.inquiry, quotes = counts.quote, accepted = counts.accepted, orders = counts.order;
   return {
     ok: true,
-    counts: { impression: impressions, click: clicks, inquiry: inquiries, quote: quotes, accepted, order: orders },
+    counts,
     rates: {
       ctr: impressions ? Math.round(clicks / impressions * 10000) / 100 : null,
       inquiry_rate: clicks ? Math.round(inquiries / clicks * 10000) / 100 : null,
@@ -85,8 +88,18 @@ function effectFunnel(events) {
       accept_rate: quotes ? Math.round(accepted / quotes * 10000) / 100 : null,
       order_rate: accepted ? Math.round(orders / accepted * 10000) / 100 : null,
     },
-    note: list.length ? '只统计本系统/导入事件；未接入的渠道标缺，不推断全网曝光' : '样本不足：还没有导入曝光/点击/咨询事件',
+    note: note || '只统计本系统/导入事件；未接入的渠道标缺，不推断全网曝光'
   };
+}
+function effectFunnel(events) {
+  const list = Array.isArray(events) ? events : [];
+  const counts = emptyFunnelCounts();
+  for (const e of list) {
+    if (!e || !Object.prototype.hasOwnProperty.call(counts, e.type)) continue;
+    const n = num(e.value);
+    counts[e.type] += n === null ? 1 : Math.max(0, n);
+  }
+  return funnelFromCounts(counts, list.length ? '只统计本系统/导入事件；未接入的渠道标缺，不推断全网曝光' : '样本不足：还没有导入曝光/点击/咨询事件');
 }
 
 function inquiryKey(input) {
@@ -132,4 +145,4 @@ function batchSummary(batch) {
   const tasks = Array.isArray(b.tasks) ? b.tasks : [];
   return { ok: true, companies: companies.length, tasks: tasks.length, accepted: tasks.filter((t) => t.accepted === true).length, pending: tasks.filter((t) => t.accepted !== true).length, note: '园区只看企业同意展示的进度与结果，不读企业商业资料' };
 }
-module.exports = { analyzeDemand, buildRecipe, effectFunnel, inquiryKey, inquiryTask, experimentSummary, followupTask, unitEconomics, batchSummary };
+module.exports = { analyzeDemand, buildRecipe, effectFunnel, funnelFromCounts, inquiryKey, inquiryTask, experimentSummary, followupTask, unitEconomics, batchSummary };

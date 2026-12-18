@@ -542,6 +542,8 @@ function publicUser(u) {
     username: u.username, email: u.email || '', displayName: u.displayName, role: u.role,
     authorized: u.authorized, createdAt: u.createdAt,
     authorizedAt: u.authorizedAt, authorizedBy: u.authorizedBy,
+    // 首次激活日期独立保存，续期不覆盖；旧账号回退到最近一次授权时间。
+    activatedAt: u.activatedAt || u.authorizedAt || null,
     paymentMethod: u.paymentMethod, paymentNote: u.paymentNote,
     // 订阅期（收费模型）：授权有效期、付费金额、套餐
     expiresAt: u.expiresAt || null,
@@ -772,7 +774,9 @@ function bindSupabaseUser(input) {
     if (!u.displayName) u.displayName = String(o.displayName || em.split('@')[0]).slice(0, 80);
     u.role = 'superadmin';
     u.authorized = true;
-    u.authorizedAt = u.authorizedAt || new Date().toISOString();
+    const now = new Date().toISOString();
+    u.authorizedAt = u.authorizedAt || now;
+    u.activatedAt = u.activatedAt || u.authorizedAt;
     u.authorizedBy = u.authorizedBy || 'supabase-bootstrap';
     u.plan = 'platform-owner';
     u.expiresAt = null;
@@ -993,6 +997,8 @@ function sessionInfo(token) {
   const tier = s.ssoEmail ? 'paid' : ((u && u.authorized && !isExpired(u)) ? 'paid' : 'free');
   return {
     ok: true,
+    // 每次读取都返回服务端最新账号状态，避免仪表盘使用登录时的旧到期日。
+    user: u ? publicUser(u) : null,
     session: {
       username: s.username, role: s.role, tier, authorized: tier === 'paid',
       // 是否仍在用别人给的临时密码：登录页刷新后靠它判断要不要继续提醒
@@ -1037,9 +1043,11 @@ function authorizeUser(token, { username, authorized, paymentMethod, paymentNote
   const u = users.find(x => x.username === username);
   if (!u) return { ok: false, code: 'NOT_FOUND', msg: '用户不存在' };
   if (u.role === 'superadmin') return { ok: false, code: 'FORBIDDEN', msg: '不能修改超级管理员授权状态' };
+  const now = new Date().toISOString();
   u.authorized = !!authorized;
-  u.authorizedAt = new Date().toISOString();
+  u.authorizedAt = now;
   u.authorizedBy = chk.session.username;
+  if (authorized && !u.activatedAt) u.activatedAt = now;
   if (paymentMethod !== undefined) u.paymentMethod = paymentMethod;
   if (paymentNote !== undefined) u.paymentNote = paymentNote;
   if (paymentAmount !== undefined && paymentAmount !== null && paymentAmount !== '') {
@@ -1088,6 +1096,7 @@ function renewUser(token, { username, months, paymentAmount, paymentMethod, paym
   base.setMonth(base.getMonth() + m);
   u.expiresAt = base.toISOString();
   u.authorized = true;
+  if (!u.activatedAt) u.activatedAt = u.authorizedAt || new Date().toISOString();
   u.authorizedAt = new Date().toISOString();
   u.authorizedBy = chk.session.username;
   if (paymentAmount !== undefined && paymentAmount !== null && paymentAmount !== '') u.paymentAmount = Number(paymentAmount);
