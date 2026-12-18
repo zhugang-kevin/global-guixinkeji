@@ -219,9 +219,86 @@ function load(file, def, opts) {
 }
 
 // ------------------------------------------------------------
+// 文件级跨进程锁：多个进程同时写同一 JSON 时串行化，避免备份/主文件交错。
+// ------------------------------------------------------------
+const FILE_LOCKS = new Map();
+function fileLockPath(file) {
+  return path.join(DATA_DIR, '.file-' + path.basename(file).replace(/[^\w.-]/g, '_') + '.lock');
+}
+function acquireFileLock(file, opts) {
+  ensure();
+  const base = path.basename(file);
+  if (FILE_LOCKS.has(base)) return { reentrant: true, release() {} };
+  const lockFile = fileLockPath(base);
+  const token = crypto.randomBytes(12).toString('hex');
+  const timeoutMs = Math.max(200, Number(opts && opts.lockTimeoutMs) || 5000);
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    let fd;
+    try {
+      fd = fs.openSync(lockFile, 'wx');
+      fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, token, at: Date.now() }), 'utf8');
+      fs.closeSync(fd);
+      FILE_LOCKS.set(base, token);
+      return {
+        reentrant: false,
+        file: lockFile,
+        token,
+        release() {
+          const held = FILE_LOCKS.get(base);
+          if (held !== token) return;
+          FILE_LOCKS.delete(base);
+          const current = readLock(lockFile);
+          if (!current || current.token !== token) return;
+          try { fs.unlinkSync(lockFile); } catch (e) { /* ignore */ }
+        }
+      };
+    } catch (e) {
+      if (fd !== undefined) { try { fs.closeSync(fd); } catch (e2) { /* ignore */ } }
+      if (!e || e.code !== 'EEXIST') throw e;
+      const current = readLock(lockFile);
+      let stale = !current;
+      if (current) {
+        let age = 0;
+        try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (e2) { age = 0; }
+        if (!current.pid || !isAlive(current.pid) || age > 60000) stale = true;
+      }
+      if (stale) {
+        try { fs.unlinkSync(lockFile); } catch (e2) { if (e2 && e2.code !== 'ENOENT') { /* 下一轮重试 */ } }
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        const err = new Error('数据文件写入锁竞争超时：' + base);
+        err.code = 'STORE_FILE_LOCK_TIMEOUT';
+        throw err;
+      }
+      sleepSync(10);
+    }
+  }
+}
+function withFileLock(file, fn, opts) {
+  const lock = acquireFileLock(file, opts);
+  try { return fn(); } finally { if (lock && !lock.reentrant) lock.release(); }
+}
+function update(file, def, mutator, opts) {
+  return withFileLock(file, () => {
+    const current = load(file, def, opts);
+    const next = mutator(current);
+    if (next === undefined || next === false) return current;
+    save(file, next, opts);
+    return next;
+  }, opts);
+}
+
+// ------------------------------------------------------------
 // 写：原子 + 上一版备份
 // ------------------------------------------------------------
 function save(file, obj, opts = {}) {
+  const lock = acquireFileLock(file, opts);
+  try { return saveUnlocked(file, obj, opts); }
+  finally { if (lock && !lock.reentrant) lock.release(); }
+}
+function saveUnlocked(file, obj, opts = {}) {
   ensure();
   const f = path.join(DATA_DIR, file);
   const text = JSON.stringify(obj, null, 2);
@@ -380,6 +457,6 @@ function isAlive(pid) {
 }
 
 module.exports = {
-  load, save, rev, integrity, health, acquireLock,
+  load, save, update, withFileLock, rev, integrity, health, acquireLock,
   DATA_DIR, QUARANTINE_DIR, ensure, atomicWriteFile
 };

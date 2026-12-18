@@ -48,21 +48,35 @@ function targetUnchanged(job, source) {
 }
 async function processOne(job, deps) {
   const d = deps || {};
-  const rows = all(), current = rows.find(j => j.id === job.id);
-  if (!current || current.paused) return null;
-  if (!['queued', 'awaiting_credentials', 'needs_reconciliation', 'awaiting_media'].includes(current.status)) return null;
-  current.status = 'running'; current.attempts++; current.updatedAt = new Date().toISOString(); save(rows);
+  let current = null;
+  store.withFileLock(FILE, () => {
+    const rows = all(), found = rows.find(j => j.id === job.id);
+    if (!found || found.paused) return;
+    if (!['queued', 'awaiting_credentials', 'needs_reconciliation', 'awaiting_media'].includes(found.status)) return;
+    found.status = 'running'; found.attempts++; found.updatedAt = new Date().toISOString();
+    save(rows);
+    current = found;
+  });
+  if (!current) return null;
+  const updateCurrent = (patch) => store.withFileLock(FILE, () => {
+    const latest = all();
+    const idx = latest.findIndex(j => j.id === current.id);
+    if (idx < 0) return;
+    Object.assign(latest[idx], patch, { updatedAt: new Date().toISOString() });
+    Object.assign(current, latest[idx], patch, { updatedAt: latest[idx].updatedAt });
+    save(latest);
+  });
   try {
     const source = listing.get(current.listingId, current.owner);
     const approval = source && signoff.statusFor(current.owner, source, current.listingId);
     const photoAuthorized = () => require('./photo-workflow').authorized(current.owner, current.shopDomain);
     if (source?.source === 'merchant-photos' && (!current.product.photo || !photoAuthorized())) {
-      current.status = 'manual_review'; current.lastError = '需要核对真实店铺授权';
-      current.updatedAt = new Date().toISOString(); save(rows); return publicJob(current);
+      updateCurrent({ status: 'manual_review', lastError: '需要核对真实店铺授权' });
+      return publicJob(current);
     }
     if (!source || source.platform !== 'Shopify' || !approval || approval.deliveryLocked || approval.contentHash !== current.contentHash || !targetUnchanged(current, source)) {
-      current.status = 'approval_expired'; current.lastError = 'Listing 已变更或双签失效，必须重新批准';
-      current.updatedAt = new Date().toISOString(); save(rows); return publicJob(current);
+      updateCurrent({ status: 'approval_expired', lastError: 'Listing 已变更或双签失效，必须重新批准' });
+      return publicJob(current);
     }
     const credentials = await (d.resolve || vault.resolve)(current.owner, current.shopDomain);
     const client = (d.createClient || createClient)({ shopDomain: current.shopDomain, accessToken: credentials.accessToken });
@@ -102,13 +116,15 @@ async function processOne(job, deps) {
   } else current.nextAttemptAt = null;
   current.updatedAt = new Date().toISOString();
   // Jobs may have been added while the network request was in flight.
-  const latestRows = all();
-  const index = latestRows.findIndex(j => j.id === current.id);
-  if (index >= 0 && latestRows[index].status === 'running' && latestRows[index].digest === current.digest) {
-    current.paused = latestRows[index].paused;
-    latestRows[index] = current;
-    save(latestRows);
-  }
+  store.withFileLock(FILE, () => {
+    const latestRows = all();
+    const index = latestRows.findIndex(j => j.id === current.id);
+    if (index >= 0 && latestRows[index].status === 'running' && latestRows[index].digest === current.digest) {
+      current.paused = latestRows[index].paused;
+      latestRows[index] = current;
+      save(latestRows);
+    }
+  });
   return publicJob(current);
 }
 async function tick(deps) {

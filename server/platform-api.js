@@ -362,6 +362,9 @@ function serveStatic(req, res, url) {
   if (p === '/' || p === '/index.html') p = '/index.html';
   // 兼容旧版买方确认链接（历史报价记录里保存的是 /app/ 前缀）
   if (p === '/app/flow-confirm.html') p = '/flow-confirm.html';
+  // 兼容历史商品图 URL：文件已改成全局唯一名，旧地址仍返回同一张图
+  const legacyUpload = /^\/uploads\/cutetalkers\/products\/([a-z0-9-]+)\/(0[1-5])\.jpg$/i.exec(p);
+  if (legacyUpload) p = '/uploads/cutetalkers/products/' + legacyUpload[1] + '/' + legacyUpload[1] + '-' + legacyUpload[2] + '.jpg';
   // 防目录穿越：规范化后必须仍在 APP_DIR 内
   const rel = path.normalize(p).replace(/^([/\\]+)/, '');
   if (!rel || rel.indexOf('..') >= 0 || rel.indexOf('\0') >= 0) return false;

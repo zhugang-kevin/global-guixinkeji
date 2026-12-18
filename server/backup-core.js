@@ -10,8 +10,10 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { spawnSync } = require('child_process');
 const store = require('./store');
 const security = require('./security-core');
+const deletionLedger = require('./deletion-ledger');
 
 const DATA_DIR = store.DATA_DIR;
 const BACKUP_DIR = process.env.OPC_BACKUP_DIR || path.join(DATA_DIR, 'backups');
@@ -96,6 +98,7 @@ function run(reason) {
       note: '本地快照；未做异地容灾。恢复前请先在副本上演练。'
     };
     fs.writeFileSync(path.join(dir, MANIFEST), JSON.stringify(manifest, null, 2), 'utf8');
+    deletionLedger.mirrorToBackup(deletionLedger.load());
     const removed = prune(cfg.backupKeep);
     state.lastSuccessAt = manifest.createdAt;
     state.lastError = null;
@@ -175,4 +178,75 @@ function stopScheduler() {
   if (timer) { clearInterval(timer); timer = null; }
 }
 
-module.exports = { BACKUP_DIR, DATA_DIR, run, status, listBackups, startScheduler, stopScheduler, dataFiles };
+function readLedgerFile(file) {
+  try { return fs.existsSync(file) ? deletionLedger.merge(JSON.parse(fs.readFileSync(file, 'utf8'))) : { entries: [] }; }
+  catch (e) { return { entries: [] }; }
+}
+
+function restore(backupName, opts) {
+  const o = opts || {};
+  const name = String(backupName || '');
+  if (!/^\d{8}-\d{6}-\d{3}$/.test(name)) return { ok: false, code: 'BACKUP_NAME_INVALID', msg: '备份编号格式不正确' };
+  const dir = path.join(BACKUP_DIR, name);
+  if (!fs.existsSync(dir)) return { ok: false, code: 'BACKUP_NOT_FOUND', msg: '备份不存在' };
+  const targetDir = path.resolve(String(o.targetDir || ''));
+  if (!o.targetDir) return { ok: false, code: 'RESTORE_TARGET_REQUIRED', msg: '恢复必须明确指定目标目录，避免直接覆盖生产数据' };
+  if (targetDir === DATA_DIR && o.allowInPlace !== true) {
+    return { ok: false, code: 'RESTORE_IN_PLACE_REQUIRES_CONFIRM', msg: '覆盖当前数据目录需要显式确认' };
+  }
+  let manifest;
+  try { manifest = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8')); }
+  catch (e) { return { ok: false, code: 'BACKUP_MANIFEST_INVALID', msg: '备份清单损坏或不存在' }; }
+  if (!manifest || manifest.version !== 1 || !Array.isArray(manifest.files)) return { ok: false, code: 'BACKUP_MANIFEST_INVALID', msg: '备份清单格式不支持' };
+  fs.mkdirSync(targetDir, { recursive: true });
+  const restored = [];
+  for (const entry of manifest.files) {
+    const file = String(entry && entry.name || '');
+    if (!file || file !== path.basename(file) || file.indexOf('..') >= 0) return { ok: false, code: 'BACKUP_ENTRY_INVALID', msg: '备份清单包含非法文件名' };
+    const src = path.join(dir, file);
+    if (!fs.existsSync(src)) return { ok: false, code: 'BACKUP_FILE_MISSING', file };
+    const buf = fs.readFileSync(src);
+    const hash = crypto.createHash('sha256').update(buf).digest('hex');
+    if (Number.isFinite(entry.bytes) && buf.length !== entry.bytes) return { ok: false, code: 'BACKUP_FILE_SIZE_MISMATCH', file };
+    if (entry.sha256 && hash !== entry.sha256) return { ok: false, code: 'BACKUP_FILE_HASH_MISMATCH', file };
+    const dst = path.join(targetDir, file);
+    const tmp = dst + '.restore-tmp-' + process.pid;
+    fs.writeFileSync(tmp, buf);
+    fs.renameSync(tmp, dst);
+    restored.push({ name: file, bytes: buf.length, sha256: hash });
+  }
+  const snapshotLedger = readLedgerFile(path.join(dir, deletionLedger.FILE));
+  const targetLedger = readLedgerFile(path.join(targetDir, deletionLedger.FILE));
+  const liveLedger = readLedgerFile(path.join(DATA_DIR, deletionLedger.FILE));
+  const rootLedger = deletionLedger.readRootMirror();
+  const merged = deletionLedger.merge(snapshotLedger, targetLedger, liveLedger, rootLedger);
+  fs.writeFileSync(path.join(targetDir, deletionLedger.FILE), JSON.stringify(merged, null, 2), 'utf8');
+
+  let deletionResults = [];
+  if (o.replayDeletions !== false && merged.entries.length) {
+    const replayScript = [
+      "const fs=require('fs'),path=require('path');",
+      "const comp=require(" + JSON.stringify(path.join(__dirname, 'shopify-compliance.js')) + ");",
+      "const led=JSON.parse(fs.readFileSync(path.join(process.env.OPC_DATA_DIR,'_deletion-ledger.json'),'utf8'));",
+      "const out=[];",
+      "for(const e of (led.entries||[])){try{out.push(comp.applyDeletionEntry(e));}catch(err){out.push({ok:false,type:e&&e.type,code:String(err&&err.message||err)});}}",
+      "process.stdout.write(JSON.stringify(out));"
+    ].join('\n');
+    const res = spawnSync(process.execPath, ['-e', replayScript], {
+      env: Object.assign({}, process.env, { OPC_DATA_DIR: targetDir }),
+      encoding: 'utf8', timeout: 30000
+    });
+    if (res.status !== 0) {
+      return { ok: false, code: 'RESTORE_DELETION_REPLAY_FAILED', msg: '恢复后删除台账重放失败', detail: String(res.stderr || '').slice(0, 400), restored };
+    }
+    try { deletionResults = JSON.parse(res.stdout || '[]'); }
+    catch (e) { return { ok: false, code: 'RESTORE_DELETION_REPLAY_FAILED', msg: '恢复后删除台账回执不可解析', restored }; }
+    if (deletionResults.some(x => x && x.ok === false)) return { ok: false, code: 'RESTORE_DELETION_REPLAY_FAILED', deletionResults, restored };
+  }
+  return {
+    ok: true, backup: { dir: name, createdAt: manifest.createdAt, fileCount: manifest.files.length },
+    targetDir, files: restored, deletionEntries: merged.entries.length, deletionResults
+  };
+}
+
+module.exports = { BACKUP_DIR, DATA_DIR, run, restore, status, listBackups, startScheduler, stopScheduler, dataFiles };

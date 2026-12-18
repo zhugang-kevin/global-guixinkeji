@@ -215,6 +215,32 @@ async function main() {
   afterChild.release();
   ok(true, '持有锁进程退出后可重新取得锁');
 
+  // 文件级跨进程锁：两个独立进程同时做读改写，不丢更新
+  store.save('concurrent.json', { count: 0 });
+  const workerCode = `
+    const path = require('path');
+    const store = require(${JSON.stringify(path.join(__dirname, 'store.js'))});
+    for (let i = 0; i < 25; i++) store.update('concurrent.json', { count: 0 }, d => { d.count = (Number(d.count) || 0) + 1; return d; });
+  `;
+  function runWorker() {
+    return new Promise((resolve, reject) => {
+      const p = spawn(process.execPath, ['-e', workerCode], { env: Object.assign({}, process.env, { OPC_DATA_DIR: store.DATA_DIR }), stdio: ['ignore', 'pipe', 'pipe'] });
+      let err = '';
+      p.stderr.on('data', c => { err += c.toString(); });
+      p.on('close', code => code === 0 ? resolve() : reject(new Error('worker exit ' + code + ': ' + err.slice(0, 300))));
+      p.on('error', reject);
+    });
+  }
+  await Promise.all([runWorker(), runWorker()]);
+  ok(JSON.parse(fs.readFileSync(path.join(store.DATA_DIR, 'concurrent.json'), 'utf8')).count === 50,
+    '两个进程并发 25 次读改写，文件级锁保证 50 次不丢失');
+
+  const staleFileLock = path.join(store.DATA_DIR, '.file-concurrent.json.lock');
+  fs.writeFileSync(staleFileLock, JSON.stringify({ pid: 99999999, token: 'dead', at: Date.now() }));
+  store.update('concurrent.json', { count: 0 }, d => { d.count = 51; return d; });
+  ok(!fs.existsSync(staleFileLock) && JSON.parse(fs.readFileSync(path.join(store.DATA_DIR, 'concurrent.json'), 'utf8')).count === 51,
+    '死亡进程遗留的文件锁可自动清理并完成更新');
+
   console.log('Store infrastructure G3: PASS ' + pass);
 }
 main().catch(error => { console.error(error.stack); process.exit(1); });

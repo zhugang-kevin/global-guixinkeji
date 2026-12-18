@@ -15,6 +15,7 @@ const MAX_AUDIT = 200;
 const MAX_REQUESTS = 100;
 const pii = require('./pii-crypto');
 const media = require('./photo-media');
+const deletionLedger = require('./deletion-ledger');
 const SAFE_ORDER_FIELDS = ['shopifyId', 'externalId', 'createdAt', 'currency', 'totalPrice', 'amountUsd', 'qty', 'financialStatus', 'fulfillmentStatus', 'refundStatus', 'refundedAmount', 'status'];
 
 function header(headers, name) {
@@ -132,16 +133,30 @@ function handleDataRequest(shopDomain, payload) {
 function handleCustomerRedact(shopDomain, payload) {
   const p = payload || {};
   const match = customerMatcher(p);
+  const matchedIds = [];
+  try {
+    const pre = collectCustomerOrders(shopDomain, p);
+    for (const o of pre.orders) {
+      const id = String(o.shopifyId || o.externalId || o.orderNo || '').trim();
+      if (id) matchedIds.push(id);
+    }
+  } catch (e) { /* 收集失败时仍按请求中的订单编号记录删除台账 */ }
+  const requested = [p.orders_to_redact, p.orders_requested].flatMap(v => Array.isArray(v) ? v.map(String).filter(Boolean) : []);
   const svc = shopifyService.redactCustomer(shopDomain, match);
   const led = nodes.redactShopOrders(shopDomain, match);
   const reqs = loadRequests();
   const before = reqs.requests.length;
+  const customerHash = hashId(p.customer?.id || p.customer_id || normEmail(p.customer?.email || p.email) || normPhone(p.customer?.phone || p.phone));
   reqs.requests = reqs.requests.filter(r => {
     if (r.shopDomain !== shopDomain) return true;
-    const customerHash = hashId(p.customer?.id || p.customer_id || normEmail(p.customer?.email || p.email) || normPhone(p.customer?.phone || p.phone));
     return !(customerHash && r.customerHash === customerHash) && !r.orders.some(match);
   });
   if (reqs.requests.length !== before) saveRequests(reqs);
+  deletionLedger.append({
+    type: 'customer', shopDomain,
+    customerId: String(p.customer?.id ?? p.customer_id ?? ''),
+    customerHash, orderIds: Array.from(new Set(requested.concat(matchedIds)))
+  });
   return { redacted: (svc.redacted || 0) + (led.redacted || 0), storeRecords: svc.redacted || 0, ledgerRecords: led.redacted || 0, requestRecords: before - reqs.requests.length };
 }
 
@@ -267,7 +282,49 @@ function handleShopRedact(shopDomain) {
   audit.requests = audit.requests.filter(r => r.shopDomain !== shopDomain);
   const removedAudit = before - audit.requests.length;
   if (removedAudit) saveAudit(audit);
+  deletionLedger.append({ type: 'shop', shopDomain: String(shopDomain || '').toLowerCase() });
   return { purged: true, storeRecords: svc.removed || 0, ledgerRecords: led.removed || 0, auditRecords: removedAudit, requestRecords: beforeReqs - reqs.requests.length, related };
+}
+
+function deletionMatcher(entry) {
+  const e = entry || {};
+  const ids = new Set((Array.isArray(e.orderIds) ? e.orderIds : []).map(String).filter(Boolean));
+  const customerId = String(e.customerId || '');
+  const customerHash = String(e.customerHash || '');
+  return function match(o) {
+    const ord = o || {};
+    const orderId = String(ord.shopifyId || ord.externalId || '').trim();
+    const orderNo = String(ord.orderNo || '');
+    const trailing = orderNo.includes('/#') ? orderNo.slice(orderNo.lastIndexOf('/#') + 2) : '';
+    if (ids.size && (ids.has(orderId) || (trailing && ids.has(trailing)))) return true;
+    if (customerId && String(ord.customerId || '') === customerId) return true;
+    if (customerHash) {
+      const h = hashId(ord.customerId || normEmail(ord.email) || normPhone(ord.phone));
+      if (h && h === customerHash) return true;
+    }
+    return false;
+  };
+}
+
+// 恢复备份后重放删除台账：商店级删除重新清理；客户级删除再次抹除 PII。
+function applyDeletionEntry(entry) {
+  const e = entry || {};
+  if (e.type === 'shop') return Object.assign({ ok: true, type: 'shop', replayed: true }, handleShopRedact(e.shopDomain));
+  if (e.type === 'customer') {
+    const match = deletionMatcher(e);
+    const svc = shopifyService.redactCustomer(e.shopDomain, match);
+    const led = nodes.redactShopOrders(e.shopDomain, match);
+    const reqs = loadRequests();
+    const before = reqs.requests.length;
+    reqs.requests = reqs.requests.filter(r => {
+      if (r.shopDomain !== e.shopDomain) return true;
+      if (e.customerHash && r.customerHash === e.customerHash) return false;
+      return !Array.isArray(r.orders) || !r.orders.some(match);
+    });
+    if (reqs.requests.length !== before) saveRequests(reqs);
+    return { ok: true, type: 'customer', replayed: true, redacted: (svc.redacted || 0) + (led.redacted || 0), requestRecords: before - reqs.requests.length };
+  }
+  return { ok: true, type: String(e.type || 'unknown'), skipped: true };
 }
 
 function listRequests(owner) {
@@ -369,5 +426,6 @@ async function handle(input, deps) {
 
 module.exports = {
   COMPLIANCE_TOPICS, AUDIT_FILE, REQUEST_FILE, isComplianceTopic, handle, processTopic,
-  listRequests, exportRequest, collectCustomerOrders, purgeRelatedData
+  listRequests, exportRequest, collectCustomerOrders, purgeRelatedData,
+  handleShopRedact, handleCustomerRedact, applyDeletionEntry, deletionMatcher
 };

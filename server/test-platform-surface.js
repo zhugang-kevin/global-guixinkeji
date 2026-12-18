@@ -29,7 +29,7 @@ function ok(c, name, extra) { if (c) { pass++; console.log('  ✓ ' + name); } e
   ok(up.ok && up.project.themePackage === 'dorjea', '交付项目可切换主题包并保留记录');
   const gallery = officialSites.renderGallery();
   ok(gallery.startsWith('<!doctype html>') && gallery.includes('/site/cutetalkers') && gallery.includes('品牌官网模板库') && /不代替商家作产品声明/.test(gallery), '平台官网模板库为独立入口且标明商家数据边界');
-  const landingCatalog = fs.readFileSync(path.join(__dirname, 'landing-pages', 'catalog.json'), 'utf8');
+  const landingCatalog = fs.readFileSync(path.join(__dirname, 'landing-pages', 'landing-catalog.json'), 'utf8');
   ok(landingCatalog.indexOf('CUTE 3C 示例') < 0 && landingCatalog.indexOf('规芯 3C 模板示例') >= 0, '行业模板不沿用单一商家示例品牌');
   ok(discovery.listPublicRoutes().some(r => r.loc === '/site'), 'sitemap 包含平台官网模板库入口');
   const api = fs.readFileSync(path.join(__dirname, 'platform-api.js'), 'utf8');

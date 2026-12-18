@@ -16,7 +16,7 @@ function safeUrl(v, fallback) {
   return fallback || '#';
 }
 function loadCatalog() {
-  const file = path.join(DIR, 'catalog.json');
+  const file = path.join(DIR, 'landing-catalog.json');
   try {
     const arr = JSON.parse(fs.readFileSync(file, 'utf8'));
     return Array.isArray(arr) ? arr : [];

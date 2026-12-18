@@ -15,15 +15,16 @@
    - `shopify.json` 中已识别的订单 PII（字段清单见 `pii-crypto.js`）与失败重放载荷使用 AES-256-GCM 加密为 `piiEnc` / `replayPayloadEnc`。历史数据、自由文本和所有备份均需独立验证。
    - `orders.json` 订单台账同样加密 PII 字段。
    - 公网模式或生产环境必须独立配置 `OPC_DATA_KEY`；仅离线开发允许回退。缺钥不能作为空数据继续写，错钥订单禁止覆盖。已有数据若曾使用旧派生键，先在隔离副本中完成带密钥版本的迁移、恢复与回滚演练，再切换，不能直接替换配置。
-   - 测试：`server/test-pii-encryption.js`、`server/test-platform-evidence.js`；不等于生产轮换演练。
+   - 版本化轮换：`OPC_DATA_KEY_VERSION` + `OPC_DATA_KEY_RING` + `data-key-migration.js`；迁移前自动备份，迁移后二次校验；旧密钥单独不可解开新密文。操作步骤见[数据密钥轮换与恢复演练](../runbooks/data-key-rotation-restore.md)。
+   - 测试：`server/test-pii-encryption.js`、`server/test-platform-evidence.js`、`server/test-data-recovery.js`；生产主机临时目录演练使用同一脚本，不触碰生产数据。
 3. **待绑定安装票据加密**：安装会话票据落盘前用 AES-256-GCM 加密，20 分钟过期，完成绑定后清除；测试 `server/test-shopify-pending-install.js`。
 4. **传输**：公网 HTTPS/TLS；Webhook 使用 App Client Secret 对原始请求体做 HMAC-SHA256 校验，拒绝无签名/错签名。
 5. **删除与导出**：
    - `customers/data_request`：按店铺归属生成字段白名单包，加密存储，记录导出状态。拒绝跨团队和只读成员导出。不能以此代替对全部数据主体权利的法律核验。
-   - `customers/redact`：清除服务层（含嵌套收货地址）、台账、订单重放载荷中的 PII；删除关联导出包。
-   - `shop/redact`：按域名和已知关联 ID 清理连接、订单、任务、签收、页面、店铺分发等，详见 `purgeRelatedData`。不能保证无归属的历史记录、异地备份或外部系统已擦除。合规审计摘要不是加密的原始回调副本。
-   - 测试：`server/test-shopify-compliance.js` 及独立回归。任何恢复都须复核已处理的删除请求，防止重新引入历史资料。
-6. **备份**：存在定时备份实现。保留期、实际可恢复性、备份访问策略、历史明文与擦除后再恢复须独立举证。
+   - `customers/redact`：清除服务层（含嵌套收货地址）、台账、订单重放载荷中的 PII；删除关联导出包；写入删除台账（仅存哈希/编号）。
+   - `shop/redact`：按域名和已知关联 ID 清理连接、订单、任务、签收、页面、店铺分发等，详见 `purgeRelatedData`；写入删除台账。恢复备份时自动重放商店级/客户级删除，避免已删除资料复活；无归属历史记录、异地备份或外部系统仍需另行核对。
+   - 测试：`server/test-shopify-compliance.js` 及 `server/test-data-recovery.js` 恢复演练。
+6. **备份**：存在定时备份实现与 `backup-core.restore`（校验清单 SHA-256/大小后恢复到显式目标目录并重放删除台账）。保留期、实际可恢复性、备份访问策略、历史明文与擦除后再恢复须独立举证；生产主机临时目录已可执行隔离演练。
 7. **日志最小化**：统一执行器对业务载荷做摘要，不能推论所有旁路、actor、ref 和异常信息都不含敏感值。请求列表为内存环形缓冲，错误事件另有持久化。买家确认链接在平台日志中掩码；代理日志需另验。
 8. **访问控制**：只读成员不能修改业务数据/发起或完成 OAuth；平台接口需要登录会话；OAuth state 带签名与过期时间。
 

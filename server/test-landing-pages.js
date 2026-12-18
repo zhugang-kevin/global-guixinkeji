@@ -22,7 +22,7 @@ function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } e
     ok(!/<script[^>]*src=/i.test(html), item.slug + ' 不依赖外部脚本');
   }
   const elec = lp.renderTemplate(lp.get('electronics'));
-  ok(elec.includes('/uploads/cutetalkers/products/display-240w/01.jpg'), '3C 模板使用平台托管产品图槽位');
+  ok(elec.includes('/uploads/cutetalkers/products/display-240w/display-240w-01.jpg'), '3C 模板使用平台托管产品图槽位');
   const xss = lp.renderTemplate({ slug: 'x', name: 'X', layout: 'tech', palette: {}, seo: { title: '<script>alert(1)</script>', description: '"><img src=x>' }, hero: { title: '<b>bad</b>', subtitle: 'x' }, lead: { category: 'x' } });
   ok(!xss.includes('<script>alert(1)</script>') && xss.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), '配置文本 HTML 转义，不执行注入');
   ok(lp.get('no-such-slug') === null, '未知模板返回 null');

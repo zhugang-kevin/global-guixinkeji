@@ -17,7 +17,7 @@ function safeUrl(v, fallback) {
   return fallback || '#';
 }
 function loadAll() {
-  try { const a = JSON.parse(fs.readFileSync(path.join(DIR, 'catalog.json'), 'utf8')); return Array.isArray(a) ? a : []; }
+  try { const a = JSON.parse(fs.readFileSync(path.join(DIR, 'official-sites-catalog.json'), 'utf8')); return Array.isArray(a) ? a : []; }
   catch (e) { return []; }
 }
 function list() { return loadAll().map(s => ({ slug: s.slug, name: s.name, industry: s.industry, summary: s.seo && s.seo.description })); }

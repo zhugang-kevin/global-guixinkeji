@@ -227,6 +227,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check('index.html 引用的 7 个资源全部 200 且与磁盘逐字节一致',
       assetState.every(x => x.status === 200 && x.same && x.bytes > 0),
       assetState.map(x => x.a + '=' + x.status + '/' + x.bytes + (x.same ? '✓' : '✗')).join(' '));
+    const legacyImg = await request(port, 'GET', '/uploads/cutetalkers/products/display-240w/01.jpg');
+    const uniqueImg = await request(port, 'GET', '/uploads/cutetalkers/products/display-240w/display-240w-01.jpg');
+    check('商品图已全局唯一命名，旧 URL 兼容返回同一张图',
+      legacyImg.status === 200 && uniqueImg.status === 200 && legacyImg.raw === uniqueImg.raw && uniqueImg.raw.length > 1000,
+      'legacy=' + legacyImg.status + ' new=' + uniqueImg.status + ' bytes=' + uniqueImg.raw.length);
     const traversal = await request(port, 'GET', '/../server/package.json');
     check('静态目录穿越被硬拦截（不会读到服务端源码）',
       traversal.status >= 400 && !/"name"\s*:\s*"tibet-opc-platform"/.test(traversal.raw), 'status=' + traversal.status);

@@ -12,8 +12,8 @@
 | 契约/执行/治理 | `contracts.js`、`exec.js`、`boundary.js`、`governance.js`、`change-context.js`、`lifecycle.js` | 入参契约、模块边界、变更上下文、治理门禁、执行留痕 |
 | 生态可观测 | `ecosystem-bus.js`、`ecosystem-bootstrap.js`、`hashchain.js`、`observability.js`、`pipeline.js` | 模块注册、事件总线、哈希链、指标/日志、管道 |
 | 领域服务 | `shopify-*.js`、`growth-*.js`、`merchant-landing.js`、`content-distribution.js`、`product-intelligence.js`、`product-schema.js`、`content-score.js`、`app-recommendations.js`、`listing/copy/flow/review/signoff` | 各业务域真实业务逻辑 |
-| 数据层 | `store.js`、`pii-crypto.js`、`backup-core.js` | 原子写/隔离数据目录、完整性、加密、备份 |
-| 外部集成 | `shopify-client.js`、`shopify-vault.js`、`shopify-oauth.js`、`shopify-webhook.js`、`shopify-compliance.js`、`ai-core.js`、`freight-api.js`、`pingpong-*` | Shopify Admin API/Webhook、门户金库、模型/物流/支付（无凭证诚实降级） |
+| 数据层 | `store.js`、`pii-crypto.js`、`backup-core.js`、`deletion-ledger.js`、`data-key-migration.js` | 原子写/跨进程文件锁与隔离数据目录、完整性、版本化加密与密钥环、备份恢复与删除台账重放 |
+| 外部集成 | `shopify-client.js`、`shopify-vault.js`、`shopify-oauth.js`、`shopify-webhook.js`、`shopify-compliance.js`、`ai-core.js`、`freight-api.js`、`pingpong-*` | Shopify Admin API/Webhook、门户金库、模型/物流/支付（无凭证诚实降级）；合规删除写入删除台账并在恢复时重放 |
 
 ## 2. 关键业务闭环
 
@@ -22,8 +22,9 @@
 3. **文章内容**：`copy-engine` → 内容工场/博客 → 发布前结构检查与 `content-score` → `shopify-draft-push` 建草稿（商品写 `seo`；文章写 `global.title_tag/description_tag`，失败 warning 不冒充成功）。
 4. **落地页**：`landing-pages` → `merchant-landing`。平台 SSR 仅展示已发布快照；有真实问答才输出 FAQPage。表单进入对应商家询盘。Shopify Page 为独立发布通道，在 2026-10 通过 `metafields` 写 global.title_tag/description_tag 并核实字段，不查询不存在的 Page.seo。
 5. **内容分发**：`content-distribution` 多渠道文案 + UTM + 排期；人工复制/回填外部链接；不冒充自动登录第三方。
-6. **增长**：`growth-service` 信号/内容/询盘/实验/回访/经营账/30 天营收任务；`growth-mission` 计算计划/贡献/ROAS/CAC 与每日看板；预算超贡献或非所有者提交走审批。
-7. **合规**：`shopify-compliance` 处理三类强制 Webhook；`customers/redact` 清理已识别的嵌套客户资料及重放载荷；`customers/data_request` 白名单导出；`shop/redact` 清理可定位的关联数据。历史数据和备份的完整擦除仍需验证。
+6. **增长**：`growth-service` 信号/内容/询盘/实验/回访/经营账/30 天营收任务；`growth-mission` 计算计划/贡献/ROAS/CAC 与每日看板；预算超贡献或非所有者提交走审批。效果链直接汇总 `growth.json`、`business_flow.json`、`orders.json`、`settlements.json` 与任务自报，系统镜像事件只作对账、不重复计数。
+7. **账号与套餐**：独立 Supabase 认证负责注册/登录/找回/邮箱确认；账号首次激活日期 `activatedAt` 与到期日期 `expiresAt` 在仪表盘、套餐页与账号菜单实时刷新；三档套餐配额在服务端强制。
+8. **合规**：`shopify-compliance` 处理三类强制 Webhook；`customers/redact` 清理已识别的嵌套客户资料及重放载荷；`customers/data_request` 白名单导出；`shop/redact` 清理可定位的关联数据；删除记录写入 `deletion-ledger`，备份恢复时自动重放，避免已删除资料复活。
 
 ## 3. 契约与边界覆盖
 
@@ -41,7 +42,7 @@
 ## 5. 测试、CI 与部署
 
 - `server/package.json`：用 `node tools/audit-platform-surface.js --check` 核对脚本清单。测试文件、辅助文件、套件、断言与 V8 块范围不是同一口径。
-- `.github/workflows/ci.yml` 配置主分支 push/PR 运行 `cd server && npm test`；门户联测依赖相邻仓库及身份服务，单仓 checkout 不具备这些文件。未取得远程通过证据。
+- `.github/workflows/ci.yml` 配置主分支 push/PR 运行 `cd server && npm test`；门户联测在相邻仓库/身份服务存在时运行，单仓 checkout 时显式跳过并保留本仓库回归。远程 CI 以实际运行记录为准。
 - 专项：`npm run test:new-automation`；分支穷举从 `platform-api.js` 实时抽路由并统计 V8 覆盖率；`test-reality-audit.js`/`test-eight-fakes.js`/`test-ux-language.js` 守住真实性与用户文案。
 - 部署：ECS `47.93.122.222` `/opt/guixin-global`，systemd `guixin-global`；修改后提交推送、同步文件哈希、重启并验证 `/health` 与关键公开路由。
 

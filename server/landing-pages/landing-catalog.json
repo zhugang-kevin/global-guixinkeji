@@ -17,7 +17,7 @@
       "ctaPrimary": { "label": "获取同款落地页", "href": "#lead" },
       "ctaSecondary": { "label": "查看产品展示", "href": "#showcase" },
       "badges": ["240W 快充", "40Gbps USB4", "8K@60Hz", "液硅 / 编织 / 软板"],
-      "image": "/uploads/cutetalkers/products/display-240w/01.jpg",
+      "image": "/uploads/cutetalkers/products/display-240w/display-240w-01.jpg",
       "imageAlt": "240W 数显液硅 USB-C 数据线产品图",
       "floats": [ { "value": "240W", "label": "PD 3.1 快充" }, { "value": "40Gbps", "label": "USB4 高速传输" } ]
     },
@@ -49,9 +49,9 @@
       "title": "把产品图放进会转化的展示位。",
       "desc": "下面三个展示位使用平台已托管的真实手机数据线图片，上线时可直接替换为你的商品图。",
       "items": [
-        { "tag": "DIGITAL DISPLAY", "title": "240W 数显液硅数据线", "desc": "实时功率显示、E-marker 芯片、钥匙扣收纳，适合作为高客单主推款。", "image": "/uploads/cutetalkers/products/display-240w/01.jpg", "imageAlt": "240W 数显液硅数据线" },
-        { "tag": "USB4 · 8K", "title": "240W USB4 全功能软板线", "desc": "40Gbps 数据传输与 8K@60Hz 视频输出，适合桌面与扩展坞场景。", "image": "/uploads/cutetalkers/products/usb4-flat-240w/01.jpg", "imageAlt": "240W USB4 软板数据线" },
-        { "tag": "7-COLOR LIGHT", "title": "240W 七彩灯液硅数据线", "desc": "七色呼吸灯、1.5m 液硅线身，适合夜间充电与游戏桌面。", "image": "/uploads/cutetalkers/products/led-240w/01.jpg", "imageAlt": "240W 七彩灯液硅数据线" }
+        { "tag": "DIGITAL DISPLAY", "title": "240W 数显液硅数据线", "desc": "实时功率显示、E-marker 芯片、钥匙扣收纳，适合作为高客单主推款。", "image": "/uploads/cutetalkers/products/display-240w/display-240w-01.jpg", "imageAlt": "240W 数显液硅数据线" },
+        { "tag": "USB4 · 8K", "title": "240W USB4 全功能软板线", "desc": "40Gbps 数据传输与 8K@60Hz 视频输出，适合桌面与扩展坞场景。", "image": "/uploads/cutetalkers/products/usb4-flat-240w/usb4-flat-240w-01.jpg", "imageAlt": "240W USB4 软板数据线" },
+        { "tag": "7-COLOR LIGHT", "title": "240W 七彩灯液硅数据线", "desc": "七色呼吸灯、1.5m 液硅线身，适合夜间充电与游戏桌面。", "image": "/uploads/cutetalkers/products/led-240w/led-240w-01.jpg", "imageAlt": "240W 七彩灯液硅数据线" }
       ]
     },
     "faqs": [

@@ -18,7 +18,7 @@ function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } e
     ok(!/<script[^>]*src=/i.test(html), page + ' 无外部脚本依赖');
   }
   const home = sites.renderPage(site, '');
-  ok(home.includes('/uploads/cutetalkers/products/display-240w/01.jpg') && home.includes('One cable.'), '首页 Hero 使用真实产品图与主标题');
+  ok(home.includes('/uploads/cutetalkers/products/display-240w/display-240w-01.jpg') && home.includes('One cable.'), '首页 Hero 使用真实产品图与主标题');
   ok(home.includes('https://1veziq-va.myshopify.com'), '官网与 Shopify 商城互链');
   const products = sites.renderPage(site, 'products');
   ok(products.includes('240W Digital Display Liquid Silicone USB-C Cable') && products.includes('https://1veziq-va.myshopify.com/products/240w-digital-display-liquid-silicone-usb-c-cable-keychain'), '产品页含真实型号与 Shopify 商品链接');
