@@ -43,7 +43,7 @@
 6. **测试凭据与 Screencast**：保留现有测试账号与说明；Screencast URL 指向 `https://global.guixinkeji.cn/demo/guixin-connector-demo.webm`，已替换为 2026-12-20 新版 1 分 28 秒英文说明产品演示（1920×1080 VP9 WebM，含真实开发店铺的 Shopify 托管套餐页、嵌入式首页、商品、店铺、内容工场、博客、落地页、分发、文案与增长界面截图；不含密码或客户隐私）。测试说明已注明嵌入式审核不依赖外部账号。
 7. **应急联系人**：Preliminary steps 显示“Added an emergency contact for your account”。
 8. **开发店铺实测**：`guixin-connector-qa.myshopify.com` 已创建并安装 Guixin Connector；测试套餐已批准；13 个 Webhook 已注册且 `webhooksReady=true`。部分 Shopify Admin 新路由在本自动化浏览器触发 Cloudflare 人工验证，未绕过验证码；这不属于 App 自身故障。
-9. **重新提交**：Listing 与初步步骤已更新；若 Partner Dashboard 的“Embedded app checks”仍等待 Shopify 每 2 小时自动检查，则“Submit for review”可能暂时不可点，需要等自动检查完成后点击提交并确认最终状态；本清单不会把暂未完成的提交写成已提交。
+9. **重新提交**：Embedded app checks 已完成并显示 `Ready to submit`；已点击 `Submit for review`，Partner Dashboard 显示 **Submitted / We're assigning a reviewer to your submission**，并提示 `Success! We received your submission.`（通知邮箱 `cutetalkers@gmail.com`）。审核期间不得伪造修改 Listing/配置；后续按审核邮件处理。
 
 ## 4. 尚未由代码单独解决的真实边界
 
