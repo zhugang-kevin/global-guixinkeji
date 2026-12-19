@@ -60,7 +60,9 @@ async function fetchShopMeta(shop, accessToken, apiVersion, fetchImpl) {
   const locs = ((j.data.locations && j.data.locations.nodes) || []).map(x => ({ id: x.id, name: x.name || '', isActive: x.isActive !== false }));
   const pub = pubs.find(x => /^(online store|在线商店)$/i.test(x.name)) || null;
   const active = locs.filter(x => x.isActive);
-  const loc = active.length === 1 ? active[0] : null;
+  const loc = active.find(x => /shop location/i.test(x.name || '')) ||
+    active.find(x => /^(online store|warehouse|main|default|store)$/i.test((x.name || '').trim())) ||
+    active[0] || null;
   return { ok: true, publications: pubs, locations: locs, publicationId: pub ? pub.id : '', locationId: loc ? loc.id : '' };
 }
 

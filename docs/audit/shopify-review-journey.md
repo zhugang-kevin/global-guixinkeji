@@ -41,6 +41,16 @@
 - Send a merchant-owned image with one product draft. Reopen the product in Shopify, verify media processing, description, draft state and SEO. Add a blog draft to an existing blog and a hidden page. Confirm exact content, tags, links and search metadata in Shopify. Do not publish. Retry the same draft and check for duplicates.
 - Confirm support and privacy links, process a synthetic privacy request, uninstall, verify the old session and scheduled sync stop, reinstall and recheck billing. Confirm the three mandatory privacy topics including shop erasure with isolated fixtures; never replay deletion requests against merchant data.
 
+## 2026-12-20 阻塞解除与生产实测
+
+- **发布清单**：通过 CLI 创建未释放版本 `review-5scopes`（`gid://shopify/Version/1303629496321`，inactive），重新生成 `.shopify/deploy-bundle/manifest.json`，权限与源码一致为 `read_locations,read_orders,read_publications,write_content,write_products`；未改动审核中 active 版本。
+- **Partner API**：在 Dev Dashboard 组织安全页创建仅含 `Manage apps` 权限的 Partner API 客户端（经用户明确授权），令牌只写入仓库外受限本地环境文件和服务器 systemd 600 drop-in，未进入聊天、日志、仓库或文档。用真实开发店铺 `guixin-connector-qa.myshopify.com` 的 Admin 安装令牌实测 `activeSubscription` 成功：`TRIAL`、`gid://shopify/AppSubscription/76172165199`、`trialEndsAt=2027-01-18T19:50:10Z`、`noCharge=true`、无待变更。
+- **发布门禁**：注入真实配置后 `node tools/verify-shopify-release.js` 返回 `{"ok":true,"issues":[]}`；`test-shopify-embedded-billing.js` 104/104、`test-shopify-oauth.js` 26/26、全量 `npm test` 退出码 0。
+- **生产部署**：`47.93.122.222:/opt/guixin-global` 已部署 34 个变更文件并重启，备份 `deploy-backups/pre-shopify-review-20261220054931-code.tgz`；`/health`、`/shopify/app`、`/css/embedded.css`、`/js/embedded.js`、`/terms`、`/privacy`、`/support`、`/ai.json` 均 200；生产进程环境已包含 `SHOPIFY_PARTNER_ORG_ID`、`SHOPIFY_PARTNER_API_ACCESS_TOKEN`、`SHOPIFY_APP_GID`。
+- **真实开发店闭环**：新 App Home 在生产 iframe 正常加载，默认英文可切换中文；首次同步完成（3/3、17 商品、0 订单），业务数据与 Shopify 一致；修复多活跃库存地点时优先绑定 `Shop location`（此前两个活跃地点导致 `shopifyLocationId` 为空），重新开会话后渠道/库存警告消失；通过真实界面创建并回读：商品草稿 `gid://shopify/Product/15716196974671`（DRAFT，SEO 标题/描述已写入）、博客文章 `gid://shopify/Article/635760541775`（`isPublished=false`）、隐藏页面 `gid://shopify/Page/170338648143`（`isPublished=false`）。
+- **Chrome 视觉/响应式/无痕验收**：用真实 Chrome 对生产实际 HTML/CSS/JS 在隔离无痕上下文分别以 1280×900 与 390×844 渲染核验：桌面/移动 Overview 与 Product draft 均 `overflow=false`、按钮高度桌面 37px/移动 44px、移动输入字号 16px、英中切换正确、`pageErrors=0`、`consoleErrors=0`、`badResponses=0`；截图存 `.tmp/screencast/audit-*.png`（未提交）。
+- **边界更新**：真实开发店的卸载→重装 UI 未在本轮完成（相关逻辑已由 HTTP 测试覆盖）；Shopify 官方审核结果、PCD 最终审批、旧 GLOBAL 门户金库删除与全平台非 Shopify 服务仍属外部边界，不冒充完成。
+
 ## 官方依据
 
 - [App Store requirements — 1.1.1 / 1.2 / 2.2.3 / 2.3 / 3.1–3.2 / 4](https://shopify.dev/docs/apps/launch/shopify-app-store/app-store-requirements)

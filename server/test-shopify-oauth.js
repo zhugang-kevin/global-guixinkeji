@@ -79,6 +79,13 @@ function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } e
   const fetchMeta = async () => ({ ok: true, status: 200, json: async () => metaData });
   const meta = await connect.fetchShopMeta('shop.myshopify.com', 'shpat_1', cfg.apiVersion, fetchMeta);
   ok(meta.ok && meta.publicationId === 'gid://shopify/Publication/11' && meta.locationId === 'gid://shopify/Location/21', '自动读取 Online Store 渠道和库存地点', meta);
+  const multiMeta = await connect.fetchShopMeta('shop.myshopify.com', 'shpat_1', cfg.apiVersion, async () => ({ ok: true, status: 200, json: async () => ({
+    data: { publications: metaData.data.publications, locations: { nodes: [
+      { id: 'gid://shopify/Location/31', name: 'My Custom Location', isActive: true },
+      { id: 'gid://shopify/Location/32', name: 'Shop location', isActive: true }
+    ] } }
+  }) }));
+  ok(multiMeta.ok && multiMeta.locationId === 'gid://shopify/Location/32', '多活跃库存地点时优先选择 Shop location', multiMeta);
 
   // connectFromCode 自动注册业务 Webhook（默认 callback 指向平台 /api/shopify/webhook）
   let registered = [];
