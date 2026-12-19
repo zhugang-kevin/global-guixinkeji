@@ -40,7 +40,7 @@
    - Shopify App Pricing 公开计划：`guixin-monthly`，显示名 `Guixin Monthly`，USD $5.00 / 30 天，30 天免费试用，Redirect URL `/shopify/app`，默认计费频率 Monthly；旧免费公开计划已删除，私有 `shopify-test` 保留为测试计划。
    - Listing 已填：App Introduction / App Details / 5 个 Features / 卡片副标题 / 搜索词 / Support / Privacy / Terms / 分类 / Online Store 要求 / 测试说明；Pricing details 显示名已填并保存，Listing 常见问题检查为 0 issue。
    - App 名称 `Guixin Connector`；分类 `Store management › Operations › Workflow automation`；语言 English；App 详情与测试说明已改为嵌入式自动连接 + Shopify 托管套餐页流程。
-6. **测试凭据与 Screencast**：保留现有测试账号与说明；Screencast URL 仍指向 `https://global.guixinkeji.cn/demo/guixin-connector-demo.webm`（旧演示视频未重录，内容可能仍是早期流程）。测试说明已注明嵌入式审核不依赖外部账号。
+6. **测试凭据与 Screencast**：保留现有测试账号与说明；Screencast URL 指向 `https://global.guixinkeji.cn/demo/guixin-connector-demo.webm`，已替换为 2026-12-20 新版 1 分 28 秒英文说明产品演示（1920×1080 VP9 WebM，含真实开发店铺的 Shopify 托管套餐页、嵌入式首页、商品、店铺、内容工场、博客、落地页、分发、文案与增长界面截图；不含密码或客户隐私）。测试说明已注明嵌入式审核不依赖外部账号。
 7. **应急联系人**：Preliminary steps 显示“Added an emergency contact for your account”。
 8. **开发店铺实测**：`guixin-connector-qa.myshopify.com` 已创建并安装 Guixin Connector；测试套餐已批准；13 个 Webhook 已注册且 `webhooksReady=true`。部分 Shopify Admin 新路由在本自动化浏览器触发 Cloudflare 人工验证，未绕过验证码；这不属于 App 自身故障。
 9. **重新提交**：Listing 与初步步骤已更新；若 Partner Dashboard 的“Embedded app checks”仍等待 Shopify 每 2 小时自动检查，则“Submit for review”可能暂时不可点，需要等自动检查完成后点击提交并确认最终状态；本清单不会把暂未完成的提交写成已提交。
@@ -52,7 +52,7 @@
 - **App Store 全球英文 UI**：工作台主体界面仍以中文为主；若以英文 Listing 面向全球用户，需完成完整 i18n 翻译与验收，不能只靠浏览器翻译。
 - **遗留外部金库删除**：嵌入式新租户令牌已本地加密并在卸载时删除；旧的 GLOBAL 门户金库需门户侧提供删除/撤销接口。
 - **真实商业能力与外部服务**：真实商户订单/退款/履约投递、承运商查价/轨迹、9610 单一窗口回执、PingPong 自动对账仍依赖 PCD 最终批准、真实商户店铺与第三方官方接口；不能伪造。
-- **历史日志中的令牌**：本轮修复前，生产 Nginx 访问日志可能因嵌入 URL Referer 记录过 `id_token`；现已阻止新增泄漏，建议运维侧清理/轮转历史访问日志并检查日志保留策略。
+- **历史日志中的令牌**：本轮修复前，生产 Nginx 访问日志曾因嵌入 URL Referer 记录过 `id_token`；现已阻止新增泄漏，并已将 `/var/log/nginx/access.log` 中所有 `id_token` 值就地脱敏为 `[redacted]`，复查所有 nginx access 日志无原始 JWT 参数（`files_with_raw_jwt=0`）。
 
 ## 5. 官方依据
 
