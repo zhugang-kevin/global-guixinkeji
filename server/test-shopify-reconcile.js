@@ -65,6 +65,25 @@ const ok = (c, n, d) => {
   ok(nodes.listOrders(owner).length === 2, '对账不重复创建已有订单', nodes.listOrders(owner).length);
   ok(service.load().connections.find(x => x.owner === owner && x.shopDomain === shop).lastSyncAt, '对账后记录同步时间');
 
+  const beforePartial = service.load().connections.find(x => x.shopDomain === shop).lastSyncAt;
+  let inventorySince;
+  const catalogOnly = await reconcile.reconcileOne({ owner, shopDomain: shop, lastSyncAt: beforePartial }, {
+    resolve: async () => ({ shopDomain: shop }),
+    createClient: () => ({ listAll: client.listAll, listProducts: async options => { inventorySince = options?.updatedAtMin; return [product]; }, listOrders: async () => { throw Error('Order access unavailable'); } })
+  }).catch(() => ({}));
+  ok(catalogOnly.ok === false && catalogOnly.products === 1 && catalogOnly.errors[0].object === 'order',
+    '订单读取失败时仍同步商品，明确返回部分失败');
+  ok(Date.parse(inventorySince) === Date.parse(beforePartial) - 300000 &&
+    service.load().connections.find(x => x.shopDomain === shop).lastSyncAt === beforePartial, '增量保留五分钟重叠，部分失败不推进水位');
+  const removed = await reconcile.reconcileAll({ connections: ['uninstalled', 'revoked'].map(status => ({ owner, shopDomain: shop, status })),
+    resolve: async () => { throw Error('must not connect'); } });
+  ok(removed.total === 0, '卸载及撤权后停止定时对账');
+  const sync = require('./shopify-sync');
+  sync.applyOrder(owner, shop, { ...order, id: 7003, name: '#7003', financial_status: 'pending' });
+  ok(!nodes.listOrders(owner).some(o => o.externalId === '7003' && o.status === 'paid'), '待付款不能记为已付款');
+  sync.applyOrder(owner, shop, { ...order, id: 7004, name: '#7004', financial_status: 'partially_refunded', total_refunded: '4.20', refund_ids: ['91'] });
+  const imported = nodes.listOrders(owner).find(o => o.externalId === '7004');
+  ok(imported?.refundedAmount === 4.2 && imported.refundIds.includes('91'), '首次导入已退款的订单不应把退款记为零');
   const bad = await reconcile.reconcileAll({
     connections: [{ owner, shopDomain: 'missing.myshopify.com' }],
     resolve: async () => { throw Object.assign(new Error('凭证不可用'), { code: 'NO_CREDENTIAL' }); }

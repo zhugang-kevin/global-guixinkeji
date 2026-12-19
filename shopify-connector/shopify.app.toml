@@ -4,7 +4,7 @@ application_url = "https://global.guixinkeji.cn/shopify/app"
 embedded = true
 
 [access_scopes]
-scopes = "read_products,write_products,read_publications,write_publications,read_orders,read_inventory,write_inventory,read_locations,read_files,write_files,read_content,write_content,read_online_store_navigation,write_online_store_navigation"
+scopes = "write_products,read_publications,read_orders,read_locations,write_content"
 
 [auth]
 redirect_urls = [

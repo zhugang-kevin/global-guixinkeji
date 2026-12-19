@@ -107,6 +107,13 @@ function signed(topic, payload, shopDomain, secret) {
   st.save('growth.json', { signals: [{ owner, productId: 'L1' }], recipes: [{ owner, id: 'R1', productId: 'L1' }], events: [{ owner, productId: 'L1' }] });
   st.save('ai_runs.json', [{ owner, listingId: 'L1' }]);
 
+  const auth = require('./auth-core');
+  const embedded = require('./shopify-embedded-store');
+  const billing = require('./shopify-billing');
+  const first = auth.ensureShopifySession(shop);
+  const keep = auth.ensureShopifySession('keep.myshopify.com');
+  embedded.save(first.owner, shop, { accessToken: 'test' });
+  billing.updateLocal(first.owner, shop, { status: 'ACTIVE' });
   const uninstall = await compliance.handle(signed('shop/redact', { shop_id: 1, shop_domain: shop }), { appSecret });
   ok(uninstall.ok === true && uninstall.status === 200 && uninstall.purged === true, '店铺删除请求返回 200', uninstall);
   ok(service.load().orders.length === 0 && service.load().connections.length === 0, '服务层清除该店铺全部数据', service.load());
@@ -119,6 +126,9 @@ function signed(topic, payload, shopDomain, secret) {
   ok(!draftsAfter[owner] && draftsAfter['other@example.com'] && draftsAfter['other@example.com'].product, '仅清除该店铺商家草稿，不影响其他商家', draftsAfter);
   ok(compliance.listRequests(owner).length === 0, '店铺删除同时清除合规请求导出包');
 
+  ok(!embedded.has(shop) && !st.load(billing.FILE, {})[shop], '未收到卸载通知也必须清除嵌入授权和账单快照');
+  ok(!auth.authenticateToken(first.token) && !!auth.authenticateToken(keep.token) &&
+    !auth.loadUsers().some(u => u.username === first.owner), '仅清除匹配的 Shopify 用户和会话');
   const mismatch = await compliance.handle(signed('shop/redact', { shop_id: 2, shop_domain: 'not-installed.myshopify.com' }, shop), { appSecret });
   ok(mismatch.status === 400 && !mismatch.ok, '请求头与签名正文的店铺冲突时拒绝删除');
   const unknown = await compliance.handle(signed('shop/redact', { shop_id: 2, shop_domain: 'not-installed.myshopify.com' }, 'not-installed.myshopify.com'), { appSecret });

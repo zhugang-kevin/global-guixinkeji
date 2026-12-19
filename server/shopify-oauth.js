@@ -3,7 +3,7 @@
    No secrets are logged or returned to browser. */
 const crypto = require('crypto');
 
-const DEFAULT_SCOPES = 'read_products,write_products,read_publications,write_publications,read_orders,read_inventory,write_inventory,read_locations,read_files,write_files,read_content,write_content,read_online_store_navigation,write_online_store_navigation';
+const DEFAULT_SCOPES = 'write_products,read_publications,read_orders,read_locations,write_content';
 const DEFAULT_REDIRECT = 'https://global.guixinkeji.cn/api/shopify/oauth/callback';
 const STATE_TTL_MS = 15 * 60 * 1000;
 
@@ -35,6 +35,13 @@ function config(env) {
 function isConfigured(cfg) {
   const c = cfg || config();
   return !!(c.clientId && c.clientSecret && c.scopes && c.redirectUri && c.stateSecret);
+}
+
+// Only link a live listing after its official URL has been confirmed.
+function installTarget(listing = process.env.SHOPIFY_APP_STORE_URL) {
+  const url = trim(listing);
+  const listed = /^https:\/\/apps\.shopify\.com\/[a-z0-9][a-z0-9-]*\/?$/.test(url);
+  return { installMode: 'shopify', listed, installUrl: listed ? url : 'https://admin.shopify.com/' };
 }
 
 function publicStatus(cfg) {
@@ -149,4 +156,4 @@ async function exchangeCode(shopInput, code, cfg, fetchImpl) {
   };
 }
 
-module.exports = { DEFAULT_SCOPES, DEFAULT_REDIRECT, STATE_TTL_MS, normalizeShop, config, isConfigured, publicStatus, buildAuthorizeUrl, signState, verifyState, verifyQueryHmac, exchangeCode };
+module.exports = { installTarget, DEFAULT_SCOPES, DEFAULT_REDIRECT, STATE_TTL_MS, normalizeShop, config, isConfigured, publicStatus, buildAuthorizeUrl, signState, verifyState, verifyQueryHmac, exchangeCode };

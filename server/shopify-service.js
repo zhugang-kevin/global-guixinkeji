@@ -118,6 +118,11 @@ function recordAuthorization(owner, shopDomain, webhooks) {
   conn.oauthVerifiedAt = now();
   conn.webhooksReady = webhooks?.ok === true;
   conn.status = 'registered';
+  if (conn.uninstalledAt) {
+    conn.lastSyncAt = null;
+    conn.lastReconcile = null;
+    conn.lastError = null;
+  }
   delete conn.uninstalledAt;
   conn.updatedAt = conn.oauthVerifiedAt;
   save(d);
@@ -177,11 +182,13 @@ function ingestWebhook(owner, input) {
         conn.updatedAt = conn.uninstalledAt;
       }
     }
-    try { require('./shopify-embedded-store').remove(shopDomain); } catch (e) { /* best effort */ }
-    try { require('./shopify-billing').updateLocal(owner, shopDomain, { status: 'CANCELLED', uninstalledAt: now() }); } catch (e) { /* best effort */ }
+    const auth = require('./auth-core');
+    if (owner === auth.shopifyOwnerFor(shopDomain)) auth.revokeUserSessions(owner);
+    require('./shopify-embedded-store').remove(shopDomain);
+    require('./shopify-billing').uninstall(owner, shopDomain);
     action = 'uninstalled';
   }
-  recordLog(d, owner, 'webhook:' + topic, true, { eventId, action });
+  recordLog(d, owner, 'webhook:' + topic, true, { eventId, action, shopDomain });
   save(d);
   return { ok: true, duplicate: false, eventId, kind: norm.kind, action };
 }
@@ -241,7 +248,9 @@ function markSync(owner, shopDomain, eventId, sync, payload) {
 
 function failedEvents(limit, owners) {
   const n = Math.max(1, Math.min(100, Number(limit) || 20));
-  return load().webhooks
+  const data = load();
+  const inactive = new Set(data.connections.filter(c => ['revoked', 'uninstalled'].includes(c.status)).map(c => c.shopDomain));
+  return data.webhooks.filter(e => !inactive.has(e.shopDomain))
     .filter(e => (!owners || owners.includes(e.owner)) && e.syncOk === false && e.replayPayload && (Number(e.syncAttempts) || 0) < 5)
     .slice(0, n);
 }
@@ -250,7 +259,7 @@ function markConnectionSync(owner, shopDomain, detail) {
   const d = load();
   const c = d.connections.find(x => x.owner === owner && x.shopDomain === shopDomain);
   if (!c) return { ok: false, code: 'SHOPIFY_NOT_CONNECTED' };
-  c.lastSyncAt = now();
+  c.lastSyncAt = detail?.at || now();
   c.lastError = null;
   c.lastReconcile = detail || null;
   save(d);
@@ -302,8 +311,10 @@ function purgeShop(shopDomain) {
   d.connections = d.connections.filter(x => x.shopDomain !== shop);
   d.products = d.products.filter(x => x.shopDomain !== shop);
   d.orders = d.orders.filter(x => x.shopDomain !== shop);
+  const erasedEvents = new Set(d.webhooks.filter(x => x.shopDomain === shop).map(x => x.eventId));
   d.webhooks = d.webhooks.filter(x => x.shopDomain !== shop);
-  d.logs = d.logs.filter(x => !(x && x.detail && x.detail.shopDomain === shop));
+  const embeddedOwner = require('./auth-core').shopifyOwnerFor(shop);
+  d.logs = d.logs.filter(x => x.owner !== embeddedOwner && x.detail?.shopDomain !== shop && !erasedEvents.has(x.detail?.eventId));
   const after = d.connections.length + d.products.length + d.orders.length + d.webhooks.length + d.logs.length;
   save(d, { redaction: true });
   return { ok: true, removed: before - after };

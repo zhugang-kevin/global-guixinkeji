@@ -311,7 +311,7 @@ function readBody(req, limit) {
     req.on('aborted', () => { const e = new Error('请求被中断'); e.code = 'ABORTED'; reject(e); });
   });
 }
-function getToken(req) { return (req.headers['authorization'] || '').replace(/^Bearer\s*/i, ''); }
+function getToken(req) { return req.shopifySessionToken || (req.headers['authorization'] || '').replace(/^Bearer\s*/i, ''); }
 function clientKey(req) {
   // 旧实现无条件相信 X-Forwarded-For —— 客户端随手伪造就能绕过登录限流。
   // 现在只有显式 OPC_TRUST_PROXY=1（部署在自家反向代理后面）才读它。
@@ -561,6 +561,17 @@ async function doWrite(req, res, url, spec) {
   return send(res, statusFor(r), r);
 }
 
+// Shopify App Home is not a GLOBAL account or a theme/portal operator.
+const SHOPIFY_HOME_PATHS = new Set([
+  '/api/stores/overview', '/api/listing/list', '/api/shopify/reconcile',
+  '/api/copy/drafts', '/api/copy/push-draft', '/api/landing/templates',
+  '/api/landing/pages', '/api/landing/pages/publish-shopify'
+]);
+const SHOPIFY_BOOT_PATHS = new Set([
+  '/api/shopify/app/session', '/api/shopify/app/billing/status', '/api/shopify/app/billing/subscribe',
+  '/api/shopify/compliance/requests'
+]);
+
 const requestHandler = async (req, res) => {
   let url;
   try { url = new URL(req.url, 'http://localhost'); }
@@ -568,11 +579,25 @@ const requestHandler = async (req, res) => {
   const p = url.pathname;
   const safePath = p.replace(/^\/api\/flow\/confirm\/.*$/, '/api/flow/confirm/[redacted]');
 
+  let embeddedSession;
   // ---- 每请求：域名隔离硬校验 / CORS 头 / 请求 ID / 计时 / 内存请求日志 ----
   res.__cors = corsHeaders(req);
   /* 强制 MFA 绑定：未绑定管理员拿到的是受限会话，只能访问 MFA 绑定相关接口。 */
   if (p.startsWith('/api/')) {
-    const early = auth.authenticateToken(getToken(req));
+    const appSession = String(req.headers['x-guixin-session'] || '');
+    const early = auth.authenticateToken(appSession || getToken(req));
+    if (appSession || early?.authProvider === 'shopify') {
+      // A memory session selects the workspace, never replaces Shopify sign-in.
+      const cfg = shopifyOAuth.config();
+      const bridge = shopifyIdToken.verifyIdToken(getToken(req), cfg);
+      if (!appSession || early?.authProvider !== 'shopify' || !bridge.ok ||
+          early.shopifyShop !== bridge.shop || early.shopifyUser !== bridge.userId ||
+          shopifyEmbeddedStore.ownerForShop(bridge.shop) !== early.dataOwner) {
+        return send(res, 401, { ok: false, code: 'SHOPIFY_APP_SESSION_REQUIRED', msg: '请从 Shopify 后台重新打开应用。' });
+      }
+      req.shopifySessionToken = appSession;
+      embeddedSession = early;
+    }
     if (early && authProviderFor(req) === 'supabase' && ((early.authProvider !== 'supabase' && early.authProvider !== 'shopify') || early.ssoEmail)) {
       return send(res, 401, { ok: false, code: 'NO_SESSION', msg: '请使用 GLOBAL 独立账号重新登录。' });
     }
@@ -643,6 +668,26 @@ const requestHandler = async (req, res) => {
       }
     }
 
+    // Run before all business routes, including listing/build and contract writes.
+    const privacyRequest = /^\/api\/shopify\/compliance\/requests\/[^/]+\/export$/.test(p);
+    if (embeddedSession && !SHOPIFY_BOOT_PATHS.has(p) && !privacyRequest) {
+      const owner = embeddedSession.dataOwner;
+      const shop = embeddedSession.shopifyShop;
+      let billing = shopifyBilling.statusView(owner, shop);
+      if (!billing.verified) {
+        const check = await shopifyBilling.verifyActiveSubscription(owner, shop);
+        billing = check.billing || shopifyBilling.statusView(owner, shop);
+        if (!check.ok) return send(res, 503, { ok: false, code: 'BILLING_VERIFY_FAILED', msg: check.msg, billing });
+      }
+      if (!billing.entitled) return send(res, 402, {
+        ok: false, code: 'PAYMENT_REQUIRED', billing,
+        msg: '请在 Shopify 确认套餐，30 天免费试用后每 30 天 5.00 美元。'
+      });
+    }
+
+    if (embeddedSession && !privacyRequest && !SHOPIFY_BOOT_PATHS.has(p) && !SHOPIFY_HOME_PATHS.has(p)) {
+      return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '请在 Shopify 应用内使用店铺工作台。' });
+    }
     // ---- 探活（桌面端启动即用；含运行时关键指标） ----
     if (req.method === 'GET' && p === '/health') {
       return send(res, 200, {
@@ -684,7 +729,7 @@ const requestHandler = async (req, res) => {
         if (req.method === 'HEAD') res.end(); else fs.createReadStream(vfile).pipe(res);
         return;
       }
-      // Shopify App Store / Admin 安装入口：App URL 收到 shop 参数后立即发起 OAuth（不先要求登录）
+      // Legacy bookmarks are not install requests. Keep the signed callback for in-flight legacy grants only.
       if (req.method === 'GET' && (p === '/' || p === '/index.html') && url.searchParams.get('shop') && !url.searchParams.has('shopify_connect')) {
         const cfg = shopifyOAuth.config();
         if (shopifyOAuth.isConfigured(cfg)) {
@@ -696,9 +741,10 @@ const requestHandler = async (req, res) => {
               res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Invalid install request</title></head><body style="font-family:sans-serif;padding:40px"><h1>Invalid install request</h1><p>The Shopify install signature could not be verified. Please reinstall the app from your Shopify admin.</p></body></html>');
               return;
             }
-            const installState = shopifyOAuth.signState({ pending: true, shop: installShop, storeName: 'Shopify 店铺 ' + installShop }, cfg.stateSecret);
-            const installUrl = shopifyOAuth.buildAuthorizeUrl(installShop, installState, cfg);
-            res.writeHead(302, { Location: installUrl, 'Cache-Control': 'no-store' });
+            const target = url.searchParams.has('hmac')
+              ? 'https://admin.shopify.com/store/' + installShop.split('.')[0] + '/apps/' + encodeURIComponent(cfg.clientId)
+              : 'https://admin.shopify.com/';
+            res.writeHead(302, { Location: target, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
             res.end();
             return;
           }
@@ -778,11 +824,11 @@ const requestHandler = async (req, res) => {
       if (req.method === 'GET' && (p === '/shopify/app' || p === '/shopify/app/')) {
         try {
           const cfg = shopifyOAuth.config();
-          const indexPath = path.join(APP_DIR, 'index.html');
-          const html = shopifyEmbeddedPage.render(fs.readFileSync(indexPath, 'utf8'), { apiKey: cfg.clientId, version: '20261220shopify6' });
+          const html = shopifyEmbeddedPage.render(null, { apiKey: cfg.clientId });
           res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-            'Content-Security-Policy': shopifyEmbeddedPage.csp(), 'X-Content-Type-Options': 'nosniff'
+            'Content-Security-Policy': shopifyEmbeddedPage.csp(url.searchParams.get('shop')), 'X-Content-Type-Options': 'nosniff',
+            'Referrer-Policy': 'no-referrer'
           });
           if (req.method === 'HEAD') res.end(); else res.end(html);
         } catch (e) {
@@ -867,27 +913,31 @@ const requestHandler = async (req, res) => {
       const idToken = /^Bearer\s+/i.test(authz) ? authz.replace(/^Bearer\s+/i, '').trim() : '';
       const verified = shopifyIdToken.verifyIdToken(idToken, { clientSecret: cfg.clientSecret, clientId: cfg.clientId });
       if (!verified.ok) return send(res, verified.status || 401, { ok: false, code: verified.code, msg: verified.msg });
+      const owner = auth.shopifyOwnerFor(verified.shop);
+      const prior = shopifyConnect.shopBoundOwner(verified.shop);
+      if (prior && prior !== owner) return send(res, 409, { ok: false, code: 'SHOPIFY_SHOP_ALREADY_BOUND', msg: '请联系支持确认原店铺工作区。' });
       const exchanged = await shopifyIdToken.exchangeIdToken({ shop: verified.shop, idToken, cfg });
       if (!exchanged.ok) return send(res, exchanged.code === 'SHOPIFY_SCOPES_MISSING' ? 409 : 502, exchanged);
-      const owner = auth.shopifyOwnerFor(verified.shop);
+      const warnings = [];
+      const existingStore = storeCore.list(owner).find(st => String(st.shopifyDomain || '').toLowerCase() === verified.shop);
+      if (!existingStore || !existingStore.shopifyPublicationId || !existingStore.shopifyLocationId) {
+        const meta = await shopifyConnect.fetchShopMeta(verified.shop, exchanged.accessToken, cfg.apiVersion).catch(() => null);
+        if (!meta?.ok && !existingStore) return send(res, 502, { ok: false, code: 'SHOPIFY_META_FAILED', msg: '无法读取店铺信息，请重试。' });
+        if (meta?.ok) {
+          const bound = shopifyConnect.bindStore({ owner, shop: verified.shop, meta, storeName: verified.shop, autoPublish: false });
+          if (!bound.ok) return send(res, 409, bound);
+        } else warnings.push('SHOPIFY_META_FAILED');
+      }
       const saved = shopifyEmbeddedStore.save(owner, verified.shop, exchanged);
       if (!saved.ok) return send(res, 500, { ok: false, code: 'SHOPIFY_APP_OWNER_REQUIRED', msg: '无法保存店铺授权' });
-      const warnings = [];
       try {
-        const existingStore = storeCore.list(owner).find(st => String(st.shopifyDomain || '').toLowerCase() === verified.shop);
-        if (!existingStore || !existingStore.shopifyPublicationId || !existingStore.shopifyLocationId) {
-          const meta = await shopifyConnect.fetchShopMeta(verified.shop, exchanged.accessToken, cfg.apiVersion);
-          if (meta.ok) {
-            const bound = shopifyConnect.bindStore({ owner, shop: verified.shop, meta, storeName: 'Shopify 店铺 ' + verified.shop, autoPublish: false });
-            if (!bound.ok) warnings.push(bound.msg || bound.code || '店铺绑定未完成');
-          } else warnings.push(meta.msg || '读取渠道与库存地点失败');
-        }
         const conn = shopifyService.load().connections.find(c => c.owner === owner && c.shopDomain === verified.shop);
         let webhooks = null;
         if (!conn || conn.webhooksReady !== true) {
           webhooks = await shopifyConnect.registerStoreWebhooks(verified.shop, exchanged.accessToken, { cfg });
           if (!webhooks.ok) warnings.push('部分 Shopify Webhook 未注册成功');
         }
+        if (shopifyEmbeddedStore.ownerForShop(verified.shop) !== owner) return send(res, 401, { ok: false, code: 'SHOPIFY_APP_SESSION_REQUIRED' });
         shopifyService.recordAuthorization(owner, verified.shop, webhooks || { ok: true });
       } catch (e) { warnings.push('店铺初始化未完全成功，请稍后重试'); }
       let billing = { ok: true, billing: shopifyBilling.statusView(owner, verified.shop) };
@@ -895,10 +945,11 @@ const requestHandler = async (req, res) => {
         const checked = await shopifyBilling.verifyActiveSubscription(owner, verified.shop, {});
         billing = { ok: checked.ok !== false, billing: checked.billing || shopifyBilling.statusView(owner, verified.shop), error: checked.ok === false ? checked.msg : null };
       } catch (e) { billing = { ok: false, billing: shopifyBilling.statusView(owner, verified.shop), error: '无法读取 Shopify 订阅状态' }; }
-      const issued = auth.ensureShopifySession(verified.shop);
+      if (shopifyEmbeddedStore.ownerForShop(verified.shop) !== owner) return send(res, 401, { ok: false, code: 'SHOPIFY_APP_SESSION_REQUIRED' });
+      const issued = auth.ensureShopifySession(verified.shop, verified.userId);
       return send(res, 200, {
-        ok: true, token: issued.token, user: issued.user, shop: verified.shop, shopName: verified.shop,
-        owner, billing: billing.billing, billingError: billing.error || null, warnings
+        ok: true, token: issued.token, shop: verified.shop,
+        billing: billing.billing, billingError: billing.error || null, warnings
       });
     }
 
@@ -1737,22 +1788,18 @@ const requestHandler = async (req, res) => {
 
     if (sess.session.authProvider === 'shopify') {
       const shopForBilling = String(sess.session.shopifyShop || '');
-      const billingAllowed = p.indexOf('/api/shopify/app/') === 0 || p === '/api/auth/session' || p === '/api/auth/logout' || p === '/api/config/public' || p === '/api/system/rev';
-      if (!billingAllowed && !shopifyBilling.isEntitled(ctxBase.owner, shopForBilling)) {
-        return send(res, 402, {
-          ok: false, code: 'PAYMENT_REQUIRED',
-          msg: '请先通过 Shopify 批准订阅计划（30 天免费试用，之后 $5.00 USD/月）',
-          billing: shopifyBilling.statusView(ctxBase.owner, shopForBilling)
-        });
-      }
       if (req.method === 'GET' && p === '/api/shopify/app/billing/status') {
         let out;
         try { out = await shopifyBilling.verifyActiveSubscription(ctxBase.owner, shopForBilling, {}); }
         catch (e) { out = { ok: false, code: 'BILLING_VERIFY_FAILED', msg: '无法读取 Shopify 订阅状态' }; }
-        return send(res, out.ok ? 200 : 502, Object.assign({}, shopifyBilling.statusView(ctxBase.owner, shopForBilling), { verified: out.ok === true, error: out.ok ? null : out.msg }));
+        return send(res, out.ok ? 200 : 502, Object.assign({}, shopifyBilling.statusView(ctxBase.owner, shopForBilling), { ok: out.ok === true, verified: out.ok === true, error: out.ok ? null : out.msg, code: out.code }));
       }
       if (req.method === 'POST' && p === '/api/shopify/app/billing/subscribe') {
         if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shopForBilling)) return send(res, 400, { ok: false, code: 'SHOPIFY_APP_SESSION_REQUIRED', msg: '缺少 Shopify 店铺会话' });
+        if (!shopifyBilling.statusView(ctxBase.owner, shopForBilling).verified) {
+          const check = await shopifyBilling.verifyActiveSubscription(ctxBase.owner, shopForBilling);
+          if (!check.ok) return send(res, 503, check);
+        }
         let out;
         try { out = shopifyBilling.createSubscription(ctxBase.owner, shopForBilling, {}); }
         catch (e) { out = { ok: false, code: 'BILLING_GRAPHQL_FAILED', msg: '无法生成 Shopify 套餐选择链接' }; }
@@ -1970,30 +2017,13 @@ const requestHandler = async (req, res) => {
       return send(res, out.ok ? 200 : (out.status || 404), out);
     }
     if (req.method === 'GET' && p === '/api/shopify/oauth/status') {
-      return send(res, 200, Object.assign({ ok: true }, shopifyOAuth.publicStatus()));
+      return send(res, 200, Object.assign({ ok: true }, shopifyOAuth.installTarget()));
     }
     if (req.method === 'POST' && p === '/api/shopify/oauth/start') {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能发起 Shopify 连接' });
-      const b = await readBody(req);
-      let shop;
-      try { shop = shopifyOAuth.normalizeShop(b.shopDomain); }
-      catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID_SHOP_DOMAIN', msg: e.message }); }
-      const cfg = shopifyOAuth.config();
-      if (!shopifyOAuth.isConfigured(cfg)) {
-        return send(res, 409, {
-          ok: false, code: 'SHOPIFY_OAUTH_NOT_CONFIGURED',
-          msg: '平台还没有配置 Shopify App Client ID / Client Secret，请联系平台管理员在服务器完成应用配置'
-        });
-      }
-      const state = shopifyOAuth.signState({
-        email: ctxBase.owner, shop,
-        storeName: String(b.storeName || '').trim().slice(0, 80),
-        autoPublish: b.autoPublish === true
-      }, cfg.stateSecret);
-      let authorizeUrl;
-      try { authorizeUrl = shopifyOAuth.buildAuthorizeUrl(shop, state, cfg); }
-      catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID', msg: e.message }); }
-      return send(res, 200, { ok: true, authorizeUrl, shopDomain: shop });
+      await readBody(req);
+      const target = shopifyOAuth.installTarget();
+      return send(res, 200, { ok: true, ...target, authorizeUrl: target.installUrl });
     }
     if (req.method === 'POST' && p === '/api/shopify/oauth/complete') {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只读成员不能完成 Shopify 连接' });
@@ -2554,8 +2584,10 @@ const requestHandler = async (req, res) => {
       });
     }
     if (req.method === 'GET' && p === '/api/stores/overview') {
+      const bound = embeddedSession && storeCore.list(scope).find(st => st.shopifyDomain === embeddedSession.shopifyShop);
+      if (embeddedSession && !bound) return send(res, 409, { ok: false, code: 'SHOPIFY_STORE_REQUIRED', msg: '店铺尚未绑定，请重新连接。' });
       const out = storeCore.overview(scope, {
-        storeId: url.searchParams.get('storeId'),
+        storeId: bound?.id || url.searchParams.get('storeId'),
         platform: url.searchParams.get('platform'),
         storeStatus: url.searchParams.get('storeStatus'),
         productStatus: url.searchParams.get('productStatus'),
@@ -2564,6 +2596,20 @@ const requestHandler = async (req, res) => {
         to: url.searchParams.get('to'),
         sort: url.searchParams.get('sort')
       });
+      if (embeddedSession) {
+        const conn = shopifyService.status(ctxBase.owner).connections.find(c => c.shopDomain === embeddedSession.shopifyShop);
+        return send(res, 200, {
+          ok: true, total: out.total,
+          connection: {
+            webhooksReady: !!conn?.webhooksReady, lastSyncAt: conn?.lastSyncAt || null,
+            syncFailed: !!conn?.lastError, locationReady: !!bound.shopifyLocationId, channelReady: !!bound.shopifyPublicationId
+          },
+          products: out.products.map(({ title, desc, shopifyVariants, shopifyImages, facts, status }) =>
+            ({ title, desc, shopifyVariants, shopifyImages, shopifyProductId: facts?.shopifyProductId, status })),
+          orders: out.orders.map(({ externalId, currency, amountUsd, refundedAmount, refundStatus, fulfillmentStatus, status }) =>
+            ({ externalId, currency, amount: amountUsd, refundedAmount, refundStatus, fulfillmentStatus, status }))
+        });
+      }
       return send(res, 200, out);
     }
     if (req.method === 'POST' && p === '/api/stores/add') {
@@ -3364,7 +3410,10 @@ const requestHandler = async (req, res) => {
       try { shopDomain = shopifyCore.normalizeShopDomain(b.shop || ''); }
       catch (e) { return send(res, 400, { ok: false, code: e.code || 'INVALID_SHOP_DOMAIN', msg: '请填写店铺域名，例如 xxx.myshopify.com' }); }
       try {
-        const out = await shopifyDraftPush.pushDraft({ owner: ctxBase.owner, shopDomain, type: b.type, fields: b.fields || {} });
+        if (embeddedSession && (shopDomain !== embeddedSession.shopifyShop || !['product', 'article'].includes(b.type))) {
+          return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        }
+        const out = await shopifyDraftPush.pushDraft({ owner: ctxBase.owner, shopDomain, type: b.type, fields: b.fields || {}, embedded: !!embeddedSession, photo: embeddedSession ? b.photo : undefined });
         try { obs.log(out.ok ? 'info' : 'warn', 'copy.push_draft', { owner: ctxBase.owner, type: b.type, ok: out.ok, code: out.code || null, id: out.id || null }); } catch (e) { /* 留痕失败不影响结果 */ }
         const codeMap = { TYPE_UNSUPPORTED: 400, TITLE_REQUIRED: 400, CONTENT_REQUIRED: 400, COLLECTION_HANDLE_REQUIRED: 400, COLLECTION_NOT_FOUND: 404, LANGUAGE_UNSUPPORTED: 400, SHOPIFY_USER_ERROR: 422, SHOPIFY_GRAPHQL_FAILED: 502, BLOG_NOT_FOUND: 409, REDLINE_BLOCKED: 422 };
         return send(res, out.ok ? 200 : (codeMap[out.code] || 409), out);
@@ -3392,7 +3441,7 @@ const requestHandler = async (req, res) => {
       return { ok: !scan.block, reason: scan.block ? rulepacks.suggestion(rulepacks.packForOwner(ctxBase.owner).pack, scan.hits) : '', hits: scan.hits };
     };
     if (req.method === 'POST' && p === '/api/landing/pages') {
-      return doWrite(req, res, url, { contractId: 'landing.save', chainType: 'business', contentCheck: landingContentCheck, handler: (b) => merchantLanding.save(ctxBase.owner, b), refOf: (r) => (r && r.page ? r.page.id : null) });
+      return doWrite(req, res, url, { contractId: 'landing.save', chainType: 'business', contentCheck: landingContentCheck, handler: (b) => merchantLanding.save(ctxBase.owner, embeddedSession ? { ...b, shopDomain: embeddedSession.shopifyShop } : b), refOf: (r) => (r && r.page ? r.page.id : null) });
     }
     if (req.method === 'POST' && p === '/api/landing/pages/publish-local') {
       return doWrite(req, res, url, {
@@ -3409,7 +3458,7 @@ const requestHandler = async (req, res) => {
       return doWrite(req, res, url, {
         contractId: 'landing.publish_shopify', chainType: 'business',
         contentCheck: (b) => landingContentCheck({ id: String(b.id || '') }),
-        handler: (b) => merchantLanding.publishShopify(ctxBase.owner, String(b.id || ''), b),
+        handler: (b) => merchantLanding.publishShopify(ctxBase.owner, String(b.id || ''), embeddedSession ? { ...b, shopDomain: embeddedSession.shopifyShop, publish: false } : b),
         refOf: (r) => (r && r.page ? r.page.id : null)
       });
     }

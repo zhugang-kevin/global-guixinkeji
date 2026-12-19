@@ -50,7 +50,7 @@ function variantMap(payload) {
       sku: String(v.sku || ''),
       price: String(v.price == null ? '' : v.price),
       optionValues,
-      inventoryQuantity: Number.isFinite(Number(v.inventory_quantity)) ? Number(v.inventory_quantity) : null,
+      inventoryQuantity: v.inventory_quantity != null && Number.isFinite(Number(v.inventory_quantity)) ? Number(v.inventory_quantity) : null,
       taxable: v.taxable !== false
     };
   });
@@ -92,12 +92,12 @@ function applyProduct(owner, shopDomain, payload) {
       const patch = {
         title: p.title || existing.title,
         desc: htmlToText(p.body_html || existing.desc),
-        tags: tagsOf(p.tags),
+        tags: p.tags == null ? existing.tags : tagsOf(p.tags),
         status: statusOf(p.status),
         shopifyHandle: String(p.handle || existing.shopifyHandle || ''),
         shopifySku: first.sku || existing.shopifySku || '',
-        shopifyVariants: variants,
-        shopifyImages: images,
+        shopifyVariants: Array.isArray(p.variants) ? variants : existing.shopifyVariants,
+        shopifyImages: Array.isArray(p.images) ? images : existing.shopifyImages,
         facts
       };
       const r = listingCore.update(existing.id, patch, owner);
@@ -184,7 +184,12 @@ function applyOrder(owner, shopDomain, payload) {
   if (!store) return { ok: false, code: 'SHOPIFY_STORE_REQUIRED', shopDomain };
   const lineItems = Array.isArray(o.line_items) ? o.line_items : [];
   const qty = Math.max(1, lineItems.reduce((a, li) => a + (Number(li.quantity) || 0), 0));
-  const amount = Number(o.total_price);
+  // The ledger holds realized orders. A subsequent orders/paid event imports
+  // an authorization or pending payment once Shopify actually captures it.
+  if (!o.cancelled_at && ['pending', 'authorized', 'partially_paid', 'expired'].includes(String(o.financial_status || '').toLowerCase())) {
+    return { ok: true, action: 'awaiting-payment' };
+  }
+  const amount = o.total_price == null || o.total_price === '' ? NaN : Number(o.total_price);
   if (!Number.isFinite(amount) || amount < 0) return { ok: false, code: 'SHOPIFY_ORDER_AMOUNT_INVALID' };
   const listings = listingCore.list(owner).filter(l => l.storeId === store.id);
   let listingId = '';
@@ -237,10 +242,21 @@ function applyOrder(owner, shopDomain, payload) {
     note: String(o.note || ''),
     status: orderStatus(o)
   };
-  const added = nodes.addOrder(Object.assign({}, rec, { refundedAmount: 0, refundIds: [] }), owner);
+  // Only reconciliation snapshots supply the total AND the IDs. Webhook
+  // deltas are applied separately and must never reset a previously seen refund.
+  if (o.total_refunded != null && Number.isFinite(Number(o.total_refunded)) && Array.isArray(o.refund_ids)) {
+    rec.refundedAmount = Number(o.total_refunded);
+    rec.refundIds = uniqueStrings(o.refund_ids);
+  }
+  const added = nodes.addOrder(Object.assign({ refundedAmount: 0, refundIds: [] }, rec), owner);
   if (added.ok) return { ok: true, action: 'created', orderNo, orderId: added.order.id, piiMissing };
   if (added.code === 'EXISTS') {
     const patch = Object.assign({}, rec);
+    const prior = nodes.getOrder(orderNo, owner);
+    if (prior?.refundedAmount > (patch.refundedAmount || 0)) {
+      delete patch.refundedAmount; delete patch.refundIds; delete patch.refundStatus;
+      if (prior.refundStatus === 'full') patch.status = 'cancelled';
+    }
     if (!rec.email) delete patch.email;
     if (!rec.phone) delete patch.phone;
     if (!rec.shippingName) delete patch.shippingName;

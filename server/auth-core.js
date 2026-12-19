@@ -266,7 +266,7 @@ function persistSessions() {
   // 冷启动后未访问会话时内存为空，不能用它覆盖上次运行留下的有效记录。
   if (!sessionsLoaded) return;
   try {
-    store.save('sessions.json', SESSIONS, { durable: false });
+    store.save('sessions.json', SESSIONS, { durable: false, redaction: true });
     // 同步写已经包含最新续期、退出和吊销。取消排队的旧快照写，避免重载后再次落盘。
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
   } catch (e) { /* 保留尚未执行的续期写入，存储层记录错误 */ }
@@ -813,7 +813,15 @@ function shopifyOwnerFor(shop) {
   const sub = host.replace(/\.myshopify\.com$/, '');
   return 'shopify+' + sub + '@shops.guixinkeji.cn';
 }
-function ensureShopifySession(shop) {
+function forgetShopifyShop(shop) {
+  const owner = shopifyOwnerFor(shop);
+  const users = store.load('users.json', [], { throwOnCorrupt: true });
+  const kept = users.filter(u => !(u.username === owner && u.authProvider === 'shopify' && u.shopifyShop === shop));
+  revokeUserSessions(owner);
+  if (users.length !== kept.length) store.save('users.json', kept, { redaction: true });
+  return owner;
+}
+function ensureShopifySession(shop, shopifyUser = '') {
   const host = String(shop || '').trim().toLowerCase();
   const owner = shopifyOwnerFor(host);
   const users = loadUsers();
@@ -837,7 +845,7 @@ function ensureShopifySession(shop) {
     if (!u.emailVerified) { u.emailVerified = true; dirty = true; }
     if (dirty) saveUsers(users);
   }
-  const issued = issueSession(u, true, { authProvider: 'shopify', shopifyShop: host, dataRole: 'owner' });
+  const issued = issueSession(u, true, { authProvider: 'shopify', shopifyShop: host, shopifyUser, dataRole: 'owner' });
   return Object.assign({}, issued, { owner, shop: host });
 }
 function issueSession(u, paid, extra) {
@@ -981,7 +989,7 @@ function authenticateToken(token) {
   // 滑动续期（不超过绝对上限）—— 桌面端长时间挂着不会被莫名踢下线
   const renewed = Math.min(now + SESSION_TTL_MS, s.absoluteExpiresAt);
   if (renewed !== s.expiresAt) { s.expiresAt = renewed; s.lastSeenAt = now; schedulePersist(); }
-  return { username: s.username, role: s.role, authorized: s.authorized, tier: s.tier || (s.authorized ? 'paid' : 'free'), expiresAt: s.expiresAt, authProvider: s.authProvider || 'local', ssoEmail: s.ssoEmail || '', shopifyShop: s.shopifyShop || '', dataOwner: s.dataOwner || s.ssoEmail || s.username, dataRole: s.dataRole || (s.role === 'superadmin' ? 'admin' : 'owner'), mfaSetup: !!s.mfaSetup };
+  return { username: s.username, role: s.role, authorized: s.authorized, tier: s.tier || (s.authorized ? 'paid' : 'free'), expiresAt: s.expiresAt, authProvider: s.authProvider || 'local', ssoEmail: s.ssoEmail || '', shopifyShop: s.shopifyShop || '', shopifyUser: s.shopifyUser || '', dataOwner: s.dataOwner || s.ssoEmail || s.username, dataRole: s.dataRole || (s.role === 'superadmin' ? 'admin' : 'owner'), mfaSetup: !!s.mfaSetup };
 }
 function requireSuperAdmin(token) {
   const s = authenticateToken(token);
@@ -1461,7 +1469,7 @@ async function checkSsoEntitlement(token, appKey) {
 
 module.exports = {
   registerUser, login, freeLogin, logout, sessionInfo, activeSessions, changePassword, ssoLogin, checkSsoEntitlement,
-  bindSupabaseUser, completeSupabaseLogin, shopifyOwnerFor, ensureShopifySession,
+  bindSupabaseUser, completeSupabaseLogin, shopifyOwnerFor, ensureShopifySession, forgetShopifyShop,
   normalizeEmail, findUserByIdentifier, requestPasswordReset, resetPassword,
   adminResetPassword, clearResetsFor, requestEmailVerification, verifyEmailCode,
   completeMfa, mfaStatus, beginMfaSetup, enableMfa, disableMfa, issueSession,

@@ -17,11 +17,26 @@ function ok(cond, name, extra) {
   console.log('\n== Shopify App Hardening ==\n');
   const repo = path.resolve(__dirname, '..');
   const toml = fs.readFileSync(path.join(repo, 'shopify-connector', 'shopify.app.toml'), 'utf8');
-  const manifest = fs.readFileSync(path.join(repo, 'shopify-connector', '.shopify', 'deploy-bundle', 'manifest.json'), 'utf8');
   const oauth = require('./shopify-oauth');
-  ok(oauth.DEFAULT_SCOPES.split(',').includes('write_online_store_navigation') &&
-    /write_online_store_navigation/.test(toml) && /write_online_store_navigation/.test(manifest),
-    'OAuth 默认、toml、部署 manifest 的导航权限一致');
+  const scopes = 'write_products,read_publications,read_orders,read_locations,write_content';
+  ok(oauth.DEFAULT_SCOPES === scopes && toml.includes('scopes = "' + scopes + '"'),
+    '公开应用 TOML 和 OAuth 默认仅保留工作台所需权限');
+  // The CLI's generated bundle is not a source file. Validate it separately
+  // with verify-shopify-release, which must fail if the bundle is missing.
+  const release = require('../tools/verify-shopify-release');
+  const env = { SHOPIFY_PARTNER_ORG_ID: '1', SHOPIFY_PARTNER_API_ACCESS_TOKEN: 'fixture' };
+  const url = 'https://global.guixinkeji.cn/api/shopify/compliance';
+  const bundle = { modules: [
+    { type: 'app_access', config: { scopes, redirect_url_allowlist: [oauth.DEFAULT_REDIRECT] } },
+    { type: 'app_home', config: { embedded: true, app_url: 'https://global.guixinkeji.cn/shopify/app' } },
+    { type: 'webhooks', config: { api_version: '2026-10' } },
+    { type: 'privacy_compliance_webhooks', config: { api_version: '2026-10', customers_redact_url: url,
+      customers_data_request_url: url, shop_redact_url: url } }
+  ] };
+  ok(release.check(toml, bundle, env).ok && !release.check(toml, null, env).ok &&
+    !release.check(toml, bundle, {}).ok, '发布要求 CLI 真实构建清单、Partner 当前订阅配置');
+  bundle.modules[0].config.scopes += ',write_themes';
+  ok(!release.check(toml, bundle, env).ok, '部署清单与最小权限不一致必须阻止发布');
   const cfg = { clientId: 'client_x', clientSecret: 'secret_x', scopes: 'read_products,write_products,write_online_store_navigation', redirectUri: 'https://global.guixinkeji.cn/api/shopify/oauth/callback', apiVersion: '2026-10', stateSecret: 'state_x' };
   let scopeCode = '';
   try {

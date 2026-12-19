@@ -1137,14 +1137,14 @@ const SCRIPTS = {
   },
   SHOPIFY_APP_SESSION_REQUIRED: {
     scene: '非嵌入式 Shopify 会话调用账单接口',
-    reply: '当前请求不是从 Shopify App Home 会话发起的，不能为该店铺创建订阅。请从 Shopify 后台重新打开应用。',
-    steps: ['从 Shopify 后台打开应用', '在应用内点击开始试用/订阅'],
+    reply: '当前店铺连接已失效。请从 Shopify 后台重新打开应用，无需重新注册或重复订购。',
+    steps: ['从 Shopify 后台打开应用', '等待重新连接当前店铺'],
     escalate: false
   },
   PAYMENT_REQUIRED: {
     scene: 'Shopify 订阅尚未批准或已失效',
-    reply: '请先批准 Guixin Connector 订阅：30 天免费试用，之后 USD $5.00/月，通过 Shopify Billing 扣费（不含适用税费及其他费用）。批准后即可继续使用。',
-    steps: ['点击开始 30 天免费试用', '在 Shopify 确认订阅页面批准', '返回应用后自动生效'],
+    reply: '请在 Shopify 选择 Guixin Monthly。符合条件的店铺可试用 30 天，之后每 30 天 5.00 美元，不含税费及其他费用。以 Shopify 确认页为准。',
+    steps: ['在 Shopify 选择套餐', '核对试用与费用后批准', '返回应用核对订阅状态'],
     escalate: false
   },
   BILLING_CLIENT_REQUIRED: {
@@ -1184,8 +1184,8 @@ const SCRIPTS = {
     escalate: false
   },
   BILLING_VERIFY_FAILED: {
-    scene: '无法读取 Shopify activeSubscriptions',
-    reply: '无法从 Shopify 读取当前订阅状态，系统不会在未核实的情况下授予付费功能。请稍后重试。',
+    scene: 'Partner API 无法核实 Shopify App Pricing 当前套餐',
+    reply: '暂时无法核实 Shopify 当前套餐。请勿重复订购，稍后在应用内重试；若持续异常，请联系支持。',
     steps: ['稍后重新打开应用重试', '检查服务器到 Shopify 的网络与授权'],
     escalate: false
   },

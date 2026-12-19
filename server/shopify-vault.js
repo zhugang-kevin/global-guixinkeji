@@ -9,6 +9,9 @@ async function resolveAccount(owner, shopDomain, opts) {
     const embedded = require('./shopify-embedded-store').resolveAccount(owner, shopDomain);
     if (embedded) return embedded;
   } catch (e) { /* fall through to portal */ }
+  if (/^shopify\+[^@]+@shops\.guixinkeji\.cn$/i.test(String(owner))) {
+    throw Object.assign(Error('请在 Shopify 后台重新打开应用以恢复店铺授权'), { code: 'SHOPIFY_NOT_READY' });
+  }
   const secret = o.ssoSecret || process.env.SSO_SECRET;
   if (!secret) throw Error('SSO_SECRET 未配置，不能从门户读取 Shopify 凭证');
   const base = String(o.identityUrl || process.env.IDENTITY_URL || 'https://guixinkeji.cn').replace(/\/+$/, '');

@@ -43,8 +43,8 @@ function json(res, code, body, headers) {
           const nodes = vars.after === 'cursor-1'
             ? [{ id: 'gid://shopify/Order/1003', legacyResourceId: '1003', name: '#1003', totalPriceSet: { shopMoney: { amount: '1.00', currencyCode: 'USD' } }, lineItems: { nodes: [] } }]
             : [
-              { id: 'gid://shopify/Order/1001', legacyResourceId: '1001', name: '#1001', createdAt: '2026-11-20T01:02:03Z', currencyCode: 'USD', totalPriceSet: { shopMoney: { amount: '19.90', currencyCode: 'USD' } }, financialStatus: 'PAID', fulfillmentStatus: null, email: 'a@example.com', lineItems: { nodes: [{ id: 'gid://shopify/LineItem/1', sku: 'SKU-A', title: 'A', quantity: 2, originalUnitPriceSet: { shopMoney: { amount: '9.95', currencyCode: 'USD' } } }] } },
-              { id: 'gid://shopify/Order/1002', legacyResourceId: '1002', name: '#1002', createdAt: '2026-11-20T02:02:03Z', currencyCode: 'USD', totalPriceSet: { shopMoney: { amount: '5.00', currencyCode: 'USD' } }, financialStatus: 'PENDING', lineItems: { nodes: [] } }
+              { id: 'gid://shopify/Order/1001', legacyResourceId: '1001', name: '#1001', createdAt: '2026-11-20T01:02:03Z', currencyCode: 'USD', totalPriceSet: { shopMoney: { amount: '19.90', currencyCode: 'USD' } }, displayFinancialStatus: 'PAID', displayFulfillmentStatus: null, email: 'a@example.com', lineItems: { nodes: [{ id: 'gid://shopify/LineItem/1', sku: 'SKU-A', title: 'A', quantity: 2, originalUnitPriceSet: { shopMoney: { amount: '9.95', currencyCode: 'USD' } } }] } },
+              { id: 'gid://shopify/Order/1002', legacyResourceId: '1002', name: '#1002', createdAt: '2026-11-20T02:02:03Z', currencyCode: 'USD', totalPriceSet: { shopMoney: { amount: '5.00', currencyCode: 'USD' } }, displayFinancialStatus: 'PENDING', lineItems: { nodes: [] } }
             ];
           const last = vars.after !== 'cursor-1';
           return json(res, 200, { data: { orders: { nodes, pageInfo: { hasNextPage: last, endCursor: last ? 'cursor-1' : null } } } });
@@ -121,6 +121,27 @@ function json(res, code, body, headers) {
   ok(s3.orders === 4, '重复事件后订单仍只加 1', s3.orders);
 
   console.log('\n[5] 429 重试');
+  const order = { id: 'gid://shopify/Order/44', displayFinancialStatus: 'PARTIALLY_REFUNDED',
+    displayFulfillmentStatus: 'FULFILLED', totalRefundedSet: { shopMoney: { amount: '4.20' } },
+    refunds: [{ id: 'gid://shopify/Refund/91' }], lineItems: { nodes: [] } };
+  let sent, response = { data: { orders: { nodes: [order], pageInfo: { hasNextPage: false } } } };
+  const graphql = createClient({ shopDomain: 'test.myshopify.com', accessToken: 'test', fetchImpl: async (url, init) => {
+    sent = JSON.parse(init.body);
+    return { status: 200, text: async () => JSON.stringify(response) };
+  } });
+  const [row] = await graphql.listOrders();
+  ok(sent.query.includes('displayFinancialStatus') && sent.query.includes('displayFulfillmentStatus') &&
+    !/\b(financialStatus|fulfillmentStatus)\b/.test(sent.query) && sent.variables.first <= 20 &&
+    row.financial_status === 'partially_refunded' && row.fulfillment_status === 'fulfilled' &&
+    row.total_refunded === '4.20' && row.refund_ids?.[0] === '91', '2026-10 订单字段、金额与退款去重 ID');
+  response = { errors: [{ extensions: { code: 'ACCESS_DENIED' } }], data: { orders: null } };
+  const denied = await graphql.listOrders().catch(e => e);
+  ok(denied.code === 'SHOPIFY_GRAPHQL_FAILED', '未获订单读取权限不能显示零订单成功');
+  response = { data: { products: { nodes: [], pageInfo: { hasNextPage: true, endCursor: 'stuck' } } } };
+  const since = new Date(Date.now() - 300000).toISOString();
+  const stuck = await graphql.listProducts({ updatedAtMin: since }).catch(e => e);
+  ok(sent.variables.query?.includes(since) && sent.query.includes('query: $query'), '商品复查使用增量窗口，不反复下载全店');
+  ok(stuck.code === 'SHOPIFY_GRAPHQL_FAILED', '游标异常不能冒充全量导入完成');
   const rr = await client.request('/rate');
   ok(rr.status === 200 && rateHits >= 2, '429 后按 Retry-After 重试成功', { rateHits });
 

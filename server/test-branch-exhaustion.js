@@ -835,7 +835,38 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   const noClient = await rec.reconcileOne({ owner: TENANT, shopDomain: shop }, { resolve: async () => ({}), createClient: () => null }).catch(e => e);
   ok('对账缺客户端时明确失败', noClient && noClient.code === 'SHOPIFY_CLIENT_REQUIRED');
   const listFail = await rec.reconcileOne({ owner: TENANT, shopDomain: shop }, { resolve: async () => ({}), createClient: () => ({ listAll: async () => { throw Object.assign(new Error('list failed'), { code: 'LIST_FAILED' }); } }) }).catch(e => e);
-  ok('对账拉取失败时抛出明确错误', listFail && listFail.code === 'LIST_FAILED');
+  ok('对账拉取失败时抛出明确错误', listFail && listFail.code === 'LIST_FAILED' && listFail.errors.length === 2);
+  const branchReads = [];
+  const branchApi = require('./shopify-client').createClient({ shopDomain: shop, accessToken: 'fixture', fetchImpl: async (_, opt) => {
+    const { query } = JSON.parse(opt.body);
+    branchReads.push(query.split('(')[0]);
+    const next = { hasNextPage: true, endCursor: 'more' };
+    const stop = { hasNextPage: false };
+    let data;
+    if (query.includes('GuixinOrders')) data = { orders: { pageInfo: stop, nodes: [{
+      id: 'gid://shopify/Order/8008', name: '#8008', displayFinancialStatus: 'PARTIALLY_REFUNDED',
+      createdAt: new Date().toISOString(), displayFulfillmentStatus: 'FULFILLED', currencyCode: 'USD',
+      totalPriceSet: { shopMoney: { amount: '12' } }, totalRefundedSet: { shopMoney: { amount: '3' } },
+      refunds: [{ id: 'gid://shopify/Refund/811' }], lineItems: { nodes: [], pageInfo: next }
+    }] } };
+    else if (query.includes('OrderLines')) data = { node: { lineItems: { pageInfo: stop, nodes: [
+      { id: 'gid://shopify/LineItem/99', title: bp.title, quantity: 2, sku: 'BR-SYNC-1' }
+    ] } } };
+    else if (query.includes('GuixinProducts')) data = { products: { pageInfo: stop, nodes: [{
+      id: 'gid://shopify/Product/1', title: bp.title, handle: bp.handle, status: 'ACTIVE',
+      variants: { nodes: [], pageInfo: next }, images: { nodes: [] }, tags: ['Test']
+    }] } };
+    else data = { node: { variants: { pageInfo: stop, nodes: [{ id: 'gid://shopify/ProductVariant/1',
+      price: '6', sku: 'BR-SYNC-1', inventoryQuantity: null, selectedOptions: [{ name: 'Size', value: 'M' }] }] } } };
+    return { status: 200, text: async () => JSON.stringify({ data }) };
+  } });
+  const paging = await rec.reconcileOne({ owner: TENANT, shopDomain: shop, lastSyncAt: new Date().toISOString() }, {
+    resolve: async () => ({}), createClient: () => branchApi
+  });
+  const reread = require('./ecosystem-nodes').getOrder(shop + '/#8008', TENANT);
+  ok('订单行和商品规格跨页补齐后再写台账', paging.ok && branchReads.length === 4 && reread?.qty === 2 &&
+    reread.refundedAmount === 3 && reread.refundIds.includes('811'));
+  ok('分支：预授权订单暂不计入实收', sync.applyOrder(TENANT, shop, { ...bo, financial_status: 'authorized' }).action === 'awaiting-payment');
   ok('空连接对账返回 0', (await rec.reconcileAll({ connections: [] })).total === 0);
   ok('空事件重放返回 0', rec.replayFailed({ events: [] }).total === 0);
 
@@ -1201,13 +1232,20 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   authT.ensureShopifySession('branch-embed.myshopify.com');
   const billT = require('./shopify-billing');
   billT.statusView('o', 'branch-embed.myshopify.com'); billT.billingTest({ test: true });
-  const billClientT = { request: async (_p, opt) => {
-    const q = String(JSON.parse(opt.body || '{}').query || '');
-    if (q.includes('ActiveAppSubscriptions')) return { status: 200, json: { data: { currentAppInstallation: { activeSubscriptions: [{ id: 'gid://shopify/AppSubscription/9', status: 'ACTIVE', currentPeriodEnd: null }] } } } };
-    return { status: 200, json: { data: {} } };
-  } };
+  process.env.SHOPIFY_PARTNER_ORG_ID = '101';
+  process.env.SHOPIFY_PARTNER_API_ACCESS_TOKEN = 'branch-fixture';
+  process.env.SHOPIFY_APP_GID = 'gid://shopify/App/101';
+  const btIdentity = { shop: { id: 'gid://shopify/Shop/5', myshopifyDomain: 'branch-embed.myshopify.com' },
+    currentAppInstallation: { app: { id: process.env.SHOPIFY_APP_GID } } };
+  const billClientT = { request: async () => ({ status: 200, json: { data: btIdentity } }) };
+  const btPlanData = { shop: btIdentity.shop, app: btIdentity.currentAppInstallation.app,
+    billingPeriod: 'EVERY_30_DAYS', currentBillingCycle: null, trialEndsAt: new Date(Date.now() + 86400000).toISOString(),
+    items: [{ handle: 'guixin-monthly', price: { __typename: 'FlatRatePrice', amount: '0', currency: 'USD' } }] };
+  const btOpts = activeSubscription => ({ client: billClientT,
+    partnerFetch: async () => ({ ok: true, json: async () => ({ data: { activeSubscription } }) }) });
   const btPlan = billT.createSubscription('shopify+branch-embed@shops.guixinkeji.cn', 'branch-embed.myshopify.com', {});
-  await billT.verifyActiveSubscription('shopify+branch-embed@shops.guixinkeji.cn', 'branch-embed.myshopify.com', { client: billClientT });
+  const btTrial = await billT.verifyActiveSubscription('shopify+branch-embed@shops.guixinkeji.cn', 'branch-embed.myshopify.com', btOpts(btPlanData));
+  ok('Partner 当前无收费试用不使用 Admin 订阅状态', btTrial.entitled && btTrial.billing.noCharge && btTrial.status === 'TRIAL');
   billT.handleWebhook('o', 'branch-embed.myshopify.com', 'app_subscriptions/update', { app_subscription: { admin_graphql_api_id: 'gid://shopify/AppSubscription/9', status: 'cancelled' } });
   const pageT = require('./shopify-embedded-page');
   pageT.render(fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8'), { apiKey: 'branch-key' });
@@ -1222,8 +1260,43 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   billT.handleWebhook('o', 'branch-embed.myshopify.com', 'app_subscriptions/update', {});
   const btBadShop = billT.createSubscription('o', 'bad', {});
   const btGql = await billT.verifyActiveSubscription('o', 'branch-embed.myshopify.com', { client: { request: async () => ({ status: 200, json: { errors: [{ message: 'bad' }] } }) } });
-  const btEmpty = await billT.verifyActiveSubscription('o', 'branch-embed.myshopify.com', { client: { request: async () => ({ status: 200, json: { data: { currentAppInstallation: { activeSubscriptions: [] } } } }) } });
+  const btEmpty = await billT.verifyActiveSubscription('o', 'branch-embed.myshopify.com', btOpts(null));
   ok('嵌入式/计费错误分支返回结构化拒绝', !ide.ok && !idb.ok && !exBad.ok && !exNet.ok && !exHttp.ok && btPlan.ok === true && /pricing_plans$/.test(btPlan.planSelectionUrl) && !btBadShop.ok && !btGql.ok && btEmpty.ok === true);
+  {
+    const host = 'branch-embed.myshopify.com';
+    const owner = authT.shopifyOwnerFor(host);
+    const attempts = [];
+    const product = { owner, shopDomain: host, embedded: true, type: 'product', fields: {
+      title: 'Canvas tote', content: 'Blue canvas', meta_title: 'Blue canvas tote',
+      imageUrl: 'https://example.org/tote.png'
+    }, vaultResolve: async () => ({ accessToken: 'fixture' }), clientFactory: () => ({
+      request: async (_, opts) => {
+        const body = JSON.parse(opts.body);
+        attempts.push(body.variables.media);
+        return { status: 200, json: { data: { productCreate: { userErrors: [], product: {
+          ...body.variables.input, id: 'gid://shopify/Product/99', handle: 'canvas', media: { nodes: [
+            { id: 'gid://shopify/MediaImage/1', mediaContentType: 'IMAGE', status: 'READY' }
+          ] }
+        } } } } };
+      }
+    }) };
+    const created = await Promise.all([draftPush.pushDraft(product), draftPush.pushDraft(product)]);
+    const again = await draftPush.pushDraft(product);
+    const refused = await draftPush.pushDraft({ ...product, photo: 'data:image/webp;base64,bm90YW5pbWFnZQ==' });
+    ok('图片草稿只写一次，核对库存以外的搜索和媒体回执', created.every(r => r.ok && r.status === 'DRAFT' && r.seoWritten) &&
+      attempts.length === 1 && attempts[0][0].originalSource === product.fields.imageUrl && again.reused && !refused.ok);
+    const act = { ...btPlanData, trialEndsAt: null, currentBillingCycle: {
+      startTime: new Date(Date.now() - 3600000).toISOString(), endTime: new Date(Date.now() + 3600000).toISOString()
+    }, cancelAtEndOfCycle: true, pendingUpdate: { billingPeriod: 'ANNUAL' } };
+    const verified = await billT.verifyActiveSubscription(owner, host, btOpts(act));
+    const delayed = billT.verifyActiveSubscription(owner, host, btOpts(act));
+    billT.uninstall(owner, host);
+    ok('周期末取消保留权益；卸载后旧回执不得重新开通', verified.entitled && verified.cancelAtEndOfCycle &&
+      verified.pendingChange && !(await delayed).ok && !billT.isEntitled(owner, host));
+    const billingAgain = await billT.verifyActiveSubscription(owner, host, btOpts(null));
+    ok('重装时重新确认权益并清除旧回执', billingAgain.verified && !billingAgain.entitled && billT.remove(host).removed === 1);
+    ok('精确店铺嵌入策略', pageT.csp(host).includes('frame-ancestors https://' + host));
+  }
   embT.remove('branch-embed.myshopify.com');
   ok('嵌入式会话/加密令牌/Shopify Billing 分支真实执行', embT.has('branch-embed.myshopify.com') === false);
   const jobs = require('./shopify-jobs');

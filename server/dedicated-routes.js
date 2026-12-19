@@ -69,8 +69,8 @@ module.exports = {
   },
   '/api/shopify/oauth/start': {
     category: 'external-oauth', auth: 'paid-session-nonviewer',
-    reason: '生成签名 OAuth state 与授权 URL，不写业务资料；只读成员禁止发起连接',
-    tests: ['test-shopify-oauth.js', 'test-platform-evidence.js']
+    reason: '兼容旧调用，只返回 Shopify 官方入口，不使用手填店铺域名发起授权，也不接受自动发布参数',
+    tests: ['test-shopify-oauth.js', 'test-endpoint-coverage.js', 'test-platform-evidence.js']
   },
   '/api/shopify/oauth/complete': {
     category: 'external-oauth', auth: 'paid-session-nonviewer',

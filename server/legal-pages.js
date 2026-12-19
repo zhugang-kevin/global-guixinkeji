@@ -70,7 +70,7 @@ function privacy() {
 <div class="meta">Last updated: ${UPDATED}</div>
 <div class="card">
 <h2>1. Scope and roles</h2>
-<p>The App is a merchant-facing tool that helps Shopify merchants connect their store to the Guixin operations workspace, publish product and storefront content, and keep order, fulfillment, and inventory data in sync. When a merchant installs the App, the merchant is the controller of its store and customer data, and Guixin acts as a processor or service provider on the merchant's behalf, except where We act as an independent controller for account, security, and service administration.</p>
+<p>The App is a merchant-facing tool that helps Shopify merchants connect their store to the Guixin operations workspace, prepare private product and storefront drafts for review in Shopify, and keep order, fulfillment, and inventory data in sync. When a merchant installs the App, the merchant is the controller of its store and customer data, and Guixin acts as a processor or service provider on the merchant's behalf, except where We act as an independent controller for account, security, and service administration.</p>
 <p>The App is not directed to consumers. If you are a customer of a merchant that uses the App, please contact that merchant first about your personal information. We support merchants in handling Shopify privacy requests as described in Section 8.</p>
 
 <h2>2. Information we access and collect</h2>
@@ -79,14 +79,14 @@ function privacy() {
 <li><strong>Store and account information:</strong> shop domain, shop name, store currency, publication and sales-channel information, and location details.</li>
 <li><strong>Product and catalog data:</strong> products, variants, SKUs, prices, inventory quantities, images, collections, and product metadata.</li>
 <li><strong>Order and fulfillment data:</strong> order identifiers, order numbers, line items, totals, currency, payment and fulfillment status, refunds, fulfillment and tracking details, order notes, and customer or shipping details included in orders such as buyer name, email address, phone number, and shipping address.</li>
-<li><strong>Storefront content data:</strong> blog articles, pages, navigation menus, and files when the merchant uses the App's content or storefront features.</li>
+<li><strong>Storefront content data:</strong> blog articles, pages and product images the merchant chooses to send to Shopify.</li>
 <li><strong>Technical and security data:</strong> OAuth tokens, token expiration and refresh metadata, webhook delivery identifiers, timestamps, audit logs, IP addresses, and basic request logs used to operate and secure the App.</li>
 </ul>
 <p>We do not ask for or store full payment card numbers. We do not intentionally collect special-category data, and the App is not designed for children's data.</p>
 
 <h2>3. How we use information</h2>
 <ul>
-<li><strong>Provide the App and its features:</strong> connect the merchant's Shopify store, publish and update product listings, sync orders, refunds, fulfillments, products, and inventory, and generate or publish storefront content requested by the merchant.</li>
+<li><strong>Provide the App and its features:</strong> connect the merchant's Shopify store, prepare product and storefront drafts, check the current plan with Shopify, and sync orders, refunds, fulfillments, products and stock counts.</li>
 <li><strong>Maintain account and store bindings:</strong> associate stores with the correct merchant workspace and keep OAuth credentials working through secure token refresh.</li>
 <li><strong>Protect the App:</strong> verify webhook signatures, prevent fraud and abuse, troubleshoot errors, and maintain audit and security logs.</li>
 <li><strong>Support:</strong> respond to merchant support requests and service notices.</li>
@@ -124,7 +124,7 @@ function privacy() {
 <p>Individuals in the EEA, UK, California, and other jurisdictions may have rights to access, correct, delete, restrict or object to processing, portability, and non-discrimination. Merchants can contact us at <a href="mailto:${esc(email())}">${esc(email())}</a>; customers should contact the merchant that sold to them. We may need to verify identity and authority before acting. You may also lodge a complaint with your local data-protection authority.</p>
 
 <h2>9. Cookies and tracking</h2>
-<p>The App workspace uses strictly necessary cookies or local storage for login sessions, security, and preferences. The App does not inject advertising trackers into a merchant's storefront and we do not use third-party advertising cookies on merchant stores through the App.</p>
+<p>Guixin Connector uses Shopify App Bridge for sign-in. The embedded workspace holds its session in memory and does not require third-party cookies or local storage. The App does not inject advertising trackers into a merchant's storefront and we do not use third-party advertising cookies on merchant stores through the App.</p>
 
 <h2>10. Changes to this policy</h2>
 <p>We may update this Privacy Policy from time to time. We will post the updated version with a new effective date and, for material changes, provide notice through the App or by email where appropriate. Continued use of the App after an update means the updated policy applies.</p>
@@ -147,21 +147,21 @@ function terms() {
 <p>By installing, accessing, or using the App, you agree to these Terms on behalf of the merchant or organization you represent, and you confirm that you have authority to bind that entity. If you do not agree, do not install or use the App and uninstall it from your Shopify admin.</p>
 
 <h2>2. The service</h2>
-<p>The App helps merchants connect a Shopify store to the Guixin workspace, publish and update product listings and storefront content, sync order, fulfillment, refund, product, and inventory events through Shopify APIs and webhooks, and use related content and operations tools. Features may depend on Shopify permissions, store configuration, and plan availability. We may improve, modify, or discontinue features with reasonable notice where practicable.</p>
+<p>The App helps merchants connect a Shopify store to the Guixin workspace, send unpublished products, articles and pages to Shopify for review, and sync order, fulfillment, refund, product and inventory information through Shopify APIs and webhooks. You control final publication in Shopify. Features may depend on Shopify permissions, store configuration, and plan availability. We may improve, modify, or discontinue features with reasonable notice where practicable.</p>
 
 <h2>3. Merchant responsibilities</h2>
 <ul>
 <li>You must have a valid Shopify store and authority to install the App and grant the requested permissions.</li>
 <li>You are responsible for the accuracy, legality, and quality of products, prices, claims, images, content, and storefront materials you publish through the App.</li>
 <li>You must comply with Shopify's terms and policies, applicable consumer, advertising, import/export, tax, and privacy laws, and maintain your own backups where needed.</li>
-<li>You are responsible for keeping your Guixin account credentials secure and for activity under your account. Notify us promptly of unauthorized use.</li>
+<li>You are responsible for keeping your Shopify account credentials secure and for activity under your account. Notify us promptly of unauthorized use.</li>
 </ul>
 
 <h2>4. Acceptable use</h2>
 <p>You must not: reverse engineer, disrupt, overload, or attempt to gain unauthorized access to the App or other tenants' data; upload malicious code; use the App to send spam or unlawful content; infringe intellectual-property or privacy rights; resell or sublicense the App without our written consent; or use the App in violation of sanctions or export-control laws.</p>
 
 <h2>5. Fees and plans</h2>
-<p>Guixin Connector is offered as a recurring subscription of USD $5.00 every 30 days, with a 30-day free trial beginning when the merchant approves the subscription. All App charges are billed through Shopify's billing system (Shopify App Pricing) and appear in the merchant's Shopify admin charge history. The USD $5.00 price excludes applicable taxes and any other charges. Merchants can cancel the subscription at any time from Shopify admin; uninstalling the App also cancels the subscription. Charges are non-refundable except where required by law or expressly stated by Shopify.</p>
+<p>Guixin Connector is offered as a recurring subscription of USD $5.00 every 30 days, with a 30-day free trial for eligible stores. Confirm your trial and charges on Shopify's hosted plan selection page. All App charges are billed through Shopify's billing system (Shopify App Pricing) and appear in the merchant's Shopify admin charge history. The USD $5.00 price excludes applicable taxes and any other charges. Merchants can cancel the subscription at any time from Shopify admin; uninstalling the App also cancels the subscription. Charges are non-refundable except where required by law or expressly stated by Shopify.</p>
 
 <h2>6. Data protection</h2>
 <p>Our handling of store and personal data is described in our <a href="/privacy">Privacy Policy</a>, which is incorporated into these Terms. You authorize us to access and process store data as needed to provide the App and to act on your instructions. Where you are a controller of customer data, you remain responsible for providing required notices and obtaining any required consents for your use of the App and Shopify.</p>
@@ -200,31 +200,31 @@ function support() {
   const body = `
 <span class="eyebrow">Help · Support</span>
 <h1>Support</h1>
-<p class="lead">Everything you need to connect your Shopify store, publish products, and keep store data in sync with Guixin Connector.</p>
+<p class="lead">Connect your Shopify store, prepare unpublished drafts, and keep your store workspace in sync with Guixin Connector.</p>
 <div class="grid">
 <div class="tile"><b>Email support</b><span>Write to <a href="mailto:${esc(email())}">${esc(email())}</a>. We usually reply within 1–2 business days.</span></div>
-<div class="tile"><b>Getting started</b><span>Install the app from the Shopify App Store, open Guixin Connector inside your Shopify admin, and choose the plan on Shopify's hosted plan selection page. The current store connects automatically.</span></div>
-<div class="tile"><b>Permissions</b><span>The app requests product, order, inventory, storefront content, navigation, and file access only to run the features you enable.</span></div>
+<div class="tile"><b>Getting started</b><span>Install the app from the Shopify App Store, open Guixin Connector inside your Shopify admin, and choose the plan on Shopify's hosted plan selection page. The current store connects automatically. No separate sign-in is required.</span></div>
+<div class="tile"><b>Permissions</b><span>The app reads orders, sales channels and locations, and works with product and store content drafts.</span></div>
 <div class="tile"><b>Uninstall &amp; data deletion</b><span>Remove the app from your Shopify admin to stop access. See our <a href="/privacy">Privacy Policy</a> for deletion requests.</span></div>
 </div>
 <div class="card">
 <h2>Frequently asked questions</h2>
 <h3>How do I install Guixin Connector?</h3>
-<p>Install the app from the Shopify App Store. After you approve the requested permissions, the app opens inside your Shopify admin and sends you to Shopify's hosted plan selection page. Choose the plan with a 30-day free trial (USD $5.00 per month after the trial) and the app automatically connects the current store; there is no separate account signup or myshopify.com domain entry step.</p>
+<p>Install the app from the Shopify App Store. After you approve the requested permissions, the app opens inside your Shopify admin and sends you to Shopify's hosted plan selection page. Check trial eligibility and approve the plan (USD $5.00 every 30 days after any trial) and the app automatically connects the current store; there is no separate account signup or myshopify.com domain entry step.</p>
 <h3>What Shopify data does the app access?</h3>
-<p>Only the permissions granted during installation: products, publications, orders, inventory, locations, online store navigation, files, and content. The app uses them to publish listings, sync orders, and update storefront content you request. See the <a href="/privacy">Privacy Policy</a> for details.</p>
+<p>The app reads products and stock counts, eligible orders (normally the past 60 days), sales channels and locations. It can create product, blog and page drafts. It does not edit your theme or menus. See the <a href="/privacy">Privacy Policy</a> for details.</p>
 <h3>How do I refresh or reconnect a store?</h3>
-<p>Open Guixin Connector from your Shopify admin. The app uses Shopify App Bridge ID tokens, expiring offline access tokens, and securely refreshes access server-side when needed. If a store was uninstalled, reinstall the App from Shopify and approve the subscription again.</p>
+<p>Open Guixin Connector from your Shopify admin. The app uses Shopify App Bridge ID tokens, expiring offline access tokens, and securely refreshes access server-side when needed. After reinstalling, wait for Shopify to verify the current plan before selecting another one.</p>
 <h3>How does billing work?</h3>
-<p>Guixin Connector includes a 30-day free trial. After the trial it renews at USD $5.00 every 30 days through Shopify App Pricing. The price excludes applicable taxes and other charges. You can select or cancel your plan anytime in Shopify admin; all charges and history appear in Shopify's application charge history.</p>
+<p>Guixin Connector offers eligible stores a 30-day free trial. After the trial it renews at USD $5.00 every 30 days through Shopify App Pricing. The price excludes applicable taxes and other charges. Manage your plan in Shopify admin. A scheduled cancellation retains access until the paid period ends. If verification is unavailable, retry the connection instead of purchasing again.</p>
 <h3>How do I get help with a failed product or content upload?</h3>
-<p>Check that the product has a title, at least one image, a valid price, and a selected Online Store publication and inventory location. Then retry the upload. If it still fails, email us the shop domain, approximate time, and the error message shown.</p>
+<p>Save your draft, check the image link and blog handle, then choose Send unpublished draft. Before retrying an interrupted upload, look for the draft in Shopify to avoid duplicates. Review images, prices, stock, search text and sales channels before publishing. For support, share your shop domain, approximate time and the message shown, never passwords or customer information.</p>
 <h3>Do you sell customer data or use it for advertising?</h3>
 <p>No. We do not sell personal information or share it for behavioral advertising. Customer information is used only to provide the app features requested by the merchant.</p>
 <h3>How do I request data access or deletion?</h3>
 <p>Merchants can email <a href="mailto:${esc(email())}">${esc(email())}</a>. Customers should contact the merchant that sold to them. We also process Shopify's mandatory privacy webhooks for customer access, customer redaction, and shop redaction.</p>
 <h3>Why was my store disconnected?</h3>
-<p>The merchant may have uninstalled the app, revoked permissions, or the store may be frozen. Reinstall the app from Shopify and reconnect from "My Stores". If the issue persists, contact us with your shop domain.</p>
+<p>The merchant may have uninstalled the app, revoked permissions, or the store may be frozen. Reopen Guixin Connector from Apps in Shopify admin. If you removed it, reinstall it from Shopify. If the issue persists, contact us with your shop domain.</p>
 <h2>Contact</h2>
 <p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${esc(email())}">${esc(email())}</a></p>
 </div>`;

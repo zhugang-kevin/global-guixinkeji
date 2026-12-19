@@ -97,14 +97,11 @@ function createClient(opts) {
     return out;
   }
 
-  async function graphql(query, variables, opts) {
-    const o = opts || {};
+  async function graphql(query, variables) {
     const r = await request('/graphql.json', { method: 'POST', body: JSON.stringify({ query, variables: variables || {} }) });
     const hasErrors = !r.json || (Array.isArray(r.json.errors) && r.json.errors.length);
     if (hasErrors) {
-      // Protected customer data not yet approved returns HTTP 200 with redacted fields + errors.
-      // For order listing we keep the approved/safe order fields instead of failing all sync.
-      if (o.allowPartialData && r.json && r.json.data && Object.keys(r.json.data).length) return r.json.data;
+      // A null connection or field error is not evidence of an empty store.
       const first = r.json && r.json.errors && r.json.errors[0];
       const err = new Error('Shopify GraphQL 失败：' + String((first && first.message) || '未知错误').slice(0, 200));
       err.code = 'SHOPIFY_GRAPHQL_FAILED';
@@ -116,8 +113,10 @@ function createClient(opts) {
     const m = String(gid || '').match(/(\d+)\s*$/);
     return m ? m[1] : String(gid || '');
   }
-  const ORDERS_QUERY = 'query GuixinOrders($first: Int!, $after: String, $query: String) { orders(first: $first, after: $after, query: $query) { nodes { id legacyResourceId name createdAt currencyCode totalPriceSet { shopMoney { amount currencyCode } } financialStatus fulfillmentStatus email phone note cancelledAt customer { id email phone firstName lastName defaultAddress { countryCodeV2 } } shippingAddress { name address1 address2 city province provinceCode zip countryCodeV2 phone } lineItems(first: 100) { nodes { id sku title quantity originalUnitPriceSet { shopMoney { amount currencyCode } } } } fulfillments(first: 10) { id status displayStatus trackingInfo(first: 10) { number url company } } } pageInfo { hasNextPage endCursor } } }';
-  const PRODUCTS_QUERY = 'query GuixinProducts($first: Int!, $after: String) { products(first: $first, after: $after) { nodes { id legacyResourceId title handle status updatedAt variants(first: 100) { nodes { id sku price inventoryQuantity } } } pageInfo { hasNextPage endCursor } } }';
+  const ORDERS_QUERY = 'query GuixinOrders($first: Int!, $after: String, $query: String) { orders(first: $first, after: $after, query: $query) { nodes { id legacyResourceId name createdAt currencyCode totalPriceSet { shopMoney { amount currencyCode } } displayFinancialStatus displayFulfillmentStatus totalRefundedSet { shopMoney { amount currencyCode } } refunds { id } cancelledAt lineItems(first: 40) { pageInfo { hasNextPage endCursor } nodes { id sku title quantity originalUnitPriceSet { shopMoney { amount currencyCode } } } } fulfillments(first: 10) { id status displayStatus trackingInfo(first: 10) { number url company } } } pageInfo { hasNextPage endCursor } } }';
+  const PRODUCTS_QUERY = 'query GuixinProducts($first: Int!, $after: String, $query: String) { products(first: $first, after: $after, query: $query) { nodes { id legacyResourceId title handle status updatedAt descriptionHtml productType tags images(first: 12) { nodes { url altText } } variants(first: 40) { pageInfo { hasNextPage endCursor } nodes { id sku price inventoryQuantity taxable selectedOptions { name value } } } } pageInfo { hasNextPage endCursor } } }';
+  const MORE_LINES = 'query OrderLines($id: ID!, $after: String!) { node(id: $id) { ... on Order { lineItems(first: 100, after: $after) { nodes { id sku title quantity originalUnitPriceSet { shopMoney { amount currencyCode } } } pageInfo { hasNextPage endCursor } } } } }';
+  const MORE_VARIANTS = 'query ProductVariants($id: ID!, $after: String!) { node(id: $id) { ... on Product { variants(first: 100, after: $after) { nodes { id sku price inventoryQuantity taxable selectedOptions { name value } } pageInfo { hasNextPage endCursor } } } } }';
   function mapOrderNode(n) {
     const money = (set) => (set && set.shopMoney && set.shopMoney.amount != null ? String(set.shopMoney.amount) : null);
     const addr = n.shippingAddress || {};
@@ -129,7 +128,9 @@ function createClient(opts) {
       created_at: n.createdAt || null,
       currency: n.currencyCode || null,
       total_price: money(n.totalPriceSet),
-      financial_status: n.financialStatus ? String(n.financialStatus).toLowerCase() : null,
+      financial_status: n.displayFinancialStatus ? String(n.displayFinancialStatus).toLowerCase() : null,
+      total_refunded: money(n.totalRefundedSet),
+      refund_ids: (n.refunds || []).map(r => gidNum(r.id)),
       fulfillment_status: n.fulfillmentStatus ? String(n.fulfillmentStatus).toLowerCase()
         : (n.displayFulfillmentStatus ? String(n.displayFulfillmentStatus).toLowerCase() : null),
       email: n.email || null,
@@ -169,40 +170,61 @@ function createClient(opts) {
       handle: n.handle || '',
       status: n.status ? String(n.status).toLowerCase() : 'unknown',
       updated_at: n.updatedAt || null,
+      body_html: n.descriptionHtml, product_type: n.productType, tags: n.tags,
+      images: n.images?.nodes,
+      options: n.variants?.nodes?.[0]?.selectedOptions?.map(o => ({ name: o.name })),
       variants: (((n.variants && n.variants.nodes) || []).map(v => ({
-        id: gidNum(v.id), sku: v.sku || '',
+        id: gidNum(v.id), sku: v.sku || '', taxable: v.taxable,
+        option1: v.selectedOptions?.[0]?.value, option2: v.selectedOptions?.[1]?.value, option3: v.selectedOptions?.[2]?.value,
         price: v.price == null ? null : String(v.price),
-        inventory_quantity: Number.isFinite(Number(v.inventoryQuantity)) ? Number(v.inventoryQuantity) : null
+        inventory_quantity: v.inventoryQuantity != null && Number.isFinite(Number(v.inventoryQuantity)) ? Number(v.inventoryQuantity) : null
       })))
     };
   }
-  async function listOrders(opts) {
-    const o = opts || {};
-    const out = [];
-    let after = null;
-    const query = o.updatedAtMin ? ("updated_at:>'" + String(o.updatedAtMin).replace(/'/g, '') + "'") : null;
-    for (;;) {
-      const data = await graphql(ORDERS_QUERY, { first: 250, after, query }, { allowPartialData: true });
-      const conn = data.orders || {};
-      for (const n of (conn.nodes || [])) if (n && n.id) out.push(mapOrderNode(n));
-      const pi = conn.pageInfo || {};
-      if (!pi.hasNextPage || !pi.endCursor || pi.endCursor === after) break;
-      after = pi.endCursor;
+  function nextPage(conn, seen) {
+    const cursor = conn?.pageInfo?.endCursor;
+    if (!Array.isArray(conn?.nodes) || (conn.pageInfo?.hasNextPage && (!cursor || seen.has(cursor)))) {
+      throw Object.assign(Error('Shopify 数据缺失或分页中断'), { code: 'SHOPIFY_GRAPHQL_FAILED' });
     }
+    if (!conn.pageInfo?.hasNextPage) return null;
+    seen.add(cursor);
+    return cursor;
+  }
+  async function complete(node, name, selection) {
+    const conn = node[name];
+    if (!conn?.pageInfo?.hasNextPage) return;
+    const seen = new Set();
+    let after = nextPage(conn, seen);
+    while (after) {
+      const data = await graphql(selection, { id: node.id, after });
+      const part = data.node?.[name];
+      after = nextPage(part, seen);
+      conn.nodes.push(...part.nodes);
+    }
+  }
+  async function listPages(resource, query, variables, map) {
+    const out = [], seen = new Set();
+    let after = null;
+    do {
+      const data = await graphql(query, { first: 8, ...variables, after });
+      const conn = data[resource];
+      after = nextPage(conn, seen);
+      for (const node of conn.nodes) {
+        if (!node?.id) throw Object.assign(Error('Shopify 数据不完整'), { code: 'SHOPIFY_GRAPHQL_FAILED' });
+        if (resource === 'orders') await complete(node, 'lineItems', MORE_LINES);
+        else await complete(node, 'variants', MORE_VARIANTS);
+        out.push(map(node));
+      }
+    } while (after);
     return out;
   }
-  async function listProducts() {
-    const out = [];
-    let after = null;
-    for (;;) {
-      const data = await graphql(PRODUCTS_QUERY, { first: 250, after });
-      const conn = data.products || {};
-      for (const n of (conn.nodes || [])) if (n && n.id) out.push(mapProductNode(n));
-      const pi = conn.pageInfo || {};
-      if (!pi.hasNextPage || !pi.endCursor || pi.endCursor === after) break;
-      after = pi.endCursor;
-    }
-    return out;
+  function listOrders(opts = {}) {
+    const query = opts.updatedAtMin ? "updated_at:>'" + String(opts.updatedAtMin).replace(/'/g, '') + "'" : null;
+    return listPages('orders', ORDERS_QUERY, { query }, mapOrderNode);
+  }
+  function listProducts(opts = {}) {
+    const query = opts.updatedAtMin ? "updated_at:>'" + String(opts.updatedAtMin).replace(/'/g, '') + "'" : null;
+    return listPages('products', PRODUCTS_QUERY, { query }, mapProductNode);
   }
   return { shopDomain, request, graphql, listAll, listOrders, listProducts };
 }

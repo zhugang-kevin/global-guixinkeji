@@ -585,6 +585,12 @@ async function main() {
 
   // ============================================================
   section('M. 端点覆盖回归：全部路由都被本仓库测试触达');
+  const appStart = await request('POST', '/api/shopify/oauth/start', { shopDomain: 'demo.myshopify.com', autoPublish: true }, token);
+  const appStatus = await request('GET', '/api/shopify/oauth/status', undefined, token);
+  ok(appStatus.status === 200 && appStatus.body.installMode === 'shopify' &&
+    appStart.status === 200 && appStart.body.authorizeUrl === appStatus.body.installUrl &&
+    /^https:\/\/(admin|apps)\.shopify\.com\//.test(appStart.body.authorizeUrl) && !appStart.body.shopDomain,
+    'GLOBAL 仅向 Shopify 官方入口交接，不签发站外安装或自动发布授权');
   const sj = await request('GET', '/api/shopify/jobs', undefined, token);
   ok(sj.status === 200 && Array.isArray(sj.body.jobs), 'GET /api/shopify/jobs 只返回当前账号任务');
   const sp = await request('GET', '/api/shopify/publications', undefined, token);

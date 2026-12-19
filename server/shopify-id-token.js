@@ -43,7 +43,7 @@ function verifyIdToken(token, opts) {
   const now = Number.isFinite(Number(o.now)) ? Number(o.now) : nowSec();
   const exp = Number(payload.exp), nbf = Number(payload.nbf);
   if (!Number.isFinite(exp) || exp <= now) return { ok: false, status: 401, code: 'SHOPIFY_ID_TOKEN_EXPIRED', msg: 'ID token 已过期，请刷新后重试' };
-  if (Number.isFinite(nbf) && nbf > now + 5) return { ok: false, status: 401, code: 'SHOPIFY_ID_TOKEN_INVALID', msg: 'ID token 尚未生效' };
+  if (!Number.isFinite(nbf) || nbf > now) return { ok: false, status: 401, code: 'SHOPIFY_ID_TOKEN_INVALID', msg: 'ID token 尚未生效' };
   const destRaw = trim(payload.dest);
   let shop = '';
   try {
@@ -98,6 +98,9 @@ async function exchangeIdToken(input) {
   const satisfied = s => granted.has(s) || (s.startsWith('read_') && granted.has('write_' + s.slice(5)));
   const missing = requested.filter(s => !satisfied(s));
   if (missing.length) return { ok: false, code: 'SHOPIFY_SCOPES_MISSING', msg: '商家授权缺少权限：' + missing.join(', '), missing };
+  if (!String(json.refresh_token || '').trim() || !(Number(json.expires_in) > 0) || !(Number(json.refresh_token_expires_in) > 0)) {
+    return { ok: false, code: 'SHOPIFY_TOKEN_EXCHANGE_FAILED', msg: 'Shopify 未返回可刷新的限时授权，请从后台重新打开应用。' };
+  }
   return {
     ok: true, shop,
     accessToken: String(json.access_token),

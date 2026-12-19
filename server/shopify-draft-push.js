@@ -2,7 +2,7 @@
 /* 内容工场 → Shopify：商品与文章只建草稿；集合只更新已有集合的搜索信息与描述，不新建集合。
    product → productCreate(status: DRAFT)；article → articleCreate(isPublished: false)；
    collection → 按 handle 查已有集合后 collectionUpdate（不存在时拒绝，不自动创建）。
-   凭据走门户 vault（与 shopify-blog 同一链路）；不落盘任何凭据。 */
+   嵌入式凭据仅走店铺独立授权；成功的草稿回执仅保留编号、链接和状态，不保留正文或凭据。 */
 const core = require('./shopify-core');
 const vault = require('./shopify-vault');
 const clientLib = require('./shopify-client');
@@ -29,7 +29,7 @@ function stripTags(html) {
   return String(html || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-const PRODUCT_MUTATION = 'mutation DraftProduct($input: ProductCreateInput!) { productCreate(product: $input) { product { id handle title status seo { title description } } userErrors { field message } } }';
+const PRODUCT_MUTATION = 'mutation DraftProduct($input: ProductCreateInput!, $media: [CreateMediaInput!]) { productCreate(product: $input, media: $media) { product { id handle title status seo { title description } media(first: 1) { nodes { id status mediaContentType } } } userErrors { field message } } }';
 const BLOGS_QUERY = 'query DraftBlogs($after: String) { shop { name primaryDomain { url } } blogs(first: 100, after: $after) { nodes { id handle title } pageInfo { hasNextPage endCursor } } }';
 const ARTICLE_MUTATION = 'mutation DraftArticle($article: ArticleCreateInput!) { articleCreate(article: $article) { article { id handle title isPublished blog { handle } } userErrors { field message } } }';
 const COLLECTION_QUERY = 'query CollectionByHandle($handle: String!) { shop { name primaryDomain { url } } collectionByHandle(handle: $handle) { id handle title seo { title description } } }';
@@ -112,7 +112,37 @@ async function pushCollection(client, shopDomain, slug, f, html, warnings) {
   };
 }
 
-async function pushDraft(opts) {
+const STAGED = `mutation StageProductPhoto($input: [StagedUploadInput!]!) {
+  stagedUploadsCreate(input: $input) { stagedTargets { url resourceUrl parameters { name value } } userErrors { field message } }
+}`;
+async function stagePhoto(client, shopDomain, value) {
+  if (typeof value !== 'string' || value.length > 5600000) return null;
+  const match = /^data:image\/(png|jpeg|webp);base64,([a-z0-9+/]+=*)$/i.exec(value);
+  if (!match) return null;
+  const bytes = Buffer.from(match[2], 'base64');
+  const kind = match[1].toLowerCase();
+  if (bytes.length < 24 || bytes.length > 4 * 1024 * 1024) return null;
+  if (kind === 'png' && bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return null;
+  if (kind === 'jpeg' && bytes.subarray(0, 3).toString('hex') !== 'ffd8ff') return null;
+  if (kind === 'webp' && (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP')) return null;
+  const mimeType = 'image/' + kind;
+  const filename = 'product.' + kind;
+  const data = await gql(client, STAGED, { input: [{ resource: 'IMAGE', filename, mimeType, httpMethod: 'POST' }] });
+  const payload = data.stagedUploadsCreate;
+  const target = payload?.stagedTargets?.[0];
+  if (payload?.userErrors?.length || !target?.resourceUrl || !Array.isArray(target.parameters)) return null;
+  const dest = new URL(target.url);
+  if (dest.protocol !== 'https:' || dest.username || dest.password || dest.port ||
+      !(dest.hostname === shopDomain || /^(?:shopify[-.][a-z0-9.-]+\.)?storage\.googleapis\.com$/.test(dest.hostname) ||
+        /^shopify[-.][a-z0-9.-]+\.amazonaws\.com$/.test(dest.hostname))) return null;
+  const body = new FormData();
+  for (const p of target.parameters) body.append(p.name, p.value);
+  body.append('file', new Blob([bytes], { type: mimeType }), filename);
+  const result = await fetch(dest.href, { method: 'POST', body, redirect: 'error', signal: AbortSignal.timeout(30000) });
+  return result.ok && /^https:\/\//i.test(target.resourceUrl) ? target.resourceUrl : null;
+}
+
+async function createDraft(opts) {
   const o = opts || {};
   const type = String(o.type || '');
   if (!['product', 'article', 'collection'].includes(type)) {
@@ -159,13 +189,30 @@ async function pushDraft(opts) {
     const input = { title, descriptionHtml: html, status: 'DRAFT', seo: seoInput(f) };
     if (!Object.keys(input.seo).length) delete input.seo;
     if (String(f.excerpt || '').trim()) warnings.push('商品没有独立摘要字段：摘要未写入 Shopify（保留在草稿里）');
-    const data = await gql(client, PRODUCT_MUTATION, { input });
+    const media = [];
+    if (o.photo) {
+      const source = await stagePhoto(client, shopDomain, o.photo).catch(() => null);
+      if (!source) return { ok: false, code: 'SHOPIFY_USER_ERROR', msg: '图片未能上传至 Shopify，请检查图片格式和大小。' };
+      media.push({ originalSource: source, mediaContentType: 'IMAGE', alt: title.slice(0, 255) });
+    } else if (f.imageUrl) {
+      let photo;
+      try { photo = new URL(f.imageUrl); } catch (_) { /* invalid below */ }
+      if (photo?.protocol !== 'https:' || photo.username || photo.password) {
+        return { ok: false, code: 'SHOPIFY_USER_ERROR', msg: '请提供公开的安全图片网址。' };
+      }
+      media.push({ originalSource: photo.href, mediaContentType: 'IMAGE', alt: title.slice(0, 255) });
+    }
+    const data = await gql(client, PRODUCT_MUTATION, { input, media });
     const payload = data.productCreate;
     const errs = (payload && payload.userErrors) || [];
     if (errs.length) return { ok: false, code: 'SHOPIFY_USER_ERROR', msg: errs.map((e) => e.message).join('；').slice(0, 300) };
     const p = payload?.product;
     if (!/^gid:\/\/shopify\/Product\/\d+$/.test(p?.id) || p.status !== 'DRAFT') {
       return { ok: false, code: 'SHOPIFY_GRAPHQL_FAILED', msg: '未确认商品处于草稿状态，请先核对 Shopify 后台，不要重复创建。' };
+    }
+    const image = p.media?.nodes?.[0];
+    if (media.length && (!image?.id || image.mediaContentType !== 'IMAGE' || image.status !== 'READY')) {
+      warnings.push('图片还未确认处理完成，请在发布前去 Shopify 检查。');
     }
     const seoWritten = !!input.seo && Object.entries(input.seo).every(([k, v]) => p.seo?.[k] === v);
     if (input.seo && !seoWritten) warnings.push('商品搜索信息未核实，请在发布前检查 Shopify 后台。');
@@ -248,7 +295,35 @@ async function pushDraft(opts) {
   } catch (e) {
     warnings.push('SEO 或结构化数据写入未确认；发布前请在后台补充');
   }
-  return { ok: true, type, id: numericId(a.id), handle: a.handle, isPublished: a.isPublished === true, hidden: a.isPublished === false, blog: blog.handle, adminUrl: 'https://admin.shopify.com/store/' + slug + '/content/articles', seoWritten, structuredDataWritten, seo: { title: String(f.meta_title || '').trim().slice(0, 70), description: String(f.meta_description || '').trim().slice(0, 200) }, warnings };
+  return { ok: true, type, id: numericId(a.id), handle: a.handle, isPublished: a.isPublished === true, hidden: a.isPublished === false, blog: blog.handle, adminUrl: 'https://admin.shopify.com/store/' + slug + '/content/articles/' + numericId(a.id), seoWritten, structuredDataWritten, seo: { title: String(f.meta_title || '').trim().slice(0, 70), description: String(f.meta_description || '').trim().slice(0, 200) }, warnings };
+}
+
+const RECEIPTS = 'shopify_draft_receipts.json';
+const pending = new Map();
+async function pushDraft(opts = {}) {
+  if (!opts.embedded) return createDraft(opts);
+  const { owner, shopDomain, type } = opts;
+  const store = require('./store');
+  const installation = require('./shopify-embedded-store');
+  const installedAt = installation.get(shopDomain)?.installedAt;
+  if (!installedAt || installation.ownerForShop(shopDomain) !== owner) return { ok: false, code: 'SHOPIFY_NOT_READY' };
+  const values = Object.entries(opts.fields || {}).sort(([a], [b]) => a.localeCompare(b));
+  const key = require('crypto').createHash('sha256').update(JSON.stringify([owner, shopDomain, type, installedAt, values, opts.photo || ''])).digest('hex');
+  if (pending.has(key)) return pending.get(key);
+  const recent = () => store.load(RECEIPTS, [], { throwOnCorrupt: true }).filter(row => row.at > Date.now() - 86400000);
+  const prior = recent().find(row => row.key === key);
+  if (prior) return { ...prior.result, reused: true };
+  const request = createDraft(opts).then(result => {
+    if (result.ok && installation.get(shopDomain)?.installedAt === installedAt) {
+      const { id, status, hidden, isPublished, adminUrl, seoWritten, structuredDataWritten } = result;
+      const receipt = { ok: true, type, id, status, hidden, isPublished, adminUrl, seoWritten, structuredDataWritten,
+        warnings: result.warnings?.length ? ['请在 Shopify 复核媒体和搜索信息。'] : [] };
+      store.save(RECEIPTS, [{ key, shopDomain, at: Date.now(), result: receipt }, ...recent()], { redaction: true });
+    }
+    return result;
+  }).finally(() => pending.delete(key));
+  pending.set(key, request);
+  return request;
 }
 
 module.exports = { pushDraft, bodyToHtml, numericId, PRODUCT_MUTATION, ARTICLE_MUTATION, BLOGS_QUERY, COLLECTION_QUERY, COLLECTION_UPDATE };

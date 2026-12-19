@@ -164,7 +164,7 @@ function purgeRelatedData(shopDomain) {
   const shop = String(shopDomain || '').toLowerCase();
   const out = { stores: 0, listings: 0, jobs: 0, uploads: 0, deliveries: 0, optimize: 0, drafts: 0, signoffs: 0, growth: 0, aiRuns: 0 };
   // Do not infer ownership from a display name or remove another store's rows.
-  for (const [field, file] of [['landingPages', 'merchant_landings.json'], ['appStatus', 'app_installations.json'], ['distributions', 'content_distributions.json']]) {
+  for (const [field, file] of [['draftReceipts', 'shopify_draft_receipts.json'], ['landingPages', 'merchant_landings.json'], ['appStatus', 'app_installations.json'], ['distributions', 'content_distributions.json']]) {
     const rows = store.load(file, [], { throwOnCorrupt: true });
     const kept = rows.filter(r => r.shopDomain !== shop && r.live?.shopDomain !== shop && r.shopifyPage?.shopDomain !== shop);
     out[field] = rows.length - kept.length;
@@ -174,9 +174,12 @@ function purgeRelatedData(shopDomain) {
   const removedStores = Array.isArray(stores) ? stores.filter(s => String(s && s.shopifyDomain || '').toLowerCase() === shop) : [];
   const storeIds = new Set(removedStores.map(s => String(s.id)));
   const owners = new Set(removedStores.map(s => s.owner).filter(Boolean));
+  // An interrupted installation can have a scoped shop account before store binding.
+  const embeddedOwner = require('./auth-core').shopifyOwnerFor(shop);
+  owners.add(embeddedOwner);
   const storeNames = new Set(removedStores.map(s => String(s.name || '').toLowerCase()).filter(Boolean));
   if (removedStores.length) {
-    store.save('stores.json', stores.filter(s => String(s && s.shopifyDomain || '').toLowerCase() !== shop));
+    store.save('stores.json', stores.filter(s => String(s && s.shopifyDomain || '').toLowerCase() !== shop), { redaction: true });
     out.stores = removedStores.length;
   }
   const remainingStores = (Array.isArray(stores) ? stores : []).filter(s => String(s && s.shopifyDomain || '').toLowerCase() !== shop);
@@ -232,7 +235,7 @@ function purgeRelatedData(shopDomain) {
       }
       if (!Object.keys(drafts[owner]).length) delete drafts[owner];
     }
-    if (changed) store.save('copy_drafts.json', drafts);
+    if (changed) store.save('copy_drafts.json', drafts, { redaction: true });
   }
   const growth = store.load('growth.json', null);
   if (growth && typeof growth === 'object') {
@@ -270,6 +273,9 @@ function purgeRelatedData(shopDomain) {
 }
 
 function handleShopRedact(shopDomain) {
+  require('./shopify-embedded-store').remove(shopDomain);
+  require('./shopify-billing').remove(shopDomain);
+  require('./auth-core').forgetShopifyShop(shopDomain);
   const svc = shopifyService.purgeShop(shopDomain);
   const led = nodes.purgeShopOrders(shopDomain);
   const related = purgeRelatedData(shopDomain);

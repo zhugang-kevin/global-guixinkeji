@@ -64,6 +64,8 @@ async function refreshAndPersist(owner, shopDomain, opts) {
   try { account = await vault.resolveAccount(owner, shopDomain, o); }
   catch (e) { return { ok: false, code: 'VAULT_RESOLVE_FAILED', msg: String((e && e.message) || e) }; }
   const fields = account.fields || {};
+  const embeddedStore = require('./shopify-embedded-store');
+  const local = embeddedStore.get(account.shopDomain);
   const refreshed = await refreshAccessToken({
     shop: account.shopDomain,
     refreshToken: fields.refreshToken,
@@ -72,10 +74,13 @@ async function refreshAndPersist(owner, shopDomain, opts) {
     fetchImpl: o.fetchImpl
   });
   if (!refreshed.ok) return refreshed;
-  const embeddedStore = require('./shopify-embedded-store');
-  if (embeddedStore.has(account.shopDomain)) {
+  if (local) {
+    const current = embeddedStore.get(account.shopDomain);
+    if (!current || current.owner !== owner || current.accessTokenEnc !== local.accessTokenEnc) {
+      return { ok: false, code: 'VAULT_REFRESH_SAVE_FAILED', msg: '店铺授权已变更，请重新打开应用' };
+    }
     const savedLocal = embeddedStore.save(owner, account.shopDomain, {
-      accessToken: refreshed.accessToken, refreshToken: refreshed.refreshToken,
+      accessToken: refreshed.accessToken, refreshToken: refreshed.refreshToken, scope: local.scope,
       expiresIn: refreshed.expiresIn, refreshTokenExpiresIn: refreshed.refreshTokenExpiresIn
     });
     if (!savedLocal.ok) return { ok: false, code: 'VAULT_REFRESH_SAVE_FAILED', msg: '刷新后的授权未能写回本地加密凭证库' };

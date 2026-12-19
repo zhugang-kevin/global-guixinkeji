@@ -311,4 +311,4 @@ async function bindPending(o, item, owner) {
   return { ok: true, shop: item.shop, store: bound.store, created: bound.created, meta, webhooks };
 }
 
-module.exports = { saveVault, fetchShopMeta, connectFromCode, bindStore, createPendingInstall, getPendingInstall, completePendingInstall, registerStoreWebhooks, PENDING_TTL_MS };
+module.exports = { shopBoundOwner, saveVault, fetchShopMeta, connectFromCode, bindStore, createPendingInstall, getPendingInstall, completePendingInstall, registerStoreWebhooks, PENDING_TTL_MS };

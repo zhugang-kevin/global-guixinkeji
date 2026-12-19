@@ -42,33 +42,44 @@ async function reconcileOne(conn, deps) {
   const credential = await resolve(conn.owner, conn.shopDomain);
   const client = create(credential);
   if (!client || typeof client.listAll !== 'function') throw Object.assign(new Error('Shopify 客户端不可用'), { code: 'SHOPIFY_CLIENT_REQUIRED' });
+  // Capture the start, not the end of a long import. Preserve the overlap
+  // so edits that race pagination will be seen in the next import.
+  const startedAt = new Date().toISOString();
   const sinceMs = Date.parse(conn.lastSyncAt || '');
   const since = Number.isFinite(sinceMs) ? new Date(sinceMs - 5 * 60 * 1000).toISOString() : null;
   const orderPath = '/orders.json?status=any&limit=250' + (since ? '&updated_at_min=' + encodeURIComponent(since) : '');
   const productPath = '/products.json?limit=250' + (since ? '&updated_at_min=' + encodeURIComponent(since) : '');
-  const orders = typeof client.listOrders === 'function'
-    ? await client.listOrders(since ? { updatedAtMin: since } : undefined)
-    : await client.listAll(orderPath);
-  const products = typeof client.listProducts === 'function'
-    ? await client.listProducts()
-    : await client.listAll(productPath);
-  if (d.dryRun) return { ok: true, dryRun: true, orders: orders.length, products: products.length, errors: [] };
   const errors = [];
-  let orderCount = 0, productCount = 0;
-  for (const raw of orders) {
-    const o = core.normalizeOrder(raw);
-    if (!o.shopifyId) continue;
-    const r = sync.applyOrder(conn.owner, conn.shopDomain, raw);
-    if (r.ok) orderCount++;
-    else errors.push({ object: 'order', id: o.shopifyId, code: r.code || 'FAILED' });
+  async function read(object, load) {
+    try { return await load(); }
+    catch (error) { errors.push({ object, code: error.code || 'SHOPIFY_SYNC_FAILED' }); return []; }
   }
+  const orders = await read('order', () => typeof client.listOrders === 'function'
+    ? client.listOrders(since ? { updatedAtMin: since } : undefined) : client.listAll(orderPath));
+  const products = await read('product', () => typeof client.listProducts === 'function'
+    ? client.listProducts(since ? { updatedAtMin: since } : undefined) : client.listAll(productPath));
+  // If neither area was readable retain the original all-failed contract.
+  if (errors.length === 2) throw Object.assign(Error('订单和商品均未读取成功'), { code: errors[0].code, errors });
+  if (d.dryRun) return { ok: !errors.length, dryRun: true, orders: orders.length, products: products.length, errors };
+  if (['uninstalled', 'revoked'].includes(service.load().connections.find(c =>
+    c.owner === conn.owner && c.shopDomain === conn.shopDomain)?.status)) {
+    return { ok: false, code: 'SHOPIFY_NOT_CONNECTED', orders: 0, products: 0, errors };
+  }
+  let orderCount = 0, productCount = 0;
   for (const raw of products) {
     if (!raw || raw.id == null) continue;
     const r = sync.applyProduct(conn.owner, conn.shopDomain, raw);
     if (r.ok) productCount++;
     else errors.push({ object: 'product', id: raw.id, code: r.code || 'FAILED' });
   }
-  if (!errors.length) service.markConnectionSync(conn.owner, conn.shopDomain, { orders: orderCount, products: productCount, at: new Date().toISOString() });
+  for (const raw of orders) {
+    const o = core.normalizeOrder(raw);
+    if (!o.shopifyId) continue;
+    const r = sync.applyOrder(conn.owner, conn.shopDomain, raw);
+    if (r.ok) { if (r.action !== 'awaiting-payment') orderCount++; }
+    else errors.push({ object: 'order', id: o.shopifyId, code: r.code || 'FAILED' });
+  }
+  if (!errors.length) service.markConnectionSync(conn.owner, conn.shopDomain, { orders: orderCount, products: productCount, at: startedAt });
   else service.markConnectionError(conn.owner, conn.shopDomain, JSON.stringify(errors.slice(0, 5)));
   return { ok: !errors.length, orders: orderCount, products: productCount, errors };
 }
@@ -78,7 +89,8 @@ async function reconcileAll(deps) {
   running = true;
   try {
     const d = deps || {};
-    const conns = (d.connections || service.load().connections || []).filter(c => !d.owners || d.owners.includes(c.owner));
+    const conns = (d.connections || service.load().connections || []).filter(c =>
+      !['uninstalled', 'revoked', 'framework-ready'].includes(c.status) && (!d.owners || d.owners.includes(c.owner)));
     const results = [];
     for (const c of conns) {
       try {

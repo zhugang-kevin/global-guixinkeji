@@ -16,14 +16,17 @@ const PLAN = {
   interval: 'EVERY_30_DAYS',
   trialDays: 30
 };
-const ACTIVE_QUERY = `query ActiveAppSubscriptions { currentAppInstallation { activeSubscriptions { id name status currentPeriodEnd } } }`;
+const { currentContract, ACTIVE_QUERY } = require('./shopify-partner');
+const AUTHORITY = 'partner.activeSubscription';
+const MAX_AGE = 120000;
+const pending = new Map();
 
 function trim(v) { return String(v == null ? '' : v).trim(); }
 function loadAll() {
   const raw = store.load(FILE, {});
   return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
 }
-function saveAll(d) { store.save(FILE, d); }
+function saveAll(d) { store.save(FILE, d, { redaction: true }); }
 function keyOf(shop) { return trim(shop).toLowerCase(); }
 function flag(v, fallback) {
   if (v === undefined || v === null || v === '') return fallback;
@@ -52,22 +55,24 @@ function normalizeStatus(s) {
 function recordOf(shop) { return loadAll()[keyOf(shop)] || null; }
 
 function statusView(owner, shop) {
-  const rec = recordOf(shop);
-  const entitled = !!(rec && (rec.status === 'ACTIVE' || rec.status === 'TRIAL'));
+  const saved = recordOf(shop);
+  const rec = saved && saved.owner === owner && owner ? saved : {};
+  const until = Date.parse(rec.verifiedUntil);
+  const verified = rec.authority === AUTHORITY && until > Date.now() && until <= Date.now() + MAX_AGE;
+  const entitled = verified && (rec.status === 'ACTIVE' || rec.status === 'TRIAL');
   return {
-    ok: true,
-    entitled,
-    status: rec && rec.status ? rec.status : 'NONE',
-    shopDomain: keyOf(shop),
-    plan: {
-      id: PLAN.id, name: PLAN.name, amount: PLAN.amount, currencyCode: PLAN.currencyCode,
-      interval: PLAN.interval, trialDays: PLAN.trialDays
-    },
-    subscriptionId: rec ? rec.subscriptionId || null : null,
-    currentPeriodEnd: rec ? rec.currentPeriodEnd || null : null,
-    lastVerifiedAt: rec ? rec.lastVerifiedAt || null : null,
-    updatedAt: rec ? rec.updatedAt || null : null,
-    planSelectionUrl: planSelectionUrl(shop) || null,
+    ok: true, verified, entitled,
+    status: verified || rec.uninstalledAt ? rec.status : 'NONE',
+    shopDomain: keyOf(shop), plan: { ...PLAN },
+    subscriptionId: entitled ? rec.subscriptionId : null,
+    currentPeriodEnd: entitled ? rec.currentPeriodEnd : null,
+    trialEndsAt: entitled ? rec.trialEndsAt : null,
+    cancelAtEndOfCycle: entitled && rec.cancelAtEndOfCycle === true,
+    pendingChange: entitled && rec.pendingChange === true,
+    noCharge: entitled && rec.noCharge === true,
+    lastVerifiedAt: rec.authority === AUTHORITY ? rec.lastVerifiedAt : null,
+    updatedAt: rec.updatedAt || null,
+    planSelectionUrl: verified ? planSelectionUrl(shop) : null,
     billingSource: 'shopify-app-pricing'
   };
 }
@@ -82,6 +87,7 @@ function updateLocal(owner, shop, patch) {
 }
 function remove(shop) {
   const key = keyOf(shop);
+  pending.delete(key);
   const d = loadAll();
   if (d[key]) { delete d[key]; saveAll(d); return { ok: true, removed: 1 }; }
   return { ok: true, removed: 0 };
@@ -101,40 +107,42 @@ async function clientFor(owner, shop, opts) {
   } catch (e) { return { ok: false, code: 'BILLING_CLIENT_REQUIRED', msg: trim(e && e.message) || '无法创建 Shopify 客户端' }; }
 }
 
-async function gql(client, query, variables) {
-  const r = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query, variables: variables || {} }) });
-  const json = r && r.json || {};
-  if (r.status < 200 || r.status >= 300 || (Array.isArray(json.errors) && json.errors.length)) {
-    const first = json.errors && json.errors[0];
-    return { ok: false, code: 'BILLING_GRAPHQL_FAILED', msg: 'Shopify 账单请求失败：' + trim((first && first.message) || ('HTTP ' + r.status)).slice(0, 200) };
-  }
-  return { ok: true, data: json.data || {} };
+function failed() {
+  return { ok: false, code: 'BILLING_VERIFY_FAILED', msg: '暂时无法核实 Shopify 套餐，请稍后重试，无需再次购买。' };
+}
+async function verifyActiveSubscription(owner, shopDomain, opts = {}) {
+  const shop = keyOf(shopDomain);
+  if (!owner || !planSelectionUrl(shop)) return failed();
+  const previous = pending.get(shop);
+  if (previous) return previous.owner === owner ? previous.promise : failed();
+  const entry = { owner };
+  pending.set(shop, entry);
+  entry.promise = (async () => {
+    let contract;
+    try {
+      const client = await clientFor(owner, shop, opts);
+      contract = client.ok && await currentContract(client.client, shop, opts, PLAN);
+    }
+    catch (_) { contract = null; }
+    // A webhook, uninstall or erasure invalidates any older in-flight read.
+    if (pending.get(shop) !== entry) return failed();
+    if (!contract) {
+      if (recordOf(shop)?.owner === owner) updateLocal(owner, shop, { verifiedUntil: null });
+      return failed();
+    }
+    const now = Date.now();
+    const until = Math.min(now + MAX_AGE, Date.parse(contract.currentPeriodEnd) || Infinity);
+    updateLocal(owner, shop, { ...contract, authority: AUTHORITY, uninstalledAt: null,
+      lastVerifiedAt: new Date(now).toISOString(), verifiedUntil: new Date(until).toISOString() });
+    const billing = statusView(owner, shop);
+    return billing.verified ? { ...billing, billing } : failed();
+  })().finally(() => { if (pending.get(shop) === entry) pending.delete(shop); });
+  return entry.promise;
 }
 
-async function verifyActiveSubscription(owner, shopDomain, opts) {
-  const o = opts || {};
-  const shop = keyOf(shopDomain);
-  const c = await clientFor(owner, shop, o);
-  if (!c.ok) return c;
-  let out;
-  try { out = await gql(c.client, ACTIVE_QUERY, {}); }
-  catch (e) { return { ok: false, code: 'BILLING_VERIFY_FAILED', msg: '无法读取 Shopify 订阅状态：' + trim(e && e.message).slice(0, 160) }; }
-  if (!out.ok) return { ok: false, code: 'BILLING_VERIFY_FAILED', msg: out.msg };
-  const nodes = (((out.data.currentAppInstallation || {}).activeSubscriptions) || []);
-  const active = nodes.find(x => x && /^gid:\/\/shopify\/AppSubscription\/\d+$/.test(String(x.id || '')) && normalizeStatus(x.status) === 'ACTIVE');
-  if (active) {
-    updateLocal(owner, shop, {
-      subscriptionId: active.id, name: active.name || PLAN.name, status: 'ACTIVE',
-      currentPeriodEnd: active.currentPeriodEnd || null, lastVerifiedAt: new Date().toISOString(),
-      plan: { id: PLAN.id, amount: PLAN.amount, currencyCode: PLAN.currencyCode, trialDays: PLAN.trialDays }
-    });
-    return { ok: true, entitled: true, status: 'ACTIVE', subscriptionId: active.id, currentPeriodEnd: active.currentPeriodEnd || null, billing: statusView(owner, shop) };
-  }
-  const prev = recordOf(shop);
-  const prevStatus = prev && prev.status ? prev.status : 'NONE';
-  const nextStatus = prevStatus === 'PENDING' ? 'PENDING' : (prevStatus !== 'NONE' ? 'CANCELLED' : 'NONE');
-  updateLocal(owner, shop, { status: nextStatus, lastVerifiedAt: new Date().toISOString() });
-  return { ok: true, entitled: false, status: nextStatus, billing: statusView(owner, shop) };
+function uninstall(owner, shop) {
+  pending.delete(keyOf(shop));
+  return updateLocal(owner, shop, { status: 'CANCELLED', verifiedUntil: null, uninstalledAt: new Date().toISOString() });
 }
 
 function createSubscription(owner, shopDomain, opts) {
@@ -156,18 +164,12 @@ function handleWebhook(owner, shopDomain, topic, payload) {
   if (t !== 'app_subscriptions/update') return { ok: true, skipped: true };
   const shop = keyOf(shopDomain);
   if (!shop) return { ok: false, code: 'INVALID_SHOP_DOMAIN' };
-  const p = payload || {};
-  const sub = p.app_subscription || p.appSubscription || p;
-  const gid = trim(sub.admin_graphql_api_id || sub.id);
-  const status = normalizeStatus(sub.status || p.status);
-  if (!/^gid:\/\/shopify\/AppSubscription\/\d+$/.test(gid) || !status) {
-    return { ok: false, code: 'BILLING_SUBSCRIPTION_INVALID', msg: '订阅 Webhook 缺少有效订阅编号或状态' };
-  }
-  updateLocal(owner, shop, {
-    subscriptionId: gid, status, name: trim(sub.name) || PLAN.name,
-    lastVerifiedAt: new Date().toISOString()
-  });
-  return { ok: true, subscriptionId: gid, status };
+  // Charge updates can be delayed and out of order. Even a cancelled charge
+  // can still be paid through the end of the billing cycle.
+  pending.delete(shop);
+  const prev = recordOf(shop);
+  if (prev?.owner === owner && !prev.uninstalledAt) updateLocal(owner, shop, { verifiedUntil: null });
+  return { ok: true, refreshRequired: true };
 }
 
 function isEntitled(owner, shop) {
@@ -177,5 +179,5 @@ function isEntitled(owner, shop) {
 
 module.exports = {
   PLAN, FILE, billingTest, appHandle, planSelectionUrl, normalizeStatus, statusView, updateLocal, remove,
-  verifyActiveSubscription, createSubscription, handleWebhook, isEntitled, ACTIVE_QUERY
+  verifyActiveSubscription, createSubscription, handleWebhook, isEntitled, uninstall, ACTIVE_QUERY
 };

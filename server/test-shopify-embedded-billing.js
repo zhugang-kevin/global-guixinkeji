@@ -6,7 +6,10 @@ const crypto = require('crypto');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'guixin-shopify-embedded-'));
 process.env.OPC_DATA_DIR = TMP;
-process.env.SHOPIFY_APP_CLIENT_SECRET = process.env.SHOPIFY_APP_CLIENT_SECRET || 'shpss_embedded_test_secret';
+process.env.SHOPIFY_APP_CLIENT_SECRET = 'shpss_embedded_test_secret';
+process.env.SHOPIFY_PARTNER_ORG_ID = '101';
+process.env.SHOPIFY_PARTNER_API_ACCESS_TOKEN = 'fixture-partner';
+process.env.SHOPIFY_APP_GID = 'gid://shopify/App/456';
 
 let pass = 0, fail = 0;
 function ok(cond, name, extra) {
@@ -33,6 +36,8 @@ function signJwt(payload, secret) {
   const goodToken = signJwt(goodPayload, SECRET);
   const v1 = idTokenMod.verifyIdToken(goodToken, { clientSecret: SECRET, clientId: CLIENT_ID, now });
   ok(v1.ok && v1.shop === SHOP && v1.userId === '42' && v1.sessionId === 'sid-1', '有效 App Bridge ID token 通过签名与 claims 校验', v1);
+  ok(!idTokenMod.verifyIdToken(signJwt({ ...goodPayload, nbf: now + 1 }, SECRET), { clientSecret: SECRET, clientId: CLIENT_ID, now }).ok,
+    '未到生效时间不提前允许使用');
   ok(idTokenMod.verifyIdToken(goodToken, { clientSecret: '', clientId: CLIENT_ID, now }).code === 'SHOPIFY_APP_CLIENT_SECRET_MISSING', '缺少 Client Secret 时按规范返回 500 错误码');
   ok(idTokenMod.verifyIdToken(goodToken, { clientSecret: 'wrong', clientId: CLIENT_ID, now }).code === 'SHOPIFY_ID_TOKEN_INVALID', '错误签名被拒绝');
   ok(idTokenMod.verifyIdToken(signJwt(Object.assign({}, goodPayload, { exp: now - 1 }), SECRET), { clientSecret: SECRET, clientId: CLIENT_ID, now }).code === 'SHOPIFY_ID_TOKEN_EXPIRED', '过期 ID token 被拒绝');
@@ -64,6 +69,11 @@ function signJwt(payload, secret) {
   });
   ok(exMissing.ok === false && exMissing.code === 'SHOPIFY_SCOPES_MISSING', 'token exchange 缺少已请求 scope 时拒绝');
 
+  const permanent = await idTokenMod.exchangeIdToken({
+    shop: SHOP, idToken: goodToken, cfg,
+    fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'fixture', scope: cfg.scopes }) })
+  });
+  ok(!permanent.ok && permanent.code === 'SHOPIFY_TOKEN_EXCHANGE_FAILED', '不能把非过期令牌当作可刷新的离线授权');
   const embeddedStore = require('./shopify-embedded-store');
   const OWNER = 'shopify+embedded-test@shops.guixinkeji.cn';
   const sv = embeddedStore.save(OWNER, SHOP, ex);
@@ -94,17 +104,69 @@ function signJwt(payload, secret) {
   ok(billing.planSelectionUrl('bad') === '' && billing.createSubscription(OWNER, 'bad', {}).code === 'INVALID_SHOP_DOMAIN', '非法店铺域名不返回套餐链接');
   ok(billing.isEntitled(OWNER, SHOP) === false && billing.statusView(OWNER, SHOP).status === 'NONE' && billing.statusView(OWNER, SHOP).billingSource === 'shopify-app-pricing',
     '未批准前不授予订阅权益，且账单来源标记为 Shopify App Pricing');
-  const activeClient = {
-    request: async () => ({ status: 200, json: { data: { currentAppInstallation: { activeSubscriptions: [
-      { id: 'gid://shopify/AppSubscription/123', name: 'Guixin Monthly', status: 'ACTIVE', currentPeriodEnd: '2027-01-19T00:00:00Z' }
-    ] } } } })
+  const identity = { shop: { id: 'gid://shopify/Shop/789', myshopifyDomain: SHOP },
+    currentAppInstallation: { app: { id: process.env.SHOPIFY_APP_GID } } };
+  const cycle = { startTime: new Date(Date.now() - 60000).toISOString(), endTime: new Date(Date.now() + 86400000).toISOString() };
+  const subscription = {
+    shop: identity.shop, app: identity.currentAppInstallation.app, billingPeriod: 'EVERY_30_DAYS',
+    currentBillingCycle: cycle, trialEndsAt: null, cancelAtEndOfCycle: false, pendingUpdate: null,
+    items: [{ handle: 'guixin-monthly', price: { __typename: 'FlatRatePrice', currency: 'USD', amount: '5.00' } }]
   };
-  const verified = await billing.verifyActiveSubscription(OWNER, SHOP, { client: activeClient });
-  ok(verified.ok && verified.entitled === true && billing.isEntitled(OWNER, SHOP) === true, 'activeSubscriptions 返回 ACTIVE 后才授予权益');
-  const wh = billing.handleWebhook(OWNER, SHOP, 'app_subscriptions/update', { app_subscription: { admin_graphql_api_id: 'gid://shopify/AppSubscription/123', status: 'cancelled', name: 'Guixin Monthly' } });
-  ok(wh.ok && wh.status === 'CANCELLED' && billing.isEntitled(OWNER, SHOP) === false, 'app_subscriptions/update 取消事件立即撤销权益');
+  const activeClient = { request: async (_path, options) => {
+    const { query } = JSON.parse(options.body);
+    if (query.includes('activeSubscriptions')) return { status: 200, json: { data: {
+      currentAppInstallation: { activeSubscriptions: [{ id: 'gid://shopify/AppSubscription/123', status: 'ACTIVE' }] } } } };
+    return { status: 200, json: { data: identity } };
+  } };
+  let captured, answer = { data: { activeSubscription: subscription } };
+  const partner = async (url, init) => {
+    captured = { url, init, ...JSON.parse(init.body) };
+    return { ok: true, status: 200, json: async () => answer };
+  };
+  const verify = () => billing.verifyActiveSubscription(OWNER, SHOP, { client: activeClient, partnerFetch: partner });
+  billing.updateLocal(OWNER, SHOP, { status: 'ACTIVE', lastVerifiedAt: new Date().toISOString() });
+  ok(!billing.isEntitled(OWNER, SHOP), '历史 Admin API ACTIVE 不作为 Shopify App Pricing 权益');
+  delete process.env.SHOPIFY_PARTNER_API_ACCESS_TOKEN;
+  const unavailable = await verify();
+  ok(!unavailable.ok && !captured && !billing.isEntitled(OWNER, SHOP), 'Partner 未配置时明确拒绝，不能回退 Admin API');
+  process.env.SHOPIFY_PARTNER_API_ACCESS_TOKEN = 'fixture-partner';
+  const verified = await verify();
+  ok(verified.ok && verified.entitled && billing.isEntitled(OWNER, SHOP) && !billing.isEntitled('other', SHOP), 'Partner API activeSubscription 核实店铺本人权益');
+  ok(captured && captured.url === 'https://partners.shopify.com/101/api/2026-10/graphql.json' &&
+    captured.init.method === 'POST' && captured.init.headers['X-Shopify-Access-Token'] === 'fixture-partner' &&
+    captured.variables.appId === identity.currentAppInstallation.app.id && captured.variables.shopId === identity.shop.id &&
+    /activeSubscription\(/.test(captured.query) && captured.query.includes('pendingUpdate') && captured.query.includes('cancelAtEndOfCycle'),
+    'Partner GraphQL 精确端点、请求头、商店/应用 GID 与变更字段');
+  const wh = billing.handleWebhook(OWNER, SHOP, 'app_subscriptions/update', { app_subscription: { admin_graphql_api_id: 'gid://shopify/AppSubscription/123', status: 'cancelled' } });
+  ok(wh.ok && wh.refreshRequired && !billing.statusView(OWNER, SHOP).verified, '乱序取消通知只触发重新核实');
+  answer.data.activeSubscription = { ...subscription, cancelAtEndOfCycle: true, pendingUpdate: { items: [{ handle: 'next-plan' }] } };
+  const cancelling = await verify();
+  ok(cancelling.entitled && cancelling.billing.cancelAtEndOfCycle && cancelling.billing.pendingChange && cancelling.billing.currentPeriodEnd === cycle.endTime, '周期末取消或切换保留本期权益');
+  answer.data.activeSubscription = { ...subscription, currentBillingCycle: null, trialEndsAt: cycle.endTime };
+  const trial = await verify();
+  ok(trial.entitled && trial.status === 'TRIAL' && trial.billing.trialEndsAt === cycle.endTime, '试用无当前账期也能开通');
+  for (const [name, invalid] of Object.entries({
+    shop: { shop: { ...identity.shop, id: 'gid://shopify/Shop/111' } }, app: { app: { id: 'gid://shopify/App/333' } },
+    plan: { items: [{ handle: 'other' }] }, interval: { billingPeriod: 'ANNUAL' },
+    expired: { currentBillingCycle: { ...cycle, endTime: cycle.startTime } }
+  })) {
+    answer.data.activeSubscription = { ...subscription, ...invalid };
+    const bad = await verify();
+    ok(!bad.ok && !billing.isEntitled(OWNER, SHOP), '不能将异常订阅视为已生效：' + name);
+  }
+  answer = { data: { activeSubscription: null } };
+  const none = await verify();
+  ok(none.ok && !none.entitled && none.billing.verified, '只有明确的 null 才能判断无订阅');
+  answer = { errors: [{ message: 'private-error-fixture' }], data: { activeSubscription: null } };
+  const failed = await verify();
+  ok(!failed.ok && !JSON.stringify(failed).includes('private-error-fixture') && !billing.statusView(OWNER, SHOP).verified, 'GraphQL 部分错误不等于未购买，且不泄露上游错误');
   ok(billing.billingTest({ test: false }) === false && billing.billingTest({ test: true }) === true, '测试计费标志可显式控制，生产默认可关闭 test');
 
+  let portalCalls = 0;
+  const detached = await vault.resolve('shopify+detached@shops.guixinkeji.cn', 'detached.myshopify.com', {
+    ssoSecret: 'fixture', fetchImpl: async () => { portalCalls++; throw Error('portal'); }
+  }).catch(() => null);
+  ok(!detached && !portalCalls, 'Shopify 应用独立身份没有本地授权也不向主站请求凭证');
   const core = require('./shopify-core');
   const whMod = require('./shopify-webhook');
   ok(whMod.TOPIC_ENUM['app_subscriptions/update'] === 'APP_SUBSCRIPTIONS_UPDATE' && whMod.DEFAULT_TOPICS.includes('app_subscriptions/update'), '默认 Webhook 订阅包含 app_subscriptions/update');
@@ -119,6 +181,7 @@ function signJwt(payload, secret) {
   ok(embeddedStore.has(SHOP) === false && !fs.readFileSync(path.join(TMP, embeddedStore.FILE), 'utf8').includes(SHOP), '卸载事件删除本地加密令牌');
   ok(svc.ownerForShop(SHOP).ok === false && billing.statusView(OWNER, SHOP).status === 'CANCELLED', '卸载后不再解析店铺且订阅状态取消');
 
+  ok(!auth.authenticateToken(issued.token), '卸载同步吊销该店已签发会话');
   // App Bridge page + config
   const pageMod = require('./shopify-embedded-page');
   const indexHtml = fs.readFileSync(path.join(repo, 'app', 'index.html'), 'utf8');
@@ -127,14 +190,19 @@ function signJwt(payload, secret) {
   ok(firstScript >= 0 && html.slice(firstScript, firstScript + 160).includes('cdn.shopify.com/shopifycloud/app-bridge.js'), '嵌入式页面首个 script 标签加载 Shopify 官方 App Bridge');
   ok(/<meta name="shopify-api-key" content="client-embedded-test">/.test(html) && html.includes('<base href="/">') &&
     html.includes('<meta name="referrer" content="no-referrer">'), '嵌入式页面配置 API key、no-referrer 与 base 路径');
-  ok(html.indexOf('/js/embedded.js') > 0 && html.indexOf('/js/embedded.js') < html.indexOf('js/app.js'), 'embedded.js 在 app.js 之前加载');
-  const csp = pageMod.csp();
-  ok(/frame-ancestors https:\/\/\*\.myshopify\.com https:\/\/admin\.shopify\.com/.test(csp) && /script-src 'self' https:\/\/cdn\.shopify\.com/.test(csp), '嵌入式响应 CSP 允许 Shopify 后台 iframe 与 App Bridge CDN');
+  ok(html.includes('/js/embedded.js') && html.includes('/css/embedded.css') && !html.includes('js/app.js') &&
+    !html.includes('id="auth"') && html.includes('lang="en"'), 'Shopify 加载独立英文工作台，不再混用 GLOBAL 登录或计费');
+  const csp = pageMod.csp(SHOP);
+  ok(csp.includes('frame-ancestors https://' + SHOP + ' https://admin.shopify.com') &&
+    csp.includes("script-src 'self' https://cdn.shopify.com") && !csp.split('frame-ancestors ')[1].includes('*'),
+    '只允许当前店及 Shopify Admin 嵌入');
+  ok(pageMod.csp('invalid').endsWith('frame-ancestors https://admin.shopify.com'), '缺失或无效店铺仅允许 Admin 嵌入');
   const toml = fs.readFileSync(path.join(repo, 'shopify-connector', 'shopify.app.toml'), 'utf8');
   ok(/embedded\s*=\s*true/.test(toml) && /application_url\s*=\s*"https:\/\/global\.guixinkeji\.cn\/shopify\/app"/.test(toml), 'shopify.app.toml 开启 embedded 并指向 App Home 地址');
-  ok(!/read_themes|write_themes/.test(toml) && /write_online_store_navigation/.test(toml), '公开 App Store 配置移除直接主题文件权限，保留导航权限');
-  const manifest = fs.readFileSync(path.join(repo, 'shopify-connector', '.shopify', 'deploy-bundle', 'manifest.json'), 'utf8');
-  ok(/"embedded": true/.test(manifest) && manifest.includes('/shopify/app') && !/read_themes|write_themes/.test(manifest), '部署 manifest 与 TOML 的嵌入式与权限配置一致');
+  ok(!/(?:themes|online_store_navigation|write_publications|write_inventory|read_files|write_files)/.test(toml) &&
+    /write_products/.test(toml) && /write_content/.test(toml), '公开 App 不申请主题、导航、发布、库存和独立文件写入权限');
+  ok(['customers/data_request', 'customers/redact', 'shop/redact'].every(t => toml.includes('"' + t + '"')) &&
+    toml.includes('https://global.guixinkeji.cn/api/shopify/compliance'), '三项强制隐私回调指向独立服务');
   const terms = require('./legal-pages').terms();
   const support = require('./legal-pages').support();
   ok(/\$5\.00/.test(terms) && /30-day free trial/i.test(terms) && /Shopify App Pricing/.test(terms), '服务条款写明 $5 USD/30 天试用与 Shopify App Pricing');
@@ -143,12 +211,12 @@ function signJwt(payload, secret) {
   ok(embeddedUi.includes('planSelectionUrl') && embeddedUi.includes("global.open(url, '_top')") && !embeddedUi.includes('/api/shopify/app/billing/subscribe'),
     '嵌入前端通过 App Bridge 顶层跳转 Shopify 托管套餐页，不再请求代码内创建订阅');
   ok(embeddedUi.includes("referrerPolicy: 'no-referrer'"), '嵌入会话请求不发送 Referer，避免 id_token 进入访问日志');
-  ok(embeddedUi.includes('grid-template-rows:var(--topbar-h) 1fr') && embeddedUi.includes('[data-act="logout"]') &&
-    embeddedUi.includes('padding-bottom:72px') && embeddedUi.includes('Guixin Connector'),
-    '嵌入模式隐藏状态栏与退出按钮、避免顶栏竖排并预留 Sidekick 底部空间');
-
+  ok(!/localStorage|sessionStorage|document\.cookie|data-act="logout"/.test(embeddedUi) &&
+    embeddedUi.includes('Guixin Connector') && embeddedUi.includes("credentials: 'omit'"),
+    '独立嵌入模式无需第三方存储和 GLOBAL 登录');
+  const home = require('./test-shopify-home-journey');
   // End-to-end HTTP: App Home session -> billing subscribe/paywall -> active -> cancel webhook
-  process.env.SHOPIFY_APP_CLIENT_ID = process.env.SHOPIFY_APP_CLIENT_ID || CLIENT_ID;
+  process.env.SHOPIFY_APP_CLIENT_ID = CLIENT_ID;
   process.env.SHOPIFY_APP_CLIENT_SECRET = SECRET;
   process.env.SHOPIFY_APP_SCOPES = 'read_products,write_products';
   let fakeActive = false;
@@ -157,17 +225,30 @@ function signJwt(payload, secret) {
   const jsonRes = (obj) => ({ ok: true, status: 200, json: async () => obj, text: async () => JSON.stringify(obj) });
   global.fetch = async (url, init) => {
     const u = String(url || '');
+    if (u === 'https://shopify-staged-uploads.storage.googleapis.com/') {
+      fakeCaptured.uploaded = !init.headers && init.body?.get('key') === 'fixture' && init.body.get('file')?.type === 'image/png';
+      return { ok: true, status: 201 };
+    }
     if (u.indexOf('https://' + SHOP + '/admin/oauth/access_token') === 0) {
+      fakeCaptured.exchanges = (fakeCaptured.exchanges || 0) + 1;
       fakeCaptured.tokenBody = String(init && init.body || '');
       return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 'shpat_http_e2e', refresh_token: 'shprt_http_e2e', expires_in: 3600, refresh_token_expires_in: 7776000, scope: 'read_products,write_products' }) };
+    }
+    if (u === 'https://partners.shopify.com/101/api/2026-10/graphql.json') {
+      fakeCaptured.queries = (fakeCaptured.queries || 0) + 1;
+      return jsonRes(fakeActive === 'error' ? { errors: [{ message: 'upstream' }] } :
+        { data: { activeSubscription: fakeActive ? { ...subscription, cancelAtEndOfCycle: fakeActive === 'scheduled' } : null } });
     }
     if (u.indexOf('https://' + SHOP + '/admin/api/') === 0) {
       const body = JSON.parse(String(init && init.body || '{}'));
       const q = String(body.query || '');
+      const fixture = home.shopify(q, body.variables, fakeCaptured);
+      if (fixture) return jsonRes(fixture);
       if (q.includes('publications') && q.includes('locations')) {
         return jsonRes({ data: { publications: { nodes: [{ id: 'gid://shopify/Publication/1', name: 'Online Store', catalog: { title: 'Online Store' } }] }, locations: { nodes: [{ id: 'gid://shopify/Location/1', name: 'Warehouse', isActive: true }] } } });
       }
       if (q.includes('webhookSubscriptionCreate')) {
+        fakeCaptured.hooks = (fakeCaptured.hooks || 0) + 1;
         const v = body.variables || {};
         return jsonRes({ data: { webhookSubscriptionCreate: { userErrors: [], webhookSubscription: { id: 'gid://shopify/WebhookSubscription/1', topic: v.topic, uri: v.webhookSubscription && v.webhookSubscription.uri, format: 'JSON' } } } });
       }
@@ -175,11 +256,9 @@ function signJwt(payload, secret) {
         fakeCaptured.billingCreateCalled = true;
         return jsonRes({ errors: [{ message: 'appSubscriptionCreate must not be called with Shopify App Pricing' }] });
       }
-      if (q.includes('ActiveAppSubscriptions')) {
-        return jsonRes({ data: { currentAppInstallation: { activeSubscriptions: fakeActive ? [{ id: 'gid://shopify/AppSubscription/123', name: 'Guixin Monthly', status: 'ACTIVE', currentPeriodEnd: '2027-01-19T00:00:00Z' }] : [] } } });
-      }
+      if (q.includes('myshopifyDomain') && q.includes('currentAppInstallation')) return jsonRes({ data: identity });
     }
-    return origFetch(url, init);
+    throw Error('Unexpected upstream for isolated test');
   };
   const http = require('http');
   const apiMod = require('./platform-api');
@@ -190,7 +269,11 @@ function signJwt(payload, secret) {
       const data = body === undefined || body === null ? null : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
       const headers = Object.assign({ Host: '127.0.0.1:' + apiMod.server.address().port }, extraHeaders || {});
       if (data) { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = String(data.length); }
-      if (token) headers.Authorization = 'Bearer ' + token;
+      if (token && p !== '/api/shopify/app/session') {
+        headers.Authorization = 'Bearer ' + goodToken;
+        headers['X-Guixin-Session'] = token;
+      } else if (token) headers.Authorization = 'Bearer ' + token;
+      if (extraHeaders) Object.assign(headers, extraHeaders);
       const r = http.request({ host: '127.0.0.1', port: apiMod.server.address().port, path: p, method, headers }, res => {
         const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => {
           const raw = Buffer.concat(chunks).toString('utf8');
@@ -201,9 +284,17 @@ function signJwt(payload, secret) {
       r.on('error', reject); if (data) r.write(data); r.end();
     });
   }
-  const pageRes = await httpReq('GET', '/shopify/app');
+  const legacy = await httpReq('GET', '/?shop=' + SHOP);
+  ok(legacy.status === 302 && legacy.headers.location === 'https://admin.shopify.com/' &&
+    legacy.headers['referrer-policy'] === 'no-referrer', '旧首页仅转交 Shopify 后台，不凭输入域名自动发起安装');
+  const badInstall = await httpReq('GET', '/?shop=' + SHOP + '&hmac=invalid');
+  ok(badInstall.status === 400, '旧入口保留安装签名错误处理');
+  const globalView = fs.readFileSync(path.join(repo, 'app/js/views.js'), 'utf8');
+  ok(!globalView.includes('sc_shop') && !globalView.includes('/api/shopify/oauth/start') &&
+    globalView.includes('https://admin.shopify.com/'), '独立站不再要求填写域名或选择安装后自动发布');
+  const pageRes = await httpReq('GET', '/shopify/app?shop=' + SHOP);
   ok(pageRes.status === 200 && /cdn\.shopify\.com\/shopifycloud\/app-bridge\.js/.test(pageRes.raw) &&
-    /frame-ancestors https:\/\/\*\.myshopify\.com https:\/\/admin\.shopify\.com/.test(String(pageRes.headers['content-security-policy'] || '')),
+    pageRes.headers['content-security-policy'].endsWith('frame-ancestors https://' + SHOP + ' https://admin.shopify.com') && pageRes.headers['referrer-policy'] === 'no-referrer',
     'GET /shopify/app 返回嵌入式页面、App Bridge 与 Shopify frame-ancestors CSP', pageRes.status);
   const sessionRes = await httpReq('POST', '/api/shopify/app/session', {}, goodToken);
   ok(sessionRes.status === 200 && sessionRes.body && sessionRes.body.ok && sessionRes.body.token &&
@@ -214,8 +305,12 @@ function signJwt(payload, secret) {
   ok(fakeCaptured.tokenBody && fakeCaptured.tokenBody.includes('grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange') && sessionRes.body && sessionRes.body.token !== 'shpat_http_e2e' && !sessionRes.raw.includes('shpat_http_e2e'),
     '会话接口使用 token exchange 且不把 Shopify access token 返回给浏览器');
   const internalToken = sessionRes.body && sessionRes.body.token;
+  const onlyInternal = await httpReq('GET', '/api/listing/list', null, null, { Authorization: 'Bearer ' + internalToken });
+  ok(onlyInternal.status === 401 && onlyInternal.body?.code === 'SHOPIFY_APP_SESSION_REQUIRED', '每次嵌入请求必须有当前 App Bridge 凭据，内部会话不能独立使用');
   const blocked = await httpReq('GET', '/api/listing/list', null, internalToken);
   ok(blocked.status === 402 && blocked.body && blocked.body.code === 'PAYMENT_REQUIRED', '未批准订阅时嵌入式会话业务接口返回 402 PAYMENT_REQUIRED', blocked.status);
+  const earlyRoute = await httpReq('POST', '/api/listing/build', { items: [] }, internalToken);
+  ok(earlyRoute.status === 402, '早于通用路由的内容工具也按已核实套餐解锁');
   const subRes = await httpReq('POST', '/api/shopify/app/billing/subscribe', {}, internalToken);
   ok(subRes.status === 200 && subRes.body && subRes.body.ok &&
     subRes.body.planSelectionUrl === 'https://admin.shopify.com/store/embedded-test/charges/guixin-connector/pricing_plans' &&
@@ -227,6 +322,7 @@ function signJwt(payload, secret) {
   ok(statusRes.status === 200 && statusRes.body && statusRes.body.entitled === true && statusRes.body.status === 'ACTIVE', 'Shopify 订阅批准后 status 接口核实 ACTIVE 并解锁权益', statusRes.body);
   const allowed = await httpReq('GET', '/api/listing/list', null, internalToken);
   ok(allowed.status === 200 && allowed.body && allowed.body.ok === true, '订阅生效后嵌入式会话可正常访问商家业务接口');
+  fakeActive = 'scheduled';
   const whBody = JSON.stringify({ app_subscription: { admin_graphql_api_id: 'gid://shopify/AppSubscription/123', status: 'cancelled', name: 'Guixin Monthly' } });
   const whHmac = crypto.createHmac('sha256', SECRET).update(whBody).digest('base64');
   const whRes = await httpReq('POST', '/api/shopify/webhook', whBody, null, {
@@ -234,10 +330,42 @@ function signJwt(payload, secret) {
     'X-Shopify-Event-Id': 'evt-billing-cancel-http', 'X-Shopify-Hmac-Sha256': whHmac
   });
   ok(whRes.status === 200 && whRes.body && whRes.body.ok === true, 'app_subscriptions/update Webhook 验签并处理成功', whRes.body);
+  const retained = await httpReq('GET', '/api/listing/list', null, internalToken);
+  ok(retained.status === 200 && fakeCaptured.queries === 3, '取消通知后业务接口自动复查 Partner 并保留本期权益');
+  fakeActive = 'error';
+  const outage = await httpReq('GET', '/api/shopify/app/billing/status', null, internalToken);
+  const retry = await httpReq('GET', '/api/listing/list', null, internalToken);
+  const unavailablePlan = await httpReq('POST', '/api/shopify/app/billing/subscribe', {}, internalToken);
+  ok(unavailablePlan.status === 503 && !unavailablePlan.body.planSelectionUrl, '核实失败时原有选购接口也不提供购买链接');
+  ok(outage.status === 502 && !outage.body.ok && outage.body.verified === false && retry.status === 503 &&
+    retry.body.code === 'BILLING_VERIFY_FAILED' && !retry.body.billing.planSelectionUrl, '暂不能核实时提示重试而非要求重复购买');
+  fakeActive = false;
   const reblocked = await httpReq('GET', '/api/listing/list', null, internalToken);
-  ok(reblocked.status === 402, '订阅取消 Webhook 后业务接口立即重新被 402 拦截', reblocked.status);
+  ok(reblocked.status === 402, 'Partner 确认无订阅后业务接口才返回 402', reblocked.status);
   const unauthSession = await httpReq('POST', '/api/shopify/app/session', {}, 'forged-token');
   ok(unauthSession.status === 401 && unauthSession.body && unauthSession.body.ok === false, '伪造 ID token 请求会话接口被 401 拒绝');
+  await home.run({ httpReq, goodToken, SHOP, ok, fakeCaptured, setPlan: value => { fakeActive = value; } });
+  const storeLib = require('./store');
+  const beforeReinstall = fakeCaptured.exchanges;
+  const beforeHooks = fakeCaptured.hooks;
+  const uninstallBody = JSON.stringify({ myshopify_domain: SHOP });
+  const removed = await httpReq('POST', '/api/shopify/webhook', uninstallBody, null, {
+    'X-Shopify-Topic': 'app/uninstalled', 'X-Shopify-Shop-Domain': SHOP,
+    'X-Shopify-Event-Id': 'evt-uninstall-http', 'X-Shopify-Hmac-Sha256': crypto.createHmac('sha256', SECRET).update(uninstallBody).digest('base64')
+  });
+  const stale = await httpReq('GET', '/api/stores/overview', null, internalToken);
+  ok(removed.status === 200 && stale.status === 401 && !embeddedStore.has(SHOP) && !billing.isEntitled(OWNER, SHOP),
+    '真实 HTTP 卸载通知后，历史会话、店铺授权与套餐均已解除');
+  fakeActive = false;
+  const reinstall = await httpReq('POST', '/api/shopify/app/session', {}, goodToken);
+  ok(reinstall.status === 200 && reinstall.body.billing.verified && !reinstall.body.billing.entitled &&
+    fakeCaptured.exchanges === beforeReinstall + 1 && beforeHooks === 13 && fakeCaptured.hooks === beforeHooks + 13,
+    '重装先换取授权，重建 13 个业务通知，不能沿用旧套餐');
+  ok(!reinstall.body.user && !reinstall.body.owner && !reinstall.raw.includes('flagship'), '嵌入工作台接口不下发 GLOBAL 内部身份与旗舰套餐标记');
+  const savedStores = storeLib.load('stores.json', []);
+  storeLib.save('stores.json', savedStores.map(st => ({ ...st, owner: 'other-merchant' })));
+  const conflict = await httpReq('POST', '/api/shopify/app/session', {}, goodToken);
+  ok(conflict.status === 409 && conflict.body.code === 'SHOPIFY_SHOP_ALREADY_BOUND' && !conflict.body.token, '已有商家绑定冲突不能另发工作台会话');
   global.fetch = origFetch;
   await new Promise(r => apiMod.server.close(r));
 

@@ -1,0 +1,69 @@
+/* App Home is embedded in Shopify admin, never the public GLOBAL shell. */
+:root {
+  color-scheme: light;
+  --ink: #202223;
+  --sub: #575f64;
+  --line: #dfe3e6;
+  --green: #006848;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  color: var(--ink);
+  background: #f6f6f7;
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul { margin: 0; }
+main { max-width: 1060px; margin: auto; padding: 22px clamp(12px, 3vw, 32px) 72px; overflow-wrap: anywhere; }
+.row, li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.grow { flex: 1 1 150px; min-width: 0; }
+.mark { display: grid; place-items: center; width: 40px; height: 40px; background: #10382f; color: #ccf498; font-size: 22px; font-weight: 750; border-radius: 12px; }
+h1 { font-size: 1.42rem; letter-spacing: -.025em; line-height: 1.3; }
+h2 { font-size: 1.12rem; }
+h3 { font-size: 1rem; }
+p { margin: 8px 0 14px; color: var(--sub); }
+small { display: block; color: var(--sub); font-size: 0.9rem; }
+nav, footer { margin: 20px 0; }
+footer.row { gap: 24px; }
+a { color: #005bd3; text-underline-offset: 3px; }
+button, input, textarea, select { color: inherit; font: inherit; background: white; border: 1px solid #b4b9bd; border-radius: 8px; }
+button { cursor: pointer; min-height: 36px; padding: 7px 14px; font-weight: 600; box-shadow: 0 1px 2px #00000010; }
+button:hover { background: #f2f4f5; }
+button:disabled { cursor: default; opacity: .58; }
+button.primary { color: white; background: #252626; border-color: #191a1a; }
+button.primary:hover { background: #090909; }
+nav button { background: transparent; color: var(--sub); border-color: transparent; box-shadow: none; }
+nav button.current, nav button:hover { background: #e2e5e6; color: var(--ink); }
+:focus-visible { outline: 3px solid #005bd3; outline-offset: 3px; }
+.panel { margin-top: 14px; background: #fff; padding: clamp(16px, 2.6vw, 26px); border-radius: 14px; box-shadow: 0 1px 3px #00000012, 0 0 0 1px #0000000f; }
+.gate { max-width: 640px; margin: 8vh auto 6vh; }
+.price { font-weight: 700; font-size: 1.6rem; color: var(--ink); }
+progress { display: block; width: 100%; height: 10px; border: none; margin-top: 18px; border-radius: 8px; overflow: hidden; accent-color: #ae6200; }
+progress[max="3"][value="3"], progress.ready { accent-color: var(--green); }
+progress::-webkit-progress-bar { background: #edf0f2; }
+progress::-webkit-progress-value { background: #ae6200; }
+progress[max="3"][value="3"]::-webkit-progress-value, progress.ready::-webkit-progress-value { background: var(--green); }
+.stats { display: grid; grid-template-columns: 1fr 1fr 2fr; border-top: 1px solid var(--line); margin: 18px 0 8px; gap: 16px; padding-top: 16px; }
+.stats span { color: var(--sub); }
+.stats strong { font-variant-numeric: tabular-nums; font-size: 1.55rem; display: block; letter-spacing: -.02em; }
+.notice { margin: 14px 0; border-radius: 9px; color: #084b36; background: #e2f6ec; padding: 12px 14px; }
+.warn { background: #fff1d5; color: #6f4204; }
+ul { padding: 0; margin-top: 12px; }
+li { padding: 12px 0; border-top: 1px solid var(--line); }
+li img { border-radius: 8px; object-fit: cover; }
+.editor { max-width: 810px; margin-inline: auto; }
+label { display: block; margin: 12px 0; font-weight: 550; }
+input, textarea, select { margin-top: 5px; display: block; padding: 9px 12px; width: 100%; font-weight: normal; }
+textarea { resize: vertical; }
+.preview { margin: 18px 0; padding: 14px; background: #f6f7f8; border-radius: 10px; }
+.preview b { color: #004eaa; font-size: 1.18rem; }
+.preview p { margin-bottom: 0; white-space: pre-line; }
+.editor small { margin-top: 12px; }
+@media (max-width: 640px) {
+  main { padding-top: 14px; }
+  nav.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  button { min-height: 44px; padding: 8px 11px; }
+  input, textarea, select { font-size: 16px; }
+  li .grow { flex-basis: calc(100% - 56px); }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stats div:last-child { grid-column: 1/-1; }
+  .editor .row button { flex: 1 1 auto; }
+}

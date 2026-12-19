@@ -1,196 +1,397 @@
 'use strict';
-/* Shopify App Home embedded bootstrap.
-   Uses App Bridge ID tokens (never localStorage cookies) to obtain a scoped internal
-   session for the current shop, checks Shopify App Pricing entitlement, and routes
-   merchants without an active plan to Shopify's hosted plan selection page. */
+// App Bridge is the only sign-in surface. Keep both sessions in memory.
 (function (global) {
-  'use strict';
-  var state = { embedded: false, loading: false, token: '', user: null, shop: '', shopName: '', billing: null, error: null };
-
-  function enabled() {
-    if (global.location && /[?&]embedded=1(?:&|$)/.test(global.location.search || '')) return true;
-    try { return global.top !== global.self; } catch (e) { return true; }
+  const root = document.getElementById('home');
+  if (!root) return;
+  const byId = id => root.querySelector('#' + id);
+  const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  let zh = /^zh\b/i.test(new URLSearchParams(global.location.search).get('locale') || '');
+  const t = (en, cn) => zh ? cn : en;
+  const date = value => new Date(value).toLocaleString(zh ? 'zh-CN' : 'en-US');
+  const btn = (id, label, kind = '') => '<button type="button" id="' + id + '" class="' + kind + '">' + label + '</button>';
+  const msg = (text, kind = '') => '<div role="status" class="notice ' + kind + '">' + text + '</div>';
+  let session, connectedShop, data, drafts = {}, templates = [], pages = [], tab = 'overview';
+  let busy = false, syncIssue = false, notice = '', issue = '', productLimit = 10, orderLimit = 8;
+  const editing = {}, receipts = {};
+  let picture = null, pictureVersion = 0, privacy = null;
+  const admin = () => 'https://admin.shopify.com/store/' + session.shop.split('.')[0] + '/';
+  function openAdmin(url) {
+    if (url && url.startsWith(admin())) global.open(url, '_top');
   }
-  function waitForBridge(timeoutMs) {
-    return new Promise(function (resolve, reject) {
-      var started = Date.now();
-      (function poll() {
-        if (global.shopify && typeof global.shopify.idToken === 'function') { resolve(global.shopify); return; }
-        if (Date.now() - started > (timeoutMs || 8000)) { reject(new Error('App Bridge 尚未加载，请在 Shopify 后台内重新打开应用')); return; }
-        setTimeout(poll, 100);
-      })();
+  async function api(path, body, access) {
+    const idToken = access || await global.shopify.idToken();
+    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken };
+    if (!access) headers['X-Guixin-Session'] = session.token;
+    const res = await global.fetch('/api/' + path, {
+      method: body === undefined ? 'GET' : 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
     });
+    const json = await res.json();
+    if (!res.ok || !json?.ok) throw Object.assign(Error('Shopify'), { code: json?.code, status: res.status, result: json });
+    return json;
   }
-  function injectStyle() {
-    if (document.getElementById('embedded-style')) return;
-    var st = document.createElement('style');
-    st.id = 'embedded-style';
-    st.textContent = '.shopify-embedded #btn_logout_top,.shopify-embedded #user_chip,.shopify-embedded .statusbar,.shopify-embedded .nav-foot [data-act="logout"]{display:none!important}' +
-      '.shopify-embedded .main{grid-template-rows:var(--topbar-h) 1fr}' +
-      '.shopify-embedded .content{padding-bottom:72px}' +
-      '.shopify-embedded .topbar .sub{display:none!important}' +
-      '.shopify-embedded .topbar{gap:10px;padding:0 12px;min-width:0;flex-wrap:nowrap}' +
-      '.shopify-embedded .topbar .title{flex:0 0 auto;max-width:190px}' +
-      '.shopify-embedded .topbar .spacer{flex:1 1 0;min-width:0}' +
-      '.shopify-embedded .topbar .omni{flex:1 1 180px;min-width:0;max-width:360px}' +
-      '.shopify-embedded .topbar .omni .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.shopify-embedded .topbar .conn{flex:0 0 auto;white-space:nowrap}' +
-      '.shopify-embedded .embedded-badge{max-width:300px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}' +
-      '@media (max-width:1100px){.shopify-embedded .topbar .omni{display:none}.shopify-embedded .topbar .title{max-width:140px}}' +
-      '.embedded-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:#e6f4f1;color:#0e6f66;font-weight:700;white-space:nowrap}' +
-      '.embedded-gate{max-width:760px;margin:24px auto;padding:0 4px}' +
-      '.embedded-gate .card{background:#fff;border:1px solid #dfe6e9;border-radius:16px;padding:26px;box-shadow:0 10px 30px rgba(16,24,40,.06)}' +
-      '.embedded-gate h1{margin:0 0 6px;font-size:24px;color:#102a2a}' +
-      '.embedded-gate h2{margin:18px 0 8px;font-size:17px;color:#102a2a}' +
-      '.embedded-gate p,.embedded-gate li{font-size:14px;line-height:1.7;color:#31424a}' +
-      '.embedded-gate .price{font-size:34px;font-weight:800;color:#0e6f66;margin:12px 0 2px}' +
-      '.embedded-gate .muted{color:#6b7c85;font-size:12.5px}' +
-      '.embedded-gate .err{background:#fdebe9;color:#b42318;border:1px solid #f6c7c2;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}' +
-      '.embedded-gate .ok{background:#e6f4ec;color:#146c43;border:1px solid #bfe3cd;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}' +
-      '.embedded-gate .btn{font-size:15px;padding:11px 18px;margin-top:10px;cursor:pointer;display:inline-block;text-decoration:none}' +
-      '.embedded-paywall #nav,.embedded-paywall #omni,.embedded-paywall #conn{pointer-events:none;opacity:.5}';
-    document.head.appendChild(st);
-  }
-
-  function bootstrap() {
-    if (!enabled()) return Promise.resolve({ embedded: false });
-    if (state.token) return Promise.resolve(state);
-    if (state.loading) return state.loading;
-    state.embedded = true;
-    injectStyle();
-    document.documentElement.classList.add('shopify-embedded');
-    state.loading = waitForBridge(9000).then(function (bridge) {
-      return bridge.idToken();
-    }).then(function (idToken) {
-      if (!idToken) throw Object.assign(new Error('无法从 Shopify App Bridge 获取会话令牌'), { code: 'ID_TOKEN_MISSING' });
-      return fetch('/api/shopify/app/session', {
-        method: 'POST',
-        referrerPolicy: 'no-referrer',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
-        body: '{}'
-      }).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (j) {
-          if (!r.ok || !j.ok) {
-            var e = new Error((j && j.msg) || ('应用会话建立失败（状态 ' + r.status + '）'));
-            e.code = (j && j.code) || 'APP_SESSION_FAILED';
-            throw e;
-          }
-          return j;
-        });
-      });
-    }).then(function (j) {
-      state.token = j.token || '';
-      state.user = j.user || null;
-      state.shop = j.shop || '';
-      state.shopName = j.shopName || state.shop;
-      state.billing = j.billing || null;
-      state.error = null;
-      state.loading = false;
-      if (global.OPC && OPC.session) {
-        if (OPC.session.setMemory) OPC.session.setMemory(state.token, state.user);
-        else OPC.session.set(state.token, state.user);
-      }
-      return state;
-    }).catch(function (e) {
-      state.loading = false;
-      state.error = { code: (e && e.code) || 'APP_SESSION_FAILED', message: (e && e.message) || '应用会话建立失败' };
-      return state;
-    });
-    return state.loading;
-  }
-
-  function renderFatal(err) {
-    var auth = document.getElementById('auth');
-    var app = document.getElementById('app');
-    if (app) app.classList.add('hidden');
-    if (!auth) return;
-    auth.classList.remove('hidden');
-    auth.innerHTML = '<div class="embedded-gate"><div class="card">' +
-      '<h1>Guixin Connector</h1>' +
-      '<p>We could not open the embedded app session from Shopify. Close this window and open Guixin Connector again from your Shopify admin.</p>' +
-      '<p>无法从 Shopify 建立嵌入式应用会话。请关闭此窗口，并从 Shopify 后台重新打开 Guixin Connector；若仍失败，请重新安装应用。</p>' +
-      '<div class="err">' + (global.OPC && OPC.esc ? OPC.esc((err && err.code) + ' · ' + (err && err.message)) : ((err && err.message) || 'unknown')) + '</div>' +
-      '<button type="button" class="btn primary" id="embedded_retry">Retry / 重试</button>' +
-      '<p class="muted" style="margin-top:14px">Support: <a href="https://global.guixinkeji.cn/support" target="_blank" rel="noopener">global.guixinkeji.cn/support</a></p>' +
-      '</div></div>';
-    var retry = document.getElementById('embedded_retry');
-    if (retry) retry.addEventListener('click', function () { global.location.reload(); });
-  }
-
-  function paywalled() {
-    return !!(state.embedded && !(state.billing && state.billing.entitled));
-  }
-
-  function openPlan() {
-    var url = (state.billing && state.billing.planSelectionUrl) || '';
-    if (!url) return;
-    try {
-      if (typeof global.open === 'function') { global.open(url, '_top'); return; }
-    } catch (e) { /* fall through to direct top navigation */ }
-    try {
-      if (global.top && global.top !== global.self) global.top.location.href = url;
-      else global.location.href = url;
-    } catch (e) { global.location.href = url; }
-  }
-
-  function renderPaywall() {
-    var content = document.getElementById('content');
-    var auth = document.getElementById('auth');
-    var app = document.getElementById('app');
-    if (auth) auth.classList.add('hidden');
-    if (app) app.classList.remove('hidden');
-    document.body.classList.add('embedded-paywall');
-    if (!content) return;
-    var esc = global.OPC && OPC.esc ? OPC.esc : function (v) { return String(v == null ? '' : v); };
-    var b = state.billing || {};
-    var planUrl = b.planSelectionUrl || '';
-    var statusNote = state.error ? ('<div class="err">' + esc(state.error.message) + '</div>') :
-      (b.status && b.status !== 'NONE' ? '<div class="muted" style="margin-top:8px">Current Shopify subscription status: <b>' + esc(b.status) + '</b></div>' : '');
-    content.innerHTML = '<div class="embedded-gate"><div class="card">' +
-      '<div class="embedded-badge">Shopify embedded app · ' + esc(state.shopName || state.shop) + '</div>' +
-      '<h1 style="margin-top:14px">Guixin Connector</h1>' +
-      '<p>Connect your Shopify store to the Guixin operations workspace: product facts and drafts, SEO/search metadata, landing pages, and storefront content updates.</p>' +
-      '<p>将 Shopify 店铺连接到规芯运营工作台：商品资料与草稿、搜索信息、落地页和页面内容更新。</p>' +
-      '<div class="price">$5.00 USD <span style="font-size:14px;font-weight:600;color:#31424a">/ month</span></div>' +
-      '<div class="muted">After a 30-day free trial. Billed securely through Shopify. Price excludes applicable taxes and any other charges.</div>' +
-      '<div class="muted">30 天免费试用，之后 $5.00 USD/月，通过 Shopify 扣费；不含适用税费及其他费用。</div>' +
-      '<h2>Plan details / 订阅内容</h2><ul>' +
-      '<li>30-day free trial; cancel anytime from Shopify admin before it ends. / 30 天免费试用，可在结束前随时在 Shopify 后台取消。</li>' +
-      '<li>One recurring plan: USD $5.00 every 30 days after the trial. / 试用后每 30 天 $5.00 USD。</li>' +
-      '<li>Plan selection and all app charges are handled by Shopify App Pricing. / 套餐选择与所有应用费用均由 Shopify App Pricing 处理。</li>' +
-      '</ul>' +
-      (planUrl
-        ? '<button type="button" class="btn primary" id="embedded_subscribe">Choose plan in Shopify / 在 Shopify 中选择套餐</button>'
-        : '<button type="button" class="btn primary" id="embedded_subscribe" disabled>Plan selection unavailable / 暂时无法打开套餐选择</button>') +
-      '<div id="embedded_gate_msg" class="muted" role="status" style="margin-top:10px">' +
-      'Choose the $5.00 USD/month plan with a 30-day free trial on Shopify\'s hosted plan selection page. You will not be charged during the 30-day trial.</div>' +
-      statusNote +
-      '<p class="muted" style="margin-top:16px">Need help? <a href="https://global.guixinkeji.cn/support" target="_blank" rel="noopener">Support</a> · ' +
-      '<a href="https://global.guixinkeji.cn/privacy" target="_blank" rel="noopener">Privacy</a> · ' +
-      '<a href="https://global.guixinkeji.cn/terms" target="_blank" rel="noopener">Terms</a></p>' +
-      '</div></div>';
-    var btn = document.getElementById('embedded_subscribe');
-    if (btn && planUrl) btn.addEventListener('click', openPlan);
-  }
-
-  function afterBoot() {
-    if (!state.embedded) return;
-    if (document.body.classList.contains('embedded-paywall')) document.body.classList.remove('embedded-paywall');
-    var brand = document.querySelector('.nav-brand .txt b');
-    if (brand) brand.textContent = 'Guixin Connector';
-    var brandSub = document.querySelector('.nav-brand .txt span');
-    if (brandSub) brandSub.textContent = 'Guixin Technology';
-    var top = document.querySelector('.topbar');
-    if (top && !document.getElementById('embedded_badge')) {
-      var badge = document.createElement('span');
-      badge.id = 'embedded_badge';
-      badge.className = 'embedded-badge';
-      var b = state.billing || {};
-      badge.textContent = (b.entitled ? (b.status === 'ACTIVE' ? 'Shopify active · $5/month' : 'Shopify subscription') : 'Shopify') + ' · ' + (state.shop || '');
-      var spacer = top.querySelector('.spacer');
-      if (spacer) top.insertBefore(badge, spacer.nextSibling); else top.appendChild(badge);
+  async function run(task) {
+    if (busy) return;
+    busy = true;
+    notice = issue = '';
+    root.setAttribute('aria-busy', 'true');
+    root.querySelectorAll('button,input,textarea,select').forEach(el => { el.disabled = true; });
+    const live = byId('live');
+    if (live) live.textContent = t('Working…', '正在处理…');
+    try { await task(); }
+    catch (err) {
+      if (err.status === 401) session = null;
+      if (err.status === 402 && session) session.billing = err.result.billing;
+      if (err.code === 'BILLING_VERIFY_FAILED' && session) session.billing = null;
+      issue = err.code || 'FAILED';
+    } finally {
+      busy = false;
+      render();
+      if (issue || notice) byId('live')?.focus();
     }
   }
+  async function connect() {
+    const shop = session?.shop || connectedShop;
+    session = data = privacy = null;
+    const start = Date.now();
+    while (!global.shopify?.idToken && Date.now() - start < 8000) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    const token = await global.shopify?.idToken?.();
+    if (!token) throw Error('App Bridge');
+    const next = await api('shopify/app/session', {}, token);
+    if (!next.token || (shop && shop !== next.shop)) throw Error('Shop changed');
+    connectedShop = next.shop;
+    session = next;
+    if (session.billing?.entitled && !session.billingError) await load();
+  }
+  async function load() {
+    const [snapshot, copy, layouts, landing] = await Promise.all([
+      api('stores/overview'), api('copy/drafts'), api('landing/templates'), api('landing/pages')
+    ]);
+    data = snapshot;
+    drafts = copy.drafts;
+    pages = landing.pages;
+    templates = layouts.templates;
+    syncIssue = data.connection.syncFailed;
+    if (!data.connection.lastSyncAt && !syncIssue) await sync();
+  }
+  async function sync() {
+    let response;
+    try { response = await api('shopify/reconcile', { dryRun: false }); }
+    catch (err) {
+      if (err.status !== 409) throw err;
+      response = err.result;
+    }
+    data = await api('stores/overview');
+    syncIssue = !response.ok || !response.total || data.connection.syncFailed;
+    if (!syncIssue) notice = t('Sync complete. Your store snapshot is up to date.', '同步完成，已刷新店铺数据。');
+  }
+  function gate() {
+    const billing = session?.billing;
+    const available = billing?.verified && !session.billingError && !billing.entitled;
+    let text;
+    if (issue === 'SHOPIFY_SHOP_ALREADY_BOUND' || issue === 'SHOPIFY_SCOPES_MISSING') text = errorMessage();
+    else if (!session) text = t('Open Guixin Connector from Apps in your Shopify admin. If it is already open, retry the connection.', '请从 Shopify 后台的「应用」打开 Guixin Connector，或重试连接。');
+    else if (!billing?.verified || session.billingError) text = t('We cannot verify your plan right now. No new purchase is needed. Retry or contact support.', '目前不能核实套餐，不要重复订购。请重试或联系支持。');
+    else if (!available) text = t('We could not finish connecting your store. Check the app permissions and retry.', '店铺尚未连接完成。请检查应用权限后重试。');
+    else text = t('Sync products and orders, prepare search listings and send unpublished drafts to Shopify for your review.', '同步商品和订单，准备搜索信息，把未发布的草稿送到 Shopify 复核。');
+    return '<section class="panel gate"><h2>' + (available ? 'Guixin Monthly' : t('Connection paused', '连接暂停')) +
+      '</h2><p>' + text + '</p>' + (available ? '<p class="price">$' + esc(billing.plan.amount) + ' USD ' +
+      t('every 30 days', ' / 30 天') + '</p><p>' + t('30-day free trial for eligible stores. Applicable taxes and other charges excluded. Shopify confirms the trial and charges before approval.', '符合条件的店铺可免费试用 30 天，不含税费及其他费用。以 Shopify 确认页为准。') + '</p>' : '') +
+      '<div class="row">' + (available && billing.planSelectionUrl ? btn('plan', t('Choose plan in Shopify', '在 Shopify 选择套餐'), 'primary') : '') +
+      btn('retry', available ? t('I approved it · Check again', '已批准，重新核实') : t('Retry connection', '重试连接')) + '</div></section>';
+  }
 
-  global.OPCEmbedded = { enabled: enabled, bootstrap: bootstrap, paywalled: paywalled, renderPaywall: renderPaywall, renderFatal: renderFatal, afterBoot: afterBoot, state: state };
-})(typeof window !== 'undefined' ? window : globalThis);
+  function inventory(p) {
+    const variants = p.shopifyVariants || [];
+    if (!variants.length || variants.some(v => v.inventoryQuantity == null)) return t('Inventory unavailable', '暂无库存数据');
+    const qty = variants.reduce((sum, v) => sum + Number(v.inventoryQuantity), 0);
+    return esc(qty) + t(' in stock', ' 件库存');
+  }
+  function money(amount, currency) {
+    if (amount == null || !currency || !Number.isFinite(Number(amount))) return '—';
+    return esc(currency) + ' ' + Number(amount).toFixed(2);
+  }
+  function overview() {
+    const { connection: c, total, orders, products } = data;
+    const b = session.billing;
+    const showIssue = syncIssue || c.syncFailed;
+    const done = 1 + Number(c.webhooksReady) + Number(!!c.lastSyncAt && !showIssue);
+    const net = Object.entries(total.netByCurrency || {}).map(([cur, amount]) => money(amount, cur)).join(' · ');
+    const metric = (label, value) => '<div><span>' + label + '</span><strong>' + value + '</strong></div>';
+    const productRows = products.slice(0, productLimit).map((p, i) => {
+      const id = p.shopifyProductId;
+      const photo = p.shopifyImages?.[0]?.url;
+      const image = /^https:\/\/cdn\.shopify\.com\//i.test(photo) ? '<img loading="lazy" width="44" height="44" alt="" src="' + esc(photo) + '">' : '';
+      return '<li>' + image + '<div class="grow"><b>' + esc(p.title) + '</b><small>' + inventory(p) + '</small></div>' +
+        btn('use-' + i, t('Use for article', '用作文章素材')) +
+        (/^\d+$/.test(id) ? btn('item-' + i, t('View', '查看')) : '') + '</li>';
+    }).join('');
+    const orderRows = orders.slice(0, orderLimit).map((o, i) => {
+      const refund = Number(o.refundedAmount) > 0 ? ' · ' + t('Refund ', '退款 ') + money(o.refundedAmount, o.currency) : '';
+      const state = o.status === 'cancelled' ? t('Cancelled', '已取消') :
+        o.fulfillmentStatus === 'fulfilled' ? t('Fulfilled', '已履约') :
+        /partial/i.test(o.fulfillmentStatus) ? t('Partially fulfilled', '部分履约') : t('Awaiting fulfillment', '待履约');
+      return '<li><div class="grow"><b>' + money(o.amount, o.currency) + '</b>' + refund + '<small>' + state +
+        '</small></div>' + (/^\d+$/.test(o.externalId) ? btn('order-' + i, t('Order ', '订单 ') + esc(o.externalId)) : '') + '</li>';
+    }).join('');
+    const list = (heading, rows, more, id, empty) => '<section class="panel"><h2>' + heading + '</h2>' +
+      (rows ? '<ul>' + rows + '</ul>' : '<p>' + empty + '</p>') + (more ? btn(id, t('Show more', '查看更多')) : '') + '</section>';
+    return '<section class="panel"><div class="row between"><h2>' + t('Store setup', '店铺连接进度') + ' · ' + done + '/3</h2>' +
+      btn('sync', t('Sync now', '立即同步'), 'primary') + '</div>' +
+      '<progress aria-label="' + t('Store setup', '店铺连接进度') + '" max="3" value="' + done + '"></progress>' +
+      '<p>' + t('Connected', '已授权') + ' · ' + (c.webhooksReady ? t('Store updates on', '店铺事件已接入') : t('Store updates incomplete', '店铺事件未全部接入')) +
+      ' · ' + (c.lastSyncAt ? t('Last full sync: ', '上次完整同步：') + esc(date(c.lastSyncAt)) : t('No complete sync yet', '尚未完成首次同步')) + '</p>' +
+      (!c.webhooksReady || session.warnings?.length ? msg(t('Some store updates may be delayed. Retry setup to reconnect.', '部分更新可能延迟，请重试连接。') +
+        ' ' + btn('retry', t('Retry setup', '重试连接')), 'warn') : '') +
+      (showIssue ? '<div class="notice warn" id="syncIssue" role="alert">' +
+        t('Sync incomplete. Counts may be out of date. Check access to orders and products, then sync again.', '同步不完整，统计可能过时。请检查商品和订单权限，再重新同步。') + '</div>' : '') +
+      (!c.channelReady || !c.locationReady ? msg(t('Check your Online Store channel and stocking location in Shopify before publishing.', '发布前请在 Shopify 确认在线商店渠道和库存地点。'), 'warn') : '') +
+      '<div class="stats">' + metric(t('Products', '商品'), total.products) + metric(t('Recorded orders', '已记录订单'), showIssue ? '—' : total.orders) +
+      metric(t('Order value after refunds', '扣除退款的订单金额'), showIssue ? '—' : net || '—') + '</div>' +
+      '<small>' + t('Synced orders only, excluding cancellations. Not profit or a Shopify payout.', '只统计已同步的非取消订单金额，不代表利润或 Shopify 实际结算额。') + '</small></section>' +
+      list(t('Products & inventory', '商品与库存'), productRows, products.length > productLimit, 'moreProducts',
+        t('No products loaded. Create a product draft or sync your store.', '尚无已导入商品。创建商品草稿或同步店铺。')) +
+      list(t('Order activity', '订单动态'), orderRows, orders.length > orderLimit, 'moreOrders',
+        showIssue ? t('Order data unavailable.', '订单数据暂不可用。') : t('No orders recorded yet.', '尚未记录订单。')) +
+      '<section class="panel"><div class="row between"><h2>Guixin Monthly</h2>' + btn('plan', t('Manage in Shopify', '在 Shopify 管理')) + '</div>' +
+      '<p>' + (b.noCharge ? t('No charge', '当前免费') : b.status === 'TRIAL' ? t('Trial', '试用中') : t('Active', '已生效')) +
+      ' · ' + (b.cancelAtEndOfCycle ? t('Access ends ', '可用至 ') : b.status === 'TRIAL' ? t('Trial ends ', '试用至 ') : t('Current period ends ', '当前周期至 ')) +
+      esc(date(b.currentPeriodEnd)) + (b.pendingChange ? t(' · Plan change scheduled', ' · 存在待生效的变更') : '') + '</p></section>';
+  }
+
+  function field(key, label, limit, area = false) {
+    const value = esc(editing[tab]?.[key]);
+    const attrs = ' id="' + key + '" maxlength="' + limit + '"';
+    return '<label>' + label + (area ? '<textarea rows="7"' + attrs + '>' + value + '</textarea>' :
+      '<input' + attrs + ' value="' + value + '">') + '</label>';
+  }
+  function remember() {
+    if (!byId('title')) return;
+    const fields = editing[tab];
+    root.querySelectorAll('input,textarea').forEach(el => { if (el.type !== 'file') fields[el.id] = el.value; });
+  }
+  function editor() {
+    const page = tab === 'page', article = tab === 'article';
+    const last = drafts[tab];
+    if (!editing[tab]) editing[tab] = { ...(last?.output || {}) };
+    const receipt = receipts[tab];
+    const completed = receipt && receipt.key === fingerprint();
+    const title = page ? t('Landing page', '落地页') : article ? t('Blog article', '博客文章') : t('Product', '商品');
+    const prompt = page ? t('Save a page privately, then send it to Shopify as a hidden page.', '先保存页面，再以隐藏状态发送到 Shopify。') :
+      article ? t('Enter your blog handle, not a URL. Leave blank to use Journal or your first blog.', '填写博客栏目的短名，而非网址。留空使用 Journal 或首个栏目。') :
+      t('Create a new product draft. Set price, inventory and sales channels in Shopify before publishing.', '新建商品草稿。发布前请在 Shopify 核对价格、库存和销售渠道。');
+    const pageList = page && pages.length ? '<div class="row">' + btn('newPage', t('New page', '新建页面')) +
+      pages.slice(0, 12).map((p, i) => btn('page-' + i, esc(p.title))).join('') + '</div>' : '';
+    return '<section class="panel editor"><h2>' + title + '</h2><p>' + prompt + '</p>' + pageList +
+      (page ? field('brandName', t('Brand', '品牌'), 80) : '') +
+      field('title', t('Title', '标题'), page ? 140 : 230) +
+      field('content', t('Description or verified facts', '正文或已核实的事实'), page ? 600 : 20000, true) +
+      (page ? field('imageUrl', t('Public image link', '公开主图网址'), 1000) +
+        field('ctaUrl', t('Button destination', '按钮网址'), 1000) +
+        field('ctaLabel', t('Button label', '按钮文字'), 40) : '') +
+      (article ? field('blog_handle', t('Blog handle', '博客栏目短名'), 100) +
+        field('tags', t('Tags · separate with commas', '标签 · 逗号分隔'), 1000) : '') +
+      (!page && !article ? '<label>' + t('Product photo · JPG, PNG or WebP · up to 4 MB', '商品原图 · 支持 JPG、PNG、WebP · 最大 4 MB') +
+        '<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>' +
+        '<small id="photoState">' + (picture ? t('Photo selected. It stays in this tab until you send the draft.', '已选原图，仅保留在本页，发送草稿时才上传。') :
+          t('Select a photo or use a public image link. Local photos are not saved with the text.', '可选择原图或填写公开图片网址。保存文案时不保存本地图片。')) + '</small>' +
+        (picture ? btn('clearPhoto', t('Remove photo', '移除图片')) : field('imageUrl', t('Public product photo link', '商品主图 · 公开图片网址'), 1000)) : '') +
+      (!page ? field('question', t('Customer question · optional', '顾客问题 · 可选'), 200) +
+        field('answer', t('Verified answer · optional', '已核实的答复 · 可选'), 600) : '') +
+      '<div class="row between"><h3>' + t('Search preview', '搜索预览') + '</h3>' +
+      btn('prepare', t('Fill from facts', '从事实补全搜索信息')) + '</div>' +
+      field('meta_title', t('Search title · 70 characters', '搜索标题 · 70 字符'), 70) +
+      field('meta_description', t('Search description · 200 characters', '搜索描述 · 200 字符'), 200) +
+      '<div class="preview" id="preview"></div><div id="quality"></div><div class="row">' + btn('save', t('Save draft', '保存草稿')) +
+      btn('push', t('Send unpublished draft', '发送为未发布草稿'), 'primary') +
+      (receipt ? btn('review', t('Review in Shopify', '去 Shopify 复核')) : '') + '</div>' +
+      (completed ? msg(t('Draft received by Shopify. Nothing has been published.', 'Shopify 已接收草稿，未执行发布。')) : '') +
+      '<small>' + t('Saving updates your private draft only. Publishing is a separate decision in Shopify.', '保存只更新工作区草稿。最终发布需要在 Shopify 单独确认。') + '</small></section>';
+  }
+  function fingerprint() { return JSON.stringify(editing[tab]) + (tab === 'product' ? pictureVersion : ''); }
+  function preview() {
+    const f = editing[tab];
+    byId('preview').innerHTML = '<b>' + esc(f.meta_title || f.title || '—') + '</b><p>' + esc(f.meta_description || f.content?.slice(0, 160) || '—') + '</p>';
+    const checks = [[f.title?.trim(), t('title', '标题')], [f.content?.trim(), t('description', '正文')],
+      [f.meta_title?.trim(), t('search title', '搜索标题')], [f.meta_description?.trim(), t('search description', '搜索描述')]];
+    if (tab === 'product') checks.push([picture || f.imageUrl, t('photo', '主图')]);
+    if (tab === 'page') checks.push([f.brandName?.trim(), t('brand', '品牌')]);
+    const missing = checks.filter(([done]) => !done);
+    const pct = Math.round(100 * (checks.length - missing.length) / checks.length);
+    byId('quality').innerHTML = '<b>' + t('Draft completeness', '草稿完整度') + ' · ' + pct + '%</b>' +
+      '<progress aria-label="' + t('Draft completeness', '草稿完整度') + '" max="' + checks.length + '" value="' +
+      (checks.length - missing.length) + '" class="' + (pct === 100 ? 'ready' : 'partial') + '"></progress><p>' +
+      (missing.length ? t('Next: add ', '下一步补充：') + missing.map(([, label]) => label).join(' · ') :
+        t('Review facts before publication. This is not a search ranking.', '请在发布前核对事实。完整度不代表搜索排名。')) + '</p>';
+    byId('push').disabled = receipts[tab]?.key === fingerprint();
+  }
+  function prepare() {
+    remember();
+    const f = editing[tab];
+    if (!f.meta_title) f.meta_title = f.title.trim().slice(0, 70);
+    if (!f.meta_description) f.meta_description = f.content.trim().replace(/\s+/g, ' ').slice(0, 160);
+    byId('meta_title').value = f.meta_title;
+    byId('meta_description').value = f.meta_description;
+    preview();
+  }
+  async function save(send) {
+    const f = editing[tab];
+    const page = tab === 'page';
+    if (!f.title.trim() || (send && !f.content.trim()) || (page && !f.brandName.trim())) {
+      issue = 'MISSING'; return;
+    }
+    if (send && !!f.question?.trim() !== !!f.answer?.trim()) { issue = 'PAIR'; return; }
+    if (send && !(tab === 'product' && picture) && f.imageUrl && !/^https:\/\/[^/]+\//i.test(f.imageUrl)) { issue = 'IMAGE'; return; }
+    if (page) {
+      const out = await api('landing/pages', {
+        id: f.id, templateSlug: f.templateSlug || templates[0]?.slug,
+        shopDomain: session.shop, title: f.title, brandName: f.brandName, subtitle: f.content,
+        ctaLabel: f.ctaLabel, ctaUrl: f.ctaUrl, imageUrl: f.imageUrl,
+        seoTitle: f.meta_title, seoDescription: f.meta_description, lang: f.lang || 'en'
+      });
+      f.id = out.page.id;
+      pages = [out.page, ...pages.filter(p => p.id !== f.id)];
+    } else {
+      const out = await api('copy/drafts', { type: tab, draft: { ...(drafts[tab] || {}),
+        shop: session.shop, output: f, status: 'draft', origin: 'Shopify App Home' } });
+      drafts[tab] = out.draft;
+    }
+    if (!send) { notice = t('Draft saved in your workspace.', '草稿已保存在工作区。'); return; }
+    const out = page ? await api('landing/pages/publish-shopify', { id: f.id, shopDomain: session.shop, publish: false }) :
+      await api('copy/push-draft', { shop: session.shop, type: tab, fields: f, photo: tab === 'product' ? picture : undefined });
+    const item = page ? out.shopify : out;
+    if (!item?.adminUrl?.startsWith(admin()) || (tab === 'product' ? item.status !== 'DRAFT' : item.isPublished !== false)) {
+      issue = 'CHECK'; return;
+    }
+    receipts[tab] = { key: fingerprint(), url: item.adminUrl };
+    notice = item.warnings?.length ? t('Draft created. Check search fields and media in Shopify.', '已创建草稿，请在 Shopify 核对搜索信息及媒体。') :
+      t('Ready for review in Shopify.', '可以在 Shopify 复核。');
+  }
+
+  function errorMessage() {
+    if (issue === 'SHOPIFY_SHOP_ALREADY_BOUND') return t('This store already has a workspace. Contact support to recover access.', '该店铺已有工作区，请联系支持恢复访问。');
+    if (issue === 'SHOPIFY_SCOPES_MISSING') return t('Review and accept the pending app permissions in Shopify.', '请在 Shopify 复核并同意应用所需权限。');
+    if (issue === 'MISSING') return t('Add a title and description. Pages also need a brand.', '请补充标题和正文；落地页还需品牌。');
+    if (issue === 'PAIR') return t('Add both the question and its answer, or leave both blank.', '请同时填写问题和答案，或都留空。');
+    if (issue === 'IMAGE') return t('Use a JPG, PNG or WebP under 4 MB, or a secure image link.', '请使用 4 MB 内的 JPG、PNG、WebP 图片或安全图片链接。');
+    if (issue === 'LANDING_URL_INVALID') return t('Use public, secure links for the image and button.', '请使用安全且公开的图片及按钮链接。');
+    if (issue === 'BLOG_NOT_FOUND') return t('Blog not found. Check the handle or create a blog in Shopify first.', '未找到博客栏目。请核对栏目短名或先在 Shopify 创建。');
+    if (issue === 'REDLINE_BLOCKED') return t('Check the claims in this draft against your product facts.', '草稿包含待核实的说法，请按商品事实修改。');
+    if (issue === 'RATE_LIMITED') return t('Too many requests. Wait a moment and try again.', '请求较多，请稍后重试。');
+    return t('Could not confirm the result. Check the draft in Shopify before retrying, or contact support.', '结果尚未核实，请先去 Shopify 检查草稿，再重试或联系支持。');
+  }
+  function bind(id, handler) {
+    byId(id)?.addEventListener('click', () => {
+      if (busy || byId(id).disabled) return;
+      remember();
+      handler();
+    });
+  }
+  function change(next) {
+    tab = next;
+    notice = issue = '';
+    render();
+    byId(next)?.focus();
+  }
+  function privacyPanel() {
+    if (!session) return '';
+    return '<section class="panel"><div class="row between"><h2>' + t('Customer data requests', '顾客数据请求') + '</h2>' +
+      btn('privacyRequests', privacy ? t('Refresh requests', '刷新请求') : t('View requests', '查看请求')) +
+      '</div>' + (privacy ? (privacy.length ? '<p>' + t('Download only to respond to the verified requester. Do not share this file publicly.', '仅为已核实的请求人下载答复，不要公开文件。') +
+        '</p><ul>' + privacy.map((r, i) => '<li><div class="grow">' + esc(date(r.receivedAt)) +
+          ' · ' + esc(r.ordersCount) + t(' orders', ' 单') + '</div>' + btn('export-' + i, t('Download', '下载')) + '</li>').join('') +
+        '</ul>' : '<p>' + t('No data requests received.', '暂未收到数据请求。') + '</p>') : '') + '</section>';
+  }
+  async function downloadRequest(row) {
+    const out = await api('shopify/compliance/requests/' + encodeURIComponent(row.id) + '/export');
+    const file = new Blob([JSON.stringify({ requestId: out.request.requestId, orders: out.request.orders }, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'shopify-data-request.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  function render() {
+    const active = !!(session?.billing?.verified && session.billing.entitled && !session.billingError && data);
+    const tabs = { overview: t('Overview', '概览'), product: t('Product draft', '商品草稿'),
+      article: t('Blog article', '博客文章'), page: t('Landing page', '落地页') };
+    document.documentElement.lang = zh ? 'zh-CN' : 'en';
+    root.setAttribute('aria-busy', 'false');
+    root.innerHTML = '<header class="row"><div class="mark" aria-hidden="true">G</div><div class="grow"><h1>Guixin Connector</h1>' +
+      '<small>' + esc(session?.shop) + '</small></div>' + btn('language', zh ? 'English' : '中文') + '</header>' +
+      (active ? '<nav class="row">' + Object.keys(tabs).map(id => btn(id, tabs[id], id === tab ? 'current' : '')).join('') + '</nav>' : '') +
+      '<div id="live" role="status" tabindex="-1" aria-live="polite">' +
+      (session && issue && issue !== 'SHOPIFY_SCOPES_MISSING' ? msg(errorMessage(), 'warn') : notice ? msg(notice) : '') + '</div>' +
+      (active ? tab === 'overview' ? overview() : editor() : gate()) +
+      (!active || tab === 'overview' ? privacyPanel() : '') +
+      '<footer class="row">' + [['support', t('Get help', '获取帮助')], ['privacy', t('Privacy', '隐私')], ['terms', t('Terms', '条款')]]
+        .map(([path, label]) => '<a target="_blank" rel="noopener noreferrer" href="/' + path + '">' + label + '</a>').join('') + '</footer>';
+    bind('language', () => { zh = !zh; notice = ''; render(); });
+    bind('plan', () => openAdmin(session.billing.planSelectionUrl));
+    bind('retry', () => run(connect));
+    bind('privacyRequests', () => run(async () => {
+      privacy = (await api('shopify/compliance/requests')).requests;
+    }));
+    privacy?.forEach((r, i) => bind('export-' + i, () => run(() => downloadRequest(r))));
+    if (!active) return;
+    byId(tab).setAttribute('aria-current', 'page');
+    Object.keys(tabs).forEach(id => bind(id, () => change(id)));
+    if (tab === 'overview') {
+      bind('sync', () => run(sync));
+      bind('moreProducts', () => { productLimit += 20; render(); });
+      bind('moreOrders', () => { orderLimit += 20; render(); });
+      data.products.slice(0, productLimit).forEach((p, i) => {
+        bind('item-' + i, () => openAdmin(admin() + 'products/' + p.shopifyProductId));
+        bind('use-' + i, () => {
+          const current = editing.article || drafts.article?.output;
+          if ((current?.title || current?.content) && !global.confirm(t('Replace the article in this editor? Saved content stays unchanged until you save.', '替换此编辑器的内容？保存前不会修改已存草稿。'))) return;
+          editing.article = { title: p.title, content: p.desc || '' };
+          change('article');
+        });
+      });
+      data.orders.slice(0, orderLimit).forEach((o, i) => bind('order-' + i, () => openAdmin(admin() + 'orders/' + o.externalId)));
+      return;
+    }
+    root.querySelectorAll('input,textarea').forEach(el => {
+      if (el.type === 'file') return;
+      el.value = editing[tab][el.id] || '';
+      el.addEventListener('input', () => { remember(); preview(); });
+    });
+    remember();
+    preview();
+    byId('photo')?.addEventListener('change', () => {
+      const file = byId('photo').files[0];
+      if (!file || busy) return;
+      remember();
+      run(async () => {
+        if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 4194304) { issue = 'IMAGE'; return; }
+        picture = await new Promise((resolve, reject) => {
+          const reader = new global.FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        pictureVersion++;
+        editing.product.imageUrl = '';
+      });
+    });
+    bind('clearPhoto', () => { picture = null; pictureVersion++; render(); });
+    bind('prepare', prepare);
+    bind('save', () => run(() => save(false)));
+    bind('push', () => { prepare(); run(() => save(true)); });
+    bind('review', () => openAdmin(receipts[tab].url));
+    bind('newPage', () => { editing.page = {}; delete receipts.page; change('page'); });
+    pages.slice(0, 12).forEach((p, i) => bind('page-' + i, () => {
+      editing.page = { id: p.id, templateSlug: p.templateSlug, lang: p.lang, brandName: p.brandName,
+        title: p.title, content: p.subtitle, imageUrl: p.imageUrl, ctaUrl: p.ctaUrl, ctaLabel: p.ctaLabel,
+        meta_title: p.seoTitle, meta_description: p.seoDescription };
+      delete receipts.page;
+      change('page');
+    }));
+  }
+  run(connect);
+})(window);
