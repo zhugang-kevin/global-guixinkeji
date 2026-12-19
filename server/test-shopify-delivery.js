@@ -25,13 +25,13 @@ const allScopes = [
   'read_products', 'write_products', 'read_publications', 'write_publications',
   'read_orders', 'read_inventory', 'write_inventory', 'write_content', 'write_online_store_navigation', 'read_themes', 'write_themes'
 ];
-const allPages = ['about', 'faq', 'shipping', 'returns', 'privacy', 'terms'].map((h, i) => ({
+const allPages = ['about', 'faq', 'shipping', 'returns', 'privacy', 'terms', 'contact', 'compatibility'].map((h, i) => ({
   id: 'gid://shopify/Page/' + (i + 1), handle: h, title: h, isPublished: true
 }));
 const allTopics = [
   'PRODUCTS_CREATE', 'PRODUCTS_UPDATE', 'PRODUCTS_DELETE',
   'ORDERS_CREATE', 'ORDERS_UPDATED', 'ORDERS_PAID', 'ORDERS_CANCELLED', 'ORDERS_EDITED',
-  'REFUNDS_CREATE', 'FULFILLMENTS_CREATE', 'FULFILLMENTS_UPDATE'
+  'ORDERS_FULFILLED', 'ORDERS_PARTIALLY_FULFILLED', 'REFUNDS_CREATE', 'APP_UNINSTALLED', 'APP_SUBSCRIPTIONS_UPDATE'
 ];
 
 function connectionPage(nodes, after, size) {
@@ -49,7 +49,7 @@ function mockClient(opts) {
   const o = opts || {};
   const calls = [];
   const requests = [];
-  const remoteFiles = new Map();
+  const remoteFiles = new Map(Object.entries(o.seedFiles || {}).map(([filename, value]) => [filename, { type: 'TEXT', value: String(value) }]));
   const jobPolls = new Map();
   const createdThemes = [];
   let jobSeq = 0;
@@ -153,6 +153,7 @@ function mockClient(opts) {
         ? { json: { errors: [{ message: 'page lookup denied' }] } }
         : { json: { data: { pages: connectionPage(o.existingPages || [], variables.after, o.pagePageSize) } } };
       if (q.includes('DeliveryProducts')) return { json: { data: { productsCount: { count: o.products == null ? 3 : o.products } } } };
+      if (q.includes('DeliveryAuditProducts')) return { json: { data: { products: { nodes: (o.auditProductHandles || [{ handle: 'audit-product' }]).map(handle => ({ handle })) } } } };
       if (q.includes('DeliveryMenus')) return { json: { data: { menus: connectionPage(o.menus || [{ id: 'gid://shopify/Menu/1', handle: 'main-menu', title: 'Main menu' }], variables.after, o.menuPageSize) } } };
       if (q.includes('DeliveryThemes')) return o.themeListError
         ? { json: { errors: [{ message: 'theme list denied' }] } }
@@ -166,7 +167,10 @@ function mockClient(opts) {
           return { json: { data: { pageCreate: { page: null, userErrors: [{ field: ['handle'], message: 'handle taken' }] } } } };
         }
         if (o.pageNullSuccess) return { json: { data: { pageCreate: { page: null, userErrors: [] }, pageUpdate: { page: null, userErrors: [] } } } };
-        return { json: { data: { pageCreate: { page: { id: 'gid://shopify/Page/new-' + handle, handle, title: handle, isPublished: false }, userErrors: [] } } } };
+        const page = variables.page || {};
+        const pageObj = { id: 'gid://shopify/Page/new-' + handle, handle, title: page.title || handle, isPublished: page.isPublished === true,
+          metafields: { nodes: o.pageMetafieldDrop ? [] : (page.metafields || []) } };
+        return { json: { data: { pageCreate: { page: pageObj, userErrors: [] }, pageUpdate: { page: pageObj, userErrors: [] } } } };
       }
       return { json: { data: {} } };
     }
@@ -202,7 +206,7 @@ function authorizeLocalGate(id) {
   ok(by.credential.status === 'pass', '凭证通过');
   ok(by.scopes.status === 'pass', '权限通过');
   ok(by.domain.status === 'pass', '域名通过');
-  ok(by.pages.status === 'pass', '6 个页面通过');
+  ok(by.pages.status === 'pass', '8 个页面通过');
   ok(by.products.status === 'pass', '商品通过');
   ok(by.navigation.status === 'pass', '菜单读取通过');
   ok(by.theme.status === 'warn' && by.theme.code === 'THEME_PACKAGE_NOT_INSTALLED', '未安装并回读交付主题时不能借线上主题通过');
@@ -234,10 +238,13 @@ function authorizeLocalGate(id) {
   console.log('=== ⑤ 页面生成（草稿，不发布）===');
   const pageClient = mockClient();
   const pages = await D.applyPages(c.project.id, owner, { publish: false, client: pageClient, resolveCredential: cred });
-  ok(pages.ok === true, '6 个页面全部写入', pages);
-  ok(Object.keys(pages.pages.ids).length === 6, '落库记录 6 个页面 ID', pages.pages.ids);
+  ok(pages.ok === true, '8 个页面全部写入', pages);
+  ok(Object.keys(pages.pages.ids).length === 8, '落库记录 8 个页面 ID', pages.pages.ids);
   ok(pages.pages.published === false, '默认不发布');
-  ok(pageClient.calls.filter(x => x.toLowerCase().includes('pagecreate')).length === 6, '真实调用 6 次 pageCreate', pageClient.calls);
+  ok(pages.pages.structuredDataFiles === 8, '页面写入包含 SEO 与结构化数据字段并回读', pages.pages.structuredDataFiles);
+  ok(pageClient.calls.filter(x => x.toLowerCase().includes('pagecreate')).length === 8, '真实调用 8 次 pageCreate', pageClient.calls);
+  const droppedMeta = await D.applyPages(c.project.id, owner, { publish: false, client: mockClient({ pageMetafieldDrop: true }), resolveCredential: cred });
+  ok(droppedMeta.ok === false && droppedMeta.code === 'PAGE_PARTIAL' && droppedMeta.pages.results.some(x => x.code === 'PAGE_METAFIELD_INVALID'), '页面结构化字段未回读时不能标记成功', droppedMeta);
 
   const noContent = mockClient({ scopes: ['read_products', 'write_products'] });
   const denied = await D.applyPages(c.project.id, owner, { client: noContent, resolveCredential: cred });
@@ -247,6 +254,7 @@ function authorizeLocalGate(id) {
   const navPreview = await D.applyNavigation(c.project.id, owner, { replace: false, client: mockClient(), resolveCredential: cred });
   ok(navPreview.ok === true && navPreview.preview === true, '默认只返回菜单预览', navPreview);
   ok(navPreview.items.some(x => x.title === 'About') && navPreview.items.some(x => x.title === 'Home'), '预览包含基础导航项', navPreview.items);
+  ok(navPreview.items.some(x => x.title === 'Shop' && Array.isArray(x.items) && x.items.length >= 2) && navPreview.items.some(x => x.title === 'About' && Array.isArray(x.items) && x.items.some(y => y.title === 'FAQ')), '预览包含 Shop / About 子菜单', navPreview.items);
   const navWrite = await D.applyNavigation(c.project.id, owner, { replace: true, client: mockClient(), resolveCredential: cred });
   ok(navWrite.ok === true && navWrite.menu && navWrite.menu.id, '确认后真实写入菜单', navWrite);
   const navNoScope = await D.applyNavigation(c.project.id, owner, { replace: true, client: mockClient({ scopes: ['read_products'] }), resolveCredential: cred });
@@ -396,10 +404,10 @@ function authorizeLocalGate(id) {
 
   const pagedPageClient = mockClient({ existingPages: fillerPages.concat(allPages), pagePageSize: 30 });
   const pagedPageWrite = await D.applyPages(c.project.id, owner, { client: pagedPageClient, resolveCredential: cred });
-  ok(pagedPageWrite.ok === true && pagedPageClient.requests.filter(x => /DeliveryPageUpdate/.test(x.query)).length === 6, '已有页面位于第二页时必须更新而非重复创建', pagedPageWrite);
+  ok(pagedPageWrite.ok === true && pagedPageClient.requests.filter(x => /DeliveryPageUpdate/.test(x.query)).length === 8, '已有页面位于第二页时必须更新而非重复创建', pagedPageWrite);
   ok(pagedPageClient.requests.filter(x => /DeliveryPageCreate/.test(x.query)).length === 0, '第二页已有页面不得触发创建');
 
-  const pagedNavClient = mockClient({ pages: fillerPages.concat(allPages, [{ id: 'gid://shopify/Page/contact', handle: 'contact', title: 'Contact', isPublished: true }]), pagePageSize: 30, menus: fillerMenus.concat([{ id: 'gid://shopify/Menu/main', handle: 'main-menu', title: 'Main menu', items: [] }]), menuPageSize: 10 });
+  const pagedNavClient = mockClient({ pages: fillerPages.concat(allPages), pagePageSize: 30, menus: fillerMenus.concat([{ id: 'gid://shopify/Menu/main', handle: 'main-menu', title: 'Main menu', items: [] }]), menuPageSize: 10 });
   const pagedNav = await D.applyNavigation(c.project.id, owner, { replace: true, client: pagedNavClient, resolveCredential: cred });
   ok(pagedNav.ok === true && pagedNav.menu.id === 'gid://shopify/Menu/main', '第二页主菜单必须更新而非创建重复菜单', pagedNav);
   ok(pagedNav.ok === true && pagedNav.items.some(item => item.title === 'Contact'), '第二页联系页面必须进入导航链接', pagedNav);
@@ -476,7 +484,67 @@ function authorizeLocalGate(id) {
   await D.check(noDomain.project.id, owner, { client: mockClient(), resolveCredential: async () => { throw new Error('no credential'); } });
   const faqPage = seoPack.pack.pages.find(p => p.path === '/pages/faq');
   ok(faqPage && faqPage.schema['@graph'].some(x => x['@type'] === 'FAQPage'), 'FAQ 页输出 FAQPage JSON-LD');
+  ok(seoPack.project.seoPack.deployment === 'pack_only', '资料包如实标记为平台生成，不假装已部署到 Shopify 根路径');
   ok(D.buildSeoPack(c.project.id, other).code === 'NOT_FOUND', '其他账号不能生成 SEO 包');
+
+  console.log('=== ⑥-D 实时店铺 AI 搜索可见度体检 ===');
+  const liveHead = (title, desc, extra) => '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + title + '</title><meta name="description" content="' + desc + '"><link rel="canonical" href="https://shop.example.com/">' +
+    '<meta property="og:title" content="' + title + '"><meta property="og:description" content="' + desc + '"><meta property="og:image" content="https://shop.example.com/a.jpg">' +
+    '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Example Store","url":"https://shop.example.com/","logo":"https://shop.example.com/logo.png"}</script>' +
+    (extra || '') + '</head><body><main><nav><a href="/">Home</a></nav><h1>' + title + '</h1><p>' + desc + '</p><h2>Details</h2><p>' + desc + '</p><footer>Example Store</footer></main></body></html>';
+  const faqJson = '<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How long is shipping?","acceptedAnswer":{"@type":"Answer","text":"Shipping times are shown at checkout."}},{"@type":"Question","name":"Can I return an item?","acceptedAnswer":{"@type":"Answer","text":"Contact us before returning an item."}}]}</script>';
+  const productJson = '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Test Product","offers":{"@type":"Offer","price":"19.90","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script>';
+  const liveFetch = async (url, init) => {
+    const u = new URL(url);
+    const p = u.pathname;
+    if (p === '/robots.txt') return { ok: true, status: 200, headers: { get: () => 'text/plain' }, text: async () => 'User-agent: *\nAllow: /\nSitemap: https://shop.example.com/sitemap.xml\nUser-agent: GPTBot\nAllow: /\n' };
+    if (p === '/sitemap.xml') return { ok: true, status: 200, headers: { get: () => 'application/xml' }, text: async () => '<?xml version="1.0"?><urlset><url><loc>https://shop.example.com/</loc></url></urlset>' };
+    if (p === '/llms.txt' || p === '/ai.json') return { ok: false, status: 404, headers: { get: () => 'text/plain' }, text: async () => 'missing' };
+    if (p === '/pages/returns') return { ok: false, status: 404, headers: { get: () => 'text/html' }, text: async () => 'missing' };
+    if (p === '/pages/faq') return { ok: true, status: 200, headers: { get: () => 'text/html; charset=utf-8' }, text: async () => liveHead('FAQ', 'Frequently asked questions about orders, shipping and returns at Example Store.', faqJson) };
+    if (p === '/products/audit-product') return { ok: true, status: 200, headers: { get: () => 'text/html; charset=utf-8' }, text: async () => liveHead('Test Product', 'A detailed product description for testing structured live storefront checks.', productJson) };
+    return { ok: true, status: 200, headers: { get: () => 'text/html; charset=utf-8' }, text: async () => liveHead('Example Store Page', 'A clear page description with enough detail for search and answer engines to quote.', '') };
+  };
+  const auditOut = await D.auditStoreSeo(c.project.id, owner, {
+    fetchImpl: liveFetch,
+    client: mockClient({ auditProductHandles: ['audit-product'] }),
+    resolveCredential: cred
+  });
+  ok(auditOut.ok === true && auditOut.report.auditedPages === 9 && auditOut.report.blockedPages === 1, '实时体检抓取页面并把 404 标为 blocked', auditOut.report && { audited: auditOut.report.auditedPages, blocked: auditOut.report.blockedPages });
+  ok(auditOut.report.pages.some(p => p.path === '/products/audit-product' && p.ok), '商品页纳入实时体检');
+  const faqAudit = auditOut.report.pages.find(p => p.path === '/pages/faq');
+  ok(faqAudit && faqAudit.ok && faqAudit.byCategory.AEO.gate.passed >= 1 && faqAudit.fullScore > 0, '常见问答页的答案引擎得分来自真实 HTML', faqAudit && faqAudit.byCategory.AEO);
+  ok(auditOut.report.files['/robots.txt'].present && auditOut.report.files['/robots.txt'].aiBots.gptBot === true, '巡检读取真实 robots.txt 与 AI 爬虫规则', auditOut.report.files['/robots.txt']);
+  ok(auditOut.report.files['/sitemap.xml'].urlCount === 1 && auditOut.report.files['/llms.txt'].present === false && auditOut.report.aiFilesMissing.includes('/llms.txt'), '巡检核对 sitemap 与 AI 说明文件缺失');
+  ok(!JSON.stringify(auditOut.report).includes('<html'), '体检报告不保存原始 HTML');
+  ok(D.get(c.project.id, owner).seoAudit && D.get(c.project.id, owner).seoAudit.generatedAt === auditOut.report.generatedAt, '体检报告落库可复查');
+  const noAuthAudit = D.create(owner, { clientName: '未授权体检客户', shopDomain: shop });
+  ok((await D.auditStoreSeo(noAuthAudit.project.id, owner, { fetchImpl: liveFetch })).code === 'PREPAYMENT_STAGE_BLOCKED', '真实店铺未授权时不得抓取店铺页面');
+  const passwordAudit = await D.auditStoreSeo(c.project.id, owner, {
+    productHandles: [], resolveCredential: cred,
+    fetchImpl: async (url) => ({ ok: true, status: 200, headers: { get: () => 'text/html' }, text: async () => '<html><body><form action="/password"><input type="password" name="password"><button>Enter store password</button></form></body></html>' })
+  });
+  ok(passwordAudit.report.pages.every(p => p.status === 'blocked' && p.code === 'STORE_PASSWORD_PROTECTED'), '密码保护页面如实标 blocked，不伪造得分', passwordAudit.report.pages[0]);
+
+  console.log('=== ⑥-E 商品/页面结构化数据落地 ===');
+  const gateHtml = '<!doctype html><html><head><title>Theme</title></head><body>{% content_for_layout %}</body></html>';
+  const sdClient = mockClient({ themes: verifiedThemes, seedFiles: { 'layout/theme.liquid': gateHtml, 'sections/other.liquid': '<div>other</div>' } });
+  const sdOut = await D.installStructuredData(c.project.id, owner, { client: sdClient, resolveCredential: cred, sleep: async () => {} });
+  ok(sdOut.ok === true && sdOut.structuredData.verified === true && sdOut.structuredData.includeProductSchema === true && sdOut.structuredData.includeOrganizationSchema === true, '结构化数据片段写入未发布副本并回读', sdOut);
+  const snippet = (sdClient.remoteFiles.get('snippets/guixin-structured-data.liquid') || {}).value || '';
+  ok(snippet.includes('"@type": "Product"') && snippet.includes('"@type":"Organization"') && snippet.includes('page.metafields.guixin_seo.structured_data'), '片段覆盖商品、组织信息和页面结构化数据');
+  ok(((sdClient.remoteFiles.get('layout/theme.liquid') || {}).value || '').includes("render 'guixin-structured-data'"), '主题头部已挂载结构化数据片段');
+  const sdAgain = await D.installStructuredData(c.project.id, owner, { client: sdClient, resolveCredential: cred, sleep: async () => {} });
+  ok(sdAgain.ok === true && sdAgain.structuredData.includeProductSchema === false && sdAgain.structuredData.includeOrganizationSchema === false, '主题已有商品/组织结构化数据时不重复输出', sdAgain.structuredData);
+  const sdMain = await D.installStructuredData(c.project.id, owner, {
+    client: mockClient({ themes: verifiedThemes, targetPromoted: true, seedFiles: { 'layout/theme.liquid': gateHtml } }),
+    resolveCredential: cred, sleep: async () => {}
+  });
+  ok(sdMain.ok === false && sdMain.code === 'THEME_MAIN_WRITE_BLOCKED', '禁止向 MAIN 主题写入结构化数据', sdMain);
+  ok(D._test.structuredDataSnippet({ includeProduct: false, includeOrganization: false }).includes('page.metafields.guixin_seo.structured_data'), '关闭商品/组织输出时仍保留页面结构化数据渲染');
+  const pageSchema = D._test.pageStructuredData(c.project || D.get(c.project.id, owner), 'https://shop.example.com', 'faq', D._test.pageCopy(D.get(c.project.id, owner)).faq);
+  ok(pageSchema && pageSchema['@graph'].some(x => x['@type'] === 'FAQPage'), '页面结构化数据包含真实常见问答');
 
   console.log('=== ⑦ 边界分支与巡检 ===');
   const noShop = D.create(owner, { clientName: '无域名客户' });
@@ -502,7 +570,7 @@ function authorizeLocalGate(id) {
   const updateClient = mockClient({ existingPages: allPages });
   const updatedPages = await D.applyPages(c.project.id, owner, { publish: false, client: updateClient, resolveCredential: cred });
   ok(updatedPages.ok === true, '已有页面时走更新分支', updatedPages);
-  ok(updateClient.calls.filter(x => x.toLowerCase().includes('pageupdate')).length === 6, '真实调用 6 次 pageUpdate', updateClient.calls);
+  ok(updateClient.calls.filter(x => x.toLowerCase().includes('pageupdate')).length === 8, '真实调用 8 次 pageUpdate', updateClient.calls);
   const copy = D._test.pageCopy({ clientName: 'Example', returnDays: 0 });
   ok(/shown at checkout/.test(copy.shipping) && /Contact us before returning/.test(copy.returns), '缺市场/退货天数时不编造具体时效');
   const escaped = D._test.pageCopy({ clientName: '<img src=x onerror=alert(1)>', market: '<script>alert(1)</script>', supportEmail: '<b>a@b.com</b>' });

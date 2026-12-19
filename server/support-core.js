@@ -1087,6 +1087,162 @@ const SCRIPTS = {
   THEME_PACKAGE_EMPTY: { scene: '主题包目录为空', reply: '主题包目录存在但没有可写入的文件，系统没有改动主题。请检查 layout、templates、sections 等目录是否完整，再重新安装。', steps: ['检查主题包文件', '重新部署主题包', '重新安装'], escalate: true },
   THEME_DUPLICATE_FAILED: { scene: '复制主题失败', reply: 'Shopify 没有返回复制后的主题编号，系统无法继续写入文件。线上主题没有被改动；请稍后重试，仍失败就到 Shopify 后台手动复制主题。', steps: ['稍后重试', '检查 write_themes 权限', '仍失败请手动复制主题'], escalate: true },
   THEME_PACKAGE_PARTIAL: { scene: '完整主题写入中断', reply: '完整主题只写入了一部分文件就中断了，副本仍是未发布状态，线上主题没有被覆盖。可以重新执行安装，系统会继续写同一个副本。', steps: ['不要发布这个副本', '重新执行完整主题安装', '检查失败文件与权限'], escalate: true },
+  ACCESS_TOKEN_REQUIRED: {
+    scene: '保存 Shopify 安装令牌时缺少访问令牌',
+    reply: '没有拿到 Shopify access token，系统没有保存连接。请从 Shopify 后台重新打开应用完成授权。',
+    steps: ['重新从 Shopify 后台打开 Guixin Connector', '如仍失败请卸载后重新安装'],
+    escalate: false
+  },
+  SHOPIFY_APP_CLIENT_SECRET_MISSING: {
+    scene: '平台未配置 Shopify App Client Secret',
+    reply: '平台尚未配置 Guixin Connector 的应用密钥，无法验证 Shopify 嵌入式会话。请联系平台维护人员配置环境变量后重试。',
+    steps: ['检查 SHOPIFY_APP_CLIENT_SECRET 是否注入', '重启服务后重新打开应用'],
+    escalate: true
+  },
+  SHOPIFY_APP_CLIENT_ID_MISSING: {
+    scene: '平台未配置 Shopify App Client ID',
+    reply: '平台尚未配置 Shopify App Client ID，无法校验嵌入式会话 audience。请联系平台维护人员检查配置。',
+    steps: ['配置 SHOPIFY_APP_CLIENT_ID', '重新打开应用'],
+    escalate: true
+  },
+  SHOPIFY_ID_TOKEN_INVALID: {
+    scene: 'App Bridge ID token 格式/签名/claims 无效',
+    reply: 'Shopify 会话令牌校验失败，系统拒绝建立应用会话。请关闭窗口并从 Shopify 后台重新打开 Guixin Connector。',
+    steps: ['重新从 Shopify 后台打开应用', '确认系统时间正确', '仍失败请卸载后重新安装'],
+    escalate: false
+  },
+  SHOPIFY_ID_TOKEN_EXPIRED: {
+    scene: 'App Bridge ID token 已过期',
+    reply: 'Shopify 会话令牌已过期（ID token 只有约 1 分钟有效）。App Bridge 会自动刷新；如仍失败请关闭并重新打开应用。',
+    steps: ['关闭并重新打开 Guixin Connector', '确认网络与浏览器未拦截 App Bridge'],
+    escalate: false
+  },
+  SHOPIFY_SCOPES_MISSING: {
+    scene: '商家授权缺少应用所需权限',
+    reply: 'Shopify 返回的授权缺少应用必需权限，系统没有把连接标记为完成。请重新安装/授权并在权限页确认全部所需权限。',
+    steps: ['在 Shopify 后台重新打开应用或卸载重装', '确认授权页允许所需权限', '再重试'],
+    escalate: false
+  },
+  SHOPIFY_TOKEN_EXCHANGE_FAILED: {
+    scene: 'Shopify 嵌入式 token exchange 失败',
+    reply: '无法用 Shopify 会话令牌换取店铺访问令牌，系统没有保存新连接。请稍后重试；反复失败请重新安装应用。',
+    steps: ['稍后重新打开应用', '检查服务器到 Shopify 的网络', '仍失败联系平台支持'],
+    escalate: false
+  },
+  SHOPIFY_APP_OWNER_REQUIRED: {
+    scene: '无法为 Shopify 店铺创建独立会话',
+    reply: '无法初始化该 Shopify 店铺的独立工作区会话。请重新打开应用；若仍失败，请联系支持并提供店铺域名。',
+    steps: ['重新打开 Guixin Connector', '联系平台支持'],
+    escalate: true
+  },
+  SHOPIFY_APP_SESSION_REQUIRED: {
+    scene: '非嵌入式 Shopify 会话调用账单接口',
+    reply: '当前请求不是从 Shopify App Home 会话发起的，不能为该店铺创建订阅。请从 Shopify 后台重新打开应用。',
+    steps: ['从 Shopify 后台打开应用', '在应用内点击开始试用/订阅'],
+    escalate: false
+  },
+  PAYMENT_REQUIRED: {
+    scene: 'Shopify 订阅尚未批准或已失效',
+    reply: '请先批准 Guixin Connector 订阅：30 天免费试用，之后 USD $5.00/月，通过 Shopify Billing 扣费（不含适用税费及其他费用）。批准后即可继续使用。',
+    steps: ['点击开始 30 天免费试用', '在 Shopify 确认订阅页面批准', '返回应用后自动生效'],
+    escalate: false
+  },
+  BILLING_CLIENT_REQUIRED: {
+    scene: '创建订阅时无法建立 Shopify 客户端',
+    reply: '缺少可用的 Shopify 店铺授权，无法创建订阅。请重新打开应用；如仍失败请重新安装应用。',
+    steps: ['重新打开应用', '重新安装应用'],
+    escalate: false
+  },
+  BILLING_RETURN_URL_INVALID: {
+    scene: '订阅返回地址不是合规的公开 HTTPS 地址',
+    reply: '订阅返回地址配置不正确，系统没有向 Shopify 创建扣费。请联系平台维护人员检查 SHOPIFY_APP_PUBLIC_URL。',
+    steps: ['检查公开 HTTPS 域名配置', '重启服务后重试'],
+    escalate: true
+  },
+  BILLING_GRAPHQL_FAILED: {
+    scene: 'Shopify 账单 GraphQL 请求失败',
+    reply: 'Shopify 暂时没有返回有效的账单结果，系统没有把订阅标记为成功。请稍后重试；仍失败请检查店铺授权与网络。',
+    steps: ['稍后重试', '检查 Shopify 授权与网络'],
+    escalate: false
+  },
+  BILLING_USER_ERROR: {
+    scene: 'Shopify 拒绝创建订阅（业务校验错误）',
+    reply: 'Shopify 拒绝了本次订阅创建，系统没有扣费。请稍后重试；如持续失败，请检查 Shopify 后台应用扣费记录并联系支持。',
+    steps: ['稍后重试', '查看 Shopify 后台扣费记录', '联系支持'],
+    escalate: false
+  },
+  BILLING_CONFIRMATION_MISSING: {
+    scene: 'Shopify 未返回有效订阅或确认链接',
+    reply: 'Shopify 没有返回有效的订阅编号或确认链接，系统没有把订阅视为已创建或已付费。请稍后重试。',
+    steps: ['稍后重试', '仍失败联系平台支持'],
+    escalate: true
+  },
+  BILLING_SUBSCRIPTION_INVALID: {
+    scene: '订阅 Webhook 缺少有效订阅编号或状态',
+    reply: '收到的订阅变更通知格式不完整，系统未据此更改权益。请以应用内重新打开的订阅状态为准。',
+    steps: ['重新打开应用刷新订阅状态', '仍异常联系平台支持'],
+    escalate: false
+  },
+  BILLING_VERIFY_FAILED: {
+    scene: '无法读取 Shopify activeSubscriptions',
+    reply: '无法从 Shopify 读取当前订阅状态，系统不会在未核实的情况下授予付费功能。请稍后重试。',
+    steps: ['稍后重新打开应用重试', '检查服务器到 Shopify 的网络与授权'],
+    escalate: false
+  },
+  STORE_NOT_SHOPIFY: {
+    scene: '把 Shopify 商品挂到非 Shopify 历史店铺',
+    reply: 'Excel 导入和 Shopify 商品只能挂到 Shopify 店铺。历史平台店铺只用于旧台账兼容，请先选择或连接一家 Shopify 店铺，再重新导入。',
+    steps: ['打开「我的店铺」', '选择已连接的 Shopify 店铺', '重新导入商品'],
+    escalate: false
+  },
+  INCOMPLETE: {
+    scene: '报关资料不完整时标记已申报',
+    reply: '报关资料还有缺项，系统已拒绝把它标记为已申报，批次仍是草稿。请按提示补齐境内收发货人、统一社会信用代码、境外收发货人、贸易国、运输方式、成交方式、币制、毛重、件数、包装种类、发票号以及每条明细的订单号、HS 编码、单位、目的国等必填项。',
+    steps: ['打开出口报关批次', '按缺项列表补齐资料', '保存后再点「标记已申报」'],
+    escalate: false
+  },
+  STATUS_USE_PUBLISH: {
+    scene: '通过编辑接口直接修改上架状态',
+    reply: '不能通过编辑接口直接改上架状态。普通商品请使用「发布」入口通过 SEO/GEO 门禁；Shopify 商品必须走双签、上传任务与远端核实。',
+    steps: ['保存普通资料修改', '需要上架时走发布门禁或 Shopify 队列'],
+    escalate: false
+  },
+  REFRESH_TOKEN_MISSING: {
+    scene: '缺少 Shopify 刷新令牌',
+    reply: '门户里没有这家店的刷新令牌，系统无法自动续期。请在「我的店铺」重新完成一次 Shopify 一键连接，授权页确认后会自动保存新凭证。',
+    steps: ['打开「我的店铺」', '点击 Shopify 一键连接并确认授权', '回到工作台重试'],
+    escalate: false
+  },
+  FETCH_UNAVAILABLE: {
+    scene: '服务进程不支持网络请求',
+    reply: '当前运行环境没有可用的网络请求能力，所以没有执行 Shopify 刷新。请检查 Node 运行环境后重试。',
+    steps: ['检查服务运行环境', '重启服务并重试'],
+    escalate: true
+  },
+  SHOPIFY_REFRESH_NETWORK: {
+    scene: '连接 Shopify 刷新授权失败',
+    reply: '网络暂时无法连接 Shopify，授权没有被标成失效，也没有改动店铺数据。请稍后重试；反复失败时检查服务器出网与 DNS。',
+    steps: ['稍后重试', '检查服务器到 Shopify 的网络', '仍失败联系平台负责人'],
+    escalate: false
+  },
+  SHOPIFY_REFRESH_FAILED: {
+    scene: 'Shopify 拒绝刷新授权',
+    reply: 'Shopify 拒绝了这次刷新（可能授权已被撤销或店铺卸载）。请重新安装/连接店铺；系统不会伪造已连接状态。',
+    steps: ['确认 Shopify 仍安装 Guixin Connector', '到「我的店铺」重新连接', '仍失败请带店铺域名联系支持'],
+    escalate: false
+  },
+  VAULT_RESOLVE_FAILED: {
+    scene: '读取门户 Shopify 凭证失败',
+    reply: '平台凭证库暂时读不到这家店的授权，系统已停止刷新与写入。请检查门户凭证状态与网络后再试，不会绕过凭证直接操作店铺。',
+    steps: ['确认门户凭证仍为已验证状态', '检查平台到门户的网络', '重新连接店铺'],
+    escalate: true
+  },
+  VAULT_REFRESH_SAVE_FAILED: {
+    scene: '刷新后的 Shopify 凭证写回门户失败',
+    reply: '已拿到新授权但写回凭证库失败，请重新连接店铺，避免使用已轮换的旧刷新令牌。系统没有把失败伪装成成功。',
+    steps: ['到「我的店铺」重新连接', '确认授权页显示连接成功', '再重试原来的操作'],
+    escalate: true
+  },
   STORE_NOT_FOUND: {
     scene: '商品/订单要挂的店铺不存在或不属于当前账号',
     reply: '这个店铺不存在，或者不属于当前登录账号，所以没有写入。请到「我的店铺」确认店铺还在、状态正常，再重新选择；不能把商品挂到别人的店。',
@@ -1201,6 +1357,15 @@ const SCRIPTS = {
   LANDING_URL_INVALID: { scene: '落地页链接或图片地址无效', reply: '主图或按钮链接必须是 https 公网地址（主图也可用 /uploads/ 平台图片），系统没有保存这次修改。', steps: ['改成 https 地址或留空按钮链接', '重新保存落地页'], escalate: false },
   THEME_PACKAGE_UNKNOWN: { scene: '主题包不存在', reply: '选择的主题包不在平台主题包目录中，系统没有创建或修改交付项目。请从可用主题包列表选择。', steps: ['刷新交付项目页面', '重新选择主题包后保存'], escalate: false },
   THEME_LOCAL_VALIDATION_FAILED: { scene: '主题包文件检查未通过', reply: '主题包文件不完整或结构校验失败，系统没有解析凭证也没有写入 Shopify。请先修复主题包并重新校验。', steps: ['运行主题校验并修复错误', '重新安装主题包'], escalate: true },
+  RESPONSE_TOO_LARGE: { scene: '抓取页面内容过大', reply: '这个页面返回的内容超过安全体积上限，系统没有继续解析该页面，也没有把未读内容算作通过。请检查页面是否加载了异常大体积的内联内容后重试。', steps: ['检查页面是否有异常大的内联脚本或图片数据', '稍后重新运行体检'], escalate: false },
+  PRIMARY_DOMAIN_UNVERIFIED: { scene: '店铺主域名尚未验证', reply: '系统还没有回读到已启用 HTTPS 的自有主域名，无法抓取真实店面或生成规范地址。请先在 Shopify 绑定并启用自有域名，再重新自动检查。', steps: ['在 Shopify 连接自有域名并启用 HTTPS', '回到交付项目执行自动检查', '再运行搜索可见度体检'], escalate: false },
+  FETCH_REQUIRED: { scene: '缺少页面抓取能力', reply: '当前运行环境没有可用的页面抓取实现，系统没有生成体检报告。请联系平台负责人检查服务配置。', steps: ['联系平台负责人检查服务配置', '稍后重试'], escalate: true },
+  NOT_HTML: { scene: '页面返回的不是可体检的网页', reply: '目标地址返回的不是 HTML 页面（可能是重定向、接口或错误页），系统已把该页面标为未审计，没有伪造得分。请确认 Shopify 页面已公开可访问。', steps: ['在浏览器打开该页面确认可访问', '检查 Shopify 密码保护与页面状态', '重新运行体检'], escalate: false },
+  STORE_PASSWORD_PROTECTED: { scene: '店铺开启密码保护', reply: '公开抓取看到的是 Shopify 密码页，不是真正店面，系统已把所有页面标为未审计。请先在 Shopify 关闭密码保护或仅对内部预览使用，再重新体检。', steps: ['到 Shopify 在线商店 → 偏好设置检查密码保护', '关闭密码保护并确认页面公开', '重新运行体检'], escalate: false },
+  THEME_COPY_REQUIRED: { scene: '还没有可写入的未发布主题副本', reply: '系统必须先有交付主题的未发布副本，才能安全挂载结构化数据片段。请先安装完整主题包或写入未发布副本，不要直接改线上主题。', steps: ['先安装完整主题包到未发布副本', '再写入结构化数据片段', '预览确认后再手动发布'], escalate: false },
+  THEME_LAYOUT_MISSING: { scene: '主题缺少页面骨架文件', reply: '目标主题没有 layout/theme.liquid，系统无法安全挂载结构化数据片段，也没有改动主题。请先安装完整主题包后再重试。', steps: ['重新安装完整主题包', '再写入结构化数据片段'], escalate: false },
+  THEME_LAYOUT_INVALID: { scene: '主题页面骨架不完整', reply: '目标主题的 layout/theme.liquid 缺少页面头部结束标记，系统没有改动主题。请重新安装完整主题包或检查主题文件后再试。', steps: ['检查主题包完整性', '重新安装未发布主题副本'], escalate: true },
+  PAGE_METAFIELD_INVALID: { scene: '页面搜索或结构化数据未回读', reply: 'Shopify 没有回读刚刚提交的页面搜索或结构化数据字段，系统没有把这页算作完成。请检查内容写入权限和页面状态后重试。', steps: ['确认已授予内容写入权限', '检查 Shopify 页面是否被拒绝修改', '重新生成页面'], escalate: false },
   PLAN_INVALID: { scene: '套餐取值不支持', reply: '选择的套餐不在平台支持清单内，系统没有修改账号套餐。请从启航版/成长版/旗舰版中选择。', steps: ['刷新平台管理页', '重新选择支持的套餐后保存'], escalate: false },
   PLAN_LIMIT_LANDING_PAGES: { scene: '落地页数量已到套餐上限', reply: '当前套餐的落地页数量已经用完，系统没有继续创建。可以升级套餐，或先删除不再使用的落地页。', steps: ['查看套餐与用量', '升级套餐或整理已有落地页'], escalate: false },
   PLAN_LIMIT_DISTRIBUTION_ITEMS: { scene: '内容分发数量已到套餐上限', reply: '当前套餐的内容分发记录已经用完，系统没有继续创建。可以升级套餐，或先删除不需要的分发记录。', steps: ['查看套餐与用量', '升级套餐或整理已有内容分发'], escalate: false },
@@ -1215,8 +1380,28 @@ const SCRIPTS = {
   PLAN_SERVICE_DENIED: { scene: '套餐服务不可用或工单状态已改变', reply: '请刷新套餐页面，核对当前套餐、剩余次数和工单状态。商家确认前，平台不能代为验收。', steps: ['查看当前权益和正在处理的申请', '按最新工单状态操作或申请在线支持'], escalate: false },
   TEAM_ONLY: { scene: '仅限内测团队邮箱', reply: '注册和邮件服务仅限内测团队。已有 GLOBAL 账号可用密码登录，访客可先免登录体验。', steps: ['确认使用受邀邮箱', '联系平台负责人核对内测名单或打开免登录体验'], escalate: false },
   ACCOUNT_CONFLICT: { scene: '同一邮箱存在多个旧账号或身份绑定冲突', reply: '这个邮箱在平台里对应多个账号，或已经绑定过其他登录身份，系统没有自动合并或授权。请联系平台负责人核对后处理。', steps: ['核对当前登录邮箱', '联系平台负责人合并或解绑旧账号'], escalate: true },
-  ACCOUNT_MIGRATION_REQUIRED: { scene: '旧账号尚未绑定独立账号', reply: '这个账号还没有绑定独立账号，不能直接发送找回密码邮件。请让商家先用同一邮箱在登录页完成注册并确认邮箱，绑定后再操作。', steps: ['让商家打开登录页用同一邮箱注册', '点击邮箱里的确认链接完成绑定', '由平台负责人重新发送找回密码邮件'], escalate: false }
-
+  ACCOUNT_MIGRATION_REQUIRED: { scene: '旧账号尚未绑定独立账号', reply: '这个账号还没有绑定独立账号，不能直接发送找回密码邮件。请让商家先用同一邮箱在登录页完成注册并确认邮箱，绑定后再操作。', steps: ['让商家打开登录页用同一邮箱注册', '点击邮箱里的确认链接完成绑定', '由平台负责人重新发送找回密码邮件'], escalate: false },
+  LANGUAGE_UNSUPPORTED: { scene: '所选语言不在联合国六种官方语言内', reply: '平台只支持阿拉伯语、中文、英语、法语、俄语、西班牙语六种联合国官方语言，系统没有保存或生成其他语种内容。', steps: ['重新选择六种官方语言之一', '再保存或生成内容'], escalate: false },
+  INVALID_XLSX: { scene: 'Excel 文件无法读取', reply: '上传的文件不是可读取的 .xlsx 表格，系统没有导入任何商品。请下载平台模板填写后重新上传。', steps: ['下载 demo-catalog-template.xlsx 模板', '填写商品工作表后保存为 .xlsx', '重新导入'], escalate: false },
+  EMPTY_SHEET: { scene: 'Excel 缺少商品工作表或表头', reply: '表格里没有「商品」工作表或第一行表头为空，系统没有导入商品。请使用平台模板。', steps: ['下载平台模板', '在「商品」工作表填写商品行', '重新导入'], escalate: false },
+  DUPLICATE_HEADER: { scene: 'Excel 表头有重复列名', reply: '商品表头存在重复列名，系统无法判断该读哪一列，没有导入任何商品。请恢复平台模板表头后重试。', steps: ['核对「商品」工作表第一行表头', '删除重复列或重新下载模板', '重新导入'], escalate: false },
+  HEADERS_MISSING: { scene: 'Excel 缺少必需列', reply: '商品表缺少 title、sku 或 price_usd 等必需列，系统没有导入任何商品。请使用最新平台模板。', steps: ['下载最新模板', '不要删除或改名必需列', '重新填写并导入'], escalate: false },
+  NO_PRODUCTS: { scene: 'Excel 没有商品数据行', reply: '表格里只有表头，没有可导入的商品行，系统没有创建任何草稿。', steps: ['在表头下逐行填写商品', '重新导入'], escalate: false },
+  TOO_MANY_ROWS: { scene: 'Excel 单次商品行数过多', reply: '单次最多导入 200 行商品，系统没有导入。请分批上传。', steps: ['把商品分成多份表格', '每份不超过 200 行后逐一导入'], escalate: false },
+  TITLE_TOO_LONG: { scene: '商品标题过长', reply: '商品标题超过 255 字符，系统没有导入该行。请精简后重试。', steps: ['精简商品标题', '重新导入该行'], escalate: false },
+  PRICE_INVALID: { scene: '商品售价无效', reply: '售价必须是大于 0 的数字，系统没有导入该行。请检查 price_usd 列。', steps: ['在 price_usd 填大于 0 的数字', '重新导入'], escalate: false },
+  INVENTORY_INVALID: { scene: '商品库存无效', reply: '库存必须是非负整数，系统没有导入该行。请检查 inventory 列。', steps: ['在 inventory 填 0 或正整数', '重新导入'], escalate: false },
+  SEO_TITLE_TOO_LONG: { scene: '商品搜索标题过长', reply: '搜索标题超过 70 字符，系统没有导入该行。请精简 seo_title 列。', steps: ['把 seo_title 精简到 70 字符以内', '重新导入'], escalate: false },
+  SEO_DESCRIPTION_TOO_LONG: { scene: '商品搜索描述过长', reply: '搜索描述超过 200 字符，系统没有导入该行。请精简 meta_description 列。', steps: ['把 meta_description 精简到 200 字符以内', '重新导入'], escalate: false },
+  HANDLE_INVALID: { scene: '商品网址 handle 无效', reply: 'handle 只能使用小写英文、数字和连字符，系统没有导入该行。请填写或修正 handle 列。', steps: ['在 handle 填小写英文/数字/连字符', '重新导入'], escalate: false },
+  IMAGE_ALT_MISSING: { scene: '图片缺少英文说明', reply: '商品图片已保留，但缺少图片说明，系统已提示。请在导入后补充图片说明再上传店铺。', steps: ['打开我的商品编辑搜索信息', '补充图片说明后再提交审稿'], escalate: false },
+  LOCAL_IMAGE_NOT_UPLOADED: { scene: '本地图片不会随 Excel 上传', reply: 'Excel 里的本地图片文件名无法直接上传到店铺，系统只导入了商品文字资料，没有假装图片已上传。', steps: ['用原图建品上传图片，或在 images 列填写 https 图片地址', '核对商品图片后再提交'], escalate: false },
+  FILE_REQUIRED: { scene: '没有选择 Excel 文件', reply: '没有收到要导入的 Excel 文件，系统没有执行导入。请选择文件后重试。', steps: ['点击选择 Excel 文件', '确认后重新导入'], escalate: false },
+  INVALID_FILE: { scene: '上传文件不是有效表格', reply: '文件内容无法识别为 Excel 数据，系统没有导入任何商品。请使用 .xlsx 模板文件。', steps: ['下载平台 .xlsx 模板', '填写后重新上传'], escalate: false },
+  FILE_TOO_LARGE: { scene: 'Excel 文件过大', reply: 'Excel 文件超过 5 MB 上限，系统没有读取或导入。请精简或分批上传。', steps: ['拆分商品表格', '压缩图片或移除无关内容后重试'], escalate: false },
+  DUPLICATE_IN_FILE: { scene: '商品 SKU 或 handle 重复', reply: '这一行的 SKU 或 handle 与已有商品或本表前面的行重复，系统没有覆盖原商品。请核对后修改。', steps: ['检查 sku 与 handle 是否重复', '修改后重新导入'], escalate: false },
+  COLLECTION_HANDLE_REQUIRED: { scene: '集合更新缺少 handle', reply: '更新已有集合必须填写 Shopify 中已存在的集合 handle；平台不会自动新建集合。', steps: ['到 Shopify 后台复制已有集合的 handle', '填写后重新更新'], escalate: false },
+  COLLECTION_NOT_FOUND: { scene: '要更新的集合不存在', reply: '没有找到这个 handle 对应的已有 Shopify 集合，平台不会自动新建集合，也没有修改任何内容。', steps: ['核对集合 handle', '如尚未创建，请先在 Shopify 后台创建集合'], escalate: false }
 };
 
 // ---------- 检索 ----------
@@ -1417,6 +1602,15 @@ const SCRIPT_LABELS = {
   AUTH_SERVICE_ERROR: '账号服务返回异常',
   AUTH_PROVIDER_SUPABASE: '当前站点使用独立账号，不接受旧票据',
   AUTH_PROVIDER_LOCAL: '当前站点未启用独立邮箱确认',
+  RESPONSE_TOO_LARGE: '抓取页面内容过大',
+  PRIMARY_DOMAIN_UNVERIFIED: '店铺主域名尚未验证',
+  FETCH_REQUIRED: '缺少页面抓取能力',
+  NOT_HTML: '页面返回的不是可体检的网页',
+  STORE_PASSWORD_PROTECTED: '店铺开启密码保护',
+  THEME_COPY_REQUIRED: '还没有可写入的未发布主题副本',
+  THEME_LAYOUT_MISSING: '主题缺少页面骨架文件',
+  THEME_LAYOUT_INVALID: '主题页面骨架不完整',
+  PAGE_METAFIELD_INVALID: '页面搜索或结构化数据未回读',
   PLAN_SERVICE_DENIED: '套餐服务不可用或工单状态已改变',
   TEAM_ONLY: '仅限内测团队邮箱',
   ACCOUNT_CONFLICT: '同一邮箱存在多个旧账号或身份绑定冲突',
@@ -1478,6 +1672,32 @@ const SCRIPT_LABELS = {
   THEME_PACKAGE_EMPTY: '主题包目录为空',
   THEME_DUPLICATE_FAILED: '复制主题失败',
   THEME_PACKAGE_PARTIAL: '完整主题写入中断',
+  ACCESS_TOKEN_REQUIRED: '缺少 Shopify 访问令牌',
+  SHOPIFY_APP_CLIENT_SECRET_MISSING: '未配置 Shopify App Client Secret',
+  SHOPIFY_APP_CLIENT_ID_MISSING: '未配置 Shopify App Client ID',
+  SHOPIFY_ID_TOKEN_INVALID: 'Shopify 会话令牌无效',
+  SHOPIFY_ID_TOKEN_EXPIRED: 'Shopify 会话令牌已过期',
+  SHOPIFY_SCOPES_MISSING: 'Shopify 授权缺少必需权限',
+  SHOPIFY_TOKEN_EXCHANGE_FAILED: 'Shopify 嵌入式授权换取失败',
+  SHOPIFY_APP_OWNER_REQUIRED: '无法创建店铺独立会话',
+  SHOPIFY_APP_SESSION_REQUIRED: '需要 Shopify 嵌入式店铺会话',
+  PAYMENT_REQUIRED: '需要先批准 Shopify 订阅',
+  BILLING_CLIENT_REQUIRED: '无法建立 Shopify 账单客户端',
+  BILLING_RETURN_URL_INVALID: '订阅返回地址无效',
+  BILLING_GRAPHQL_FAILED: 'Shopify 账单请求失败',
+  BILLING_USER_ERROR: 'Shopify 拒绝创建订阅',
+  BILLING_CONFIRMATION_MISSING: '缺少订阅确认链接',
+  BILLING_SUBSCRIPTION_INVALID: '订阅变更通知无效',
+  BILLING_VERIFY_FAILED: '读取 Shopify 订阅状态失败',
+  STORE_NOT_SHOPIFY: '商品只能挂到 Shopify 店铺',
+  INCOMPLETE: '报关资料不完整，不能标记已申报',
+  STATUS_USE_PUBLISH: '不能通过编辑直接改上架状态',
+  REFRESH_TOKEN_MISSING: '缺少 Shopify 刷新令牌',
+  FETCH_UNAVAILABLE: '网络请求能力不可用',
+  SHOPIFY_REFRESH_NETWORK: '连接 Shopify 刷新授权失败',
+  SHOPIFY_REFRESH_FAILED: 'Shopify 拒绝刷新授权',
+  VAULT_RESOLVE_FAILED: '读取门户 Shopify 凭证失败',
+  VAULT_REFRESH_SAVE_FAILED: '刷新后的凭证写回失败',
   STORE_NOT_FOUND: '找不到这家店，或不属于当前账号',
   STORE_IN_USE: '店铺还挂着商品或订单，不能删',
   STORE_CLOSED: '店铺已关闭，不能挂新账',

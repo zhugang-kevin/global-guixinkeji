@@ -200,8 +200,11 @@ const GOOD_PAGE = `<!doctype html><html lang="en-US"><head>
     }, T);
     ok('手工录入结算单成功', directSet.body.ok === true && directSet.body.settlement.netForeign === 250);
     const cus2 = await req('POST', '/api/customs/add', {
-      items: [{ nameCn: '牦牛绒披肩', nameEn: 'Yak Wool Shawl', qty: 1, weightKg: 0.4, amountUsd: 45, destCountry: 'US' }],
-      carrier: '4PX', trackingNos: ['TRK-777']
+      items: [{ orderNo: 'ETSY-9002', hsCode: '6214.30', nameCn: '牦牛绒披肩', nameEn: 'Yak Wool Shawl', qty: 1, unit: '件', weightKg: 0.4, amountUsd: 45, destCountry: 'US' }],
+      carrier: '4PX', trackingNos: ['TRK-777'],
+      domesticConsignor: '测试出口企业', domesticConsignorCode: '91360000TEST00001X', overseasConsignee: 'Test Buyer',
+      tradeCountry: 'US', transportMode: '空运', tradeTerms: 'FOB', currency: 'USD', grossWeightKg: 1,
+      packageCount: 1, packageType: '纸箱', invoiceNo: 'INV-004'
     }, T);
     ok('报关批次创建成功', cus2.body.ok === true && !!cus2.body.batch.id);
     const CB = cus2.body.batch.id;

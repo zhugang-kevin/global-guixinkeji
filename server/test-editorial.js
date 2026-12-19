@@ -344,11 +344,14 @@ test('studio offers a collection tab with category, and article still has no cat
   assert.ok(byId('cp_out_content'), 'collection has content output');
   actions['act.copy.type']('article');
   assert.equal(byId('cp_out_category'), null, 'article keeps no category');
+  const loc = byId('cp_locale');
+  assert.ok(loc && /阿拉伯语/.test(loc.innerHTML) && /中文/.test(loc.innerHTML) && /英语/.test(loc.innerHTML) && /法语/.test(loc.innerHTML) && /俄语/.test(loc.innerHTML) && /西班牙语/.test(loc.innerHTML), '语言选择只列出联合国六种官方语言');
+  assert.ok(!/日语|德语/.test(loc.innerHTML), '不包含其他语种');
 });
 
 const pushDraft = require('./shopify-draft-push');
 
-test('draft push creates Shopify drafts only: product DRAFT, article hidden, collection refused', async () => {
+test('draft push creates Shopify drafts only: product DRAFT, article hidden, collection updates existing only', async () => {
   const calls = [];
   const clientFactory = () => ({ request: async (url, req) => {
     const body = JSON.parse(req.body);
@@ -379,7 +382,8 @@ test('draft push creates Shopify drafts only: product DRAFT, article hidden, col
   assert.equal(av.author.name, 'Test Store');
   assert.equal(av.summary, 'sum');
   assert.ok(a.warnings.length >= 1, 'article SEO warning visible');
-  assert.equal((await pushDraft.pushDraft({ ...base, type: 'collection' })).code, 'COLLECTION_NO_DRAFT');
+  assert.equal((await pushDraft.pushDraft({ ...base, type: 'collection' })).code, 'COLLECTION_HANDLE_REQUIRED');
+  assert.equal((await pushDraft.pushDraft({ ...base, type: 'collection', fields: { ...base.fields, collection_handle: 'existing-collection' } })).code, 'COLLECTION_NOT_FOUND');
   assert.equal((await pushDraft.pushDraft({ ...base, type: 'product', fields: { title: '', content: 'x' } })).code, 'TITLE_REQUIRED');
 });
 
@@ -389,8 +393,16 @@ test('draft actually contains approved answers and references, and never renders
     fields: { title: 'A guide', content: 'Details', question: 'What?', answer: '<script>test</script>',
       reference: 'https://example.test/source', related: 'javascript:alert(1)' },
     vaultResolve: async () => ({}), clientFactory: () => ({ request: async (_, req) => {
-      saved = JSON.parse(req.body).variables.input;
-      return { status: 200, json: { data: { productCreate: { product: { id: 'gid://shopify/Product/9', status: 'DRAFT' }, userErrors: [] } } } };
+      const body = JSON.parse(req.body);
+      if (/productCreate/.test(body.query)) {
+        saved = body.variables.input;
+        return { status: 200, json: { data: { productCreate: { product: { id: 'gid://shopify/Product/9', handle: 'a-guide', title: 'A guide', status: 'DRAFT', seo: body.variables.input.seo || null }, userErrors: [] } } } };
+      }
+      if (/metafieldsSet/.test(body.query)) {
+        const m = body.variables.metafields || [];
+        return { status: 200, json: { data: { metafieldsSet: { metafields: m.map(({ namespace, key, value }, i) => ({ id: 'mf' + i, namespace, key, value })), userErrors: [] } } } };
+      }
+      return { status: 200, json: { data: {} } };
     } }) });
   assert.equal(r.ok, true);
   assert.match(saved.descriptionHtml, /What\?/);
@@ -426,8 +438,8 @@ test('studio pushes the current draft to Shopify via the push-draft API', async 
   assert.match(byId('cp_push_msg').textContent, /已建草稿/);
   assert.match(byId('cp_push_msg').textContent, /123/);
   actions['act.copy.type']('collection');
-  assert.equal(byId('cp_shop'), null, 'collection hides push controls');
-  assert.ok(byId('cp_push_note'), 'collection shows explanation');
+  assert.ok(byId('cp_shop') && byId('cp_collection_handle'), 'collection provides existing-collection update controls');
+  assert.ok(byId('cp_push_note'), 'collection explains it will not create a new collection');
 });
 
 test('drafts load from and save to the editor bridge', async () => {

@@ -17,6 +17,8 @@ const { spawnSync } = require("child_process");
 const shopifyCore = require("./shopify-core");
 const shopifyVault = require("./shopify-vault");
 const shopifyClient = require("./shopify-client");
+const shopifySeoAudit = require("./shopify-seo-audit");
+const piiCrypto = require("./pii-crypto");
 
 const FILE = "shopify-deliveries.json";
 const INTAKE_OWNER = "intake@guixinkeji.cn";
@@ -27,10 +29,10 @@ const REQUIRED_SCOPES = [
 const OPTIONAL_SCOPES = [
   "write_online_store_navigation", "read_themes", "write_themes", "write_orders", "write_fulfillments"
 ];
-const PAGE_HANDLES = ["about", "faq", "shipping", "returns", "privacy", "terms"];
+const PAGE_HANDLES = ["about", "faq", "shipping", "returns", "privacy", "terms", "contact", "compatibility"];
 const PAGE_TITLES = {
   about: "About", faq: "FAQ", shipping: "Shipping",
-  returns: "Returns", privacy: "Privacy", terms: "Terms"
+  returns: "Returns", privacy: "Privacy", terms: "Terms", contact: "Contact", compatibility: "Compatibility"
 };
 
 const CHECKLIST = [
@@ -40,7 +42,7 @@ const CHECKLIST = [
   },
   {
     key: "credential", group: "接入", label: "店铺授权凭证", mode: "auto",
-    guide: "商家在 Shopify 后台创建 Custom App，授予商品/渠道/订单/内容权限，把 Token 交给规芯门户加密保存。"
+    guide: "在「我的店铺 → Shopify 一键连接」由商家在 Shopify 官方授权页确认权限；平台保存加密凭证并自动刷新，不要求商家手工复制 Token。"
   },
   {
     key: "scopes", group: "接入", label: "API 权限范围", mode: "auto",
@@ -68,7 +70,7 @@ const CHECKLIST = [
   },
   {
     key: "navigation", group: "内容", label: "导航菜单", mode: "partial",
-    guide: "系统可读取菜单结构；写入菜单需要 write_online_store_navigation 权限。缺权限时不要手工假装已自动完成。"
+    guide: "系统可读取菜单结构并写入含子菜单的主导航（Shop / About 分组）；写入需要 write_online_store_navigation 权限，主题 Header 读取 main-menu 后自动显示下拉子菜单。"
   },
   {
     key: "products", group: "商品", label: "商品导入与上架", mode: "auto",
@@ -76,7 +78,7 @@ const CHECKLIST = [
   },
   {
     key: "webhooks", group: "运营", label: "订单/商品 Webhook", mode: "auto",
-    guide: "注册 products/create|update|delete、orders/create|updated|paid|cancelled|edited、refunds/create、fulfillments/create|update。"
+    guide: "注册 products/create|update|delete、orders/create|updated|paid|cancelled|edited、orders/fulfilled|partially_fulfilled、refunds/create。"
   },
   {
     key: "orders", group: "运营", label: "订单同步与首单", mode: "auto",
@@ -88,8 +90,36 @@ const CHECKLIST = [
   }
 ];
 
-function loadAll() { return store.load(FILE, []); }
-function saveAll(arr) { store.save(FILE, arr); }
+const CONTACT_PII_FIELDS = ["clientName", "supportEmail", "contactEmail", "contactName", "notes"];
+function sealContact(rec) {
+  if (!rec || typeof rec !== "object") return rec;
+  if (rec.contactPiiEnc && !CONTACT_PII_FIELDS.some(f => rec[f])) return rec;
+  const pii = {};
+  let has = false;
+  for (const f of CONTACT_PII_FIELDS) {
+    if (rec[f] !== undefined && rec[f] !== null && rec[f] !== "") { pii[f] = rec[f]; has = true; }
+  }
+  if (!has) return rec;
+  const out = Object.assign({}, rec);
+  for (const f of CONTACT_PII_FIELDS) delete out[f];
+  out.contactPiiEnc = piiCrypto.encryptJson(pii);
+  return out;
+}
+function unsealContact(rec) {
+  if (!rec || typeof rec !== "object" || !rec.contactPiiEnc) return rec;
+  const out = Object.assign({}, rec);
+  try {
+    const pii = piiCrypto.decryptJson(out.contactPiiEnc);
+    for (const f of CONTACT_PII_FIELDS) if (pii && pii[f] !== undefined) out[f] = pii[f];
+    delete out.contactPiiEnc;
+  } catch (e) {
+    delete out.contactPiiEnc;
+    out.contactPiiError = true;
+  }
+  return out;
+}
+function loadAll() { return store.load(FILE, []).map(unsealContact); }
+function saveAll(arr) { store.save(FILE, arr.map(sealContact)); }
 function now() { return new Date().toISOString(); }
 function txt(v) { return v === undefined || v === null ? "" : String(v).trim(); }
 function escapeHtml(v) {
@@ -176,7 +206,7 @@ function revokeRealStoreUnlocked(id, owner, role, reason, accessOwner) {
 const ADMIN_PATHS = {
   intake: "交付团队内部：客户需求表 → 市场/品类/语言/支付主体/发货方式/退货口径",
   credential: "Shopify 后台 → 设置 → 应用和销售渠道 → 开发应用 → 创建应用 → 配置 Admin API 权限 → 安装 → 复制 Admin API 访问令牌",
-  scopes: "开发应用 → 配置 Admin API 权限：商品读写、渠道读写、订单只读、库存读写、内容读写；导航/主题/订单写入按需追加",
+  scopes: "通过 Guixin Connector 官方授权页确认：商品读写、渠道读写、订单只读、库存读写、内容读写、文件读写、主题读写与在线商店导航；少授权时系统会明确列出缺失权限。",
   domain: "Shopify 后台 → 设置 → 域名 → 连接现有域名 → 按提示改 DNS",
   payments: "Shopify 后台 → 设置 → 收款 → 开通 Shopify Payments 或第三方支付（KYC 由商家主体完成）",
   shipping_tax: "Shopify 后台 → 设置 → 发货和配送（区域/运费模板）；设置 → 税费和关税",
@@ -240,10 +270,14 @@ function intake(input) {
   if (!market) return { ok: false, code: "MARKET_REQUIRED", msg: "请填目标市场" };
   if (!category) return { ok: false, code: "CATEGORY_REQUIRED", msg: "请填品类" };
   if (b.consent !== true) return { ok: false, code: "CONSENT_REQUIRED", msg: "请勾选同意我们联系你" };
+  const recent = loadAll().find(r => r && r.source === "public-intake" && r.contactEmail === email && r.status !== "archived" &&
+    Number.isFinite(Date.parse(r.createdAt)) && Date.now() - Date.parse(r.createdAt) < 10 * 60 * 1000);
+  if (recent) return { ok: true, id: recent.id, duplicate: true, message: "需求已提交，我们会在 1 个工作日内联系你" };
   const created = create(INTAKE_OWNER, {
     clientName: name, market, category, shopDomain: b.shopDomain,
     supportEmail: email, returnDays: b.returnDays, notes: b.needs || b.notes,
-    source: "public-intake", contactName: name, contactEmail: email
+    source: "public-intake", contactName: name, contactEmail: email,
+    consentAt: now(), consentSource: "public-intake"
   });
   if (!created.ok) return created;
   return { ok: true, id: created.project.id, message: "需求已提交，我们会在 1 个工作日内联系你" };
@@ -286,6 +320,8 @@ function createUnlocked(owner, input) {
     source: txt(b.source) || "manual",
     contactName: txt(b.contactName),
     contactEmail: txt(b.contactEmail),
+    consentAt: txt(b.consentAt) || null,
+    consentSource: txt(b.consentSource) || null,
     returnDays: Number(b.returnDays) > 0 ? Math.min(365, Math.floor(Number(b.returnDays))) : 0,
     notes: txt(b.notes).slice(0, 2000),
     themePackage,
@@ -369,7 +405,7 @@ async function resolveClient(owner, shopDomain, opts) {
   try { credential = await resolver(owner, shopDomain); }
   catch (e) { return { ok: false, code: e.code || "SHOPIFY_NOT_READY", msg: String(e.message || e) }; }
   const client = o.client || shopifyClient.createClient({
-    shopDomain, accessToken: credential.accessToken, timeoutMs: 15000
+    shopDomain, accessToken: credential.accessToken, onRefresh: credential.onRefresh, timeoutMs: 15000
   });
   return { ok: true, credential, client };
 }
@@ -389,8 +425,8 @@ function webhookMiss(topics) {
   const set = new Set((topics || []).map(x => String(x)));
   const need = [
     "PRODUCTS_CREATE", "PRODUCTS_UPDATE", "PRODUCTS_DELETE", "ORDERS_CREATE", "ORDERS_UPDATED",
-    "ORDERS_PAID", "ORDERS_CANCELLED", "ORDERS_EDITED", "REFUNDS_CREATE",
-    "FULFILLMENTS_CREATE", "FULFILLMENTS_UPDATE"
+    "ORDERS_PAID", "ORDERS_CANCELLED", "ORDERS_EDITED", "ORDERS_FULFILLED", "ORDERS_PARTIALLY_FULFILLED", "REFUNDS_CREATE",
+    "APP_UNINSTALLED", "APP_SUBSCRIPTIONS_UPDATE"
   ];
   return need.filter(t => !set.has(t));
 }
@@ -540,7 +576,7 @@ async function runCheck(rec, opts) {
     else {
       const drafts = PAGE_HANDLES.filter(h => !pages[h].isPublished);
       if (drafts.length) set("pages", "warn", "页面已存在但未发布：" + drafts.join("、"), { drafts }, "PAGES_DRAFT");
-      else set("pages", "pass", "6 个基础页面都已存在并发布", { pages: PAGE_HANDLES });
+      else set("pages", "pass", PAGE_HANDLES.length + " 个基础页面都已存在并发布", { pages: PAGE_HANDLES });
     }
   }
 
@@ -700,21 +736,56 @@ function pageCopy(rec) {
     terms: "<h2>Orders</h2><p>By placing an order you agree to these terms. An order is accepted when we confirm it; we may refuse or cancel an order for stock, pricing errors, suspected fraud or legal reasons.</p>" +
       "<h2>Prices and payment</h2><p>Prices and the currency are shown at checkout. Taxes, shipping and any duties are shown before you pay where applicable.</p>" +
       "<h2>Shipping and returns</h2><p>Shipping is described on the <a href=\"/pages/shipping\">Shipping</a> page. Returns are described on the <a href=\"/pages/returns\">Returns</a> page. Nothing in these terms limits rights you have under mandatory consumer law.</p>" +
-      "<h2>Contact</h2><p>Questions about these terms: " + email + ".</p>"
+      "<h2>Contact</h2><p>Questions about these terms: " + email + ".</p>",
+    contact: "<h2>Contact us</h2><p>For product questions, order support or returns, email <a href=\"mailto:" + email + "\">" + email + "</a>. Include your order number when writing about an existing order.</p>" +
+      "<h2>Response times</h2><p>We reply during business days. Response times can vary during holidays or peak periods; we do not guarantee an instant reply.</p>" +
+      "<h2>Returns</h2><p>Before sending anything back, contact us so we can confirm eligibility and provide the return address.</p>",
+    compatibility: "<h2>Check compatibility before you buy</h2><p>Compatibility information on this site is shown only when the product listing includes verified specifications such as connector type, power profile, protocol or supported device models.</p>" +
+      "<h2>What we do not claim</h2><p>We do not guarantee compatibility with devices or standards that are not stated on the product page. If a listing does not state a specification you need, email " + email + " before ordering.</p>" +
+      "<h2>How to verify</h2><p>Compare the specifications on the product page with your device manual or the connector label. Specifications can vary by model and region.</p>"
   };
 }
 
-function pageInput(rec, handle, copy, published) {
+function pageStructuredData(rec, base, handle, copyText) {
+  if (!base) return null;
+  const brand = rec.clientName || rec.shopDomain || "Store";
+  const title = PAGE_TITLES[handle] || handle;
+  const canonical = base + "/pages/" + handle;
+  const pageType = handle === "about" ? "AboutPage" : (handle === "contact" ? "ContactPage" : "WebPage");
+  const graph = [
+    { "@type": pageType, "@id": canonical + "#webpage", url: canonical, name: title + " | " + brand,
+      description: brand + " - " + title + " information.", isPartOf: { "@type": "WebSite", url: base + "/" }, inLanguage: rec.language || "en" },
+    { "@type": "BreadcrumbList", itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: base + "/" },
+      { "@type": "ListItem", position: 2, name: title, item: canonical }
+    ] }
+  ];
+  if (handle === "faq") {
+    const faq = faqFromHtml(copyText);
+    if (faq.length) graph.push({
+      "@type": "FAQPage", "@id": canonical + "#faq",
+      mainEntity: faq.map(x => ({ "@type": "Question", name: x.q, acceptedAnswer: { "@type": "Answer", text: x.a } }))
+    });
+  }
+  return { "@context": "https://schema.org", "@graph": graph };
+}
+
+function pageInput(rec, handle, copy, published, schema) {
   const title = PAGE_TITLES[handle];
+  const brand = rec.clientName || "Store";
+  const metafields = [
+    { namespace: "global", key: "title_tag", type: "single_line_text_field", value: (title + " | " + brand).slice(0, 70) },
+    { namespace: "global", key: "description_tag", type: "single_line_text_field", value: (brand + " - " + title + " information.").slice(0, 320) }
+  ];
+  if (schema) {
+    metafields.push({ namespace: "guixin_seo", key: "structured_data", type: "single_line_text_field", value: JSON.stringify(schema) });
+  }
   return {
     title,
     handle,
     body: copy,
     isPublished: !!published,
-    seo: {
-      title: title + " | " + (rec.clientName || "Store"),
-      description: (rec.clientName || "Store") + " - " + title + " information."
-    }
+    metafields
   };
 }
 
@@ -733,44 +804,52 @@ async function applyPages(id, owner, opts) {
   if (!base.ok) return { ok: false, code: base.code, msg: base.msg };
   const scopes = scopeSet((base.data.currentAppInstallation || {}).accessScopes);
   if (!scopes.has("write_content")) {
-    return { ok: false, code: "SHOPIFY_SCOPES_MISSING", msg: "缺少 write_content 权限，不能创建/更新页面。到 Custom App 增加权限并重新授权后再试。", missing: ["write_content"] };
+    return { ok: false, code: "SHOPIFY_SCOPES_MISSING", msg: "缺少 write_content 权限，不能创建/更新页面。请在「我的店铺」重新完成 Shopify 一键连接并确认内容权限后再试。", missing: ["write_content"] };
   }
 
   const existing = await listPages(resolved.client, "DeliveryPageLookup");
   if (!existing.ok) return { ok: false, code: existing.code, msg: existing.msg };
   const found = pageSet(existing.items);
   const copy = pageCopy(rec);
+  const schemaBase = verifiedStoreBase(rec);
   const results = [];
   for (const handle of PAGE_HANDLES) {
-    const input = pageInput(rec, handle, copy[handle], o.publish === true);
+    const schema = pageStructuredData(rec, schemaBase, handle, copy[handle]);
+    const input = pageInput(rec, handle, copy[handle], o.publish === true, schema);
     const hit = found[handle];
     let r;
     if (hit) {
       r = await gql(resolved.client, `mutation DeliveryPageUpdate($id: ID!, $page: PageUpdateInput!) {
-        pageUpdate(id: $id, page: $page) { page { id handle title isPublished } userErrors { field message } }
+        pageUpdate(id: $id, page: $page) { page { id handle title isPublished metafields(first: 20) { nodes { namespace key value } } } userErrors { field message } }
       }`, { id: hit.id, page: input });
     } else {
       r = await gql(resolved.client, `mutation DeliveryPageCreate($page: PageCreateInput!) {
-        pageCreate(page: $page) { page { id handle title isPublished } userErrors { field message } }
+        pageCreate(page: $page) { page { id handle title isPublished metafields(first: 20) { nodes { namespace key value } } } userErrors { field message } }
       }`, { page: input });
     }
     if (!r.ok) { results.push({ handle, ok: false, code: r.code, msg: r.msg }); continue; }
     const payload = r.data.pageCreate || r.data.pageUpdate || {};
     const errs = payload.userErrors || [];
     if (errs.length || !payload.page || !payload.page.id) { results.push({ handle, ok: false, code: errs.length ? "USER_ERROR" : "PAGE_WRITE_INVALID", msg: errs.length ? errs.map(e => e.message).join("；") : "Shopify 未返回有效的页面写入结果" }); continue; }
-    results.push({ handle, ok: true, page: payload.page });
+    const remoteMf = (payload.page.metafields && payload.page.metafields.nodes) || [];
+    if (input.metafields.some(m => !remoteMf.some(x => x.namespace === m.namespace && x.key === m.key && String(x.value) === String(m.value)))) {
+      results.push({ handle, ok: false, code: "PAGE_METAFIELD_INVALID", msg: "Shopify 未回读页面 SEO 或结构化数据字段" });
+      continue;
+    }
+    results.push({ handle, ok: true, page: payload.page, structuredData: !!schema });
   }
   const okAll = results.every(x => x.ok);
   rec.pages = {
     appliedAt: now(),
     ids: results.filter(x => x.ok).reduce((acc, x) => { acc[x.handle] = x.page && x.page.id; return acc; }, {}),
     published: o.publish === true,
+    structuredDataFiles: results.filter(x => x.ok && x.structuredData).length,
     results
   };
   rec.updatedAt = now();
-  rec.history = (rec.history || []).concat([{ at: now(), action: "pages", detail: "生成页面：" + results.filter(x => x.ok).length + "/" + results.length }]).slice(-100);
+  rec.history = (rec.history || []).concat([{ at: now(), action: "pages", detail: "生成页面：" + results.filter(x => x.ok).length + "/" + results.length + "（含结构化数据 " + results.filter(x => x.ok && x.structuredData).length + " 页）" }]).slice(-100);
   saveAll(arr);
-  return { ok: okAll, code: okAll ? null : "PAGE_PARTIAL", msg: okAll ? "6 个页面已写入 Shopify" : "部分页面写入失败，逐条查看 results", pages: rec.pages, project: publicRec(rec) };
+  return { ok: okAll, code: okAll ? null : "PAGE_PARTIAL", msg: okAll ? "6 个页面已写入 Shopify，SEO 与结构化数据字段已回读" : "部分页面写入失败，逐条查看 results", pages: rec.pages, project: publicRec(rec) };
 }
 
 function stripHtml(v) {
@@ -942,7 +1021,7 @@ function buildSeoPack(id, owner) {
       description: p.metaDescription
     }))
   };
-  rec.seoPack = { generatedAt: pack.generatedAt, domain: pack.domain, pageCount: pack.pageCount, hasFaq: !!(faqPage && faqPage.schema["@graph"].some(x => x["@type"] === "FAQPage")) };
+  rec.seoPack = { generatedAt: pack.generatedAt, domain: pack.domain, pageCount: pack.pageCount, hasFaq: !!(faqPage && faqPage.schema["@graph"].some(x => x["@type"] === "FAQPage")), deployment: "pack_only" };
   rec.updatedAt = now();
   rec.history = (rec.history || []).concat([{ at: now(), action: "seo-pack", detail: "生成 SEO/AI 资料包：" + pack.pageCount + " 页" }]).slice(-100);
   saveAll(arr);
@@ -965,7 +1044,7 @@ async function applyNavigation(id, owner, opts) {
   if (!scopes.has("write_online_store_navigation")) {
     return {
       ok: false, code: "SHOPIFY_SCOPES_MISSING",
-      msg: "缺少 write_online_store_navigation 权限，不能写入菜单。到 Custom App 增加权限并重新授权后再试。",
+      msg: "缺少 write_online_store_navigation 权限，不能写入菜单。请在「我的店铺」重新完成 Shopify 一键连接并确认在线商店导航权限后再试。",
       missing: ["write_online_store_navigation"]
     };
   }
@@ -979,10 +1058,19 @@ async function applyNavigation(id, owner, opts) {
   const host = String(((shopOut.data.shop || {}).primaryDomain || {}).host || "").replace(/\/+$/, "");
   const root = host ? "https://" + host : "";
   const pages = new Set(pageOut.items.map(p => String(p.handle)));
+  const shopChildren = [
+    { title: "All products", type: "HTTP", url: root + "/collections/all" },
+    { title: "Collections", type: "HTTP", url: root + "/collections" }
+  ];
+  const aboutChildren = [
+    { title: "About us", type: "HTTP", url: root + "/pages/about" },
+    { title: "FAQ", type: "HTTP", url: root + "/pages/faq" }
+  ];
+  if (pages.has("contact")) aboutChildren.push({ title: "Contact", type: "HTTP", url: root + "/pages/contact" });
   const items = [
     { title: "Home", type: "HTTP", url: root + "/" },
-    { title: "Shop", type: "HTTP", url: root + "/collections/all" },
-    { title: "About", type: "HTTP", url: root + "/pages/about" },
+    { title: "Shop", type: "HTTP", url: root + "/collections/all", items: shopChildren },
+    { title: "About", type: "HTTP", url: root + "/pages/about", items: aboutChildren },
     { title: "FAQ", type: "HTTP", url: root + "/pages/faq" }
   ];
   if (pages.has("contact")) items.push({ title: "Contact", type: "HTTP", url: root + "/pages/contact" });
@@ -1008,9 +1096,9 @@ async function applyNavigation(id, owner, opts) {
   const errs = payload.userErrors || [];
   if (errs.length) return { ok: false, code: "USER_ERROR", msg: errs.map(e => e.message).join("；") };
   if (!payload.menu || !payload.menu.id) return { ok: false, code: "MENU_WRITE_INVALID", msg: "Shopify 未返回有效的菜单写入结果" };
-  rec.navigation = { appliedAt: now(), menu: payload.menu, items };
+  rec.navigation = { appliedAt: now(), menu: payload.menu, items, submenuCount: items.reduce((n, x) => n + (Array.isArray(x.items) ? x.items.length : 0), 0) };
   rec.updatedAt = now();
-  rec.history = (rec.history || []).concat([{ at: now(), action: "navigation", detail: "更新菜单：" + items.length + " 项" }]).slice(-100);
+  rec.history = (rec.history || []).concat([{ at: now(), action: "navigation", detail: "更新菜单：" + items.length + " 项（含子菜单 " + items.reduce((n, x) => n + (Array.isArray(x.items) ? x.items.length : 0), 0) + " 项）" }]).slice(-100);
   saveAll(arr);
   return { ok: true, msg: "导航菜单已更新", menu: payload.menu, items, project: publicRec(rec) };
 }
@@ -1052,6 +1140,17 @@ function themeSectionLiquid(rec) {
       <div style="margin-top:8px">{{ block.settings.a }}</div>
     </details>
   {% endfor %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {% for block in section.blocks %}{% if block.settings.q != blank and block.settings.a != blank %}
+      {"@type":"Question","name":{{ block.settings.q | json }},"acceptedAnswer":{"@type":"Answer","text":{{ block.settings.a | strip_html | strip_newlines | json }}}}{% unless forloop.last %},{% endunless %}
+      {% endif %}{% endfor %}
+    ]
+  }
+  </script>
 </section>
 {% schema %}
 {
@@ -1527,6 +1626,153 @@ async function installThemePackage(id, owner, opts) {
   };
 }
 
+function structuredDataSnippet(opts) {
+  const o = opts || {};
+  const parts = [];
+  if (o.includeProduct !== false) parts.push(`{%- if template.name == 'product' and product -%}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": {{ product.title | json }},
+  "description": {{ product.description | strip_html | truncate: 1000 | json }},
+  "url": {{ shop.url | append: product.url | json }},
+  {%- if product.featured_image -%}"image": [{% for image in product.images %}{{ image | image_url: width: 1200 | prepend: 'https:' | json }}{% unless forloop.last %},{% endunless %}{% endfor %}],{%- endif -%}
+  {%- if product.type != blank -%}"category": {{ product.type | json }},{%- endif -%}
+  "brand": { "@type": "Brand", "name": {{ shop.name | json }} },
+  "offers": [
+    {%- for variant in product.variants -%}
+    {"@type":"Offer","sku":{{ variant.sku | json }},"price":{{ variant.price | divided_by: 100.0 | json }},"priceCurrency":{{ cart.currency.iso_code | default: shop.currency | json }},"availability":{% if variant.available %}"https://schema.org/InStock"{% else %}"https://schema.org/OutOfStock"{% endif %},"url":{{ shop.url | append: variant.url | json }}}{% unless forloop.last %},{% endunless %}
+    {%- endfor -%}
+  ]
+}
+</script>
+{%- endif -%}`);
+  if (o.includeOrganization !== false) parts.push(`<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {"@type":"Organization","name":{{ shop.name | json }},"url":{{ shop.url | json }},"description":{{ shop.description | default: shop.name | json }}{% if settings.logo %},"logo":{{ settings.logo | image_url: width: 512 | prepend: 'https:' | json }}{% endif %}},
+    {"@type":"WebSite","name":{{ shop.name | json }},"url":{{ shop.url | json }}}
+  ]
+}
+</script>`);
+  parts.push(`{%- if template.name == 'page' and page.metafields.guixin_seo.structured_data.value != blank -%}
+<script type="application/ld+json">{{ page.metafields.guixin_seo.structured_data.value }}</script>
+{%- endif -%}`);
+  return parts.join("\n");
+}
+
+function themeFileText(file) {
+  const body = (file && file.body) || {};
+  if (typeof body.content === "string") return body.content;
+  if (typeof body.contentBase64 === "string") return Buffer.from(body.contentBase64, "base64").toString("utf8");
+  return "";
+}
+
+async function installStructuredData(id, owner, opts) {
+  const o = opts || {};
+  const arr = loadAll();
+  const rec = arr.find(r => r.id === id && own(r, owner));
+  if (!rec) return { ok: false, code: "NOT_FOUND", msg: "交付项目不存在，或不属于当前账号" };
+  if (!realStoreAllowed(rec)) return stageBlocked(rec);
+  const targetId = rec.theme && rec.theme.themeId;
+  if (!targetId) return { ok: false, code: "THEME_COPY_REQUIRED", msg: "请先安装完整主题包到未发布副本，再写入结构化数据片段" };
+  const resolved = await resolveClient(rec.owner, rec.shopDomain, o);
+  if (!resolved.ok) return { ok: false, code: resolved.code, msg: resolved.msg };
+  const scopeOut = await gql(resolved.client, `query DeliveryThemeScopes { currentAppInstallation { accessScopes { handle } } }`);
+  if (!scopeOut.ok) return { ok: false, code: scopeOut.code, msg: scopeOut.msg };
+  const scopes = scopeSet((scopeOut.data.currentAppInstallation || {}).accessScopes);
+  const missingScopes = ["read_themes", "write_themes"].filter(scope => !scopes.has(scope));
+  if (missingScopes.length) return { ok: false, code: "SHOPIFY_SCOPES_MISSING", msg: "结构化数据写入需要 read_themes + write_themes 权限", missing: missingScopes };
+  const themeOut = await listThemes(resolved.client);
+  if (!themeOut.ok) return { ok: false, code: themeOut.code, msg: themeOut.msg };
+  const target = themeOut.themes.find(t => String(t.id) === String(targetId));
+  if (!target) return { ok: false, code: "THEME_DELIVERY_NOT_FOUND", msg: "待写入的未发布主题副本已不存在" };
+  if (String(target.role) === "MAIN") return { ok: false, code: "THEME_MAIN_WRITE_BLOCKED", msg: "禁止向线上 MAIN 主题写入结构化数据，请先使用未发布副本" };
+  if (target.processingFailed === true || target.processing === true) return { ok: false, code: target.processingFailed ? "THEME_PROCESSING_FAILED" : "THEME_PROCESSING", msg: "Shopify 仍在处理目标主题，暂停写入" };
+  const snapshot = await readThemeSnapshot(resolved.client, target.id);
+  if (!snapshot.ok) return { ok: false, code: snapshot.code, msg: snapshot.msg };
+  if (String(snapshot.theme.role) === "MAIN") return { ok: false, code: "THEME_MAIN_WRITE_BLOCKED", msg: "回读发现目标主题已是 MAIN，停止写入" };
+  const layoutFile = snapshot.files.find(f => f.filename === "layout/theme.liquid");
+  if (!layoutFile) return { ok: false, code: "THEME_LAYOUT_MISSING", msg: "主题缺少 layout/theme.liquid，无法安全挂载结构化数据片段" };
+  const allText = snapshot.files.map(themeFileText).join("\n");
+  const includeProduct = !/"@type"\s*:\s*"Product"/i.test(allText);
+  const includeOrganization = !/"@type"\s*:\s*"Organization"/i.test(allText);
+  const snippet = structuredDataSnippet({ includeProduct, includeOrganization });
+  const layoutText = themeFileText(layoutFile);
+  let layoutNew = layoutText;
+  if (!/guixin-structured-data/.test(layoutText)) {
+    const idx = layoutText.search(/<\/head>/i);
+    if (idx < 0) return { ok: false, code: "THEME_LAYOUT_INVALID", msg: "主题 layout/theme.liquid 缺少 </head>" };
+    layoutNew = layoutText.slice(0, idx) + "  {% render 'guixin-structured-data' %}\n" + layoutText.slice(idx);
+  }
+  const expected = [
+    { filename: "snippets/guixin-structured-data.liquid", bytes: Buffer.from(snippet, "utf8"), body: { type: "TEXT", value: snippet } },
+    { filename: "layout/theme.liquid", bytes: Buffer.from(layoutNew, "utf8"), body: { type: "TEXT", value: layoutNew } }
+  ];
+  const written = await upsertThemeFiles(resolved.client, target.id, expected.map(f => ({ filename: f.filename, body: f.body })), o);
+  if (!written.ok) return { ok: false, code: written.code, msg: written.msg };
+  const after = await readThemeSnapshot(resolved.client, target.id);
+  if (!after.ok) return { ok: false, code: after.code, msg: after.msg };
+  if (String(after.theme.role) === "MAIN") return { ok: false, code: "THEME_MAIN_WRITE_BLOCKED", msg: "回读发现目标主题已变为 MAIN，不能标记完成" };
+  const verification = verifyThemeFiles(after, expected);
+  if (!verification.ok) return { ok: false, code: "THEME_READBACK_MISMATCH", msg: "结构化数据片段回读不一致", verification };
+  const at = now();
+  return store.withFileLock(FILE, () => {
+    const latest = loadAll();
+    const current = latest.find(r => r.id === id && own(r, owner));
+    if (!current) return { ok: false, code: "NOT_FOUND", msg: "交付项目已不存在" };
+    const info = {
+      appliedAt: at, themeId: target.id, themeName: target.name,
+      filename: "snippets/guixin-structured-data.liquid", layoutInjected: true,
+      includeProductSchema: includeProduct, includeOrganizationSchema: includeOrganization,
+      verified: true, verification, requiresPublish: true
+    };
+    current.theme = Object.assign({}, current.theme, { structuredData: info });
+    current.updatedAt = at;
+    current.history = (current.history || []).concat([{ at, action: "structured-data", detail: "写入并回读结构化数据片段（Product=" + includeProduct + "，Organization=" + includeOrganization + "）" }]).slice(-100);
+    saveAll(latest);
+    return { ok: true, msg: "结构化数据片段已写入未发布主题副本并逐文件回读；Product=" + (includeProduct ? "新增" : "沿用主题已有") + "，Organization=" + (includeOrganization ? "新增" : "沿用主题已有"), structuredData: info, project: publicRec(current) };
+  });
+}
+
+async function auditStoreSeo(id, owner, opts) {
+  const o = opts || {};
+  const arr = loadAll();
+  const rec = arr.find(r => r.id === id && own(r, owner));
+  if (!rec) return { ok: false, code: "NOT_FOUND", msg: "交付项目不存在，或不属于当前账号" };
+  if (!realStoreAllowed(rec)) return stageBlocked(rec);
+  const base = verifiedStoreBase(rec);
+  if (!base) return { ok: false, code: "PRIMARY_DOMAIN_UNVERIFIED", status: 400, msg: "尚未回读到启用 HTTPS 的自有主域名，不能抓取真实店面" };
+  const warnings = [];
+  let handles = Array.isArray(o.productHandles) ? o.productHandles.slice(0, 3) : [];
+  if (!Array.isArray(o.productHandles)) {
+    const resolved = await resolveClient(rec.owner, rec.shopDomain, o);
+    if (!resolved.ok) warnings.push("无法通过 Admin API 读取商品 URL，本次只审计公开页面：" + resolved.code);
+    else {
+      const q = await gql(resolved.client, `query DeliveryAuditProducts { products(first: 3, sortKey: UPDATED_AT, reverse: true) { nodes { handle } } }`);
+      if (q.ok && q.data.products && Array.isArray(q.data.products.nodes)) handles = q.data.products.nodes.map(x => x && x.handle);
+      else warnings.push("无法读取商品列表，本次只审计公开页面");
+    }
+  }
+  const fetchImpl = o.fetchImpl || global.fetch;
+  const report = await shopifySeoAudit.auditStorefront({ baseUrl: base, productHandles: handles, fetchImpl, timeoutMs: o.timeoutMs });
+  if (!report.ok) return report;
+  report.warnings = warnings;
+  const at = now();
+  return store.withFileLock(FILE, () => {
+    const latest = loadAll();
+    const current = latest.find(r => r.id === id && own(r, owner));
+    if (!current) return { ok: false, code: "NOT_FOUND", msg: "交付项目已不存在" };
+    current.seoAudit = report;
+    current.updatedAt = at;
+    current.history = (current.history || []).concat([{ at, action: "seo-audit", detail: "实时抓取审计：" + report.auditedPages + "/" + report.pageCount + " 页（" + report.status + "）" }]).slice(-100);
+    saveAll(latest);
+    return { ok: true, report, project: publicRec(current) };
+  });
+}
+
 // 这些同步状态变更以文件锁包裹，跨进程并发时不互相覆盖；同一进程内可重入。
 function authorizeRealStore(id, owner, role, input, accessOwner) { return store.withFileLock(FILE, () => authorizeRealStoreUnlocked(id, owner, role, input, accessOwner)); }
 function revokeRealStore(id, owner, role, reason, accessOwner) { return store.withFileLock(FILE, () => revokeRealStoreUnlocked(id, owner, role, reason, accessOwner)); }
@@ -1537,8 +1783,8 @@ function markManual(id, owner, key, done, note) { return store.withFileLock(FILE
 
 module.exports = {
   FILE, CHECKLIST, PAGE_HANDLES, REQUIRED_SCOPES, OPTIONAL_SCOPES, INTAKE_OWNER,
-  list, listFor, get, create, update, check, applyPages, applyNavigation, buildSeoPack, installThemeSection, installThemePackage, markManual, claim, intake, checkDue, dueProjects,
+  list, listFor, get, create, update, check, applyPages, applyNavigation, buildSeoPack, installThemeSection, installThemePackage, installStructuredData, auditStoreSeo, markManual, claim, intake, checkDue, dueProjects,
   authorizeRealStore, revokeRealStore, authorizationView, realStoreAllowed,
   runCheck, checklistView, overall, publicRec,
-  _test: { gql, pageCopy, pageInput, webhookMiss, scopeSet, pageSet, themeFiles, themeFileBody, faqFromHtml }
+  _test: { gql, pageCopy, pageInput, pageStructuredData, structuredDataSnippet, webhookMiss, scopeSet, pageSet, themeFiles, themeFileBody, faqFromHtml }
 };

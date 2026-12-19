@@ -172,6 +172,13 @@ define({
   response: { required: ['ok', 'listing'] }
 });
 define({
+  id: 'listing.import', method: 'POST', path: '/api/listing/import', write: true,
+  module: 'listing', target: 'listings', entity: 'listing', event: 'listing.imported',
+  desc: '商家上传按 demo-catalog-template.xlsx 填写的 Excel，逐行校验后写入商品库草稿（不直接发布 Shopify）',
+  body: { fileBase64: S(true), fileName: S(false), storeId: S(false) },
+  response: { required: ['ok'] }
+});
+define({
   id: 'listing.update', method: 'POST', path: '/api/listing/update', write: true,
   module: 'listing', target: 'listings', entity: 'listing', event: 'listing.updated', partial: true,
   desc: '修改 Listing',
@@ -604,7 +611,7 @@ define({
   id: 'landing.save', method: 'POST', path: '/api/landing/pages', write: true,
   module: 'listing', target: 'landing_pages', event: 'landing.page.saved',
   desc: '商家自助落地页：选择行业模板、保存真实资料到平台页面配置',
-  body: { id: S(false), templateSlug: S(true), brandName: S(false), publicSlug: S(false), title: S(false), subtitle: S(false), imageUrl: S(false), ctaLabel: S(false), ctaUrl: S(false), seoTitle: S(false), seoDescription: S(false), faqs: A('object', false), shopDomain: S(false) },
+  body: { id: S(false), templateSlug: S(true), lang: S(false), brandName: S(false), publicSlug: S(false), title: S(false), subtitle: S(false), imageUrl: S(false), ctaLabel: S(false), ctaUrl: S(false), seoTitle: S(false), seoDescription: S(false), faqs: A('object', false), shopDomain: S(false) },
   response: { required: ['ok'] }
 });
 define({

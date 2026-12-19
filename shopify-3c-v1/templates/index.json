@@ -1,6 +1,26 @@
 {
   "sections": {
-    "hero": { "type": "main-hero", "settings": {} }
+    "hero": { "type": "main-hero", "settings": {} },
+    "values": {
+      "type": "value-props",
+      "blocks": {
+        "b1": { "type": "item", "settings": { "title": "Specs before promises", "text": "Product attributes are shown only when supplied by the merchant." } },
+        "b2": { "type": "item", "settings": { "title": "Clear compatibility", "text": "Check connector, power and device details before you buy." } },
+        "b3": { "type": "item", "settings": { "title": "Published policies", "text": "Shipping, returns and privacy policies are shown in the footer." } }
+      },
+      "block_order": ["b1", "b2", "b3"],
+      "settings": { "eyebrow": "WHY SHOP HERE", "heading": "Clear facts. Straight answers." }
+    },
+    "featured": { "type": "featured-collection", "settings": { "limit": 6 } },
+    "faq": {
+      "type": "faq-accordion",
+      "blocks": {
+        "q1": { "type": "qa", "settings": { "question": "How do I check compatibility?", "answer": "Open a product page and review the supplied connector, power and device specifications. Fields not supplied by the merchant are shown as not provided." } },
+        "q2": { "type": "qa", "settings": { "question": "Where are shipping and returns explained?", "answer": "The store policies linked in the footer describe shipping, returns, privacy and terms." } }
+      },
+      "block_order": ["q1", "q2"],
+      "settings": { "eyebrow": "FAQ", "heading": "Frequently asked questions" }
+    }
   },
-  "order": ["hero"]
+  "order": ["hero", "values", "featured", "faq"]
 }

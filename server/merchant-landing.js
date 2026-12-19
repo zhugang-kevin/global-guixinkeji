@@ -8,6 +8,7 @@ const core = require('./shopify-core');
 const vault = require('./shopify-vault');
 const clientLib = require('./shopify-client');
 const planLimits = require('./plan-limits');
+const languagePolicy = require('./language-policy');
 const BASE_URL = 'https://global.guixinkeji.cn';
 const FILE = 'merchant_landings.json';
 
@@ -55,6 +56,9 @@ function saveLocked(owner, input) {
     const quota = planLimits.assertQuota(owner, 'landingPages', arr.filter(x => x.owner === owner).length);
     if (!quota.ok) return quota;
   }
+  const rawLang = b.lang !== undefined ? clean(b.lang) : ((existing && existing.lang) || 'en');
+  const lang = languagePolicy.normalizeLocale(rawLang, 'en');
+  if (!lang) return { ok: false, code: 'LANGUAGE_UNSUPPORTED', msg: '仅支持联合国六种官方语言：阿拉伯语、中文、英语、法语、俄语、西班牙语' };
   const brandName = cleanSlice(b.brandName ?? existing?.brandName, 80);
   const title = cleanSlice(b.title ?? existing?.title, 140);
   const subtitle = cleanSlice(b.subtitle ?? existing?.subtitle, 600);
@@ -90,7 +94,7 @@ function saveLocked(owner, input) {
     record.unpublishedChanges = true;
   }
   Object.assign(record, {
-    templateSlug: tpl.slug, publicSlug, brandName, title, subtitle, imageUrl, ctaLabel, ctaUrl,
+    templateSlug: tpl.slug, publicSlug, lang, brandName, title, subtitle, imageUrl, ctaLabel, ctaUrl,
     seoTitle, seoDescription, faqs, shopDomain, status: existing ? existing.status : 'draft',
     updatedAt: now()
   });
@@ -133,7 +137,7 @@ function buildConfig(rec) {
   if (!tpl) return null;
   // Templates own the visual system, not the merchant's product facts.
   return {
-    slug: rec.publicSlug, lang: 'en', layout: tpl.layout, palette: tpl.palette,
+    slug: rec.publicSlug, lang: rec.lang || 'en', layout: tpl.layout, palette: tpl.palette,
     brand: { name: rec.brandName, mark: Array.from(rec.brandName)[0] },
     hero: { title: rec.title, subtitle: rec.subtitle, art: tpl.hero?.art,
       image: rec.imageUrl, imageAlt: rec.title, ctaPrimary: { label: rec.ctaLabel, href: rec.ctaUrl || '#lead' } },
@@ -208,7 +212,7 @@ async function publishShopify(owner, id, input, deps) {
   publishing.add(id);
   try {
     const credential = await (d.vaultResolve || vault.resolve)(owner, shopDomain, { fetchImpl: d.fetchImpl });
-    const client = (d.clientFactory || clientLib.createClient)({ shopDomain, accessToken: credential.accessToken, fetchImpl: d.fetchImpl });
+    const client = (d.clientFactory || clientLib.createClient)({ shopDomain, accessToken: credential.accessToken, onRefresh: credential.onRefresh, fetchImpl: d.fetchImpl });
     const handle = ('landing-' + rec.publicSlug).slice(0, 250);
     const check = await lookup(client, handle, rec.shopifyPage?.id);
     if (!check.ok) return check;

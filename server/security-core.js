@@ -65,6 +65,7 @@ const LIMITS = {
   auth: { max: 40, windowMs: 60 * 1000 },
   register: { max: 10, windowMs: 60 * 60 * 1000 },
   inquiry: { max: 12, windowMs: 10 * 60 * 1000 },
+  intake: { max: 8, windowMs: 10 * 60 * 1000 },
   reset: { max: 30, windowMs: 60 * 60 * 1000 },
   captcha: { max: 40, windowMs: 10 * 60 * 1000 },
   mfa: { max: 20, windowMs: 10 * 60 * 1000 },

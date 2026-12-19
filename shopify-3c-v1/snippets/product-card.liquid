@@ -1,7 +1,24 @@
-<article class="c3-card">
-  <a href="{{ product.url }}">
-    {% if product.featured_image %}<img src="{{ product.featured_image | image_url: width: 600 }}" alt="{{ product.featured_image.alt | default: product.title | escape }}" loading="lazy" width="{{ product.featured_image.width }}" height="{{ product.featured_image.height }}">{% endif %}
-    <h3>{{ product.title | escape }}</h3>
+<article class="c3-product-card">
+  <a class="c3-product-media" href="{{ product.url }}" aria-label="{{ product.title | escape }}">
+    {% if product.featured_image %}
+      <img src="{{ product.featured_image | image_url: width: 800 }}" alt="{{ product.featured_image.alt | default: product.title | escape }}" loading="lazy" width="{{ product.featured_image.width }}" height="{{ product.featured_image.height }}">
+    {% else %}
+      <span class="c3-product-placeholder" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="46" height="46" fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="14" width="44" height="36" rx="8"/><path d="M22 22h20M22 30h14"/></svg>
+      </span>
+    {% endif %}
+    {% unless product.available %}<span class="c3-badge c3-badge-muted">Sold out</span>{% endunless %}
+    {% if product.compare_at_price > product.price %}<span class="c3-badge">Sale</span>{% endif %}
   </a>
-  <div class="c3-spec">{{ product.price | money }}</div>
+  <div class="c3-product-body">
+    <div class="c3-product-meta">
+      {% if product.type != blank %}<span>{{ product.type | escape }}</span>{% endif %}
+      {% if product.available %}<span class="c3-stock c3-stock-in">In stock</span>{% else %}<span class="c3-stock">Sold out</span>{% endif %}
+    </div>
+    <h3><a href="{{ product.url }}">{{ product.title | escape }}</a></h3>
+    <div class="c3-product-foot">
+      <span class="c3-price">{{ product.price | money }}</span>
+      <span class="c3-product-link">View details <span aria-hidden="true">→</span></span>
+    </div>
+  </div>
 </article>

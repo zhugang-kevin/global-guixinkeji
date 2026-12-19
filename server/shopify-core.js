@@ -129,7 +129,8 @@ function normalizeFulfillment(raw) {
 
 function normalizeWebhook(topic, payload) {
   const t = trim(topic);
-  if (t === 'orders/create' || t === 'orders/updated' || t === 'orders/cancelled' || t === 'orders/paid') {
+  if (t === 'orders/create' || t === 'orders/updated' || t === 'orders/cancelled' || t === 'orders/paid' ||
+      t === 'orders/fulfilled' || t === 'orders/partially_fulfilled') {
     return { topic: t, kind: 'order', data: normalizeOrder(payload) };
   }
   if (t === 'orders/edited') {
@@ -143,6 +144,16 @@ function normalizeWebhook(topic, payload) {
   }
   if (t === 'products/create' || t === 'products/update') {
     return { topic: t, kind: 'product', data: normalizeProduct(payload) };
+  }
+  if (t === 'products/delete') {
+    return { topic: t, kind: 'product_delete', data: { id: String((payload && payload.id) == null ? '' : payload.id) } };
+  }
+  if (t === 'app_subscriptions/update') {
+    return { topic: t, kind: 'subscription', data: payload || {} };
+  }
+  if (t === 'app/uninstalled') {
+    const p = payload || {};
+    return { topic: t, kind: 'uninstall', data: { shopDomain: trim(p.myshopify_domain || p.domain || ''), name: trim(p.name || '') } };
   }
   return { topic: t, kind: 'other', data: payload };
 }

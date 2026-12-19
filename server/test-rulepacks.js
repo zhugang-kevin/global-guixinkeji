@@ -233,7 +233,9 @@ async function main() {
     '自定义包自己的未覆盖关键词也真实生效');
   fs.unlinkSync(path.join(DATA, 'rulepack_custom.json'));
   rulepacks.resetCustomCache();
-  ok(rulepacks.allPacks().length === 2, '删除自定义包文件并清缓存后回到 2 个内置包');
+  ok(rulepacks.allPacks().length === rulepacks.BUILTIN.length && rulepacks.BUILTIN.length >= 5, '删除自定义包文件并清缓存后回到内置规则包', rulepacks.allPacks().length);
+  ok(['general-cn','electronics','apparel','home','tibet-handcraft'].every(id => rulepacks.getPack(id)), '内置提供通用、3C、服饰、家居和手工艺专项规则包');
+  ok(!/藏区手作/.test(rulepacks.getPack('tibet-handcraft').label) && /全球/.test(rulepacks.defaultPack().label), '规则包标签面向全球通用，不使用地域专项名称作为默认');
 
   // ============================================================
   section('G. 前端如实展示覆盖率与包选择，不出现「已覆盖全品类」');

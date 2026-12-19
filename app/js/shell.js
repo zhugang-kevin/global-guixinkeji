@@ -35,7 +35,7 @@
     ]},
     { group: '贸易与履约', items: [
       { id: 'stores',     icon: '⌂', label: '我的店铺',     key: '',  desc: '一个平台可以有多家店，商品、订单、销量按店算' },
-      { id: 'delivery',   icon: '◫', label: '建店交付',     key: '',  desc: '客户需求、自动检查、页面生成、上线门禁' },
+      { id: 'delivery',   icon: '◫', label: '建店交付',     key: '',  desc: '客户需求、自动检查、页面生成、上线门禁', both: true },
       { id: 'growth',     icon: '↗', label: '增长工作台',   key: '',  desc: '今天先做哪条咨询、哪款商品、哪份内容' },
       { id: 'logistics',  icon: '⇄', label: '发货与物流',   key: '5', desc: '算运费、记单号、查货到哪了' },
       { id: 'customs',    icon: '▣', label: '出口报关',     key: '6', desc: '把货合法送出中国需要的单据' },
@@ -49,7 +49,7 @@
       { id: 'nodes',      icon: '⇅', label: '生意上下游',   key: '8', desc: '货源、商品、成交、回款一条线看清' },
       { id: 'rpa',        icon: '⚙', label: '自动跟单',     key: '9', desc: '一次设置，自动走完发货到结算' },
       { id: 'changes',    icon: '✎', label: '操作记录',     key: '',  desc: '谁在什么时候改了什么，事后查得到', platform: true },
-      { id: 'eco',        icon: '◈', label: '经营数据体检', key: '0', desc: '数据是否完整、有没有出错', platform: true },
+      { id: 'eco',        icon: '◈', label: '经营数据体检', key: '0', desc: '数据是否完整、有没有出错', both: true },
       { id: 'support',    icon: '?', label: '学习与问答',   key: '',  desc: '怎么做生意，遇到问题怎么解决' }
     ]},
     { group: '平台管理', items: [
@@ -62,6 +62,8 @@
     return out;
   }
   function visibleToUser(v, u) {
+    if (u && u.authProvider === 'shopify' && (v.id === 'delivery' || v.id === 'console' || v.id === 'changes')) return false;
+    if (v.both) return true;
     var platformUser = !!(u && u.role === 'superadmin');
     return platformUser ? !!v.platform : !v.platform;
   }
@@ -99,7 +101,6 @@
     bindTopbar();
     bindGlobalKeys();
     OPC.bindDelegates(document);
-    if (OPC.realtime) OPC.realtime.start();
     return state;
   }
 
@@ -319,7 +320,7 @@
     OPC.apiGet('/api/auth/session').then(function (r) {
       var box = document.getElementById('sess_ttl');
       if (box && r && r.ok && r.session) {
-        box.textContent = '登录状态：已登录（' + r.session.ttlMinutes + ' 分钟后自动续期）';
+        box.textContent = '登录状态：已登录（约 ' + r.session.ttlMinutes + ' 分钟后过期，届时请重新登录）';
       }
       if (r && r.ok && r.user) {
         OPC.session.updateUser(r.user);
@@ -415,15 +416,11 @@
         if (v) { e.preventDefault(); navigate(v.id); }
         return;
       }
-      // 单键：g 后接 i（Go to）
+      // 单键：g 后接 d（Go to dashboard）
       if (e.key === 'g') {
         var once = function (ev) {
           document.removeEventListener('keydown', once, true);
-          if (ev.key === 'i') {
-            ev.preventDefault();
-            var vv = allViews().filter(function (x) { return x.key === 'i'; })[0];
-            if (vv) navigate(vv.id);
-          }
+          if (ev.key === 'd') { ev.preventDefault(); navigate('dash'); }
         };
         document.addEventListener('keydown', once, true);
         setTimeout(function () { document.removeEventListener('keydown', once, true); }, 1200);

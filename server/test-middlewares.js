@@ -31,6 +31,9 @@ function ok(name, cond) { if (cond) { pass++; console.log('  ✅', name); } else
   // 报关
   const b = customs.addBatch({
     declareType: '清单核放', carrier: '4PX', trackingNos: ['LZ123'],
+    domesticConsignor: '测试出口企业', domesticConsignorCode: '91360000TEST00001X', overseasConsignee: 'Test Buyer',
+    tradeCountry: 'US', transportMode: '空运', tradeTerms: 'FOB', currency: 'USD', grossWeightKg: 1,
+    packageCount: 1, packageType: '纸箱', invoiceNo: 'INV-001',
     items: [
       { orderNo: 'E1', sku: 'P1', hsCode: '7117.19', nameCn: '藏银吊坠', nameEn: 'Tibetan silver pendant', qty: 2, unit: '件', weightKg: 0.1, amountUsd: 60, destCountry: 'US' },
       { orderNo: 'E2', sku: 'P2', hsCode: '4419.00', nameCn: '木碗', nameEn: 'Wooden bowl', qty: 1, unit: '件', weightKg: 0.3, amountUsd: 25, destCountry: 'US' }
@@ -92,7 +95,11 @@ function ok(name, cond) { if (cond) { pass++; console.log('  ✅', name); } else
   ok('HTTP 结算汇总 total>=1', sSum.ok && sSum.total >= 1);
 
   // 报关集成
-  const cAdd = await fetch(base + '/api/customs/add', { method: 'POST', headers: H, body: JSON.stringify({ carrier: '4PX', items: [{ nameCn: '藏银吊坠', nameEn: 'Pendant', qty: 3, weightKg: 0.2, amountUsd: 90, destCountry: 'US' }] }) }).then(r => r.json());
+  const cAdd = await fetch(base + '/api/customs/add', { method: 'POST', headers: H, body: JSON.stringify({
+    carrier: '4PX', domesticConsignor: '测试出口企业', domesticConsignorCode: '91360000TEST00001X', overseasConsignee: 'Test Buyer',
+    tradeCountry: 'US', transportMode: '空运', tradeTerms: 'FOB', currency: 'USD', grossWeightKg: 1, packageCount: 1, packageType: '纸箱', invoiceNo: 'INV-002',
+    items: [{ orderNo: 'E3', hsCode: '7117.19', nameCn: '藏银吊坠', nameEn: 'Pendant', qty: 3, unit: '件', weightKg: 0.2, amountUsd: 90, destCountry: 'US' }]
+  }) }).then(r => r.json());
   ok('HTTP 报关新增', cAdd.ok && cAdd.batch.batchNo);
   const cManifest = await jget('/api/customs/manifest?id=' + cAdd.batch.id);
   ok('HTTP 清单生成', cManifest.ok && cManifest.csv.includes('Pendant'));

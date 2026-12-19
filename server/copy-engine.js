@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const core = require('./ai-core');
 const rulepacks = require('./rulepack-core');
+const languagePolicy = require('./language-policy');
 
 const TAXONOMY_FILE = path.join(__dirname, '..', 'docs', 'shopify-taxonomy-subset.json');
 const MODES = ['write', 'polish'];
@@ -150,7 +151,7 @@ function buildPrompt(o) {
     : 'MODE: write. Produce new copy strictly from SOURCE facts.';
   return [
     persona,
-    'Task: ' + (contract.label) + ' for a Shopify ' + o.type + ' page. Language: English only.',
+    'Task: ' + (contract.label) + ' for a Shopify ' + o.type + ' page. ' + languagePolicy.instruction(o.locale || 'en'),
     modeRule,
     'Field rules: ' + fieldRule(o.type, o.field),
     'Global constraints:',
@@ -242,6 +243,9 @@ async function generate(o, opts) {
   const type = String(options.type || '').trim();
   const field = String(options.field || '').trim();
   const mode = String(options.mode || 'write').trim();
+  const locale = languagePolicy.normalizeLocale(options.locale, 'en');
+  if (!locale) return { ok: false, code: 'LANGUAGE_UNSUPPORTED', msg: '仅支持联合国六种官方语言：阿拉伯语、中文、英语、法语、俄语、西班牙语' };
+  options.locale = locale;
   if (!Object.hasOwn(CONTRACTS, type)) return { ok: false, code: 'TYPE_UNSUPPORTED', msg: '暂不支持的内容类型：' + type };
   const contract = Object.hasOwn(CONTRACTS[type], field) && CONTRACTS[type][field];
   if (!contract) return { ok: false, code: 'FIELD_UNSUPPORTED', msg: '不支持的字段：' + field };
@@ -259,7 +263,7 @@ async function generate(o, opts) {
   if (field === 'category') {
     const c = fillCategory(source);
     return {
-      ok: true, type, field, mode, provider: 'rules', aiVerified: false,
+      ok: true, type, field, mode, locale, provider: 'rules', aiVerified: false,
       text: c.category || '', candidates: c.candidates, reason: c.reason,
       warnings: c.category ? [] : ['分类未自动填充：' + c.reason],
       contract, usage: { promptTokens: null, completionTokens: null, totalTokens: null }, costCny: 0,
@@ -295,7 +299,7 @@ async function generate(o, opts) {
   if (field === 'alt_text') warnings.push(...altWarnings(r.text, source));
 
   return {
-    ok: true, type, field, mode, provider: 'ai', aiVerified: true, model: r.model || null,
+    ok: true, type, field, mode, locale, provider: 'ai', aiVerified: true, model: r.model || null,
     text: r.text, warnings, contract,
     usage: r.usage || { promptTokens: null, completionTokens: null, totalTokens: null },
     costCny: r.ps ? core.costOf(r.usage || {}, r.ps) : null,

@@ -214,7 +214,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#8be9ff,#c4b5fd,#f0abfc
 .hero-stat b{display:block;font-size:24px;color:#fff;letter-spacing:-.02em}.hero-stat span{font-size:12.5px;color:var(--muted)}
 section.block{padding:64px 0;border-top:1px solid rgba(148,163,255,.12)}
 .sec-head{max-width:820px;margin-bottom:28px}.sec-head h2{font-size:clamp(26px,3.4vw,38px);line-height:1.15;letter-spacing:-.02em;margin:12px 0 10px}.sec-head p{color:var(--muted);margin:0}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.grid2>*,.grid3>*,.gs-card{min-width:0}.gs-card{overflow-wrap:anywhere}.gs-card table{display:table}
 .gs-card{border:1px solid var(--line);background:linear-gradient(180deg,rgba(16,21,47,.92),rgba(11,15,36,.82));border-radius:20px;padding:24px}
 .gs-card .gs-num{font-size:12px;font-weight:800;color:var(--accent);letter-spacing:.12em;margin-bottom:12px}
 .gs-card h3{margin:0 0 8px;font-size:19px;color:#fff}.gs-card p{margin:0 0 12px;color:var(--muted);font-size:13.8px}
@@ -239,7 +239,7 @@ footer{border-top:1px solid var(--line);padding:24px 0 38px;color:var(--dim);fon
 .calc-out div{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:rgba(255,255,255,.03)}
 .calc-out span{display:block;color:var(--muted);font-size:11.5px;margin-bottom:4px}.calc-out b{font-size:18px;color:#fff;letter-spacing:-.01em}
 @media(max-width:960px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-stats,.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.steps-list{columns:1}}
-@media(max-width:640px){.grid3,.grid2,.mini-grid{grid-template-columns:1fr}.calc-grid,.calc-out{grid-template-columns:repeat(2,minmax(0,1fr))}.gs-nav-in{align-items:flex-start;flex-direction:column;padding:12px 0}.hero{padding:46px 0 38px}section.block{padding:48px 0}.cta{padding:26px}}
+@media(max-width:640px){.grid3,.grid2,.mini-grid{grid-template-columns:minmax(0,1fr)}.gs-wrap{width:calc(100% - 28px)}.gs-card{padding:18px}.gs-btn{max-width:100%}.calc-grid,.calc-out{grid-template-columns:repeat(2,minmax(0,1fr))}.gs-nav-in{align-items:flex-start;flex-direction:column;padding:12px 0}.hero{padding:46px 0 38px}section.block{padding:48px 0}.cta{padding:26px}}
 </style>
 </head>
 <body>

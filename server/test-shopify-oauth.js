@@ -105,7 +105,7 @@ function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } e
     fetchImpl: fetchConnect, identityUrl: 'https://identity.test', ssoSecret: 'sso',
     webhookUrl: 'https://global.guixinkeji.cn/api/shopify/webhook'
   });
-  const requiredTopics = ['orders/create', 'orders/updated', 'orders/cancelled', 'orders/paid', 'orders/edited', 'refunds/create', 'fulfillments/create', 'fulfillments/update', 'products/create', 'products/update', 'products/delete'];
+  const requiredTopics = ['orders/create', 'orders/updated', 'orders/cancelled', 'orders/paid', 'orders/edited', 'orders/fulfilled', 'orders/partially_fulfilled', 'refunds/create', 'products/create', 'products/update', 'products/delete', 'app/uninstalled', 'app_subscriptions/update'];
   ok(connected.ok && connected.webhooks && connected.webhooks.ok === true, 'connectFromCode 自动注册业务 Webhook', connected);
   ok(connected.webhooks.subscriptions.length === requiredTopics.length && requiredTopics.every(t => registered.some(x => String(x.topic).toLowerCase() === t.replace('/', '_'))), '订单/退款/发货/商品主题全部注册', registered.map(x => x.topic));
   ok(webhookUrlSeen === 'https://global.guixinkeji.cn/api/shopify/webhook', 'Webhook 回调使用平台公网地址', webhookUrlSeen);

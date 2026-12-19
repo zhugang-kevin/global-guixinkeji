@@ -175,6 +175,7 @@ test('Shopify handoff checks real shop currency and policies before staging; onl
     if (query.includes('query Existing')) return { json: { data: { product: remote } } };
     if (query.includes('stagedUploadsCreate')) {
       assert.equal(variables.input[0].resource, 'IMAGE');
+      assert.equal(variables.input[0].filename, 'TEST-A-main.jpg');
       return { json: { data: { stagedUploadsCreate: { userErrors: [], stagedTargets: [
         { url: 'https://shopify-staged-uploads.storage.googleapis.com/', resourceUrl: 'https://shopify-staged-uploads.storage.googleapis.com/tmp/product.jpg', parameters: [{ name: 'key', value: 'tmp/product.jpg' }] }
       ] } } } };

@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="{{ request.locale.iso_code | default: 'en' }}">
+<html lang="{{ request.locale.iso_code | default: 'en' }}" dir="{% if request.locale.iso_code == 'ar' %}rtl{% else %}ltr{% endif %}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="{{ settings.background_color | default: '#f5f7f9' }}">
   <title>{{ page_title }}{% if current_tags %} – {{ current_tags | join: ', ' }}{% endif %} | {{ shop.name }}</title>
   <meta name="description" content="{{ page_description | default: shop.description | escape }}">
   <link rel="canonical" href="{{ canonical_url }}">
@@ -10,15 +11,37 @@
   <meta property="og:description" content="{{ page_description | default: shop.description | escape }}">
   <meta property="og:type" content="website">
   <meta property="og:url" content="{{ canonical_url }}">
+  <meta property="og:site_name" content="{{ shop.name | escape }}">
+  <meta property="og:locale" content="{{ request.locale.iso_code | default: 'en' }}">
   {{ 'theme.css' | asset_url | stylesheet_tag }}
   {{ content_for_header }}
+  <style>
+    :root{
+      --c3-accent: {{ settings.accent_color | default: '#0f766e' }};
+      --c3-bg: {{ settings.background_color | default: '#f5f7f9' }};
+    }
+  </style>
+  {% render 'structured-data-global' %}
+  {%- case template.name -%}
+    {%- when 'product' -%}
+      {% if product.metafields.guixin_seo.structured_data.value != blank %}<script type="application/ld+json">{{ product.metafields.guixin_seo.structured_data.value }}</script>{% endif %}
+    {%- when 'collection' -%}
+      {% if collection.metafields.guixin_seo.structured_data.value != blank %}<script type="application/ld+json">{{ collection.metafields.guixin_seo.structured_data.value }}</script>{% else %}{% render 'structured-data-collection' %}{% endif %}
+    {%- when 'article' -%}
+      {% if article.metafields.guixin_seo.structured_data.value != blank %}<script type="application/ld+json">{{ article.metafields.guixin_seo.structured_data.value }}</script>{% else %}{% render 'structured-data-article' %}{% endif %}
+    {%- when 'blog' -%}
+      {% render 'structured-data-blog' %}
+    {%- when 'page' -%}
+      {% if page.metafields.guixin_seo.structured_data.value != blank %}<script type="application/ld+json">{{ page.metafields.guixin_seo.structured_data.value }}</script>{% else %}{% render 'structured-data-page' %}{% endif %}
+  {%- endcase -%}
 </head>
-<body class="c3-body">
+<body class="c3-body template-{{ template.name | handle }}">
+  <a class="c3-skip-link" href="#MainContent">Skip to content</a>
   {% section 'header' %}
-  <main id="MainContent" role="main">
+  <main id="MainContent" role="main" tabindex="-1">
     {{ content_for_layout }}
   </main>
   {% section 'footer' %}
-  <script src="{{ 'compatibility.js' | asset_url }}" defer></script>
+  <script src="{{ 'theme.js' | asset_url }}" defer></script>
 </body>
 </html>

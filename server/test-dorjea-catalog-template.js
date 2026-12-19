@@ -133,7 +133,7 @@ console.log('=== 列表与门禁契约一致 ===');
 
 console.log('=== 空白模板 xlsx 结构 ===');
 {
-  const out = tpl.makeXlsx(path.join(tmp('dorjea-tpl-'), 'DORJEA-catalog-template.xlsx'));
+  const out = tpl.makeXlsx(path.join(tmp('dorjea-tpl-'), 'demo-catalog-template.xlsx'));
   ok(fs.existsSync(out.outPath), '文件真的写出来了');
   ok(out.bytes > 3000, '模板非空：' + out.bytes + ' 字节');
   ok(out.sheets.join('|') === '商品|填写说明|tag词表|证据清单', '四张工作表齐全', out.sheets.join('|'));
@@ -453,8 +453,8 @@ console.log('=== 与真实主表并存 ===');
 }
 
 console.log('=== 公网下载链（app/downloads + 站内入口）===');
-const DOWNLOAD_URL = '/downloads/DORJEA-catalog-template.xlsx';
-const servedFile = path.join(REPO, 'app', 'downloads', 'DORJEA-catalog-template.xlsx');
+const DOWNLOAD_URL = '/downloads/demo-catalog-template.xlsx';
+const servedFile = path.join(REPO, 'app', 'downloads', 'demo-catalog-template.xlsx');
 {
   ok(fs.existsSync(servedFile), '线上模板在 app/downloads 里（静态目录=下载目录）');
   const disk = fs.readFileSync(servedFile);

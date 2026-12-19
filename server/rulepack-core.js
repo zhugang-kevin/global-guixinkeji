@@ -106,14 +106,14 @@ const CUSTOM_FILE = 'rulepack_custom.json';
 // ---------- 内置规则包 ----------
 const TIBET_PACK = {
   id: LEGACY_PACK_ID,
-  label: '藏区手作',
+  label: '手工艺与宗教文化用品（专项）',
   builtin: true,
   // 这是「这套规则面向哪个行业」的标签，不是平台品牌（平台品牌恒为 PLATFORM_BRAND）
   brand: {
-    mark: '藏',
-    title: '藏区手作',
-    subtitle: '高原手作工坊',
-    fullTitle: '藏区手作'
+    mark: '艺',
+    title: '手工艺与宗教文化用品',
+    subtitle: '手作与宗教题材专项规则',
+    fullTitle: '手工艺与宗教文化用品'
   },
   dictionaries: {
     typeEn: redline.TYPE_EN, matEn: redline.MAT_EN,
@@ -130,7 +130,7 @@ const TIBET_PACK = {
   forbid: redline.FORBID,
   woodHint: redline.WOOD_HINT,
   hsRef: customs.HS_REF,
-  aiPersona: 'You are a senior cross-border e-commerce copywriter for Tibetan secular handicrafts.',
+  aiPersona: 'You are a senior cross-border e-commerce copywriter for secular handicrafts and cultural crafts.',
   aiConstraints: [
     '1. Absolutely no religious objects, rituals, deities, scriptures, prayer tools, incense, offerings, coral, or endangered species.',
     '2. Keep it secular: geometry, nature, daily life, highland craft heritage.'
@@ -138,10 +138,10 @@ const TIBET_PACK = {
   coverage: {
     verified: false,
     enforce: false,
-    scope: '仅藏传宗教器物 / 经文 / 濒危物种题材拦截（10 个词）+ 木制品 IPPC 提示；品类与产地词典仅覆盖藏区手作',
-    coveredCategories: ['藏区手作', '银饰', '牦牛绒织物', '木器'],
+    scope: '针对手工艺与宗教文化题材的禁词与木制品 IPPC 提示；品类与产地词典仅覆盖手工艺专项',
+    coveredCategories: ['手工艺', '银饰', '牦牛绒织物', '木器'],
     uncoveredKeywords: [],
-    note: '这是垂直行业规则包，不代表全品类合规。非藏区手作类目请切换到通用包或自定义包；本包不启用类目外硬拦截，其适用范围已在接口与界面明示。',
+    note: '这是垂直行业规则包，不代表全品类合规。其他品类请切换到通用包或自定义包；本包不启用类目外硬拦截，其适用范围已在接口与界面明示。',
     externalNote: 'HS 参考表为录入提示，须以《中华人民共和国进出口税则》或报关行确认为准；系统未连接海关数据源。'
   }
 };
@@ -178,13 +178,13 @@ const GENERAL_CATEGORY = {
 const GENERAL_PACK = {
   id: 'general-cn',
   version: '1.0.0',
-  label: '通用小微卖家（全国默认）',
+  label: '通用日用品（全球基础）',
   builtin: true,
   brand: {
     mark: '跨',
-    title: '跨境后台作业系统',
-    subtitle: '小微卖家履约工作台',
-    fullTitle: '跨境后台作业系统'
+    title: '通用日用品规则',
+    subtitle: '全球基础日用消费品',
+    fullTitle: '通用日用品规则'
   },
   dictionaries: {
     typeEn: {
@@ -310,7 +310,115 @@ const GENERAL_PACK = {
   }
 };
 
-const BUILTIN = [TIBET_PACK, GENERAL_PACK];
+
+function derivePack(id, label, brandTitle, brandMark, persona, scope, covered, uncovered, note, overrides) {
+  const o = overrides || {};
+  const base = Object.assign({}, GENERAL_PACK, {
+    id, label, version: '1.0.0', builtin: true,
+    brand: { mark: brandMark, title: brandTitle, subtitle: label, fullTitle: brandTitle },
+    dictionaries: {
+      typeEn: Object.assign({}, GENERAL_PACK.dictionaries.typeEn, o.typeEn || {}),
+      matEn: Object.assign({}, GENERAL_PACK.dictionaries.matEn, o.matEn || {}),
+      craftEn: Object.assign({}, GENERAL_PACK.dictionaries.craftEn, o.craftEn || {}),
+      useEn: Object.assign({}, GENERAL_PACK.dictionaries.useEn, o.useEn || {})
+    },
+    categorySets: o.categorySets || GENERAL_PACK.categorySets,
+    aiPersona: persona,
+    coverage: {
+      verified: false,
+      enforce: true,
+      scope,
+      coveredCategories: covered,
+      uncoveredKeywords: uncovered,
+      note,
+      externalNote: '本包不提供 HS 编码参考（hsRef 为空）。请以《进出口税则》或报关行确认为准；系统未连接海关数据源。'
+    }
+  });
+  return base;
+}
+
+const ELECTRONICS_PACK = derivePack(
+  'electronics', '3C 电子与配件（全球）', '3C 电子与配件', '电',
+  'You are a senior cross-border e-commerce copywriter for consumer electronics and mobile accessories.',
+  '覆盖常见 3C 配件与消费电子：数据线、充电器、充电宝、耳机、支架、扩展坞、保护壳等英文文案与基础禁词；不覆盖无线认证、电池运输、医疗或儿童产品合规。',
+  ['3C 电子配件英文文案', '充电与数据配件', '桌面与旅行电子配件'],
+  ['食品', '保健', '药品', '医疗', '器械', '儿童', '玩具', '液体', '粉末', '品牌', '商标', '仿牌', 'food', 'cosmetic', 'medical', 'children', 'toy'],
+  '本规则包只做基础文案与通用禁词判断，不代表 FCC / CE / UKCA、电池运输、充电安全等认证合规已通过；未覆盖类目会整批拒绝。',
+  {
+    typeEn: {
+      '数据线': 'Cable', '充电线': 'Charging Cable', '快充线': 'Fast Charging Cable', '充电器': 'Charger',
+      '充电头': 'Wall Charger', '充电宝': 'Power Bank', '移动电源': 'Portable Power Bank',
+      '耳机': 'Earbuds', '蓝牙耳机': 'Wireless Earbuds', '头戴耳机': 'Headphones', '音箱': 'Speaker',
+      '手机支架': 'Phone Stand', '平板支架': 'Tablet Stand', '扩展坞': 'USB-C Hub', '转换器': 'Adapter',
+      '键盘': 'Keyboard', '鼠标': 'Mouse', '摄像头': 'Webcam', '数据收纳包': 'Cable Organizer',
+      '手机壳': 'Phone Case', '保护壳': 'Protective Case', '钢化膜': 'Screen Protector', '鼠标垫': 'Mouse Pad'
+    },
+    matEn: {
+      '铝合金': 'aluminum alloy', '锌合金': 'zinc alloy', '硅胶': 'silicone', 'TPE': 'TPE',
+      '尼龙编织': 'braided nylon', '尼龙': 'nylon', 'PVC': 'PVC', 'ABS': 'ABS', 'PC': 'PC', 'TPU': 'TPU',
+      '镀金': 'gold-plated', '铜': 'copper', '电路板': 'circuit board', '磁铁': 'magnet', '磁吸': 'magnetic'
+    },
+    craftEn: {
+      '注塑': 'injection-molded', '组装': 'assembled', '手工组装': 'hand-assembled', '编织': 'braided',
+      '电镀': 'plated', '喷涂': 'spray-coated', '激光雕刻': 'laser-engraved', '镭雕': 'laser-engraved',
+      '阳极氧化': 'anodized', '焊接': 'welded', '压铸': 'die-cast', '丝印': 'screen-printed'
+    },
+    useEn: {
+      '充电': 'charging', '快充': 'fast charging', '数据传输': 'data transfer', '视频输出': 'video output',
+      '办公': 'office use', '游戏': 'gaming', '旅行': 'travel', '桌面': 'desk setup', '车载': 'car use',
+      '通勤': 'commuting', '兼容': 'compatibility'
+    },
+    categorySets: {
+      cables: { label: '线材', types: ['数据线', '充电线', '快充线', '音频线', '视频线'], keywords: ['数据线', '充电线', '线材', 'cable'], defaultUse: 'charging and data transfer', care: 'Keep connectors dry and avoid sharp bends near the plugs.', tags: ['usb cable', 'charging cable', 'fast charging', 'data cable', 'travel accessory', 'desk accessory', 'phone accessory', 'tech accessory', 'everyday carry', 'cable organizer'] },
+      chargers: { label: '充电器', types: ['充电器', '充电头', '充电宝', '移动电源', '无线充'], keywords: ['充电器', '充电头', '充电宝', '电源', 'charger'], defaultUse: 'charging devices at home or on the go', care: 'Keep dry and use within the stated power range.', tags: ['wall charger', 'fast charger', 'power bank', 'portable charger', 'usb c charger', 'travel charger', 'phone charger', 'charging accessory', 'desk charger', 'tech accessory'] },
+      audio: { label: '音频', types: ['耳机', '蓝牙耳机', '头戴耳机', '音箱'], keywords: ['耳机', '音箱', '蓝牙', 'audio'], defaultUse: 'everyday listening', care: 'Wipe with a dry cloth and store in a dry place.', tags: ['wireless earbuds', 'bluetooth headphones', 'portable speaker', 'audio accessory', 'travel audio', 'daily listening', 'tech accessory', 'music', 'work from home', 'gift'] },
+      accessories: { label: '配件', types: ['手机支架', '平板支架', '扩展坞', '转换器', '键盘', '鼠标', '摄像头', '保护壳', '手机壳'], keywords: ['支架', '扩展坞', '键盘', '鼠标', '摄像头', '保护壳', '配件'], defaultUse: 'desk setup and daily use', care: 'Wipe with a soft dry cloth and avoid drops.', tags: ['phone stand', 'usb c hub', 'keyboard', 'mouse', 'webcam', 'phone case', 'desk accessory', 'tech accessory', 'office setup', 'gift'] }
+    }
+  }
+);
+
+const APPAREL_PACK = derivePack(
+  'apparel', '服饰与纺织（全球）', '服饰与纺织', '衣',
+  'You are a senior cross-border e-commerce copywriter for apparel, accessories and textile products.',
+  '覆盖常见服饰、鞋帽、围巾、箱包与纺织品的英文文案与基础禁词；不覆盖阻燃、成分标注、儿童服装安全或特殊面料认证。',
+  ['服饰与配饰英文文案', '围巾与针织', '鞋帽与包袋'],
+  ['食品', '保健', '药品', '医疗', '器械', '儿童', '玩具', '液体', '粉末', '品牌', '商标', '仿牌', '化妆品', 'food', 'medical', 'children', 'toy', 'cosmetic'],
+  '本规则包只做基础文案与通用禁词判断，不代表纺织品成分、阻燃、儿童安全或目标市场标签法规已通过；未覆盖类目会整批拒绝。',
+  {
+    typeEn: { 'T恤': 'T-Shirt', '衬衫': 'Shirt', '卫衣': 'Sweatshirt', '外套': 'Jacket', '夹克': 'Jacket', '连衣裙': 'Dress', '半身裙': 'Skirt', '裤子': 'Pants', '牛仔裤': 'Jeans', '短裤': 'Shorts', '围巾': 'Scarf', '披肩': 'Shawl', '帽子': 'Hat', '棒球帽': 'Baseball Cap', '袜子': 'Socks', '手套': 'Gloves', '鞋': 'Shoes', '拖鞋': 'Slippers', '包': 'Bag', '背包': 'Backpack', '托特包': 'Tote Bag', '斜挎包': 'Crossbody Bag', '腰带': 'Belt' },
+    matEn: { '棉': 'cotton', '有机棉': 'organic cotton', '亚麻': 'linen', '羊毛': 'wool', '羊绒': 'cashmere', '牦牛绒': 'yak wool', '真丝': 'silk', '涤纶': 'polyester', '尼龙': 'nylon', '氨纶': 'spandex', '牛仔布': 'denim', '帆布': 'canvas', '皮革': 'leather', '针织布': 'knit fabric', '抓绒': 'fleece' },
+    craftEn: { '针织': 'knitted', '梭织': 'woven', '缝制': 'sewn', '手工缝制': 'hand-stitched', '刺绣': 'embroidered', '印花': 'printed', '染色': 'dyed', '水洗': 'garment-washed', '手工编织': 'hand-woven', '绗缝': 'quilted' },
+    useEn: { '日常': 'everyday wear', '通勤': 'commuting', '休闲': 'casual wear', '运动': 'sports', '户外': 'outdoor use', '旅行': 'travel', '保暖': 'warmth', '送礼': 'gift', '搭配': 'styling' },
+    categorySets: {
+      apparel: { label: '服饰', types: ['T恤', '衬衫', '卫衣', '外套', '夹克', '连衣裙', '半身裙', '裤子', '牛仔裤', '短裤'], keywords: ['T恤', '衬衫', '卫衣', '外套', '夹克', '连衣裙', '裤', '服饰', '服装'], defaultUse: 'everyday wear', care: 'Machine wash cold with similar colors; do not bleach; lay flat to dry.', tags: ['apparel', 'everyday wear', 'clothing', 'wardrobe', 'casual style', 'cotton clothing', 'minimalist style', 'unisex fashion', 'gift', 'seasonal wear'] },
+      accessories: { label: '配饰', types: ['围巾', '披肩', '帽子', '棒球帽', '袜子', '手套', '腰带'], keywords: ['围巾', '披肩', '帽子', '袜子', '手套', '腰带', '配饰'], defaultUse: 'everyday styling', care: 'Hand wash gently and dry flat; avoid direct heat.', tags: ['accessory', 'scarf', 'hat', 'socks', 'gloves', 'belt', 'everyday style', 'gift', 'winter accessory', 'fashion accessory'] },
+      bags: { label: '箱包', types: ['包', '背包', '托特包', '斜挎包'], keywords: ['包', '背包', '托特包', '斜挎包', '箱包'], defaultUse: 'daily carrying', care: 'Wipe clean with a damp cloth and store in a dry place.', tags: ['bag', 'backpack', 'tote bag', 'crossbody bag', 'daily carry', 'travel bag', 'everyday bag', 'gift', 'casual style', 'accessory'] }
+    }
+  }
+);
+
+const HOME_PACK = derivePack(
+  'home', '家居与木制品（全球）', '家居与木制品', '家',
+  'You are a senior cross-border e-commerce copywriter for home goods, home decor and wooden products.',
+  '覆盖常见家居装饰、厨房餐具、收纳与木制品英文文案与基础禁词；木制品仅提示 IPPC 熏蒸，不覆盖食品接触、阻燃、儿童或户外安全法规。',
+  ['家居装饰英文文案', '厨房与餐具', '收纳与木制品'],
+  ['食品', '保健', '药品', '医疗', '器械', '儿童', '玩具', '液体', '粉末', '品牌', '商标', '仿牌', 'food', 'medical', 'children', 'toy'],
+  '本规则包只做基础文案与通用禁词判断，不代表食品接触、阻燃、涂层或儿童安全法规已通过；木制品出口请自行确认 IPPC 熏蒸要求；未覆盖类目会整批拒绝。',
+  {
+    typeEn: { '花瓶': 'Vase', '花盆': 'Plant Pot', '杯垫': 'Coaster', '抱枕': 'Cushion Cover', '抱枕套': 'Cushion Cover', '毛巾': 'Towel', '浴巾': 'Bath Towel', '毯子': 'Throw Blanket', '香薰蜡烛': 'Scented Candle', '相框': 'Photo Frame', '挂钟': 'Wall Clock', '镜子': 'Mirror', '台灯': 'Desk Lamp', '托盘': 'Tray', '餐具': 'Tableware Set', '餐盘': 'Plate', '杯子': 'Cup', '马克杯': 'Mug', '木碗': 'Wooden Bowl', '木盘': 'Wooden Tray', '木盒': 'Wooden Box', '砧板': 'Cutting Board', '置物架': 'Storage Shelf', '收纳篮': 'Storage Basket', '摆件': 'Decorative Object' },
+    matEn: { '陶瓷': 'ceramic', '炻器': 'stoneware', '玻璃': 'glass', '钠钙玻璃': 'soda-lime glass', '高硼硅': 'borosilicate glass', '木质': 'wood', '实木': 'solid wood', '竹': 'bamboo', '藤': 'rattan', '棉': 'cotton', '亚麻': 'linen', '棉麻': 'cotton-linen', '大理石': 'marble', '黄铜': 'brass', '铁': 'iron', '不锈钢': 'stainless steel', '搪瓷': 'enamel', '石': 'stone', '水泥': 'cement' },
+    craftEn: { '手绘': 'hand-painted', '烧制': 'kiln-fired', '木旋': 'hand-turned', '手工雕刻': 'hand-carved', '雕刻': 'carved', '编织': 'woven', '藤编': 'rattan-woven', '缝制': 'sewn', '印花': 'printed', '电镀': 'plated', '喷漆': 'spray-painted', '手工打磨': 'hand-polished', '拼接': 'joined' },
+    useEn: { '客厅': 'living room', '卧室': 'bedroom', '厨房': 'kitchen', '餐厅': 'dining room', '浴室': 'bathroom', '玄关': 'entryway', '办公': 'office', '居家': 'home use', '收纳': 'organization', '装饰': 'home decor', '送礼': 'gift', '旅行': 'travel' },
+    categorySets: {
+      decor: { label: '家居装饰', types: ['花瓶', '花盆', '相框', '挂钟', '镜子', '台灯', '摆件', '香薰蜡烛', '抱枕', '毯子'], keywords: ['花瓶', '花盆', '相框', '挂钟', '镜子', '台灯', '摆件', '香薰', '抱枕', '毯子', '装饰'], defaultUse: 'home decor', care: 'Dust with a soft dry cloth; avoid harsh cleaners.', tags: ['home decor', 'home accessory', 'living room', 'bedroom decor', 'gift for home', 'cozy home', 'interior styling', 'modern home', 'housewarming gift', 'decorative object'] },
+      kitchen: { label: '厨房餐具', types: ['餐盘', '杯子', '马克杯', '餐具', '托盘', '木碗', '木盘', '砧板'], keywords: ['餐盘', '杯', '餐具', '托盘', '木碗', '木盘', '砧板', '厨房'], defaultUse: 'kitchen and dining', care: 'Hand wash recommended; avoid sudden temperature changes for ceramic and wood.', tags: ['kitchenware', 'tableware', 'dining', 'mug', 'plate', 'wooden tray', 'cutting board', 'home kitchen', 'gift', 'everyday dining'] },
+      storage: { label: '收纳', types: ['收纳盒', '收纳篮', '收纳箱', '置物架', '木盒'], keywords: ['收纳', '置物架', '木盒', '篮', '盒'], defaultUse: 'home organization', care: 'Wipe clean with a damp cloth and keep in a dry place.', tags: ['home organizer', 'storage box', 'storage basket', 'shelf', 'wooden box', 'home storage', 'desk storage', 'organized home', 'gift', 'minimalist home'] }
+    }
+  }
+);
+
+const BUILTIN = [GENERAL_PACK, ELECTRONICS_PACK, APPAREL_PACK, HOME_PACK, TIBET_PACK];
+
 
 // ---------- 自定义包：从 data/rulepack_custom.json 装载 ----------
 const REQUIRED_KEYS = ['id', 'version', 'label', 'brand', 'dictionaries', 'forbid', 'coverage', 'aiPersona'];
@@ -319,7 +427,7 @@ function assertPackShape(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return ['包不是对象'];
   for (const k of REQUIRED_KEYS) if (p[k] === undefined || p[k] === null) problems.push('缺字段 ' + k);
   if (typeof p.id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(p.id)) problems.push('id 非法');
-  if (p.id === LEGACY_PACK_ID || p.id === 'general-cn') problems.push('id 与内置包冲突');
+  if (BUILTIN.some(b => b.id === p.id)) problems.push('id 与内置包冲突');
   if (!p.coverage || typeof p.coverage !== 'object') problems.push('coverage 必须是对象');
   else {
     if (p.coverage.verified !== false) problems.push('coverage.verified 必须为 false（系统无法核验外部规则）');
@@ -680,7 +788,7 @@ function describe(owner) {
 module.exports = {
   DEFAULT_PACK_ID, LEGACY_PACK_ID, PLATFORM_BRAND, PLATFORM_TAGLINE, BRAND_FILE, BRAND_FIELDS,
   DEFAULT_BRAND, DEFAULT_TAGLINE, brand, tagline, setBrand, PREFS_FILE, CUSTOM_FILE,
-  BUILTIN, TIBET_PACK, GENERAL_PACK,
+  BUILTIN, TIBET_PACK, GENERAL_PACK, ELECTRONICS_PACK, APPAREL_PACK, HOME_PACK,
   allPacks, getPack, defaultPack, packSummary,
   loadCustomPacks, resetCustomCache, assertPackShape,
   loadPrefs, setPreference, packForOwner,

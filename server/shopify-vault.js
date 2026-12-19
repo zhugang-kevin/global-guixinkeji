@@ -3,6 +3,12 @@ const core = require('./shopify-core');
 
 async function resolveAccount(owner, shopDomain, opts) {
   const o = opts || {};
+  // Embedded App Home installs store expiring tokens in the local encrypted store;
+  // legacy portal-bound merchants continue through the external identity vault below.
+  try {
+    const embedded = require('./shopify-embedded-store').resolveAccount(owner, shopDomain);
+    if (embedded) return embedded;
+  } catch (e) { /* fall through to portal */ }
   const secret = o.ssoSecret || process.env.SSO_SECRET;
   if (!secret) throw Error('SSO_SECRET 未配置，不能从门户读取 Shopify 凭证');
   const base = String(o.identityUrl || process.env.IDENTITY_URL || 'https://guixinkeji.cn').replace(/\/+$/, '');
@@ -23,12 +29,24 @@ async function resolveAccount(owner, shopDomain, opts) {
 
 async function resolve(owner, shopDomain, opts) {
   const a = await resolveAccount(owner, shopDomain, opts);
-  return { shopDomain: a.shopDomain, accessToken: String(a.fields.accessToken) };
+  const o = opts || {};
+  return {
+    shopDomain: a.shopDomain,
+    accessToken: String(a.fields.accessToken),
+    refreshToken: String(a.fields.refreshToken || ''),
+    onRefresh: async () => {
+      const token = require('./shopify-token');
+      return token.refreshAndPersist(owner, a.shopDomain, Object.assign({}, o, { fetchImpl: o.fetchImpl }));
+    }
+  };
 }
 
 async function resolveWebhookSecret(owner, shopDomain, opts) {
   const a = await resolveAccount(owner, shopDomain, opts);
-  return String(a.fields.webhookSecret || '');
+  return String(a.fields.webhookSecret || process.env.SHOPIFY_APP_CLIENT_SECRET || oauthSecret() || '');
+}
+function oauthSecret() {
+  try { return require('./shopify-oauth').config().clientSecret || ''; } catch (e) { return ''; }
 }
 
-module.exports = { resolve, resolveWebhookSecret };
+module.exports = { resolve, resolveWebhookSecret, resolveAccount };

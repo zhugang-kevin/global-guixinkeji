@@ -1,0 +1,11 @@
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "@id": {{ shop.url | append: page.url | append: '#webpage' | json }},
+  "name": {{ page.title | json }},
+  "description": {{ page.content | strip_html | truncate: 300 | json }},
+  "url": {{ shop.url | append: page.url | json }},
+  "isPartOf": { "@id": {{ shop.url | append: '/#website' | json }} }
+}
+</script>

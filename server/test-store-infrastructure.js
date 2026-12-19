@@ -215,6 +215,17 @@ async function main() {
   afterChild.release();
   ok(true, '持有锁进程退出后可重新取得锁');
 
+  // 锁文件刚创建但内容尚未写完时，新鲜期内不能被误判为陈旧锁抢走
+  const partialLock = path.join(store.DATA_DIR, '.file-partial.json.lock');
+  fs.writeFileSync(partialLock, '');
+  let partialTimeout = null;
+  try { store.withFileLock('partial.json', () => {}, { lockTimeoutMs: 250 }); } catch (e) { partialTimeout = e.code; }
+  ok(partialTimeout === 'STORE_FILE_LOCK_TIMEOUT' && fs.existsSync(partialLock), '新鲜的空/半写入锁文件不会被误判为陈旧锁');
+  const oldLockTime = new Date(Date.now() - 5000);
+  fs.utimesSync(partialLock, oldLockTime, oldLockTime);
+  store.withFileLock('partial.json', () => {});
+  ok(!fs.existsSync(partialLock), '长期未写入的陈旧锁文件可被清理并继续');
+
   // 文件级跨进程锁：两个独立进程同时做读改写，不丢更新
   store.save('concurrent.json', { count: 0 });
   const workerCode = `

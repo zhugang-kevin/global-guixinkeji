@@ -46,8 +46,12 @@ async function reconcileOne(conn, deps) {
   const since = Number.isFinite(sinceMs) ? new Date(sinceMs - 5 * 60 * 1000).toISOString() : null;
   const orderPath = '/orders.json?status=any&limit=250' + (since ? '&updated_at_min=' + encodeURIComponent(since) : '');
   const productPath = '/products.json?limit=250' + (since ? '&updated_at_min=' + encodeURIComponent(since) : '');
-  const orders = await client.listAll(orderPath);
-  const products = await client.listAll(productPath);
+  const orders = typeof client.listOrders === 'function'
+    ? await client.listOrders(since ? { updatedAtMin: since } : undefined)
+    : await client.listAll(orderPath);
+  const products = typeof client.listProducts === 'function'
+    ? await client.listProducts()
+    : await client.listAll(productPath);
   if (d.dryRun) return { ok: true, dryRun: true, orders: orders.length, products: products.length, errors: [] };
   const errors = [];
   let orderCount = 0, productCount = 0;

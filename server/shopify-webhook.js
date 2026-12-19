@@ -65,17 +65,20 @@ const TOPIC_ENUM = {
   'orders/cancelled': 'ORDERS_CANCELLED',
   'orders/paid': 'ORDERS_PAID',
   'orders/edited': 'ORDERS_EDITED',
+  'orders/fulfilled': 'ORDERS_FULFILLED',
+  'orders/partially_fulfilled': 'ORDERS_PARTIALLY_FULFILLED',
   'refunds/create': 'REFUNDS_CREATE',
-  'fulfillments/create': 'FULFILLMENTS_CREATE',
-  'fulfillments/update': 'FULFILLMENTS_UPDATE',
   'products/create': 'PRODUCTS_CREATE',
   'products/update': 'PRODUCTS_UPDATE',
-  'products/delete': 'PRODUCTS_DELETE'
+  'products/delete': 'PRODUCTS_DELETE',
+  'app/uninstalled': 'APP_UNINSTALLED',
+  'app_subscriptions/update': 'APP_SUBSCRIPTIONS_UPDATE'
 };
 const DEFAULT_TOPICS = [
-  'orders/create', 'orders/updated', 'orders/cancelled', 'orders/paid', 'orders/edited', 'refunds/create',
-  'fulfillments/create', 'fulfillments/update',
-  'products/create', 'products/update', 'products/delete'
+  'orders/create', 'orders/updated', 'orders/cancelled', 'orders/paid', 'orders/edited',
+  'orders/fulfilled', 'orders/partially_fulfilled', 'refunds/create',
+  'products/create', 'products/update', 'products/delete',
+  'app/uninstalled', 'app_subscriptions/update'
 ];
 const CREATE_MUTATION = `mutation CreateWebhook($topic: WebhookSubscriptionTopic!, $webhookSubscription: WebhookSubscriptionInput!) {
   webhookSubscriptionCreate(topic: $topic, webhookSubscription: $webhookSubscription) {

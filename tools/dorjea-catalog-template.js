@@ -4,7 +4,7 @@
    否则我们会拿着 A 列要求收料，用 B 列判定合格。
 
    用法：
-     node tools/dorjea-catalog-template.js --make-xlsx out/DORJEA-catalog-template.xlsx
+     node tools/dorjea-catalog-template.js --make-xlsx out/demo-catalog-template.xlsx
      node tools/dorjea-catalog-template.js --make-csv  out/catalog.csv
      node tools/dorjea-catalog-template.js --from      商家回传.xlsx --out 包/catalog.csv
      node tools/dorjea-catalog-template.js --columns        （打印列契约，给文档用） */
@@ -20,17 +20,17 @@ const SHEET_PRODUCTS = '商品';
 
 /* need: required=永远必填 / active=上架(active)必填 / conditional=看别的列填没填 / optional */
 const COLUMNS = [
-  { name: 'product_id', cn: '产品ID', group: '标识', need: 'required', example: 'DJ-IN-001', why: '对账主键；重复会被当成同一条覆盖掉' },
-  { name: 'name_cn', cn: '中文名（内部）', group: '标识', need: 'optional', example: '柏木檀香线香', why: '只用于你们内部对账，不进前台' },
-  { name: 'title', cn: '英文标题', group: '内容', need: 'required', example: 'DORJEA Juniper Incense, 30 Sticks', why: '商品页标题、搜索结果都读它；不能出现中文' },
-  { name: 'handle', cn: 'URL handle', group: '内容', need: 'required', example: 'juniper-incense-30', why: '小写字母数字加连字符；以后改要 301' },
-  { name: 'body_html', cn: '商品描述（HTML）', group: '内容', need: 'active', example: '<p>Hand-rolled juniper sticks, 21 cm.</p>', why: '空的话商品页只有图；这里出现的宣称词会被逐条查证据' },
-  { name: 'type', cn: '产品类型', group: '内容', need: 'active', example: 'Incense', why: '筛选页和分类找不到没类型的商品' },
-  { name: 'tags', cn: '标签（分号分隔）', group: '内容', need: 'active', example: 'incense;morning', why: '集合按 tag 自动匹配；词表外的 tag 等于商品进不了任何集合' },
+  { name: 'product_id', cn: '产品ID', group: '标识', need: 'required', example: 'DEMO-001', why: '对账主键；重复会被当成同一条覆盖掉' },
+  { name: 'name_cn', cn: '中文名（内部）', group: '标识', need: 'optional', example: '手工陶瓷茶碗', why: '只用于你们内部对账，不进前台' },
+  { name: 'title', cn: '英文标题', group: '内容', need: 'required', example: 'Demo Studio Ceramic Tea Bowl', why: '商品页标题、搜索结果都读它；不能出现中文' },
+  { name: 'handle', cn: 'URL handle', group: '内容', need: 'required', example: 'demo-studio-ceramic-tea-bowl', why: '小写字母数字加连字符；以后改要 301' },
+  { name: 'body_html', cn: '商品描述（HTML）', group: '内容', need: 'active', example: '<p>Hand-thrown ceramic tea bowl, 10 cm.</p>', why: '空的话商品页只有图；这里出现的宣称词会被逐条查证据' },
+  { name: 'type', cn: '产品类型', group: '内容', need: 'active', example: 'Tea Bowl', why: '筛选页和分类找不到没类型的商品' },
+  { name: 'tags', cn: '标签（分号分隔）', group: '内容', need: 'active', example: 'tea;bowl', why: '集合按 tag 自动匹配；词表外的 tag 等于商品进不了任何集合' },
   { name: 'status', cn: '状态', group: '内容', need: 'required', example: 'draft', why: '只能是 draft / active / archive；active 会收紧全部必填' },
 
-  { name: 'sku', cn: 'SKU', group: '变体', need: 'required', example: 'DJ-IN-001', why: '订单和库存要靠它回溯到这一条' },
-  { name: 'price_usd', cn: '售价 USD', group: '变体', need: 'required', example: '28.00', why: '无效价格进不了结账' },
+  { name: 'sku', cn: 'SKU', group: '变体', need: 'required', example: 'DEMO-001', why: '订单和库存要靠它回溯到这一条' },
+  { name: 'price_usd', cn: '售价 USD', group: '变体', need: 'required', example: '24.00', why: '无效价格进不了结账' },
   { name: 'compare_at_usd', cn: '划线价 USD', group: '变体', need: 'conditional', example: '', why: '只在真有历史成交价时填；低于或等于售价会被当假折扣硬拒' },
   { name: 'cost_usd', cn: '成本 USD（内部）', group: '变体', need: 'optional', example: '9.40', why: '只在内部算毛利，不进前台' },
   { name: 'inventory', cn: '库存', group: '变体', need: 'required', example: '12', why: '负数或小数会造成超卖' },
@@ -39,30 +39,30 @@ const COLUMNS = [
   { name: 'hs_code', cn: 'HS Code', group: '变体', need: 'active', example: '3306.10', why: '报关和关税都要它' },
 
   { name: 'origin_country', cn: '原产国', group: '产地', need: 'active', example: 'China', why: '原产地标识与报关共用' },
-  { name: 'origin_region', cn: '产区（自治区/省）', group: '产地', need: 'conditional', example: 'Tibet', why: '写了西藏产地就必须有区或县，否则算无证产地宣称' },
-  { name: 'origin_county', cn: '产县 / 产地城镇', group: '产地', need: 'conditional', example: 'Maizhokang', why: '同上，越具体越能核' },
-  { name: 'shipping_from', cn: '发货地', group: '产地', need: 'active', example: 'Lhasa, China', why: '发货时效和清关说明要写清从哪发' },
+  { name: 'origin_region', cn: '产区（自治区/省）', group: '产地', need: 'conditional', example: 'Jiangxi', why: '写了具体产区就必须有区或县，否则算无证产地宣称' },
+  { name: 'origin_county', cn: '产县 / 产地城镇', group: '产地', need: 'conditional', example: 'Jingdezhen', why: '同上，越具体越能核' },
+  { name: 'shipping_from', cn: '发货地', group: '产地', need: 'active', example: 'Jingdezhen, China', why: '发货时效和清关说明要写清从哪发' },
   { name: 'target_markets', cn: '目标市场（内部）', group: '产地', need: 'optional', example: 'US;EU;UK', why: '决定合规矩阵查哪几栏，不进前台' },
 
-  { name: 'materials', cn: '成分', group: '溯源', need: 'active', example: 'Juniper powder, sandalwood powder, natural binder', why: '商品页规格表 Materials 行；空则显示 Missing' },
-  { name: 'craft_method', cn: '工艺', group: '溯源', need: 'active', example: 'Hand-rolled', why: '规格表 Method 行；空则显示 Missing' },
+  { name: 'materials', cn: '成分', group: '溯源', need: 'active', example: 'Ceramic, natural glaze', why: '商品页规格表 Materials 行；空则显示 Missing' },
+  { name: 'craft_method', cn: '工艺', group: '溯源', need: 'active', example: 'Hand-thrown', why: '规格表 Method 行；空则显示 Missing' },
   { name: 'batch', cn: '批次号', group: '溯源', need: 'active', example: 'B-2026-11', why: '规格表 Batch 行；出问题要靠它定位到具体一批' },
   { name: 'production_date', cn: '生产日期', group: '溯源', need: 'active', example: '2026-11-12', why: '规格表 Production date 行' },
-  { name: 'artisan_name', cn: '制作人姓名', group: '溯源', need: 'conditional', example: 'Dorjea Lhamo', why: '填了名字就必须同时给同意；不填则规格表 Made by 显示 Pending' },
+  { name: 'artisan_name', cn: '制作人姓名', group: '溯源', need: 'conditional', example: 'Demo Maker', why: '填了名字就必须同时给同意；不填则规格表 Made by 显示 Pending' },
   { name: 'artisan_consent', cn: '制作人同意公开', group: '溯源', need: 'conditional', example: 'true', why: 'true / false。false 时不能公开人名' },
-  { name: 'workshop_name', cn: '工坊名称', group: '溯源', need: 'optional', example: 'Lhasa workshop', why: '规格表 Workshop 行；不填显示 Pending，不算错' },
-  { name: 'workshop_address', cn: '工坊地址', group: '溯源', need: 'conditional', example: 'Chengguan, Lhasa', why: '写了工坊名就要地址，否则无法核实' },
+  { name: 'workshop_name', cn: '工坊名称', group: '溯源', need: 'optional', example: 'Demo Studio', why: '规格表 Workshop 行；不填显示 Pending，不算错' },
+  { name: 'workshop_address', cn: '工坊地址', group: '溯源', need: 'conditional', example: 'Jingdezhen, Jiangxi', why: '写了工坊名就要地址，否则无法核实' },
   { name: 'verification_status', cn: '核验状态', group: '溯源', need: 'required', example: 'documented', why: '枚举：unverified / pending / internal / documented / verified' },
   { name: 'verification_level', cn: '核验等级 1-5', group: '溯源', need: 'conditional', example: '2', why: '主题固定输出「X / 5」，超范围会显示成 9 / 5' },
   { name: 'verification_method', cn: '核验方式', group: '溯源', need: 'optional', example: 'site visit 2026-11', why: '说明这一等级是怎么来的' },
 
-  { name: 'images', cn: '图片文件名（分号分隔）', group: '媒体', need: 'required', example: 'dj-in-001-main.jpg;dj-in-001-detail.jpg;dj-in-001-label.jpg;dj-in-001-workshop.jpg', why: '文件名必须真的在资料包 media/ 里；至少 4 张（主图/细节/标签/工坊）' },
-  { name: 'alt_texts', cn: '图片 alt（分号分隔）', group: '媒体', need: 'required', example: 'Box front;Stick close-up;Label back;Workshop table', why: '数量要与图片一致；读屏和图片来源都靠它' },
-  { name: 'video', cn: '视频文件名', group: '媒体', need: 'optional', example: 'dj-in-001.mp4', why: '没有就空着，别填外链' },
+  { name: 'images', cn: '图片文件名（分号分隔）', group: '媒体', need: 'required', example: 'demo-001-main.jpg;demo-001-detail.jpg;demo-001-package.jpg;demo-001-workshop.jpg', why: '文件名必须真的在资料包 media/ 里；至少 4 张（主图/细节/标签/工坊）' },
+  { name: 'alt_texts', cn: '图片 alt（分号分隔）', group: '媒体', need: 'required', example: 'Tea bowl front;Bowl interior;Gift box;Studio table', why: '数量要与图片一致；读屏和图片来源都靠它' },
+  { name: 'video', cn: '视频文件名', group: '媒体', need: 'optional', example: 'demo-001.mp4', why: '没有就空着，别填外链' },
 
-  { name: 'seo_title', cn: 'SEO Title', group: 'SEO', need: 'active', example: 'Juniper Incense, 30 Sticks | DORJEA', why: '超过 60 字符搜索结果会截断' },
-  { name: 'meta_description', cn: 'Meta Description', group: 'SEO', need: 'active', example: 'Hand-rolled juniper incense with batch and workshop details.', why: '空的话搜索摘要由主题默认拼，可读性差' },
-  { name: 'keywords', cn: '关键词（内部）', group: 'SEO', need: 'optional', example: 'tibetan incense;juniper', why: '给写文案的人看，不进结构化数据' },
+  { name: 'seo_title', cn: 'SEO Title', group: 'SEO', need: 'active', example: 'Hand-Thrown Ceramic Tea Bowl | Demo Studio', why: '超过 60 字符搜索结果会截断' },
+  { name: 'meta_description', cn: 'Meta Description', group: 'SEO', need: 'active', example: 'Hand-thrown ceramic tea bowl with size, batch and studio details.', why: '空的话搜索摘要由主题默认拼，可读性差' },
+  { name: 'keywords', cn: '关键词（内部）', group: 'SEO', need: 'optional', example: 'ceramic tea bowl;handmade pottery', why: '给写文案的人看，不进结构化数据' },
 
   { name: 'oem_factory', cn: '生产工厂（内部，不公开）', group: '内部', need: 'optional', example: '', why: '明确不公开，只用于追溯' },
   { name: 'test_report', cn: '检测报告（包内路径）', group: '内部', need: 'conditional', example: 'evidence/lab-2026-11.pdf', why: '写 verified 或任何环保/认证词时的依据' },

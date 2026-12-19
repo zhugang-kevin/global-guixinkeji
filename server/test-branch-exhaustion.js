@@ -34,6 +34,8 @@ if (!process.env.OPC_BRANCH_CHILD) {
 
 require('./test-setup');
 process.env.SSO_SECRET = process.env.SSO_SECRET || 'branch-test-sso';
+process.env.SHOPIFY_APP_CLIENT_SECRET = process.env.SHOPIFY_APP_CLIENT_SECRET || 'branch-shopify-secret';
+process.env.SHOPIFY_APP_CLIENT_ID = process.env.SHOPIFY_APP_CLIENT_ID || 'branch-shopify-client';
 const { dataDir: DATA } = require('./test-isolate');
 const http = require('http');
 const net = require('net');
@@ -292,6 +294,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/stores/remove', { id: 'NO-SUCH-STORE' });
   setValid('GET', '/api/listing/list', null);
   setValid('POST', '/api/listing/save', { title: 'Branch Regression Shawl', desc: 'hand woven wool shawl for branch coverage' });
+  setValid('POST', '/api/listing/import', { fileBase64: 'aGVsbG8=', fileName: 'branch.xlsx' });
   setValid('POST', '/api/listing/update', { id: LID, title: 'Handmade Yak Wool Shawl (updated)' });
   setValid('POST', '/api/listing/publish', { id: LID, html: GOOD_HTML, url: 'https://example.com/p/yak-wool-shawl' });
   setValid('POST', '/api/listing/remove', { id: 'NO-SUCH-LISTING' });
@@ -410,6 +413,9 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/settlement/pingpong/import', { csv: '', fxRate: 7.2, dryRun: true });
   setValid('POST', '/api/settlement/pingpong/sync', {});
   setValid('POST', '/api/customs/add', { items: [{ nameCn: '羊毛包', nameEn: 'wool bag', qty: 1, weightKg: 0.5, amountUsd: 30 }] });
+  setValid('POST', '/api/shopify/app/session', {});
+  setValid('GET', '/api/shopify/app/billing/status', null);
+  setValid('POST', '/api/shopify/app/billing/subscribe', {});
   setValid('POST', '/api/customs/update', { id: CID, note: '分支回归' });
   setValid('POST', '/api/customs/remove', { id: 'NO-SUCH-BATCH' });
   setValid('POST', '/api/customs/submit', { id: CID });
@@ -1079,7 +1085,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   legal.privacy(); legal.terms(); legal.support();
   ok('公开官网/模板库/增长系统/法律页面渲染分支真实执行', !!oss && lpTpls.length > 0);
   const disc = require('./public-discovery');
-  disc.listPublicRoutes(); disc.robots(); disc.sitemap(); disc.llms();
+  disc.listPublicRoutes(); disc.robots(); disc.sitemap(); disc.llms(); disc.aiJson();
   const draftPush = require('./shopify-draft-push');
   draftPush.bodyToHtml('## Heading' + String.fromCharCode(10) + 'Paragraph'); draftPush.numericId('gid://shopify/Product/123');
   const pushBad = await draftPush.pushDraft({ type: 'collection' }).catch(() => ({ ok: false }));
@@ -1171,6 +1177,55 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   for (const opts of [{ ssoSecret: '' }, { ssoSecret: 's', fetchImpl: vf404 }, { ssoSecret: 's', fetchImpl: vfBadStatus }, { ssoSecret: 's', fetchImpl: vfMismatch }, { ssoSecret: 's', fetchImpl: vfOk }]) {
     try { await vault.resolveWebhookSecret('branch', 'ok.myshopify.com', opts); } catch (e) { vErr.push(String(e.message || e)); }
   }
+  // Embedded App Home / Shopify Billing 分支：避免新公开应用模块只被单独测试覆盖
+  const cryptoT = require('crypto');
+  const idt = require('./shopify-id-token');
+  const b64uT = v => Buffer.from(v).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const nowT = Math.floor(Date.now() / 1000);
+  const idHead = b64uT(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const idBody = b64uT(JSON.stringify({ iss: 'https://branch-embed.myshopify.com/admin', dest: 'https://branch-embed.myshopify.com', aud: 'branch-id', sub: '1', iat: nowT, nbf: nowT - 1, exp: nowT + 60 }));
+  const idSig = cryptoT.createHmac('sha256', 'branch-secret').update(idHead + '.' + idBody).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const goodId = idHead + '.' + idBody + '.' + idSig;
+  idt.verifyIdToken('bad', { clientSecret: 'branch-secret', clientId: 'branch-id' });
+  idt.verifyIdToken(goodId, { clientSecret: '', clientId: 'branch-id' });
+  idt.verifyIdToken(goodId, { clientSecret: 'branch-secret', clientId: 'branch-id' });
+  idt.verifyIdToken(goodId + '=', { clientSecret: 'branch-secret', clientId: 'branch-id' });
+  const exCfg = { clientId: 'branch-id', clientSecret: 'branch-secret', scopes: 'read_products' };
+  await idt.exchangeIdToken({ shop: 'branch-embed.myshopify.com', idToken: goodId, cfg: exCfg, fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ access_token: 't', scope: 'read_products' }) }) });
+  await idt.exchangeIdToken({ shop: 'branch-embed.myshopify.com', idToken: goodId, cfg: { clientId: 'branch-id', clientSecret: 'branch-secret', scopes: 'write_products' }, fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ access_token: 't', scope: 'read_products' }) }) });
+  await idt.exchangeIdToken({ shop: 'branch-embed.myshopify.com', idToken: goodId, cfg: exCfg, fetchImpl: async () => { throw Error('offline'); } });
+  const embT = require('./shopify-embedded-store');
+  embT.save('shopify+branch-embed@shops.guixinkeji.cn', 'branch-embed.myshopify.com', { accessToken: 'branch-tok', refreshToken: 'branch-ref' });
+  await require('./shopify-vault').resolve('shopify+branch-embed@shops.guixinkeji.cn', 'branch-embed.myshopify.com');
+  const authT = require('./auth-core');
+  authT.ensureShopifySession('branch-embed.myshopify.com');
+  const billT = require('./shopify-billing');
+  billT.statusView('o', 'branch-embed.myshopify.com'); billT.billingTest({ test: true });
+  const billClientT = { request: async (_p, opt) => {
+    const q = String(JSON.parse(opt.body || '{}').query || '');
+    if (q.includes('ActiveAppSubscriptions')) return { status: 200, json: { data: { currentAppInstallation: { activeSubscriptions: [{ id: 'gid://shopify/AppSubscription/9', status: 'ACTIVE', currentPeriodEnd: null }] } } } };
+    return { status: 200, json: { data: {} } };
+  } };
+  const btPlan = billT.createSubscription('shopify+branch-embed@shops.guixinkeji.cn', 'branch-embed.myshopify.com', {});
+  await billT.verifyActiveSubscription('shopify+branch-embed@shops.guixinkeji.cn', 'branch-embed.myshopify.com', { client: billClientT });
+  billT.handleWebhook('o', 'branch-embed.myshopify.com', 'app_subscriptions/update', { app_subscription: { admin_graphql_api_id: 'gid://shopify/AppSubscription/9', status: 'cancelled' } });
+  const pageT = require('./shopify-embedded-page');
+  pageT.render(fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8'), { apiKey: 'branch-key' });
+  pageT.csp();
+  const ide = idt.verifyIdToken(idHead + '.' + b64uT(JSON.stringify({ iss: 'https://branch-embed.myshopify.com/admin', dest: 'https://branch-embed.myshopify.com', aud: 'branch-id', exp: nowT - 1 })) + '.x', { clientSecret: 'branch-secret', clientId: 'branch-id' });
+  const idb = idt.verifyIdToken(idHead + '.' + b64uT('bad') + '.x', { clientSecret: 'branch-secret', clientId: 'branch-id' });
+  const exBad = await idt.exchangeIdToken({ shop: 'bad', idToken: goodId, cfg: {} });
+  const exNet = await idt.exchangeIdToken({ shop: 'branch-embed.myshopify.com', idToken: goodId, cfg: exCfg, fetchImpl: async () => { throw Error('offline'); } });
+  const exHttp = await idt.exchangeIdToken({ shop: 'branch-embed.myshopify.com', idToken: goodId, cfg: exCfg, fetchImpl: async () => ({ ok: false, status: 400, text: async () => '{}' }) });
+  billT.updateLocal('o', 'branch-embed.myshopify.com', { status: 'ACTIVE' });
+  billT.handleWebhook('o', 'branch-embed.myshopify.com', 'orders/create', {});
+  billT.handleWebhook('o', 'branch-embed.myshopify.com', 'app_subscriptions/update', {});
+  const btBadShop = billT.createSubscription('o', 'bad', {});
+  const btGql = await billT.verifyActiveSubscription('o', 'branch-embed.myshopify.com', { client: { request: async () => ({ status: 200, json: { errors: [{ message: 'bad' }] } }) } });
+  const btEmpty = await billT.verifyActiveSubscription('o', 'branch-embed.myshopify.com', { client: { request: async () => ({ status: 200, json: { data: { currentAppInstallation: { activeSubscriptions: [] } } } }) } });
+  ok('嵌入式/计费错误分支返回结构化拒绝', !ide.ok && !idb.ok && !exBad.ok && !exNet.ok && !exHttp.ok && btPlan.ok === true && /pricing_plans$/.test(btPlan.planSelectionUrl) && !btBadShop.ok && !btGql.ok && btEmpty.ok === true);
+  embT.remove('branch-embed.myshopify.com');
+  ok('嵌入式会话/加密令牌/Shopify Billing 分支真实执行', embT.has('branch-embed.myshopify.com') === false);
   const jobs = require('./shopify-jobs');
   jobs.all(); jobs.alerts('nobody');
   await jobs.notifyAlerts('nobody', {});
@@ -1268,8 +1323,8 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
         topic: variables.topics[0], uri: valid ? callbackUrl : 'https://other.invalid/hook', format: 'JSON' }] } } } };
     } } });
     const present = await register(true), elsewhere = await register(false);
-    ok('离线订阅回读逐条核对 11 个主题，错误地址全部拒绝', present.ok && present.total === 11 &&
-      present.subscriptions.every(x => x.existing && x.id) && !elsewhere.ok && elsewhere.failed === 11);
+    ok('离线订阅回读逐条核对 13 个主题，错误地址全部拒绝', present.ok && present.total === 13 &&
+      present.subscriptions.every(x => x.existing && x.id) && !elsewhere.ok && elsewhere.failed === 13);
   }
 
   // 效果链跨文件分支：空 owner、无商品筛选与指定商品筛选都真实执行

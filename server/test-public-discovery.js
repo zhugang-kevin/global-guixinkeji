@@ -30,4 +30,8 @@ ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(xml), 'sitemap XML 特殊字符已转�
 const llms = discovery.llms();
 ok(llms.indexOf('# Guixin Global Commerce Platform') === 0 && llms.indexOf('https://global.guixinkeji.cn/growth-system') >= 0, 'llms.txt 含平台定位与增长系统链接');
 ok(llms.indexOf('/privacy') >= 0 && llms.indexOf('/terms') >= 0 && llms.indexOf('/support') >= 0, 'llms.txt 含法律与支持页面');
+const ai = JSON.parse(discovery.aiJson());
+ok(ai.name === 'Guixin Global Commerce Platform' && ai.url === 'https://global.guixinkeji.cn', 'ai.json 声明平台名称与主域名');
+ok(Array.isArray(ai.pages) && ai.pages.length === routes.length && ai.pages.every(p2 => p2.url.indexOf('https://global.guixinkeji.cn') === 0), 'ai.json 页面列表与公开 sitemap 一致');
+ok(JSON.stringify(ai.languages) === JSON.stringify(['ar', 'zh-CN', 'en', 'fr', 'ru', 'es']), 'ai.json 仅声明联合国六种官方语言');
 console.log('\n======== 结果：PASS ' + pass + ' / FAIL 0 ========');

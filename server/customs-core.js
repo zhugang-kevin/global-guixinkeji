@@ -245,7 +245,10 @@ function addBatch(rec, owner) {
 }
 
 function get(id, owner) {
-  const rec = loadAll().find(x => x.id === id);
+  const key = txt(id);
+  if (!key) return null;
+  const arr = loadAll();
+  const rec = arr.find(x => x.id === key) || arr.find(x => x.batchNo === key);
   return canAccess(rec, owner) ? rec : null;
 }
 function update(id, patch, owner) {
@@ -296,6 +299,14 @@ function setState(id, next, owner) {
   const b = arr[i];
   if (next === 'submitted') {
     if (b.status !== 'draft') return { ok: false, code: 'BAD_TRANSITION', msg: '仅草稿可提交' };
+    const c = completeness(b);
+    if (!c.ok) {
+      return {
+        ok: false, code: 'INCOMPLETE',
+        msg: '报关资料还不完整，不能标记为已申报；先补齐 ' + c.missing.map(x => x.label).slice(0, 6).join('、') + (c.missing.length > 6 ? ' 等 ' + c.missing.length + ' 项' : ''),
+        missing: c.missing, completeness: c
+      };
+    }
     b.status = 'submitted'; b.submittedAt = new Date().toISOString();
   } else if (next === 'released') {
     if (b.status !== 'submitted') return { ok: false, code: 'BAD_TRANSITION', msg: '仅已申报可放行' };

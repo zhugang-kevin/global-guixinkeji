@@ -18,6 +18,7 @@ const store = require('./store');
 const redline = require('./redline-core');
 const rulepacks = require('./rulepack-core');
 const seo = require('./seo-auditor');
+const languagePolicy = require('./language-policy');
 
 const RUNS_FILE = 'ai_runs.json';
 function loadRuns() { return store.load(RUNS_FILE, []); }
@@ -211,14 +212,14 @@ function buildPrompt(l, locale, tone, pack) {
   const p = pack || rulepacks.defaultPack();
   return [
     p.aiPersona,
-    'Rewrite the product listing into fluent English for an overseas marketplace (Etsy/Amazon/Shopify).',
+    'Rewrite the product listing for an overseas marketplace (Etsy/Amazon/Shopify). ' + languagePolicy.instruction(locale || 'en'),
     'Constraints:',
     (p.aiConstraints && p.aiConstraints[0]) || '1. Do not make claims that were not provided.',
     (p.aiConstraints && p.aiConstraints[1]) || '2. Keep the copy factual and neutral.',
     '3. Title 10–60 characters. Description 50–160 characters for the meta description plus a longer body.',
     '4. Return STRICT JSON only: {"title":"...","desc":"...","tags":["..."]} with 5–10 lowercase ascii tags.',
     '5. Do not invent certifications, awards, or origin claims that were not provided.',
-    'Locale: ' + (locale || 'en-US') + '. Tone: ' + (tone || 'warm, factual, artisan-focused') + '.',
+    'Language code: ' + (locale || 'en') + '. Tone: ' + (tone || 'warm, factual, artisan-focused') + '.',
     'SOURCE LISTING:',
     JSON.stringify({
       title: l.title || '', desc: l.desc || '', type: l.type || '', material: l.material || '',
@@ -268,7 +269,7 @@ function buildPage(l, url) {
   return {
     title,
     metaDescription: desc.slice(0, 160),
-    lang: /^[a-z]{2}(-[A-Z]{2})?$/.test(l.locale || '') ? l.locale : 'en-US',
+    lang: languagePolicy.getLanguage(l.locale)?.htmlLang || 'en',
     canonical: url || l.canonical || '',
     robots: 'index,follow',
     hreflang: Array.isArray(l.hreflang) ? l.hreflang : [],
@@ -291,6 +292,9 @@ function buildPage(l, url) {
  */
 async function enhance(o) {
   o = o || {};
+  const locale = languagePolicy.normalizeLocale(o.locale, 'en');
+  if (!locale) return { ok: false, code: 'LANGUAGE_UNSUPPORTED', msg: '仅支持联合国六种官方语言：阿拉伯语、中文、英语、法语、俄语、西班牙语', provider: 'rules', aiVerified: false };
+  o.locale = locale;
   const l = o.listing || {};
   const pack = o.pack || rulepacks.defaultPack();
   const byokRequired = process.env.NODE_ENV === 'production' && process.env.REQUIRE_BYOK !== '0';
@@ -348,6 +352,7 @@ async function enhance(o) {
 
   return {
     ok: true,
+    locale,
     provider,
     aiVerified,
     model,
@@ -360,7 +365,7 @@ async function enhance(o) {
       : '本次未调用大模型，无模型成本',
     listing: chosen,
     baseline,
-    warnings: baseline.warnings || [],
+    warnings: [].concat(baseline.warnings || [], (!aiVerified && locale !== 'en') ? ['未接上 AI：规则模板只提供英语，所选语言需要接入模型后重新生成'] : []),
     changed: JSON.stringify(chosen) !== JSON.stringify(baseline),
     aiRejected,
     aiError,

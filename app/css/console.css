@@ -28,8 +28,8 @@
 .step-card {
   text-align: left;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  grid-template-areas: "no t pill" "d d d" "go go go";
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "no t" "pill pill" "d d" "missing missing" "go go";
   gap: 6px 8px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -48,9 +48,11 @@
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 12px; font-weight: 700; color: var(--ink-2);
 }
-.step-card .step-t { grid-area: t; font-weight: 700; font-size: 13px; }
-.step-card .pill { grid-area: pill; justify-self: end; }
-.step-card .step-d { grid-area: d; font-size: 12px; color: var(--ink-3); }
+.step-card .step-t { grid-area: t; font-weight: 700; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.step-card .pill,
+.step-card .qband { grid-area: pill; justify-self: start; max-width: 100%; }
+.step-card .step-d { grid-area: d; font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
+.step-card .step-missing { grid-area: missing; }
 .step-card .step-go { grid-area: go; font-size: 12px; font-weight: 700; color: var(--accent-ink); }
 .step-card.done { background: var(--ok-soft); border-color: #bfe3cd; }
 .step-card.done .step-no { background: var(--ok); color: #fff; }
@@ -123,7 +125,7 @@
 .qbg-teal { background: #1f7a8c; }
 .qbg-amber { background: #b7791f; }
 .qbg-red { background: #b42318; }
-.qband { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.qband { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qband-green { background: #e6f4ec; color: #146c43; }
 .qband-teal { background: #e6f4f7; color: #155e75; }
 .qband-amber { background: #fdf3e2; color: #92400e; }

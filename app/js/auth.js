@@ -474,7 +474,7 @@
         '<div class="btnrow" style="margin-top:14px"><button type="button" class="btn submit" id="btn_login">登 录</button></div>' +
         '<div id="login_link_box" style="margin-top:8px"></div>' +
         '<div id="login_msg" role="alert" class="alert" style="display:none;margin-top:10px"></div>' +
-        '<p class="auth-intro">GLOBAL 账号与主站分开。' + (officialSite || isSupabaseAuth() ? '注册与邮件仅限内测团队；其他访客可直接打开上方免费体验。' : '忘记密码请点「找回密码」。') + '</p>';
+        '<p class="auth-intro">GLOBAL 账号与主站分开。' + (officialSite || isSupabaseAuth() ? '当前仅限获邀内测团队注册；已有 GLOBAL 账号可直接登录，其他访客可使用免费体验区。' : '忘记密码请点「找回密码」。') + '</p>';
       document.getElementById('btn_login').addEventListener('click', doLogin);
       enableLinkLogin();
       var pwd = document.getElementById('login_pwd');
@@ -486,7 +486,7 @@
       document.getElementById('experience_login').addEventListener('click', function () { showTab('login'); });
     } else if (tab === 'register') {
       body.innerHTML =
-        (isSupabaseAuth() ? '<p class="alert info">仅限获邀内测团队注册。还没有邀请？上方体验区无需登录，也能检查原图、试写内容和估算利润。</p>' : '') +
+        (isSupabaseAuth() ? '<p class="alert info">当前仅限获邀内测团队注册；未获邀请也可先使用免费体验区，检查原图、试写内容和估算利润。已有账号请直接登录。</p>' : '') +
         '<div class="field"><label for="reg_user">邮箱</label><input id="reg_user" type="email" autocomplete="username" placeholder="用于登录和找回密码"></div>' +
         '<div class="field" style="margin-top:10px"><label for="reg_pwd">密码（至少 6 位）</label><input id="reg_pwd" type="password" autocomplete="new-password" maxlength="200" placeholder="自己想一个，别用生日"></div>' +
         '<div class="field" style="margin-top:10px"><label for="reg_name">店铺名（可以不填）</label><input id="reg_name" type="text" placeholder="例如：小林手作"></div>' +

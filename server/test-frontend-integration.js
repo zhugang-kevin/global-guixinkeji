@@ -140,7 +140,7 @@ function mountShell(doc) {
   ok('导航项由 JS 真实渲染进 DOM（≥13 个模块）', navItems.length >= 13, 'got ' + navItems.length);
   const viewIds = navItems.map(n => n.getAttribute('data-view'));
   ok('登录前导航只含商家视图，不含平台管理入口', ['dash', 'factory', 'settlement', 'customs', 'logistics', 'rpa', 'nodes', 'ai', 'support', 'listings']
-    .every(v => viewIds.indexOf(v) >= 0) && ['admin', 'console', 'changes', 'eco'].every(v => viewIds.indexOf(v) < 0), viewIds.join(','));
+    .every(v => viewIds.indexOf(v) >= 0) && ['admin', 'console', 'changes'].every(v => viewIds.indexOf(v) < 0), viewIds.join(','));
 
   const viewsSrc = fs.readFileSync(path.join(APP_JS_DIR, 'views.js'), 'utf8');
   ok('不存在把输入值传给按 id 取数函数的误用', viewsSrc.indexOf('OPC.num(document.getElementById') < 0);
@@ -344,7 +344,7 @@ function mountShell(doc) {
     !!doc.getElementById('fs_inq') && !!doc.getElementById('fs_quote') && !!doc.getElementById('fs_impact'));
 
   // 越权：普通用户不能进超级管理台，导航也不应出现该入口
-  ok('普通用户导航不含平台管理入口', ['admin', 'console', 'changes', 'eco'].every(v => !doc.querySelector('[data-view="' + v + '"]')));
+  ok('普通用户导航不含平台管理入口，但可看到经营数据体检', ['admin', 'console', 'changes'].every(v => !doc.querySelector('[data-view="' + v + '"]')) && !!doc.querySelector('[data-view="eco"]'));
   sb.OPCShell.navigate('admin');
   await new Promise(r => setTimeout(r, 60));
   ok('普通用户访问超管视图被拒绝（留在原视图）',

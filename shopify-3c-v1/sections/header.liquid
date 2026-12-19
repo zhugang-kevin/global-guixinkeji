@@ -1,14 +1,94 @@
-<header class="c3-header">
+<header class="c3-header" data-header>
   <div class="c3-wrap c3-header-in">
-    <a class="c3-brand" href="{{ routes.root_url }}"><span class="c3-brand-mark">{{ settings.brand_mark | default: '3' }}</span>{{ settings.brand_name | default: shop.name | escape }}</a>
+    <button class="c3-menu-toggle" type="button" aria-expanded="false" aria-controls="C3MobileMenu" data-menu-toggle>
+      <span class="c3-visually-hidden">Open menu</span>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="c3-brand" href="{{ routes.root_url }}">
+      {%- if settings.brand_logo != blank -%}
+        <img class="c3-brand-logo" src="{{ settings.brand_logo | image_url: width: 200 }}" alt="{{ shop.name | escape }}" width="40" height="40">
+      {%- else -%}
+        <span class="c3-brand-mark">{{ settings.brand_mark | default: '3' }}</span>
+      {%- endif -%}
+      <span class="c3-brand-name">{{ settings.brand_name | default: shop.name | escape }}</span>
+    </a>
+    {%- assign main_menu = linklists['main-menu'] -%}
     <nav class="c3-nav" aria-label="Primary">
-      <a href="{{ routes.all_products_collection_url }}">Products</a>
-      <a href="/pages/compatibility">Compatibility</a>
-      <a href="/pages/compare">Compare</a>
-      <a href="/blogs/news">Journal</a>
-      <a href="/pages/contact">Contact</a>
+      {%- if main_menu != blank and main_menu.links.size > 0 -%}
+        <ul class="c3-nav-list">
+          {%- for link in main_menu.links -%}
+            <li class="c3-nav-item{% if link.links.size > 0 %} has-subnav{% endif %}">
+              <a href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
+              {%- if link.links.size > 0 -%}
+                <ul class="c3-subnav">
+                  {%- for child in link.links -%}
+                    <li><a href="{{ child.url }}"{% if child.current %} aria-current="page"{% endif %}>{{ child.title | escape }}</a></li>
+                  {%- endfor -%}
+                </ul>
+              {%- endif -%}
+            </li>
+          {%- endfor -%}
+        </ul>
+      {%- else -%}
+        <ul class="c3-nav-list">
+          <li class="c3-nav-item"><a href="{{ routes.all_products_collection_url }}">Shop</a></li>
+          <li class="c3-nav-item"><a href="/pages/about">About</a></li>
+          <li class="c3-nav-item"><a href="/pages/faq">FAQ</a></li>
+          <li class="c3-nav-item"><a href="/pages/contact">Contact</a></li>
+        </ul>
+      {%- endif -%}
     </nav>
-    <a class="c3-cart" href="{{ routes.cart_url }}">Cart ({{ cart.item_count }})</a>
+    <div class="c3-header-actions">
+      <a class="c3-icon-btn" href="{{ routes.search_url }}" aria-label="Search">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      </a>
+      {%- if shop.customer_accounts_enabled -%}
+        <a class="c3-icon-btn c3-account-link" href="{{ routes.account_url }}" aria-label="Account">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>
+        </a>
+      {%- endif -%}
+      <a class="c3-cart" href="{{ routes.cart_url }}" aria-label="Cart, {{ cart.item_count }} items">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 11H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+        <span class="c3-cart-count" data-cart-count>{{ cart.item_count }}</span>
+      </a>
+    </div>
   </div>
+  {% if settings.announcement != blank %}<div class="c3-announce">{{ settings.announcement | escape }}</div>{% endif %}
 </header>
-{% if settings.announcement != blank %}<div class="c3-announce">{{ settings.announcement | escape }}</div>{% endif %}
+
+<div class="c3-mobile-menu" id="C3MobileMenu" data-mobile-menu hidden>
+  <div class="c3-mobile-menu-head">
+    <a class="c3-brand" href="{{ routes.root_url }}">
+      <span class="c3-brand-mark">{{ settings.brand_mark | default: '3' }}</span>
+      <span class="c3-brand-name">{{ settings.brand_name | default: shop.name | escape }}</span>
+    </a>
+    <button class="c3-icon-btn" type="button" aria-label="Close menu" data-menu-close>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <nav class="c3-mobile-nav" aria-label="Mobile menu">
+    {%- if main_menu != blank and main_menu.links.size > 0 -%}
+      {%- for link in main_menu.links -%}
+        {%- if link.links.size > 0 -%}
+          <details class="c3-mobile-group">
+            <summary>{{ link.title | escape }}</summary>
+            <a href="{{ link.url }}">All {{ link.title | escape }}</a>
+            {%- for child in link.links -%}<a href="{{ child.url }}">{{ child.title | escape }}</a>{%- endfor -%}
+          </details>
+        {%- else -%}
+          <a class="c3-mobile-link" href="{{ link.url }}">{{ link.title | escape }}</a>
+        {%- endif -%}
+      {%- endfor -%}
+    {%- else -%}
+      <a class="c3-mobile-link" href="{{ routes.all_products_collection_url }}">Shop</a>
+      <a class="c3-mobile-link" href="/pages/about">About</a>
+      <a class="c3-mobile-link" href="/pages/faq">FAQ</a>
+      <a class="c3-mobile-link" href="/pages/contact">Contact</a>
+    {%- endif -%}
+  </nav>
+  <div class="c3-mobile-menu-foot">
+    <a class="c3-btn c3-btn-primary" href="{{ routes.all_products_collection_url }}">Shop all products</a>
+    <a class="c3-btn c3-btn-ghost" href="{{ routes.cart_url }}">View cart ({{ cart.item_count }})</a>
+  </div>
+</div>
+<div class="c3-mobile-overlay" data-menu-overlay hidden></div>

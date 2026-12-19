@@ -1,0 +1,13 @@
+<section class="c3-wrap c3-page c3-content-page">
+  <nav class="c3-breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ routes.root_url }}">Home</a><span aria-hidden="true">/</span><span>{{ page.title | escape }}</span>
+  </nav>
+  <header class="c3-page-head">
+    <span class="c3-kicker">{{ page.title | escape }}</span>
+    <h1>{{ page.title | escape }}</h1>
+  </header>
+  <div class="c3-page-body">{{ page.content }}</div>
+</section>
+{% schema %}
+{ "name": "Main page", "settings": [], "presets": [{ "name": "Main page" }] }
+{% endschema %}

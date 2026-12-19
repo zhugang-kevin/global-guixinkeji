@@ -1,8 +1,62 @@
 [
-  { "name": "theme_info", "theme_name": "3C Specs V1 Skeleton", "theme_version": "0.1.0", "theme_author": "Guixin Technology Platform", "theme_documentation_url": "https://global.guixinkeji.cn/specs/3c-brand-v1", "theme_support_url": "https://global.guixinkeji.cn/support" },
-  { "name": "品牌设置", "settings": [
-    { "type": "text", "id": "brand_name", "label": "Brand name", "default": "Your 3C Brand" },
-    { "type": "text", "id": "brand_mark", "label": "Brand mark letter", "default": "3" },
-    { "type": "textarea", "id": "announcement", "label": "Announcement (only verified facts)", "default": "Specs-first USB-C accessories. Compatibility shown only from verified product attributes." }
-  ] }
+  {
+    "name": "theme_info",
+    "theme_name": "3C Specs V1 Skeleton",
+    "theme_version": "0.3.0",
+    "theme_author": "Guixin Technology Platform",
+    "theme_documentation_url": "https://global.guixinkeji.cn/lp/electronics",
+    "theme_support_url": "https://global.guixinkeji.cn/support"
+  },
+  {
+    "name": "品牌设置",
+    "settings": [
+      {
+        "type": "text",
+        "id": "brand_name",
+        "label": "Brand name",
+        "default": "Your 3C Brand"
+      },
+      {
+        "type": "text",
+        "id": "brand_mark",
+        "label": "Brand mark letter",
+        "default": "3"
+      },
+      {
+        "type": "color",
+        "id": "accent_color",
+        "label": "Accent color",
+        "default": "#0f766e"
+      },
+      {
+        "type": "color",
+        "id": "background_color",
+        "label": "Page background",
+        "default": "#f5f7f9"
+      },
+      {
+        "type": "textarea",
+        "id": "announcement",
+        "label": "Announcement (only verified facts)",
+        "default": "Specs-first USB-C accessories. Compatibility shown only from verified product attributes."
+      },
+      {
+        "type": "image_picker",
+        "id": "brand_logo",
+        "label": "Brand logo"
+      },
+      {
+        "type": "textarea",
+        "id": "footer_text",
+        "label": "Footer text",
+        "default": "Product facts, certifications and prices are provided by the merchant. Unverified claims are not displayed."
+      },
+      {
+        "type": "text",
+        "id": "footer_note",
+        "label": "Footer bottom note",
+        "default": "Storefront theme V1 by Guixin Technology platform template"
+      }
+    ]
+  }
 ]

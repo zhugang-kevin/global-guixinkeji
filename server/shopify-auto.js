@@ -76,6 +76,16 @@ function resolveConfig(listing, store) {
   const attrs = L.facts && typeof L.facts === 'object' ? (L.facts.c3_specs || L.facts.attributes) : null;
   const mf = attrs && typeof attrs === 'object' ? productIntelligence.toShopifyMetafields(attrs) : { ok: true, metafields: [] };
   if (!mf.ok) return { ok: false, code: 'ATTRIBUTES_INVALID', msg: '商品规格不符合 3C 属性字典', errors: mf.errors };
+  const faqRaw = L.facts && Array.isArray(L.facts.faq) ? L.facts.faq : [];
+  const faq = faqRaw.map(x => ({ q: String((x && (x.q || x.question)) || '').trim(), a: String((x && (x.a || x.answer)) || '').trim() })).filter(x => x.q && x.a).slice(0, 20);
+  if (faq.length) {
+    const productUrl = 'https://' + (S.shopifyDomain || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '') + '/products/' + encodeURIComponent(String(handle || '').trim());
+    const schema = {
+      '@context': 'https://schema.org', '@type': 'FAQPage', '@id': productUrl + '#faq',
+      mainEntity: faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } }))
+    };
+    mf.metafields.push({ namespace: 'guixin_seo', key: 'structured_data', type: 'json', value: JSON.stringify(schema) });
+  }
   const product = {
     approved: true,
     handle,

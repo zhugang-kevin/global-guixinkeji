@@ -79,7 +79,7 @@ function privacy() {
 <li><strong>Store and account information:</strong> shop domain, shop name, store currency, publication and sales-channel information, and location details.</li>
 <li><strong>Product and catalog data:</strong> products, variants, SKUs, prices, inventory quantities, images, collections, and product metadata.</li>
 <li><strong>Order and fulfillment data:</strong> order identifiers, order numbers, line items, totals, currency, payment and fulfillment status, refunds, fulfillment and tracking details, order notes, and customer or shipping details included in orders such as buyer name, email address, phone number, and shipping address.</li>
-<li><strong>Storefront content data:</strong> blog articles, pages, themes, and files when the merchant uses the App's content or storefront features.</li>
+<li><strong>Storefront content data:</strong> blog articles, pages, navigation menus, and files when the merchant uses the App's content or storefront features.</li>
 <li><strong>Technical and security data:</strong> OAuth tokens, token expiration and refresh metadata, webhook delivery identifiers, timestamps, audit logs, IP addresses, and basic request logs used to operate and secure the App.</li>
 </ul>
 <p>We do not ask for or store full payment card numbers. We do not intentionally collect special-category data, and the App is not designed for children's data.</p>
@@ -98,7 +98,7 @@ function privacy() {
 <p>Where the GDPR or UK GDPR applies, we process personal data based on: (a) performance of a contract with the merchant; (b) our legitimate interests in operating, securing, and improving the App, balanced against data-protection rights; (c) compliance with legal obligations; and (d) consent where required by law. A merchant may withdraw consent at any time without affecting prior lawful processing.</p>
 
 <h2>5. Storage, security, and international transfers</h2>
-<p>OAuth access and refresh tokens, webhook secrets, and related credentials are stored in an encrypted credential vault with encryption at rest. Access is restricted to authorized personnel and service processes, and data is transmitted over encrypted HTTPS/TLS connections. We apply reasonable administrative, technical, and organizational safeguards appropriate to the risk.</p>
+<p>OAuth access and refresh tokens, webhook secrets, and related credentials are stored in an encrypted credential vault with encryption at rest; embedded App Home installs are stored in an AES-256-GCM encrypted local vault and deleted when the App is uninstalled. Access is restricted to authorized personnel and service processes, and data is transmitted over encrypted HTTPS/TLS connections. We apply reasonable administrative, technical, and organizational safeguards appropriate to the risk.</p>
 <p>The App is operated from servers hosted by Alibaba Cloud in mainland China. If the merchant or its customers are located outside China, their information may be transferred to and processed in China and other locations where our service providers operate. Where required, we rely on appropriate safeguards such as contractual data-protection commitments and standard contractual clauses, and merchants remain responsible for providing any required notices to their customers.</p>
 
 <h2>6. Sharing and subprocessors</h2>
@@ -161,7 +161,7 @@ function terms() {
 <p>You must not: reverse engineer, disrupt, overload, or attempt to gain unauthorized access to the App or other tenants' data; upload malicious code; use the App to send spam or unlawful content; infringe intellectual-property or privacy rights; resell or sublicense the App without our written consent; or use the App in violation of sanctions or export-control laws.</p>
 
 <h2>5. Fees and plans</h2>
-<p>The App may be offered under a free plan or paid plans described in the Shopify App Store listing or a separate order form. Unless otherwise stated, fees are billed through Shopify's Billing API or as agreed in writing, are exclusive of taxes, and are non-refundable except where required by law or expressly stated. We may change pricing with advance notice as required by applicable law and Shopify policy.</p>
+<p>Guixin Connector is offered as a recurring subscription of USD $5.00 every 30 days, with a 30-day free trial beginning when the merchant approves the subscription. All App charges are billed through Shopify's billing system (Shopify App Pricing) and appear in the merchant's Shopify admin charge history. The USD $5.00 price excludes applicable taxes and any other charges. Merchants can cancel the subscription at any time from Shopify admin; uninstalling the App also cancels the subscription. Charges are non-refundable except where required by law or expressly stated by Shopify.</p>
 
 <h2>6. Data protection</h2>
 <p>Our handling of store and personal data is described in our <a href="/privacy">Privacy Policy</a>, which is incorporated into these Terms. You authorize us to access and process store data as needed to provide the App and to act on your instructions. Where you are a controller of customer data, you remain responsible for providing required notices and obtaining any required consents for your use of the App and Shopify.</p>
@@ -203,18 +203,20 @@ function support() {
 <p class="lead">Everything you need to connect your Shopify store, publish products, and keep store data in sync with Guixin Connector.</p>
 <div class="grid">
 <div class="tile"><b>Email support</b><span>Write to <a href="mailto:${esc(email())}">${esc(email())}</a>. We usually reply within 1–2 business days.</span></div>
-<div class="tile"><b>Getting started</b><span>Install the app from the Shopify App Store, sign in to your Guixin workspace, and click "Connect Shopify".</span></div>
-<div class="tile"><b>Permissions</b><span>The app requests product, order, inventory, storefront content, theme, and file access only to run the features you enable.</span></div>
+<div class="tile"><b>Getting started</b><span>Install the app from the Shopify App Store, open Guixin Connector inside your Shopify admin, and choose the plan on Shopify's hosted plan selection page. The current store connects automatically.</span></div>
+<div class="tile"><b>Permissions</b><span>The app requests product, order, inventory, storefront content, navigation, and file access only to run the features you enable.</span></div>
 <div class="tile"><b>Uninstall &amp; data deletion</b><span>Remove the app from your Shopify admin to stop access. See our <a href="/privacy">Privacy Policy</a> for deletion requests.</span></div>
 </div>
 <div class="card">
 <h2>Frequently asked questions</h2>
 <h3>How do I install Guixin Connector?</h3>
-<p>Install the app from the Shopify App Store, approve the requested permissions, and follow the redirect to your Guixin account. After signing in, open "My Stores" and click "Connect Shopify" to finish linking the store.</p>
+<p>Install the app from the Shopify App Store. After you approve the requested permissions, the app opens inside your Shopify admin and sends you to Shopify's hosted plan selection page. Choose the plan with a 30-day free trial (USD $5.00 per month after the trial) and the app automatically connects the current store; there is no separate account signup or myshopify.com domain entry step.</p>
 <h3>What Shopify data does the app access?</h3>
-<p>Only the permissions granted during installation: products, publications, orders, inventory, locations, themes, files, and content. The app uses them to publish listings, sync orders, and update storefront content you request. See the <a href="/privacy">Privacy Policy</a> for details.</p>
+<p>Only the permissions granted during installation: products, publications, orders, inventory, locations, online store navigation, files, and content. The app uses them to publish listings, sync orders, and update storefront content you request. See the <a href="/privacy">Privacy Policy</a> for details.</p>
 <h3>How do I refresh or reconnect a store?</h3>
-<p>Open "My Stores" in the Guixin workspace and use the Shopify connect button again. The app uses expiring OAuth tokens and securely refreshes access when needed. If a store was uninstalled, reinstall the app and reconnect.</p>
+<p>Open Guixin Connector from your Shopify admin. The app uses Shopify App Bridge ID tokens, expiring offline access tokens, and securely refreshes access server-side when needed. If a store was uninstalled, reinstall the App from Shopify and approve the subscription again.</p>
+<h3>How does billing work?</h3>
+<p>Guixin Connector includes a 30-day free trial. After the trial it renews at USD $5.00 every 30 days through Shopify App Pricing. The price excludes applicable taxes and other charges. You can select or cancel your plan anytime in Shopify admin; all charges and history appear in Shopify's application charge history.</p>
 <h3>How do I get help with a failed product or content upload?</h3>
 <p>Check that the product has a title, at least one image, a valid price, and a selected Online Store publication and inventory location. Then retry the upload. If it still fails, email us the shop domain, approximate time, and the error message shown.</p>
 <h3>Do you sell customer data or use it for advertising?</h3>

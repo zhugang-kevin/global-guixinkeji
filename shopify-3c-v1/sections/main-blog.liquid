@@ -1,0 +1,38 @@
+<section class="c3-wrap c3-page c3-content-page">
+  <nav class="c3-breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ routes.root_url }}">Home</a><span aria-hidden="true">/</span><span>{{ blog.title | escape }}</span>
+  </nav>
+  <header class="c3-page-head">
+    <span class="c3-kicker">JOURNAL</span>
+    <h1>{{ blog.title | escape }}</h1>
+    {% if blog.description != blank %}<p class="c3-page-sub">{{ blog.description | escape }}</p>{% endif %}
+  </header>
+  {% paginate blog.articles by 12 %}
+    <div class="c3-grid c3-grid-3">
+      {% for article in blog.articles %}
+        <article class="c3-article-card">
+          {% if article.image != blank %}
+            <a class="c3-article-media" href="{{ article.url }}" aria-label="{{ article.title | escape }}">
+              <img src="{{ article.image | image_url: width: 900 }}" alt="{{ article.image.alt | default: article.title | escape }}" loading="lazy" width="{{ article.image.width }}" height="{{ article.image.height }}">
+            </a>
+          {% endif %}
+          <div class="c3-article-body">
+            <time class="c3-article-date" datetime="{{ article.published_at | date: '%Y-%m-%d' }}">{{ article.published_at | date: '%b %d, %Y' }}</time>
+            <h2><a href="{{ article.url }}">{{ article.title | escape }}</a></h2>
+            <p class="c3-muted">{{ article.excerpt_or_content | strip_html | truncate: 160 | escape }}</p>
+            <a class="c3-text-link" href="{{ article.url }}">Read article <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+      {% else %}
+        <div class="c3-empty">
+          <h2>No articles yet</h2>
+          <p>New guides and updates will appear here.</p>
+        </div>
+      {% endfor %}
+    </div>
+    {% if paginate.pages > 1 %}<nav class="c3-pagination" aria-label="Pagination">{{ paginate | default_pagination }}</nav>{% endif %}
+  {% endpaginate %}
+</section>
+{% schema %}
+{ "name": "Main blog", "settings": [], "presets": [{ "name": "Main blog" }] }
+{% endschema %}

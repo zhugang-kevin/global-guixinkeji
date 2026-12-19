@@ -91,11 +91,18 @@ function stagingUrl(value, shopDomain) {
   }
   return url.href;
 }
+function filenameFor(product, index) {
+  const p = product || {};
+  const variant = Array.isArray(p.variants) && p.variants[0] ? p.variants[0] : {};
+  const raw = String(variant.sku || p.handle || 'product').trim();
+  const base = raw.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'product';
+  return base + '-' + (index === 0 ? 'main' : 'detail-' + (index + 1)) + '.jpg';
+}
 // Executed only by the approval-checked queue. Do not persist signed targets.
 async function stage(owner, product, client, opts) {
   if (!opts.checkApproval()) throw Error('签收已失效，停止图片上传');
   const L = { owner, id: opts.listingId };
-  const rows = product.images.map(x => ({ b: read(L, x), filename: x.url.slice(6) + '.jpg' }));
+  const rows = product.images.map((x, i) => ({ b: read(L, x), filename: filenameFor(product, i) }));
   const input = rows.map(x => ({ filename: x.filename, mimeType: 'image/jpeg', resource: 'IMAGE', httpMethod: 'POST' }));
   const { json } = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query: stageQuery, variables: { input } }) });
   const result = json?.data?.stagedUploadsCreate;
@@ -114,4 +121,4 @@ async function stage(owner, product, client, opts) {
   }
   return files;
 }
-module.exports = { unique, ref, preview, persist, remove, checkStore, stage };
+module.exports = { unique, ref, preview, persist, remove, checkStore, stage, filenameFor };

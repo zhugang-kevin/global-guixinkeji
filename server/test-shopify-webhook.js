@@ -75,7 +75,9 @@ function signed(topic, eventId, payload) {
   const r6 = await webhook.handle({ rawBody: Buffer.from('{}'), headers: {} }, deps);
   ok(r6.ok === false && r6.code === 'SHOPIFY_WEBHOOK_HEADERS_MISSING' && r6.status === 400, '缺少必要请求头拒绝', r6);
 
-  ok(webhook.DEFAULT_TOPICS.includes('fulfillments/create') && webhook.DEFAULT_TOPICS.includes('fulfillments/update'), '默认订阅包含发货创建与更新');
+  ok(webhook.DEFAULT_TOPICS.includes('orders/fulfilled') && webhook.DEFAULT_TOPICS.includes('orders/partially_fulfilled') &&
+    !webhook.DEFAULT_TOPICS.includes('fulfillments/create') && !webhook.DEFAULT_TOPICS.includes('fulfillments/update'),
+    '默认订阅使用无需额外权限的订单履约主题（orders/fulfilled 与 orders/partially_fulfilled）');
   ok(webhook.DEFAULT_TOPICS.includes('products/delete'), '默认订阅包含商品删除');
 
   let calls = 0;

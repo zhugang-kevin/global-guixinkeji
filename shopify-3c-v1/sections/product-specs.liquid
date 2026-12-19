@@ -1,24 +1,58 @@
 <section class="c3-wrap c3-product">
+  <nav class="c3-breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ routes.root_url }}">Home</a><span aria-hidden="true">/</span>
+    {% if collection != blank %}<a href="{{ collection.url }}">{{ collection.title | escape }}</a><span aria-hidden="true">/</span>{% endif %}
+    <span>{{ product.title | escape }}</span>
+  </nav>
   <div class="c3-product-grid">
     <div class="c3-gallery">
-      {% for image in product.images %}
-        <img src="{{ image | image_url: width: 1200 }}" alt="{{ image.alt | default: product.title | escape }}" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" width="{{ image.width }}" height="{{ image.height }}">
-      {% endfor %}
+      {% if product.images.size > 0 %}
+        {% for image in product.images %}
+          <figure class="c3-gallery-item{% if forloop.first %} is-main{% endif %}">
+            <img src="{{ image | image_url: width: 1400 }}" alt="{{ image.alt | default: product.title | escape }}" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" width="{{ image.width }}" height="{{ image.height }}">
+          </figure>
+        {% endfor %}
+      {% else %}
+        <div class="c3-gallery-empty" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="14" width="44" height="36" rx="8"/><path d="M22 22h20M22 30h14"/></svg>
+        </div>
+      {% endif %}
     </div>
     <div class="c3-product-info">
       <span class="c3-kicker">{{ product.type | default: '3C ACCESSORY' | escape }}</span>
       <h1>{{ product.title | escape }}</h1>
-      <div class="c3-price">{{ product.price | money }}</div>
-      {% form 'product', product %}
-        <select name="id" aria-label="Variant">
-          {% for variant in product.variants %}
-            <option value="{{ variant.id }}" {% if variant.available == false %}disabled{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} (Sold out){% endunless %}</option>
-          {% endfor %}
-        </select>
-        <button class="c3-btn c3-btn-primary" type="submit" {% unless product.available %}disabled{% endunless %}>{% if product.available %}Add to cart{% else %}Sold out{% endif %}</button>
+      <div class="c3-price-row">
+        <span class="c3-price">{{ product.price | money }}</span>
+        {% if product.available %}<span class="c3-stock c3-stock-in">In stock</span>{% else %}<span class="c3-stock">Sold out</span>{% endif %}
+      </div>
+      {% if product.description != blank %}
+        <div class="c3-product-desc">{{ product.description }}</div>
+      {% endif %}
+      {% form 'product', product, class: 'c3-product-form' %}
+        {% if product.variants.size > 1 %}
+          <label class="c3-field-label" for="C3Variant-{{ product.id }}">Variant</label>
+          <select id="C3Variant-{{ product.id }}" name="id" class="c3-select">
+            {% for variant in product.variants %}
+              <option value="{{ variant.id }}" {% if variant.available == false %}disabled{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} (Sold out){% endunless %}</option>
+            {% endfor %}
+          </select>
+        {% else %}
+          <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+        {% endif %}
+        <div class="c3-buy-row">
+          <label class="c3-visually-hidden" for="C3Qty-{{ product.id }}">Quantity</label>
+          <input id="C3Qty-{{ product.id }}" class="c3-qty" type="number" name="quantity" value="1" min="1" inputmode="numeric">
+          <button class="c3-btn c3-btn-primary c3-btn-block" type="submit" {% unless product.available %}disabled{% endunless %}>{% if product.available %}Add to cart{% else %}Sold out{% endif %}</button>
+        </div>
       {% endform %}
-      <p class="c3-muted c3-small">Specs below are read from product metafields (namespace c3_specs). Fields not supplied by the merchant are shown as “Not provided”.</p>
-      {% render 'spec-table', product: product %}
+      <ul class="c3-product-assurances">
+        <li>Specifications below are shown only from merchant-supplied attributes.</li>
+        <li>Shipping, returns and privacy policies are linked in the footer.</li>
+      </ul>
+      <details class="c3-spec-details" open>
+        <summary>Specifications</summary>
+        {% render 'spec-table', product: product %}
+      </details>
     </div>
   </div>
 </section>
@@ -26,12 +60,16 @@
 {
   "@context": "https://schema.org",
   "@type": "Product",
+  "@id": {{ shop.url | append: product.url | append: '#product' | json }},
   "name": {{ product.title | json }},
   "description": {{ product.description | strip_html | truncate: 600 | json }},
   "sku": {{ product.selected_or_first_available_variant.sku | json }},
+  "brand": { "@type": "Brand", "name": {{ product.vendor | default: shop.name | json }} },
   "image": [{% for image in product.images %}{{ image | image_url: width: 1200 | prepend: 'https:' | json }}{% unless forloop.last %},{% endunless %}{% endfor %}],
+  "url": {{ shop.url | append: product.url | json }},
   "offers": {
     "@type": "Offer",
+    "url": {{ shop.url | append: product.url | json }},
     "price": {{ product.selected_or_first_available_variant.price | divided_by: 100.0 | json }},
     "priceCurrency": {{ cart.currency.iso_code | default: shop.currency | json }},
     "availability": {% if product.available %}"https://schema.org/InStock"{% else %}"https://schema.org/OutOfStock"{% endif %}

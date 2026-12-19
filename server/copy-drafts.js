@@ -3,6 +3,7 @@
    草稿只存编辑中的内容（source/output/notes/campaign/shop/status/origin）。
    不存任何凭据；不写 Shopify。 */
 const store = require('./store');
+const languagePolicy = require('./language-policy');
 
 const FILE = 'copy_drafts.json';
 const TYPES = ['product', 'collection', 'article'];
@@ -25,6 +26,7 @@ function cleanDraft(draft) {
     notes: cleanMap(draft.notes),
     campaign: cleanMap(draft.campaign),
     shop: String(draft.shop || '').trim().slice(0, 200),
+    locale: languagePolicy.normalizeLocale(draft.locale, 'en') || 'en',
     revision: Number.isFinite(Number(draft.revision)) ? Number(draft.revision) : 0,
     status: String(draft.status || '').slice(0, 300),
     origin: String(draft.origin || '').slice(0, 500),
@@ -49,6 +51,7 @@ function save(owner, type, draft) {
   if (!owner) return { ok: false, code: 'OWNER_REQUIRED' };
   if (!TYPES.includes(type)) return { ok: false, code: 'TYPE_UNSUPPORTED', msg: '草稿类型只支持 product / collection / article' };
   if (!draft || typeof draft !== 'object') return { ok: false, code: 'DRAFT_REQUIRED' };
+  if (draft.locale && !languagePolicy.normalizeLocale(draft.locale, null)) return { ok: false, code: 'LANGUAGE_UNSUPPORTED', msg: '仅支持联合国六种官方语言：阿拉伯语、中文、英语、法语、俄语、西班牙语' };
   const clean = cleanDraft(draft);
   if (Buffer.byteLength(JSON.stringify(clean)) > MAX_BYTES) return { ok: false, code: 'TOO_LARGE', msg: '草稿超过 200KB 上限' };
   const all = loadAll();

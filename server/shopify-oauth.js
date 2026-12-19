@@ -3,7 +3,7 @@
    No secrets are logged or returned to browser. */
 const crypto = require('crypto');
 
-const DEFAULT_SCOPES = 'read_products,write_products,read_publications,write_publications,read_orders,read_inventory,write_inventory,read_locations,read_themes,write_themes,read_files,write_files,read_content,write_content';
+const DEFAULT_SCOPES = 'read_products,write_products,read_publications,write_publications,read_orders,read_inventory,write_inventory,read_locations,read_files,write_files,read_content,write_content,read_online_store_navigation,write_online_store_navigation';
 const DEFAULT_REDIRECT = 'https://global.guixinkeji.cn/api/shopify/oauth/callback';
 const STATE_TTL_MS = 15 * 60 * 1000;
 
@@ -133,7 +133,7 @@ async function exchangeCode(shopInput, code, cfg, fetchImpl) {
   }
   const scopeList = String(j.scope || '').split(',').map(s => s.trim()).filter(Boolean);
   const granted = new Set(scopeList);
-  const required = ['read_products', 'write_products', 'read_publications', 'write_publications', 'read_orders', 'read_inventory', 'write_inventory'];
+  const required = String(c.scopes || '').split(',').map(s => s.trim()).filter(Boolean);
   const satisfied = s => granted.has(s) || (s.startsWith('read_') && granted.has('write_' + s.slice(5)));
   const missing = required.filter(s => !satisfied(s));
   if (missing.length) {

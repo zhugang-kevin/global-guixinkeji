@@ -143,7 +143,7 @@ GUIXIN_THEME_DIR=dorjea-theme-os2 node tools/validate-dorjea-theme.js
    `node tools/dorjea-theme-upload.js --verify-only dorjea-os2-2-0-5` → 逐字节回读，证明 Shopify 存下来的就是这份。
 2. 建集合 `incense-morning` / `incense-stillness` / `incense-evening` / `incense-gifts` / `thangka-*`（按 `docs/dorjea-taxonomy-map.json` 的规则），
    菜单改英文并指向真集合。
-3. 商品要等**商家把资料表填回来**（下载：https://global.guixinkeji.cn/downloads/DORJEA-catalog-template.xlsx ），
+3. 商品要等**商家把资料表填回来**（下载：https://global.guixinkeji.cn/downloads/demo-catalog-template.xlsx ），
    填完先跑 `npm run verify:dorjea-catalog -- <资料包目录>`，判定通过才进 Shopify。**我不会自己编商品**。
 
 **发布线上主题不在这里面。** 发布需要单独一次授权 + 回滚演练，见 `2026-12-08-dorjea-manual-theme-import.md` 第 4 层。

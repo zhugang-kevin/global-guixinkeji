@@ -113,4 +113,4 @@ if (process.argv.includes('--check') && (!fs.existsSync(target) || fs.readFileSy
   process.exitCode = 1;
 }
 console.log(JSON.stringify(stats));
-if (!contracts.selftest().ok || inconsistent.length || missing.length || boundaries.length || unclassified.length || badDedicatedRefs.length || unusedDedicated.length || stats.dynamic !== 14 || notRun.some(f => f !== 'test-setup.js')) process.exitCode = 1;
+if (!contracts.selftest().ok || inconsistent.length || missing.length || boundaries.length || unclassified.length || badDedicatedRefs.length || unusedDedicated.length || stats.dynamic !== 16 || notRun.some(f => f !== 'test-setup.js')) process.exitCode = 1;

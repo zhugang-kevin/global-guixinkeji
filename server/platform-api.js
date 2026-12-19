@@ -24,6 +24,7 @@ const settlement = require('./settlement-core');
 const customs = require('./customs-core');
 const logistics = require('./logistics-core');
 const listing = require('./listing-core');
+const catalogImport = require('./catalog-import');
 const review = require('./review-core');
 const signoff = require('./signoff-core');
 const storeCore = require('./store-core');
@@ -53,6 +54,10 @@ const shopifyDelivery = require('./shopify-delivery-core');
 const shopifyOAuth = require('./shopify-oauth');
 const shopifyConnect = require('./shopify-connect');
 const shopifyCompliance = require('./shopify-compliance');
+const shopifyIdToken = require('./shopify-id-token');
+const shopifyEmbeddedStore = require('./shopify-embedded-store');
+const shopifyBilling = require('./shopify-billing');
+const shopifyEmbeddedPage = require('./shopify-embedded-page');
 const themePackages = require('./theme-packages');
 const landingPages = require('./landing-pages');
 const officialSites = require('./official-sites');
@@ -87,6 +92,7 @@ const rpa = require('./rpa-core');
 const ai = require('./ai-core');
 const aiKey = require('./ai-key');
 const copyEngine = require('./copy-engine');
+const languagePolicy = require('./language-policy');
 const copyDrafts = require('./copy-drafts');
 const shopifyDraftPush = require('./shopify-draft-push');
 const photoWorkflow = require('./photo-workflow');
@@ -567,7 +573,7 @@ const requestHandler = async (req, res) => {
   /* 强制 MFA 绑定：未绑定管理员拿到的是受限会话，只能访问 MFA 绑定相关接口。 */
   if (p.startsWith('/api/')) {
     const early = auth.authenticateToken(getToken(req));
-    if (early && authProviderFor(req) === 'supabase' && (early.authProvider !== 'supabase' || early.ssoEmail)) {
+    if (early && authProviderFor(req) === 'supabase' && ((early.authProvider !== 'supabase' && early.authProvider !== 'shopify') || early.ssoEmail)) {
       return send(res, 401, { ok: false, code: 'NO_SESSION', msg: '请使用 GLOBAL 独立账号重新登录。' });
     }
     if (early && early.mfaSetup) {
@@ -620,6 +626,7 @@ const requestHandler = async (req, res) => {
       let cat = 'api';
       if (p === '/api/auth/register') cat = 'register';
       else if (p === '/api/landing/inquiry') cat = 'inquiry';
+      else if (p === '/api/delivery/intake') cat = 'intake';
       else if (p.indexOf('/api/auth/password-reset/') === 0 || p.indexOf('/api/auth/email/') === 0) cat = 'reset';
       else if (p === '/api/auth/captcha') cat = 'captcha';
       else if (p === '/api/auth/mfa/verify') cat = 'mfa';
@@ -697,11 +704,12 @@ const requestHandler = async (req, res) => {
           }
         }
       }
-      // 公开发现入口：robots.txt / sitemap.xml / llms.txt
+      // 公开发现入口：robots.txt / sitemap.xml / llms.txt / ai.json
       if (req.method === 'GET' || req.method === 'HEAD') {
         const disc = p === '/robots.txt' ? { body: publicDiscovery.robots(), type: 'text/plain; charset=utf-8' }
           : p === '/sitemap.xml' ? { body: publicDiscovery.sitemap(), type: 'application/xml; charset=utf-8' }
-            : p === '/llms.txt' ? { body: publicDiscovery.llms(), type: 'text/plain; charset=utf-8' } : null;
+            : p === '/llms.txt' ? { body: publicDiscovery.llms(), type: 'text/plain; charset=utf-8' }
+              : p === '/ai.json' ? { body: publicDiscovery.aiJson(), type: 'application/json; charset=utf-8' } : null;
         if (disc) {
           res.writeHead(200, { 'Content-Type': disc.type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
           if (req.method === 'HEAD') res.end(); else res.end(disc.body);
@@ -767,6 +775,22 @@ const requestHandler = async (req, res) => {
         if (req.method === 'HEAD') res.end(); else res.end(out);
         return;
       }
+      if (req.method === 'GET' && (p === '/shopify/app' || p === '/shopify/app/')) {
+        try {
+          const cfg = shopifyOAuth.config();
+          const indexPath = path.join(APP_DIR, 'index.html');
+          const html = shopifyEmbeddedPage.render(fs.readFileSync(indexPath, 'utf8'), { apiKey: cfg.clientId, version: '20261220shopify4' });
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+            'Content-Security-Policy': shopifyEmbeddedPage.csp(), 'X-Content-Type-Options': 'nosniff'
+          });
+          if (req.method === 'HEAD') res.end(); else res.end(html);
+        } catch (e) {
+          res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end('Shopify embedded app is not configured.');
+        }
+        return;
+      }
       if (serveStatic(req, res, url)) {
         return;
       }
@@ -824,11 +848,57 @@ const requestHandler = async (req, res) => {
         shopifyService.markSync(out.owner, out.shopDomain, out.eventId, out.sync, out.sync.ok ? null : out.payload);
         if (out.sync && out.sync.piiMissing) obs.log('warn', 'shopify.pii_missing', { event: 'orders' });
       }
+      if (out.ok && String(out.topic || '').toLowerCase() === 'app_subscriptions/update') {
+        try { out.billing = shopifyBilling.handleWebhook(out.owner, out.shopDomain, out.topic, out.payload); }
+        catch (e) { out.billing = { ok: false, code: 'BILLING_SUBSCRIPTION_INVALID' }; }
+      }
       // 同步失败且可重试时返回 503，让 Shopify 重推；事件已落盘，重推会幂等重放。
       const syncFailed = out.ok && out.sync && out.sync.ok === false && shopifyReconcile.retryable(out.sync.code);
       return send(res, syncFailed ? 503 : (out.status || (out.ok ? 200 : 401)), {
         ok: out.ok === true && out.sync?.ok !== false, duplicate: !!out.duplicate,
         code: out.code || (out.sync?.ok === false ? 'SHOPIFY_SYNC_FAILED' : undefined)
+      });
+    }
+
+    // ---- Shopify App Home 嵌入式会话：校验 App Bridge ID token，token exchange，自动建店/绑定 ----
+    if (req.method === 'POST' && p === '/api/shopify/app/session') {
+      const cfg = shopifyOAuth.config();
+      const authz = String(req.headers.authorization || '');
+      const idToken = /^Bearer\s+/i.test(authz) ? authz.replace(/^Bearer\s+/i, '').trim() : '';
+      const verified = shopifyIdToken.verifyIdToken(idToken, { clientSecret: cfg.clientSecret, clientId: cfg.clientId });
+      if (!verified.ok) return send(res, verified.status || 401, { ok: false, code: verified.code, msg: verified.msg });
+      const exchanged = await shopifyIdToken.exchangeIdToken({ shop: verified.shop, idToken, cfg });
+      if (!exchanged.ok) return send(res, exchanged.code === 'SHOPIFY_SCOPES_MISSING' ? 409 : 502, exchanged);
+      const owner = auth.shopifyOwnerFor(verified.shop);
+      const saved = shopifyEmbeddedStore.save(owner, verified.shop, exchanged);
+      if (!saved.ok) return send(res, 500, { ok: false, code: 'SHOPIFY_APP_OWNER_REQUIRED', msg: '无法保存店铺授权' });
+      const warnings = [];
+      try {
+        const existingStore = storeCore.list(owner).find(st => String(st.shopifyDomain || '').toLowerCase() === verified.shop);
+        if (!existingStore || !existingStore.shopifyPublicationId || !existingStore.shopifyLocationId) {
+          const meta = await shopifyConnect.fetchShopMeta(verified.shop, exchanged.accessToken, cfg.apiVersion);
+          if (meta.ok) {
+            const bound = shopifyConnect.bindStore({ owner, shop: verified.shop, meta, storeName: 'Shopify 店铺 ' + verified.shop, autoPublish: false });
+            if (!bound.ok) warnings.push(bound.msg || bound.code || '店铺绑定未完成');
+          } else warnings.push(meta.msg || '读取渠道与库存地点失败');
+        }
+        const conn = shopifyService.load().connections.find(c => c.owner === owner && c.shopDomain === verified.shop);
+        let webhooks = null;
+        if (!conn || conn.webhooksReady !== true) {
+          webhooks = await shopifyConnect.registerStoreWebhooks(verified.shop, exchanged.accessToken, { cfg });
+          if (!webhooks.ok) warnings.push('部分 Shopify Webhook 未注册成功');
+        }
+        shopifyService.recordAuthorization(owner, verified.shop, webhooks || { ok: true });
+      } catch (e) { warnings.push('店铺初始化未完全成功，请稍后重试'); }
+      let billing = { ok: true, billing: shopifyBilling.statusView(owner, verified.shop) };
+      try {
+        const checked = await shopifyBilling.verifyActiveSubscription(owner, verified.shop, {});
+        billing = { ok: checked.ok !== false, billing: checked.billing || shopifyBilling.statusView(owner, verified.shop), error: checked.ok === false ? checked.msg : null };
+      } catch (e) { billing = { ok: false, billing: shopifyBilling.statusView(owner, verified.shop), error: '无法读取 Shopify 订阅状态' }; }
+      const issued = auth.ensureShopifySession(verified.shop);
+      return send(res, 200, {
+        ok: true, token: issued.token, user: issued.user, shop: verified.shop, shopName: verified.shop,
+        owner, billing: billing.billing, billingError: billing.error || null, warnings
       });
     }
 
@@ -1151,6 +1221,7 @@ const requestHandler = async (req, res) => {
         ok: true, paymentQrUrl: c.paymentQrUrl, paymentNote: c.paymentNote,
         priceCny: c.priceCny, periodMonths: c.periodMonths, contactNote: c.contactNote,
         plans: planLimits.listPublic(),
+        languages: languagePolicy.publicList(),
         legal: {
           companyName: c.companyName || '',
           icpNo: c.icpNo || '',
@@ -1214,7 +1285,7 @@ const requestHandler = async (req, res) => {
       return send(res, out.ok ? 201 : statusFor(out), out.ok ? { ok: true } : { ok: false, code: out.code });
     }
     if (req.method === 'POST' && p === '/api/delivery/intake') {
-      const b = await readBody(req);
+      const b = await readBody(req, 64 * 1024);
       const out = shopifyDelivery.intake(b);
       if (out.ok) obs.counter('delivery.intake');
       return send(res, out.ok ? 201 : 400, out);
@@ -1664,6 +1735,32 @@ const requestHandler = async (req, res) => {
       freeWriteTarget: tier === 'free' ? 'explore_leads' : null
     };
 
+    if (sess.session.authProvider === 'shopify') {
+      const shopForBilling = String(sess.session.shopifyShop || '');
+      const billingAllowed = p.indexOf('/api/shopify/app/') === 0 || p === '/api/auth/session' || p === '/api/auth/logout' || p === '/api/config/public' || p === '/api/system/rev';
+      if (!billingAllowed && !shopifyBilling.isEntitled(ctxBase.owner, shopForBilling)) {
+        return send(res, 402, {
+          ok: false, code: 'PAYMENT_REQUIRED',
+          msg: '请先通过 Shopify 批准订阅计划（30 天免费试用，之后 $5.00 USD/月）',
+          billing: shopifyBilling.statusView(ctxBase.owner, shopForBilling)
+        });
+      }
+      if (req.method === 'GET' && p === '/api/shopify/app/billing/status') {
+        let out;
+        try { out = await shopifyBilling.verifyActiveSubscription(ctxBase.owner, shopForBilling, {}); }
+        catch (e) { out = { ok: false, code: 'BILLING_VERIFY_FAILED', msg: '无法读取 Shopify 订阅状态' }; }
+        return send(res, out.ok ? 200 : 502, Object.assign({}, shopifyBilling.statusView(ctxBase.owner, shopForBilling), { verified: out.ok === true, error: out.ok ? null : out.msg }));
+      }
+      if (req.method === 'POST' && p === '/api/shopify/app/billing/subscribe') {
+        if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shopForBilling)) return send(res, 400, { ok: false, code: 'SHOPIFY_APP_SESSION_REQUIRED', msg: '缺少 Shopify 店铺会话' });
+        let out;
+        try { out = shopifyBilling.createSubscription(ctxBase.owner, shopForBilling, {}); }
+        catch (e) { out = { ok: false, code: 'BILLING_GRAPHQL_FAILED', msg: '无法生成 Shopify 套餐选择链接' }; }
+        if (out.ok) obs.log('info', 'shopify.billing.plan_select', { shop: shopForBilling, source: 'shopify-app-pricing' });
+        return send(res, out.ok ? 200 : statusFor(out), out);
+      }
+    }
+
     if (req.method === 'GET' && p === '/api/theme-packages') {
       return send(res, 200, { ok: true, packages: themePackages.list(), defaultId: themePackages.defaultId() });
     }
@@ -1789,6 +1886,16 @@ const requestHandler = async (req, res) => {
         const out = shopifyDelivery.buildSeoPack(id, ctxBase.owner);
         return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : 400), out);
       }
+      if (req.method === 'POST' && action === 'seo-audit') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const out = await shopifyDelivery.auditStoreSeo(id, ctxBase.owner, {});
+        return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : (out.code === 'PREPAYMENT_STAGE_BLOCKED' ? 403 : 409)), out);
+      }
+      if (req.method === 'POST' && action === 'structured-data') {
+        if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
+        const out = await shopifyDelivery.installStructuredData(id, ctxBase.owner, {});
+        return send(res, out.ok ? 200 : (out.code === 'NOT_FOUND' ? 404 : (out.code === 'PREPAYMENT_STAGE_BLOCKED' ? 403 : 409)), out);
+      }
       if (req.method === 'POST' && action === 'manual') {
         if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
         const b = await readBody(req);
@@ -1902,7 +2009,7 @@ const requestHandler = async (req, res) => {
       try {
         const shopDomain = shopifyCore.normalizeShopDomain(url.searchParams.get('shop') || '');
         const credential = await shopifyVault.resolve(ctxBase.owner, shopDomain);
-        const client = shopifyClient.createClient(credential);
+        const client = shopifyClient.createClient(Object.assign({}, credential, { onRefresh: credential.onRefresh }));
         const out = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query: 'query { publications(first: 50) { nodes { id catalog { title } } } }' }) });
         if (out.json.errors) return send(res, 502, { ok: false, code: 'SHOPIFY_PUBLICATIONS_FAILED' });
         const nodes = out.json.data && out.json.data.publications && out.json.data.publications.nodes || [];
@@ -1937,7 +2044,7 @@ const requestHandler = async (req, res) => {
       let credential;
       try { credential = await shopifyVault.resolve(ctxBase.owner, shopDomain); }
       catch (e) { return send(res, 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg: '门户 Shopify 凭证未通过验证，不能注册 Webhook' }); }
-      const client = shopifyClient.createClient(credential);
+      const client = shopifyClient.createClient(Object.assign({}, credential, { onRefresh: credential.onRefresh }));
       const out = await shopifyWebhook.registerWebhooks({ client, callbackUrl, topics: b.topics });
       if (out.ok) shopifyService.ensureShop(ctxBase.owner, shopDomain);
       return send(res, out.ok ? 200 : 502, out);
@@ -2486,6 +2593,14 @@ const requestHandler = async (req, res) => {
     if (req.method === 'GET' && p === '/api/listing/list') {
       return sendList(res, url, 'listings', listing.list(scope, { status: url.searchParams.get('status') }), req);
     }
+    if (req.method === 'POST' && p === '/api/listing/import') {
+      return doWrite(req, res, url, {
+        contractId: 'listing.import',
+        handler: (b) => catalogImport.importBuffer(ctxBase.owner, b),
+        refOf: (r) => (r.listings && r.listings[0] ? r.listings[0].id : null),
+        eventPayload: (b) => ({ fileName: b.fileName || 'demo-catalog-template.xlsx' })
+      });
+    }
     if (req.method === 'POST' && p === '/api/listing/save') {
       return doWrite(req, res, url, {
         contractId: 'listing.save',
@@ -2505,16 +2620,36 @@ const requestHandler = async (req, res) => {
       });
     }
     if (req.method === 'POST' && p === '/api/listing/update') {
+      const scanListingUpdate = (b) => {
+        const existing = listing.get(b.id, scope);
+        if (!existing) return null;
+        const merged = Object.assign({}, existing, b);
+        return rulepacks.scanFields(rulepacks.packForOwner(ctxBase.owner).pack, merged);
+      };
       return doWrite(req, res, url, {
         contractId: 'listing.update',
+        contentCheck: (b) => {
+          const chk = scanListingUpdate(b);
+          if (!chk) return { ok: true };
+          return { ok: !chk.block, reason: chk.block ? rulepacks.suggestion(rulepacks.packForOwner(ctxBase.owner).pack, chk.hits) : '', hits: chk.hits };
+        },
         handler: (b) => {
-          if (listing.get(b.id, scope)?.source === photoWorkflow.sourceName) {
+          const existing = listing.get(b.id, scope);
+          if (!existing) return { ok: false, code: 'NOT_FOUND', msg: 'Listing 不存在' };
+          if (existing.source === photoWorkflow.sourceName) {
             const editable = ['id', 'metaTitle', 'metaDescription', 'changeContextId'];
             if (Object.keys(b).some(k => !editable.includes(k))) {
               return { ok: false, code: 'INVALID', msg: '原图建品只能修改搜索标题和搜索描述，不能手动更改上架状态或其他资料' };
             }
           }
-          return listing.update(b.id, semantic.normalize('listing', b), scope, { merchantEdit: true });
+          if (b.status !== undefined && b.status !== existing.status) {
+            return { ok: false, code: 'STATUS_USE_PUBLISH', msg: '不能用编辑接口直接改上架状态；普通商品请走发布门禁，Shopify 商品请走上传与签收队列' };
+          }
+          const norm = semantic.normalize('listing', b);
+          const chk = rulepacks.scanFields(rulepacks.packForOwner(ctxBase.owner).pack, Object.assign({}, existing, norm));
+          if (chk.block) return { ok: false, code: 'BLOCKED', msg: rulepacks.suggestion(rulepacks.packForOwner(ctxBase.owner).pack, chk.hits), hits: chk.hits };
+          delete norm.status;
+          return listing.update(b.id, norm, scope, { merchantEdit: true });
         },
         refOf: (r) => (r.listing ? r.listing.id : null)
       });
@@ -2880,7 +3015,8 @@ const requestHandler = async (req, res) => {
       });
     }
     if (req.method === 'GET' && p === '/api/customs/manifest') {
-      return send(res, 200, customs.generateManifest(url.searchParams.get('id'), scope));
+      const out = customs.generateManifest(url.searchParams.get('id') || url.searchParams.get('batchNo'), scope);
+      return send(res, out.ok ? 200 : statusFor(out), out);
     }
     if (req.method === 'GET' && p === '/api/customs/list') {
       return sendList(res, url, 'batches', customs.list(scope), req);
@@ -3128,6 +3264,9 @@ const requestHandler = async (req, res) => {
             if (!L) return { ok: false, code: 'NOT_FOUND', msg: 'Listing 不存在' };
           }
           if (!L) return { ok: false, code: 'INVALID', msg: '需提供 listingId 或 listing' };
+          const locale = languagePolicy.normalizeLocale(b.locale, 'en');
+          if (!locale) return { ok: false, code: 'LANGUAGE_UNSUPPORTED', msg: '仅支持联合国六种官方语言：阿拉伯语、中文、英语、法语、俄语、西班牙语' };
+          b.locale = locale;
           const keyCfg = await aiKey.resolveAiKey(ctxBase.owner);
           const r = await ai.enhance({
             listing: L, locale: b.locale, tone: b.tone, html: b.html, url: b.url,
@@ -3164,11 +3303,15 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/copy/generate') {
       if (ctxBase.dataRole === 'viewer') return send(res, 403, { ok: false, code: 'FORBIDDEN' });
       const b = await readBody(req);
+      const locale = languagePolicy.normalizeLocale(b.locale, 'en');
+      if (!locale) return send(res, 400, { ok: false, code: 'LANGUAGE_UNSUPPORTED', msg: '仅支持联合国六种官方语言：阿拉伯语、中文、英语、法语、俄语、西班牙语' });
+      b.locale = locale;
       const keyCfg = b.field === 'category' ? null : await aiKey.resolveAiKey(ctxBase.owner);
       const photo = b.type === 'product' && b.field === 'photo_bundle';
+      if (photo && locale !== 'en') return send(res, 400, { ok: false, code: 'LANGUAGE_UNSUPPORTED', msg: '原图识图建品当前只支持英语（属联合国六种官方语言之一）' });
       const rr = photo ? await photoWorkflow.generate({
         owner: ctxBase.owner, keyCfg, pack: rulepacks.packForOwner(ctxBase.owner).pack,
-        source: b.source || {}, photos: b.photos, consent: b.consent, storeId: b.storeId
+        source: b.source || {}, photos: b.photos, consent: b.consent, storeId: b.storeId, locale
       }) : await copyEngine.generate({
         owner: ctxBase.owner,
         pack: rulepacks.packForOwner(ctxBase.owner).pack,
@@ -3223,7 +3366,7 @@ const requestHandler = async (req, res) => {
       try {
         const out = await shopifyDraftPush.pushDraft({ owner: ctxBase.owner, shopDomain, type: b.type, fields: b.fields || {} });
         try { obs.log(out.ok ? 'info' : 'warn', 'copy.push_draft', { owner: ctxBase.owner, type: b.type, ok: out.ok, code: out.code || null, id: out.id || null }); } catch (e) { /* 留痕失败不影响结果 */ }
-        const codeMap = { TYPE_UNSUPPORTED: 400, TITLE_REQUIRED: 400, CONTENT_REQUIRED: 400, COLLECTION_NO_DRAFT: 400, SHOPIFY_USER_ERROR: 422, SHOPIFY_GRAPHQL_FAILED: 502, BLOG_NOT_FOUND: 409 };
+        const codeMap = { TYPE_UNSUPPORTED: 400, TITLE_REQUIRED: 400, CONTENT_REQUIRED: 400, COLLECTION_HANDLE_REQUIRED: 400, COLLECTION_NOT_FOUND: 404, LANGUAGE_UNSUPPORTED: 400, SHOPIFY_USER_ERROR: 422, SHOPIFY_GRAPHQL_FAILED: 502, BLOG_NOT_FOUND: 409, REDLINE_BLOCKED: 422 };
         return send(res, out.ok ? 200 : (codeMap[out.code] || 409), out);
       } catch (e) {
         const m = String((e && e.message) || '');
@@ -3241,17 +3384,34 @@ const requestHandler = async (req, res) => {
     if (req.method === 'GET' && p === '/api/landing/pages') {
       return send(res, 200, { ok: true, pages: merchantLanding.list(ctxBase.owner) });
     }
+    const landingContentCheck = (b) => {
+      const existing = b && b.id ? merchantLanding.get(ctxBase.owner, b.id) : null;
+      const merged = Object.assign({}, existing || {}, b || {});
+      const faqText = (Array.isArray(merged.faqs) ? merged.faqs : []).map(f => [f && f.q, f && f.a].filter(Boolean).join(' ')).join(' ');
+      const scan = rulepacks.scanText(rulepacks.packForOwner(ctxBase.owner).pack, [merged.brandName, merged.title, merged.subtitle, merged.seoTitle, merged.seoDescription, merged.ctaLabel, faqText].join(' '));
+      return { ok: !scan.block, reason: scan.block ? rulepacks.suggestion(rulepacks.packForOwner(ctxBase.owner).pack, scan.hits) : '', hits: scan.hits };
+    };
     if (req.method === 'POST' && p === '/api/landing/pages') {
-      return doWrite(req, res, url, { contractId: 'landing.save', chainType: 'business', handler: (b) => merchantLanding.save(ctxBase.owner, b), refOf: (r) => (r && r.page ? r.page.id : null) });
+      return doWrite(req, res, url, { contractId: 'landing.save', chainType: 'business', contentCheck: landingContentCheck, handler: (b) => merchantLanding.save(ctxBase.owner, b), refOf: (r) => (r && r.page ? r.page.id : null) });
     }
     if (req.method === 'POST' && p === '/api/landing/pages/publish-local') {
-      return doWrite(req, res, url, { contractId: 'landing.publish_local', chainType: 'business', handler: (b) => merchantLanding.publishLocal(ctxBase.owner, String(b.id || '')), refOf: (r) => (r && r.page ? r.page.id : null) });
+      return doWrite(req, res, url, {
+        contractId: 'landing.publish_local', chainType: 'business',
+        contentCheck: (b) => landingContentCheck({ id: String(b.id || '') }),
+        handler: (b) => merchantLanding.publishLocal(ctxBase.owner, String(b.id || '')),
+        refOf: (r) => (r && r.page ? r.page.id : null)
+      });
     }
     if (req.method === 'POST' && p === '/api/landing/pages/remove') {
       return doWrite(req, res, url, { contractId: 'landing.remove', chainType: 'business', handler: (b) => merchantLanding.remove(ctxBase.owner, String(b.id || '')), refOf: () => null });
     }
     if (req.method === 'POST' && p === '/api/landing/pages/publish-shopify') {
-      return doWrite(req, res, url, { contractId: 'landing.publish_shopify', chainType: 'business', handler: (b) => merchantLanding.publishShopify(ctxBase.owner, String(b.id || ''), b), refOf: (r) => (r && r.page ? r.page.id : null) });
+      return doWrite(req, res, url, {
+        contractId: 'landing.publish_shopify', chainType: 'business',
+        contentCheck: (b) => landingContentCheck({ id: String(b.id || '') }),
+        handler: (b) => merchantLanding.publishShopify(ctxBase.owner, String(b.id || ''), b),
+        refOf: (r) => (r && r.page ? r.page.id : null)
+      });
     }
 
     // ---- 内容分发中心 ----
@@ -3296,7 +3456,7 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/logistics/freight/quote') {
       const b = await readBody(req);
       const r = await freightApi.queryQuote(b);
-      return send(res, r.ok ? 200 : 400, r);
+      return send(res, r.ok ? 200 : statusFor(r), r);
     }
 
     return send(res, 404, { ok: false, code: 'NOT_FOUND', msg: 'not found: ' + p });

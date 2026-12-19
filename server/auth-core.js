@@ -557,6 +557,7 @@ function publicUser(u) {
     plan: (() => { try { return require('./plan-limits').canonical(u.plan || 'starter'); } catch (e) { return u.plan || 'starter'; } })(),
     // 是否用的还是别人给的临时密码（负责人重置后置位，本人改密后清除）
     mustChangePassword: !!u.mustChangePassword,
+    authProvider: u.authProvider || 'local', shopifyShop: u.shopifyShop || null,
     emailVerified: !!u.emailVerified,
     emailVerifiedAt: u.emailVerifiedAt || null,
     mfaEnabled: !!u.mfaEnabled,
@@ -804,6 +805,41 @@ async function completeSupabaseLogin(input) {
   return afterCredentialCheck(bound.user, { allowFree: o.allowFree === true });
 }
 
+function shopifyOwnerFor(shop) {
+  const host = String(shop || '').trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(host)) {
+    const e = new Error('invalid shop domain'); e.code = 'INVALID_SHOP_DOMAIN'; throw e;
+  }
+  const sub = host.replace(/\.myshopify\.com$/, '');
+  return 'shopify+' + sub + '@shops.guixinkeji.cn';
+}
+function ensureShopifySession(shop) {
+  const host = String(shop || '').trim().toLowerCase();
+  const owner = shopifyOwnerFor(host);
+  const users = loadUsers();
+  let u = users.find(x => String(x.username || '').toLowerCase() === owner);
+  if (!u) {
+    u = {
+      username: owner, email: owner,
+      displayName: 'Shopify ' + host.replace(/\.myshopify\.com$/, ''),
+      role: 'user', pwdHash: hashPasswordSync(crypto.randomBytes(24).toString('hex')),
+      authorized: true, plan: 'flagship', authProvider: 'shopify', shopifyShop: host,
+      emailVerified: true, createdAt: new Date().toISOString(), paymentMethod: 'shopify-billing', paymentNote: 'Shopify App Home install'
+    };
+    users.push(u); saveUsers(users);
+  } else {
+    let dirty = false;
+    if (u.role !== 'user') { u.role = 'user'; dirty = true; }
+    if (!u.authorized) { u.authorized = true; dirty = true; }
+    if (u.plan !== 'flagship') { u.plan = 'flagship'; dirty = true; }
+    if (u.authProvider !== 'shopify') { u.authProvider = 'shopify'; dirty = true; }
+    if (u.shopifyShop !== host) { u.shopifyShop = host; dirty = true; }
+    if (!u.emailVerified) { u.emailVerified = true; dirty = true; }
+    if (dirty) saveUsers(users);
+  }
+  const issued = issueSession(u, true, { authProvider: 'shopify', shopifyShop: host, dataRole: 'owner' });
+  return Object.assign({}, issued, { owner, shop: host });
+}
 function issueSession(u, paid, extra) {
   const now = Date.now();
   const token = crypto.randomBytes(24).toString('hex');
@@ -945,7 +981,7 @@ function authenticateToken(token) {
   // 滑动续期（不超过绝对上限）—— 桌面端长时间挂着不会被莫名踢下线
   const renewed = Math.min(now + SESSION_TTL_MS, s.absoluteExpiresAt);
   if (renewed !== s.expiresAt) { s.expiresAt = renewed; s.lastSeenAt = now; schedulePersist(); }
-  return { username: s.username, role: s.role, authorized: s.authorized, tier: s.tier || (s.authorized ? 'paid' : 'free'), expiresAt: s.expiresAt, authProvider: s.authProvider || 'local', ssoEmail: s.ssoEmail || '', dataOwner: s.dataOwner || s.ssoEmail || s.username, dataRole: s.dataRole || (s.role === 'superadmin' ? 'admin' : 'owner'), mfaSetup: !!s.mfaSetup };
+  return { username: s.username, role: s.role, authorized: s.authorized, tier: s.tier || (s.authorized ? 'paid' : 'free'), expiresAt: s.expiresAt, authProvider: s.authProvider || 'local', ssoEmail: s.ssoEmail || '', shopifyShop: s.shopifyShop || '', dataOwner: s.dataOwner || s.ssoEmail || s.username, dataRole: s.dataRole || (s.role === 'superadmin' ? 'admin' : 'owner'), mfaSetup: !!s.mfaSetup };
 }
 function requireSuperAdmin(token) {
   const s = authenticateToken(token);
@@ -1425,7 +1461,7 @@ async function checkSsoEntitlement(token, appKey) {
 
 module.exports = {
   registerUser, login, freeLogin, logout, sessionInfo, activeSessions, changePassword, ssoLogin, checkSsoEntitlement,
-  bindSupabaseUser, completeSupabaseLogin,
+  bindSupabaseUser, completeSupabaseLogin, shopifyOwnerFor, ensureShopifySession,
   normalizeEmail, findUserByIdentifier, requestPasswordReset, resetPassword,
   adminResetPassword, clearResetsFor, requestEmailVerification, verifyEmailCode,
   completeMfa, mfaStatus, beginMfaSetup, enableMfa, disableMfa, issueSession,

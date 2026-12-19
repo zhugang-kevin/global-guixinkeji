@@ -11,6 +11,9 @@ function ok(c, name, extra) { if (c) { pass++; console.log('  ✓ ' + name); } e
 (async () => {
   console.log('\n== Merchant Landing Pages ==\n');
   ok(landing.templates().length >= 7, '行业模板可选', landing.templates().length);
+  ok(landing.save('lang@example.com', { templateSlug: 'electronics', brandName: 'Lang Bad', publicSlug: 'lang-bad', title: 'Lang Bad', lang: 'ja-JP' }).code === 'LANGUAGE_UNSUPPORTED', '拒绝非联合国官方语言');
+  const zhLanding = landing.save('lang@example.com', { templateSlug: 'electronics', brandName: '中文品牌', publicSlug: 'zh-brand', title: '中文落地页', lang: 'zh-CN' });
+  ok(zhLanding.ok && zhLanding.page.lang === 'zh-CN' && /<html lang="zh-CN"/.test(landing.render(zhLanding.page)), '支持联合国六种语言中的中文落地页');
   ok(landing.save('owner@example.com', { templateSlug: 'no-such-template' }).code === 'LANDING_TEMPLATE_REQUIRED', '必须选择有效行业模板');
   const saved = landing.save('owner@example.com', {
     templateSlug: 'electronics', brandName: 'Acme Cables', publicSlug: 'acme-cables', title: 'Cables built for daily carry',

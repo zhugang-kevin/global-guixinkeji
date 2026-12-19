@@ -16,6 +16,11 @@
     var app = document.getElementById('app');
     if (auth) auth.classList.add('hidden');
     if (app) app.classList.remove('hidden');
+    if (global.OPCEmbedded && OPCEmbedded.state && OPCEmbedded.state.embedded && OPCEmbedded.paywalled && OPCEmbedded.paywalled()) {
+      OPCEmbedded.renderPaywall();
+      return;
+    }
+    if (global.OPCEmbedded && OPCEmbedded.afterBoot) OPCEmbedded.afterBoot();
     if (OPC.realtime) OPC.realtime.start();
 
     if (Shell.rebuildNav) Shell.rebuildNav();
@@ -101,7 +106,7 @@
     });
   }
 
-  function boot() {
+  function bootMain() {
     // 从 Shopify App Store / 安装回调带回的一次性安装票据：登录后自动完成绑定
     try {
       var bootQp = new URLSearchParams(location.search);
@@ -129,6 +134,10 @@
 
     // 会话失效 → 回登录页（不静默失败）
     OPC.setUnauthorizedHandler(function (code, msg) {
+      if (global.OPCEmbedded && OPCEmbedded.state && OPCEmbedded.state.embedded) {
+        location.reload();
+        return;
+      }
       OPC.toastWarn('会话已失效（' + (code || '') + '）：' + (msg || '请重新登录'));
       Shell.showLogin();
     });
@@ -184,6 +193,22 @@
         global.OPCAuth.renderAuth(true);
       }
     });
+  }
+
+  function boot() {
+    if (global.OPCEmbedded && global.OPCEmbedded.enabled && global.OPCEmbedded.enabled()) {
+      global.OPCEmbedded.bootstrap().then(function (st) {
+        if (st && st.embedded && !st.token) {
+          global.OPCEmbedded.renderFatal(st.error || { code: 'APP_SESSION_FAILED', message: '无法建立 Shopify 会话' });
+          return;
+        }
+        bootMain();
+      }).catch(function (e) {
+        global.OPCEmbedded.renderFatal({ code: (e && e.code) || 'APP_SESSION_FAILED', message: (e && e.message) || '无法建立 Shopify 会话' });
+      });
+      return;
+    }
+    bootMain();
   }
 
   global.OPCApp = { enterApp: enterApp, boot: boot, completeShopifyPendingInstall: completeShopifyPendingInstall };

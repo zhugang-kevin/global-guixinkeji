@@ -31,6 +31,34 @@ function json(res, code, body, headers) {
   let rateHits = 0;
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1');
+    if (req.method === 'POST' && u.pathname === '/admin/api/2026-10/graphql.json') {
+      let raw = '';
+      req.on('data', c => { raw += c.toString(); });
+      req.on('end', () => {
+        let payload = {};
+        try { payload = JSON.parse(raw || '{}'); } catch (_) {}
+        const query = String(payload.query || '');
+        const vars = payload.variables || {};
+        if (query.includes('GuixinOrders')) {
+          const nodes = vars.after === 'cursor-1'
+            ? [{ id: 'gid://shopify/Order/1003', legacyResourceId: '1003', name: '#1003', totalPriceSet: { shopMoney: { amount: '1.00', currencyCode: 'USD' } }, lineItems: { nodes: [] } }]
+            : [
+              { id: 'gid://shopify/Order/1001', legacyResourceId: '1001', name: '#1001', createdAt: '2026-11-20T01:02:03Z', currencyCode: 'USD', totalPriceSet: { shopMoney: { amount: '19.90', currencyCode: 'USD' } }, financialStatus: 'PAID', fulfillmentStatus: null, email: 'a@example.com', lineItems: { nodes: [{ id: 'gid://shopify/LineItem/1', sku: 'SKU-A', title: 'A', quantity: 2, originalUnitPriceSet: { shopMoney: { amount: '9.95', currencyCode: 'USD' } } }] } },
+              { id: 'gid://shopify/Order/1002', legacyResourceId: '1002', name: '#1002', createdAt: '2026-11-20T02:02:03Z', currencyCode: 'USD', totalPriceSet: { shopMoney: { amount: '5.00', currencyCode: 'USD' } }, financialStatus: 'PENDING', lineItems: { nodes: [] } }
+            ];
+          const last = vars.after !== 'cursor-1';
+          return json(res, 200, { data: { orders: { nodes, pageInfo: { hasNextPage: last, endCursor: last ? 'cursor-1' : null } } } });
+        }
+        if (query.includes('GuixinProducts')) {
+          return json(res, 200, { data: { products: { nodes: [
+            { id: 'gid://shopify/Product/2001', legacyResourceId: '2001', title: 'Product A', handle: 'product-a', status: 'ACTIVE', updatedAt: '2026-11-20T00:00:00Z', variants: { nodes: [{ id: 'gid://shopify/ProductVariant/21', sku: 'SKU-A', price: '9.95', inventoryQuantity: 5 }] } },
+            { id: 'gid://shopify/Product/2002', legacyResourceId: '2002', title: 'Product B', handle: 'product-b', status: 'DRAFT', updatedAt: '2026-11-20T00:00:00Z', variants: { nodes: [] } }
+          ], pageInfo: { hasNextPage: false, endCursor: null } } } });
+        }
+        return json(res, 200, { data: {} });
+      });
+      return;
+    }
     if (u.pathname === '/admin/api/2026-10/orders.json' && !u.searchParams.get('page_info')) {
       return json(res, 200, { orders: [
         { id: 1001, name: '#1001', created_at: '2026-11-20T01:02:03Z', currency: 'USD', total_price: '19.90', financial_status: 'paid', fulfillment_status: null, email: 'a@example.com', line_items: [{ id: 1, sku: 'SKU-A', title: 'A', quantity: 2, price: '9.95' }] },

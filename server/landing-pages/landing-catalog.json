@@ -5,62 +5,209 @@
     "industry": "3C 电子 / 手机配件",
     "layout": "tech",
     "lang": "zh-CN",
-    "palette": { "bg": "#070b16", "panel": "#101a2e", "ink": "#f4f7ff", "muted": "#98a7c0", "accent": "#19e3ff", "accent2": "#7c5cff", "line": "rgba(148,163,184,.2)" },
-    "seo": { "title": "手机数据线 240W 快充独立站落地页模板 | 规芯模板库", "description": "面向手机数据线、充电配件品牌的独立站 Landing Page 模板：用真实产品图替换首屏图片即可展示 240W 快充、数显、USB4 等核心卖点，并自带留资表单。" },
-    "brand": { "mark": "规", "name": "规芯 3C 模板示例" },
-    "nav": [ { "label": "核心卖点", "href": "#features" }, { "label": "产品展示", "href": "#showcase" }, { "label": "常见问题", "href": "#lead" } ],
+    "palette": {
+      "bg": "#070b16",
+      "panel": "#101a2e",
+      "ink": "#f4f7ff",
+      "muted": "#98a7c0",
+      "accent": "#19e3ff",
+      "accent2": "#7c5cff",
+      "line": "rgba(148,163,184,.2)"
+    },
+    "seo": {
+      "title": "手机数据线 240W 快充独立站落地页模板 | 规芯模板库",
+      "description": "面向手机数据线、充电配件品牌的独立站 Landing Page 模板：用真实产品图替换首屏图片即可展示 240W 快充、数显、USB4 等核心卖点，并自带留资表单。"
+    },
+    "brand": {
+      "mark": "规",
+      "name": "规芯 3C 模板示例"
+    },
+    "nav": [
+      {
+        "label": "核心卖点",
+        "href": "#features"
+      },
+      {
+        "label": "产品展示",
+        "href": "#showcase"
+      },
+      {
+        "label": "常见问题",
+        "href": "#lead"
+      }
+    ],
     "hero": {
       "eyebrow": "MOBILE ACCESSORY · LANDING TEMPLATE",
       "title": "一根数据线，",
       "accent": "搞定快充与高速传输。",
       "subtitle": "240W PD 3.1、数显功率、USB4 40Gbps、8K 视频输出与便携收纳设计——把手机配件最容易被看见的卖点，放进首屏和产品展示位。",
-      "ctaPrimary": { "label": "获取同款落地页", "href": "#lead" },
-      "ctaSecondary": { "label": "查看产品展示", "href": "#showcase" },
-      "badges": ["240W 快充", "40Gbps USB4", "8K@60Hz", "液硅 / 编织 / 软板"],
+      "ctaPrimary": {
+        "label": "获取同款落地页",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看产品展示",
+        "href": "#showcase"
+      },
+      "badges": [
+        "240W 快充",
+        "40Gbps USB4",
+        "8K@60Hz",
+        "液硅 / 编织 / 软板"
+      ],
       "image": "/uploads/cutetalkers/products/display-240w/display-240w-01.jpg",
       "imageAlt": "240W 数显液硅 USB-C 数据线产品图",
-      "floats": [ { "value": "240W", "label": "PD 3.1 快充" }, { "value": "40Gbps", "label": "USB4 高速传输" } ]
+      "floats": [
+        {
+          "value": "240W",
+          "label": "PD 3.1 快充"
+        },
+        {
+          "value": "40Gbps",
+          "label": "USB4 高速传输"
+        }
+      ]
     },
-    "stats": [ { "value": "10+", "label": "产品展示位" }, { "value": "240W", "label": "快充功率表达" }, { "value": "4", "label": "场景分类入口" }, { "value": "1 天", "label": "替换图片即可预览" } ],
+    "stats": [
+      {
+        "value": "10+",
+        "label": "产品展示位"
+      },
+      {
+        "value": "240W",
+        "label": "快充功率表达"
+      },
+      {
+        "value": "4",
+        "label": "场景分类入口"
+      },
+      {
+        "value": "1 天",
+        "label": "替换图片即可预览"
+      }
+    ],
     "painEyebrow": "WHY THIS TEMPLATE",
     "painTitle": "3C 配件落地页，先把参数讲清楚。",
     "painDesc": "买家在几秒内想知道：能充多快、能传多快、适合哪些设备。模板把复杂规格拆成可快速扫读的卖点和场景。",
     "painPoints": [
-      { "title": "参数太多，首屏放不下", "desc": "用一句主标题 + 三个数字徽章 + 一张产品主图，把 240W、40Gbps、8K 先讲清楚。" },
-      { "title": "图片好看但不像产品页", "desc": "产品图、细节图和场景图各有固定槽位，替换图片不会破坏版式。" },
-      { "title": "有流量却没有询盘", "desc": "每个模块都带行动入口，页面底部固定留资表单，采集邮箱、市场与需求。" }
+      {
+        "title": "参数太多，首屏放不下",
+        "desc": "用一句主标题 + 三个数字徽章 + 一张产品主图，把 240W、40Gbps、8K 先讲清楚。"
+      },
+      {
+        "title": "图片好看但不像产品页",
+        "desc": "产品图、细节图和场景图各有固定槽位，替换图片不会破坏版式。"
+      },
+      {
+        "title": "有流量却没有询盘",
+        "desc": "每个模块都带行动入口，页面底部固定留资表单，采集邮箱、市场与需求。"
+      }
     ],
     "steps": [
-      { "title": "替换首屏产品图", "desc": "上传一张最清晰的主图，标题和徽章替换成你的核心型号参数。" },
-      { "title": "替换三条卖点", "desc": "从功率、材质、便携或数据速率中挑三个最强卖点写进卡片。" },
-      { "title": "替换展示与 FAQ", "desc": "按真实产品替换展示卡片和常见问题，避免夸大或无法验证的承诺。" },
-      { "title": "发布并接入表单", "desc": "发布到 /lp/electronics 或复制配置成本行业新页面，线索进入平台交付池。" }
+      {
+        "title": "替换首屏产品图",
+        "desc": "上传一张最清晰的主图，标题和徽章替换成你的核心型号参数。"
+      },
+      {
+        "title": "替换三条卖点",
+        "desc": "从功率、材质、便携或数据速率中挑三个最强卖点写进卡片。"
+      },
+      {
+        "title": "替换展示与 FAQ",
+        "desc": "按真实产品替换展示卡片和常见问题，避免夸大或无法验证的承诺。"
+      },
+      {
+        "title": "发布并接入表单",
+        "desc": "发布到 /lp/electronics 或复制配置成本行业新页面，线索进入平台交付池。"
+      }
     ],
     "features": [
-      { "icon": "01", "title": "真实产品图槽位", "desc": "首屏主图、展示卡片都支持替换图片 URL，保持固定比例与圆角视觉。" },
-      { "icon": "02", "title": "参数卖点结构化", "desc": "功率、速率、材质、场景拆成独立模块，方便买家和搜索引擎理解。" },
-      { "icon": "03", "title": "移动端优先", "desc": "手机端首屏、卡片与表单针对单手浏览优化，目标客群在手机上也清晰。" },
-      { "icon": "04", "title": "SEO / 结构化数据", "desc": "输出 title、meta description、canonical、OG 与 FAQPage JSON-LD。" },
-      { "icon": "05", "title": "留资表单", "desc": "复用平台公开需求接口，提交后进入交付线索池，不需要额外建站表单服务。" },
-      { "icon": "06", "title": "行业可复制", "desc": "同一套渲染引擎支持切换配色、布局与内容配置，换行业不重写代码。" }
+      {
+        "icon": "01",
+        "title": "真实产品图槽位",
+        "desc": "首屏主图、展示卡片都支持替换图片 URL，保持固定比例与圆角视觉。"
+      },
+      {
+        "icon": "02",
+        "title": "参数卖点结构化",
+        "desc": "功率、速率、材质、场景拆成独立模块，方便买家和搜索引擎理解。"
+      },
+      {
+        "icon": "03",
+        "title": "移动端优先",
+        "desc": "手机端首屏、卡片与表单针对单手浏览优化，目标客群在手机上也清晰。"
+      },
+      {
+        "icon": "04",
+        "title": "SEO / 结构化数据",
+        "desc": "输出 title、meta description、canonical、OG 与 FAQPage JSON-LD。"
+      },
+      {
+        "icon": "05",
+        "title": "留资表单",
+        "desc": "复用平台公开需求接口，提交后进入交付线索池，不需要额外建站表单服务。"
+      },
+      {
+        "icon": "06",
+        "title": "行业可复制",
+        "desc": "同一套渲染引擎支持切换配色、布局与内容配置，换行业不重写代码。"
+      }
     ],
     "showcase": {
       "eyebrow": "PRODUCT SHOWCASE",
       "title": "把产品图放进会转化的展示位。",
       "desc": "下面三个展示位使用平台已托管的真实手机数据线图片，上线时可直接替换为你的商品图。",
       "items": [
-        { "tag": "DIGITAL DISPLAY", "title": "240W 数显液硅数据线", "desc": "实时功率显示、E-marker 芯片、钥匙扣收纳，适合作为高客单主推款。", "image": "/uploads/cutetalkers/products/display-240w/display-240w-01.jpg", "imageAlt": "240W 数显液硅数据线" },
-        { "tag": "USB4 · 8K", "title": "240W USB4 全功能软板线", "desc": "40Gbps 数据传输与 8K@60Hz 视频输出，适合桌面与扩展坞场景。", "image": "/uploads/cutetalkers/products/usb4-flat-240w/usb4-flat-240w-01.jpg", "imageAlt": "240W USB4 软板数据线" },
-        { "tag": "7-COLOR LIGHT", "title": "240W 七彩灯液硅数据线", "desc": "七色呼吸灯、1.5m 液硅线身，适合夜间充电与游戏桌面。", "image": "/uploads/cutetalkers/products/led-240w/led-240w-01.jpg", "imageAlt": "240W 七彩灯液硅数据线" }
+        {
+          "tag": "DIGITAL DISPLAY",
+          "title": "240W 数显液硅数据线",
+          "desc": "实时功率显示、E-marker 芯片、钥匙扣收纳，适合作为高客单主推款。",
+          "image": "/uploads/cutetalkers/products/display-240w/display-240w-01.jpg",
+          "imageAlt": "240W 数显液硅数据线"
+        },
+        {
+          "tag": "USB4 · 8K",
+          "title": "240W USB4 全功能软板线",
+          "desc": "40Gbps 数据传输与 8K@60Hz 视频输出，适合桌面与扩展坞场景。",
+          "image": "/uploads/cutetalkers/products/usb4-flat-240w/usb4-flat-240w-01.jpg",
+          "imageAlt": "240W USB4 软板数据线"
+        },
+        {
+          "tag": "7-COLOR LIGHT",
+          "title": "240W 七彩灯液硅数据线",
+          "desc": "七色呼吸灯、1.5m 液硅线身，适合夜间充电与游戏桌面。",
+          "image": "/uploads/cutetalkers/products/led-240w/led-240w-01.jpg",
+          "imageAlt": "240W 七彩灯液硅数据线"
+        }
       ]
     },
     "faqs": [
-      { "q": "这个模板只能用于手机数据线吗？", "a": "页面结构和视觉适用于 3C 配件、充电器、移动电源、耳机等消费电子品类；替换产品图、标题和卖点即可沿用。" },
-      { "q": "产品图怎么替换？", "a": "修改模板配置中的图片 URL 或上传到平台静态目录，更新配置后页面立即生效，不需要改页面代码。" },
-      { "q": "表单线索提交到哪里？", "a": "表单调用平台现有的公开需求接口，线索进入平台交付池，由平台负责人统一查看和跟进。" },
-      { "q": "可以接入自己的域名吗？", "a": "模板默认在平台域名下预览；正式投放时可使用平台子路径，也可按交付方案部署到客户自己的域名。" }
+      {
+        "q": "这个模板只能用于手机数据线吗？",
+        "a": "页面结构和视觉适用于 3C 配件、充电器、移动电源、耳机等消费电子品类；替换产品图、标题和卖点即可沿用。"
+      },
+      {
+        "q": "产品图怎么替换？",
+        "a": "修改模板配置中的图片 URL 或上传到平台静态目录，更新配置后页面立即生效，不需要改页面代码。"
+      },
+      {
+        "q": "表单线索提交到哪里？",
+        "a": "表单调用平台现有的公开需求接口，线索进入平台交付池，由平台负责人统一查看和跟进。"
+      },
+      {
+        "q": "可以接入自己的域名吗？",
+        "a": "模板默认在平台域名下预览；正式投放时可使用平台子路径，也可按交付方案部署到客户自己的域名。"
+      }
     ],
-    "lead": { "eyebrow": "GET YOUR PAGE", "title": "想用这套 3C 模板做你的产品落地页？", "desc": "告诉我们你的产品型号、目标市场和现有图片，我们会按模板替换内容并给出交付时间。", "submitLabel": "获取同款落地页", "successText": "需求已提交，我们会在 1 个工作日内联系你。", "marketDefault": "", "category": "3C 电子 / 手机配件" },
+    "lead": {
+      "eyebrow": "GET YOUR PAGE",
+      "title": "想用这套 3C 模板做你的产品落地页？",
+      "desc": "告诉我们你的产品型号、目标市场和现有图片，我们会按模板替换内容并给出交付时间。",
+      "submitLabel": "获取同款落地页",
+      "successText": "需求已提交，我们会在 1 个工作日内联系你。",
+      "marketDefault": "",
+      "category": "3C 电子 / 手机配件"
+    },
     "footerNote": "页面为模板示例，产品图片来自平台已有商品素材；不承诺流量、销量或平台审核结果。"
   },
   {
@@ -69,58 +216,199 @@
     "industry": "美妆护肤",
     "layout": "editorial",
     "lang": "zh-CN",
-    "palette": { "bg": "#fbf6f2", "panel": "#ffffff", "ink": "#2c1f22", "muted": "#7a6668", "accent": "#d6858a", "accent2": "#b85c67", "line": "rgba(44,31,34,.12)" },
-    "seo": { "title": "美妆护肤高端落地页模板 | 规芯模板库", "description": "美妆护肤品牌 Landing Page 模板：奶油浅色编辑风、产品成分与仪式感卖点、FAQ 与留资表单，替换产品瓶身图即可上线。" },
-    "brand": { "mark": "S", "name": "SKIN RITUAL 示例" },
-    "nav": [ { "label": "产品理念", "href": "#features" }, { "label": "展示", "href": "#showcase" }, { "label": "咨询", "href": "#lead" } ],
+    "palette": {
+      "bg": "#fbf6f2",
+      "panel": "#ffffff",
+      "ink": "#2c1f22",
+      "muted": "#7a6668",
+      "accent": "#d6858a",
+      "accent2": "#b85c67",
+      "line": "rgba(44,31,34,.12)"
+    },
+    "seo": {
+      "title": "美妆护肤高端落地页模板 | 规芯模板库",
+      "description": "美妆护肤品牌 Landing Page 模板：奶油浅色编辑风、产品成分与仪式感卖点、FAQ 与留资表单，替换产品瓶身图即可上线。"
+    },
+    "brand": {
+      "mark": "S",
+      "name": "SKIN RITUAL 示例"
+    },
+    "nav": [
+      {
+        "label": "产品理念",
+        "href": "#features"
+      },
+      {
+        "label": "展示",
+        "href": "#showcase"
+      },
+      {
+        "label": "咨询",
+        "href": "#lead"
+      }
+    ],
     "hero": {
       "eyebrow": "BEAUTY & SKINCARE · TEMPLATE",
       "title": "把每天的护肤，",
       "accent": "变成值得期待的仪式。",
       "subtitle": "用克制的留白、柔和的色彩和清晰的产品叙事，让成分、质地与使用步骤成为页面的主角。",
-      "ctaPrimary": { "label": "预约模板演示", "href": "#lead" },
-      "ctaSecondary": { "label": "查看模板结构", "href": "#showcase" },
-      "badges": ["编辑风排版", "产品图槽位", "成分卖点", "移动端友好"],
+      "ctaPrimary": {
+        "label": "预约模板演示",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看模板结构",
+        "href": "#showcase"
+      },
+      "badges": [
+        "编辑风排版",
+        "产品图槽位",
+        "成分卖点",
+        "移动端友好"
+      ],
       "art": "beauty",
-      "floats": [ { "value": "01", "label": "首屏视觉聚焦" }, { "value": "4", "label": "独立卖点模块" } ]
+      "floats": [
+        {
+          "value": "01",
+          "label": "首屏视觉聚焦"
+        },
+        {
+          "value": "4",
+          "label": "独立卖点模块"
+        }
+      ]
     },
-    "stats": [ { "value": "3", "label": "核心产品槽位" }, { "value": "4", "label": "FAQ 预置" }, { "value": "100%", "label": "响应式适配" }, { "value": "1", "label": "留资表单" } ],
+    "stats": [
+      {
+        "value": "3",
+        "label": "核心产品槽位"
+      },
+      {
+        "value": "4",
+        "label": "FAQ 预置"
+      },
+      {
+        "value": "100%",
+        "label": "响应式适配"
+      },
+      {
+        "value": "1",
+        "label": "留资表单"
+      }
+    ],
     "painEyebrow": "WHY THIS TEMPLATE",
     "painTitle": "美妆页面需要质感，也需要说清楚。",
     "painPoints": [
-      { "title": "页面太花，品牌显廉价", "desc": "浅色底、大字号衬线标题与克制配色，把视觉重心留给产品本身。" },
-      { "title": "卖点像说明书", "desc": "把成分、质地、使用场景写成短句卡片，浏览节奏更轻。" },
-      { "title": "缺少下一步动作", "desc": "首屏、页面底部都设置咨询入口，表单直接收集目标市场与需求。" }
+      {
+        "title": "页面太花，品牌显廉价",
+        "desc": "浅色底、大字号衬线标题与克制配色，把视觉重心留给产品本身。"
+      },
+      {
+        "title": "卖点像说明书",
+        "desc": "把成分、质地、使用场景写成短句卡片，浏览节奏更轻。"
+      },
+      {
+        "title": "缺少下一步动作",
+        "desc": "首屏、页面底部都设置咨询入口，表单直接收集目标市场与需求。"
+      }
     ],
     "steps": [
-      { "title": "替换首屏瓶身图", "desc": "上传产品瓶身或礼盒白底/场景图，建议比例 4:5 或 1:1。" },
-      { "title": "调整品牌色", "desc": "在配置里替换 accent / accent2 两个颜色即可改变整页气质。" },
-      { "title": "替换成分与卖点", "desc": "用真实成分和真实功效描述替换示例文案，不做无法验证的承诺。" },
-      { "title": "上线留资", "desc": "发布后把表单收到的邮箱用于新品试用、批发洽询或渠道合作。" }
+      {
+        "title": "替换首屏瓶身图",
+        "desc": "上传产品瓶身或礼盒白底/场景图，建议比例 4:5 或 1:1。"
+      },
+      {
+        "title": "调整品牌色",
+        "desc": "在配置里替换 accent / accent2 两个颜色即可改变整页气质。"
+      },
+      {
+        "title": "替换成分与卖点",
+        "desc": "用真实成分和真实功效描述替换示例文案，不做无法验证的承诺。"
+      },
+      {
+        "title": "上线留资",
+        "desc": "发布后把表单收到的邮箱用于新品试用、批发洽询或渠道合作。"
+      }
     ],
     "features": [
-      { "icon": "A", "title": "编辑风首屏", "desc": "衬线大标题搭配产品视觉卡片，适合护肤、香氛、个护品牌。" },
-      { "icon": "B", "title": "产品展示位", "desc": "适合放置面霜、精华、礼盒三款主推 SKU。" },
-      { "icon": "C", "title": "可配置配色", "desc": "浅色奶油、玫瑰粉、鼠尾草绿等风格只需替换颜色变量。" },
-      { "icon": "D", "title": "FAQ 结构", "desc": "预置成分、使用方法、适用肤质等常见问答版式。" },
-      { "icon": "E", "title": "留资转化", "desc": "收集称呼、邮箱、目标市场与需求，进入平台交付线索池。" },
-      { "icon": "F", "title": "SEO 基础", "desc": "输出完整元信息、Open Graph 与 FAQPage 结构化数据。" }
+      {
+        "icon": "A",
+        "title": "编辑风首屏",
+        "desc": "衬线大标题搭配产品视觉卡片，适合护肤、香氛、个护品牌。"
+      },
+      {
+        "icon": "B",
+        "title": "产品展示位",
+        "desc": "适合放置面霜、精华、礼盒三款主推 SKU。"
+      },
+      {
+        "icon": "C",
+        "title": "可配置配色",
+        "desc": "浅色奶油、玫瑰粉、鼠尾草绿等风格只需替换颜色变量。"
+      },
+      {
+        "icon": "D",
+        "title": "FAQ 结构",
+        "desc": "预置成分、使用方法、适用肤质等常见问答版式。"
+      },
+      {
+        "icon": "E",
+        "title": "留资转化",
+        "desc": "收集称呼、邮箱、目标市场与需求，进入平台交付线索池。"
+      },
+      {
+        "icon": "F",
+        "title": "SEO 基础",
+        "desc": "输出完整元信息、Open Graph 与 FAQPage 结构化数据。"
+      }
     ],
     "showcase": {
       "eyebrow": "PRODUCT STORY",
       "title": "三种展示方式，讲清产品故事。",
       "items": [
-        { "tag": "HERO", "title": "主推单品", "desc": "首屏聚焦一款明星单品，用大图和一句话说清核心价值。", "art": "beauty" },
-        { "tag": "RITUAL", "title": "使用步骤", "desc": "按早晚护肤顺序展示产品组合，让买家理解搭配方式。", "art": "beauty" },
-        { "tag": "GIFT", "title": "礼盒与渠道", "desc": "适合节日礼盒、批发合作与线下渠道招商场景。", "art": "beauty" }
+        {
+          "tag": "HERO",
+          "title": "主推单品",
+          "desc": "首屏聚焦一款明星单品，用大图和一句话说清核心价值。",
+          "art": "beauty"
+        },
+        {
+          "tag": "RITUAL",
+          "title": "使用步骤",
+          "desc": "按早晚护肤顺序展示产品组合，让买家理解搭配方式。",
+          "art": "beauty"
+        },
+        {
+          "tag": "GIFT",
+          "title": "礼盒与渠道",
+          "desc": "适合节日礼盒、批发合作与线下渠道招商场景。",
+          "art": "beauty"
+        }
       ]
     },
     "faqs": [
-      { "q": "这个模板适合哪些美妆品类？", "a": "护肤精华、面霜、洁面、香氛、个护和礼盒品牌都可以使用，主要替换首屏产品和卖点文案。" },
-      { "q": "浅色模板适合投放吗？", "a": "浅色编辑风对视觉质感要求高；投放时请使用清晰产品图，并确保首屏在手机上快速加载。" },
-      { "q": "可以加购物车或支付吗？", "a": "该模板定位是品牌展示与留资 Landing Page；交易环节可跳转到你的电商店铺或在交付方案中单独接入。" }
+      {
+        "q": "这个模板适合哪些美妆品类？",
+        "a": "护肤精华、面霜、洁面、香氛、个护和礼盒品牌都可以使用，主要替换首屏产品和卖点文案。"
+      },
+      {
+        "q": "浅色模板适合投放吗？",
+        "a": "浅色编辑风对视觉质感要求高；投放时请使用清晰产品图，并确保首屏在手机上快速加载。"
+      },
+      {
+        "q": "可以加购物车或支付吗？",
+        "a": "该模板定位是品牌展示与留资 Landing Page；交易环节可跳转到你的电商店铺或在交付方案中单独接入。"
+      }
     ],
-    "lead": { "eyebrow": "START YOUR PAGE", "title": "用这套美妆模板展示你的品牌。", "desc": "发给我们品牌名、主推产品和现有图片，我们会给出替换图片后的页面预览与交付方案。", "submitLabel": "预约模板演示", "successText": "需求已提交，我们会在 1 个工作日内联系你。", "marketDefault": "", "category": "美妆护肤" },
+    "lead": {
+      "eyebrow": "START YOUR PAGE",
+      "title": "用这套美妆模板展示你的品牌。",
+      "desc": "发给我们品牌名、主推产品和现有图片，我们会给出替换图片后的页面预览与交付方案。",
+      "submitLabel": "预约模板演示",
+      "successText": "需求已提交，我们会在 1 个工作日内联系你。",
+      "marketDefault": "",
+      "category": "美妆护肤"
+    },
     "footerNote": "页面为模板示例；请使用真实产品图与可验证的产品描述，不承诺功效或销量。"
   },
   {
@@ -129,58 +417,199 @@
     "industry": "家居生活",
     "layout": "warm",
     "lang": "zh-CN",
-    "palette": { "bg": "#f6f1e8", "panel": "#fffdf8", "ink": "#26302a", "muted": "#748075", "accent": "#4f7a5b", "accent2": "#c58a52", "line": "rgba(38,48,42,.12)" },
-    "seo": { "title": "家居生活品牌高端落地页模板 | 规芯模板库", "description": "家居、家具、灯具与生活方式品牌 Landing Page 模板：温暖自然配色、空间展示位、材质卖点与留资表单。" },
-    "brand": { "mark": "H", "name": "SLOW HOME 示例" },
-    "nav": [ { "label": "设计理念", "href": "#features" }, { "label": "空间展示", "href": "#showcase" }, { "label": "咨询", "href": "#lead" } ],
+    "palette": {
+      "bg": "#f6f1e8",
+      "panel": "#fffdf8",
+      "ink": "#26302a",
+      "muted": "#748075",
+      "accent": "#4f7a5b",
+      "accent2": "#c58a52",
+      "line": "rgba(38,48,42,.12)"
+    },
+    "seo": {
+      "title": "家居生活品牌高端落地页模板 | 规芯模板库",
+      "description": "家居、家具、灯具与生活方式品牌 Landing Page 模板：温暖自然配色、空间展示位、材质卖点与留资表单。"
+    },
+    "brand": {
+      "mark": "H",
+      "name": "SLOW HOME 示例"
+    },
+    "nav": [
+      {
+        "label": "设计理念",
+        "href": "#features"
+      },
+      {
+        "label": "空间展示",
+        "href": "#showcase"
+      },
+      {
+        "label": "咨询",
+        "href": "#lead"
+      }
+    ],
     "hero": {
       "eyebrow": "HOME & LIFESTYLE · TEMPLATE",
       "title": "让家，",
       "accent": "慢下来一点。",
       "subtitle": "自然材质、柔和光线和耐看的日常器物——用留白和空间感，把家居产品的质感呈现出来。",
-      "ctaPrimary": { "label": "预约模板演示", "href": "#lead" },
-      "ctaSecondary": { "label": "查看空间展示", "href": "#showcase" },
-      "badges": ["自然暖色", "空间场景槽位", "材质卖点", "移动端适配"],
+      "ctaPrimary": {
+        "label": "预约模板演示",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看空间展示",
+        "href": "#showcase"
+      },
+      "badges": [
+        "自然暖色",
+        "空间场景槽位",
+        "材质卖点",
+        "移动端适配"
+      ],
       "art": "home",
-      "floats": [ { "value": "4:5", "label": "场景图比例" }, { "value": "3", "label": "空间展示卡" } ]
+      "floats": [
+        {
+          "value": "4:5",
+          "label": "场景图比例"
+        },
+        {
+          "value": "3",
+          "label": "空间展示卡"
+        }
+      ]
     },
-    "stats": [ { "value": "3", "label": "空间展示位" }, { "value": "4", "label": "卖点模块" }, { "value": "100%", "label": "响应式布局" }, { "value": "1", "label": "留资入口" } ],
+    "stats": [
+      {
+        "value": "3",
+        "label": "空间展示位"
+      },
+      {
+        "value": "4",
+        "label": "卖点模块"
+      },
+      {
+        "value": "100%",
+        "label": "响应式布局"
+      },
+      {
+        "value": "1",
+        "label": "留资入口"
+      }
+    ],
     "painEyebrow": "WHY THIS TEMPLATE",
     "painTitle": "家居产品，需要让买家看见生活方式。",
     "painPoints": [
-      { "title": "只有白底图，没有氛围", "desc": "首屏大视觉 + 空间展示卡，适合放置客厅、卧室、桌面等场景图。" },
-      { "title": "材质说不清", "desc": "用独立卡片说明木材、面料、工艺与尺寸，减少反复问答。" },
-      { "title": "批发与零售混在一起", "desc": "页面留资可区分经销合作、工程采购与零售咨询，线索统一进池。" }
+      {
+        "title": "只有白底图，没有氛围",
+        "desc": "首屏大视觉 + 空间展示卡，适合放置客厅、卧室、桌面等场景图。"
+      },
+      {
+        "title": "材质说不清",
+        "desc": "用独立卡片说明木材、面料、工艺与尺寸，减少反复问答。"
+      },
+      {
+        "title": "批发与零售混在一起",
+        "desc": "页面留资可区分经销合作、工程采购与零售咨询，线索统一进池。"
+      }
     ],
     "steps": [
-      { "title": "替换空间主图", "desc": "选择一张最能代表品牌氛围的场景图作为首屏主视觉。" },
-      { "title": "填写材质信息", "desc": "把真实材质、尺寸与工艺写入卖点，不夸大环保或认证。" },
-      { "title": "替换三组展示卡", "desc": "分别展示单椅/灯具、套装组合与工程案例。" },
-      { "title": "发布并跟进线索", "desc": "提交表单后线索进入平台，由团队按市场与需求分配跟进。" }
+      {
+        "title": "替换空间主图",
+        "desc": "选择一张最能代表品牌氛围的场景图作为首屏主视觉。"
+      },
+      {
+        "title": "填写材质信息",
+        "desc": "把真实材质、尺寸与工艺写入卖点，不夸大环保或认证。"
+      },
+      {
+        "title": "替换三组展示卡",
+        "desc": "分别展示单椅/灯具、套装组合与工程案例。"
+      },
+      {
+        "title": "发布并跟进线索",
+        "desc": "提交表单后线索进入平台，由团队按市场与需求分配跟进。"
+      }
     ],
     "features": [
-      { "icon": "01", "title": "暖色自然视觉", "desc": "米白、森林绿与木色组合，降低冷硬感，适合家居和生活品牌。" },
-      { "icon": "02", "title": "大图展示位", "desc": "首屏保留大比例图像区域，突出空间氛围和产品细节。" },
-      { "icon": "03", "title": "材质与尺寸卡片", "desc": "把真实参数拆成短句，方便买家和搜索引擎快速理解。" },
-      { "icon": "04", "title": "多渠道留资", "desc": "经销商、工程采购与零售用户都能通过同一表单留下需求。" },
-      { "icon": "05", "title": "配置驱动", "desc": "不同家居子品类可复制配置，改图片和文案即可生成新页面。" },
-      { "icon": "06", "title": "结构化数据", "desc": "输出基础 SEO、OG 与 FAQ 结构化数据。" }
+      {
+        "icon": "01",
+        "title": "暖色自然视觉",
+        "desc": "米白、森林绿与木色组合，降低冷硬感，适合家居和生活品牌。"
+      },
+      {
+        "icon": "02",
+        "title": "大图展示位",
+        "desc": "首屏保留大比例图像区域，突出空间氛围和产品细节。"
+      },
+      {
+        "icon": "03",
+        "title": "材质与尺寸卡片",
+        "desc": "把真实参数拆成短句，方便买家和搜索引擎快速理解。"
+      },
+      {
+        "icon": "04",
+        "title": "多渠道留资",
+        "desc": "经销商、工程采购与零售用户都能通过同一表单留下需求。"
+      },
+      {
+        "icon": "05",
+        "title": "配置驱动",
+        "desc": "不同家居子品类可复制配置，改图片和文案即可生成新页面。"
+      },
+      {
+        "icon": "06",
+        "title": "结构化数据",
+        "desc": "输出基础 SEO、OG 与 FAQ 结构化数据。"
+      }
     ],
     "showcase": {
       "eyebrow": "SPACES",
       "title": "用三个空间展示你的产品。",
       "items": [
-        { "tag": "LIVING", "title": "客厅空间", "desc": "沙发、边几、落地灯与地毯组合，呈现整体空间搭配。", "art": "home" },
-        { "tag": "BEDROOM", "title": "卧室与灯具", "desc": "用柔和灯光与床品展示产品的日常使用氛围。", "art": "home" },
-        { "tag": "STUDY", "title": "书房与桌面", "desc": "适合木质收纳、台灯与桌面器物品牌。", "art": "home" }
+        {
+          "tag": "LIVING",
+          "title": "客厅空间",
+          "desc": "沙发、边几、落地灯与地毯组合，呈现整体空间搭配。",
+          "art": "home"
+        },
+        {
+          "tag": "BEDROOM",
+          "title": "卧室与灯具",
+          "desc": "用柔和灯光与床品展示产品的日常使用氛围。",
+          "art": "home"
+        },
+        {
+          "tag": "STUDY",
+          "title": "书房与桌面",
+          "desc": "适合木质收纳、台灯与桌面器物品牌。",
+          "art": "home"
+        }
       ]
     },
     "faqs": [
-      { "q": "家居模板需要拍很多图吗？", "a": "首屏一张主图加三张展示图就能完成基础页面；后续可以逐步替换为更多场景图。" },
-      { "q": "可以做工程/经销招商页吗？", "a": "可以，表单中的目标市场和需求说明可用于收集经销、工程或批发合作线索。" },
-      { "q": "是否支持英文？", "a": "模板配置支持切换语言与全英文文案，可按目标市场输出英文落地页。" }
+      {
+        "q": "家居模板需要拍很多图吗？",
+        "a": "首屏一张主图加三张展示图就能完成基础页面；后续可以逐步替换为更多场景图。"
+      },
+      {
+        "q": "可以做工程/经销招商页吗？",
+        "a": "可以，表单中的目标市场和需求说明可用于收集经销、工程或批发合作线索。"
+      },
+      {
+        "q": "是否支持英文？",
+        "a": "平台只支持联合国六种官方语言：阿拉伯语、中文、英语、法语、俄语、西班牙语；模板可替换为对应语言文案，不会生成其他语种。"
+      }
     ],
-    "lead": { "eyebrow": "GET YOUR PAGE", "title": "用这套家居模板呈现你的空间美学。", "desc": "发送品牌名、主推产品和场景图，我们会给出页面预览与交付方案。", "submitLabel": "预约模板演示", "successText": "需求已提交，我们会在 1 个工作日内联系你。", "marketDefault": "", "category": "家居生活" },
+    "lead": {
+      "eyebrow": "GET YOUR PAGE",
+      "title": "用这套家居模板呈现你的空间美学。",
+      "desc": "发送品牌名、主推产品和场景图，我们会给出页面预览与交付方案。",
+      "submitLabel": "预约模板演示",
+      "successText": "需求已提交，我们会在 1 个工作日内联系你。",
+      "marketDefault": "",
+      "category": "家居生活"
+    },
     "footerNote": "页面为模板示例；材质与环保信息请按真实产品和检测报告填写。"
   },
   {
@@ -189,58 +618,199 @@
     "industry": "B2B 制造 / 外贸工厂",
     "layout": "bold",
     "lang": "zh-CN",
-    "palette": { "bg": "#0b1118", "panel": "#111b26", "ink": "#eef4fb", "muted": "#93a4b8", "accent": "#f5a524", "accent2": "#ff6b3d", "line": "rgba(147,164,184,.22)" },
-    "seo": { "title": "B2B 工厂外贸独立站落地页模板 | 规芯模板库", "description": "外贸工厂与 B2B 制造企业 Landing Page 模板：工业风视觉、产线能力、认证与验厂展示、询盘表单，适合承接海外采购商。" },
-    "brand": { "mark": "F", "name": "PRECISION MFG 示例" },
-    "nav": [ { "label": "制造能力", "href": "#features" }, { "label": "产品线", "href": "#showcase" }, { "label": "获取报价", "href": "#lead" } ],
+    "palette": {
+      "bg": "#0b1118",
+      "panel": "#111b26",
+      "ink": "#eef4fb",
+      "muted": "#93a4b8",
+      "accent": "#f5a524",
+      "accent2": "#ff6b3d",
+      "line": "rgba(147,164,184,.22)"
+    },
+    "seo": {
+      "title": "B2B 工厂外贸独立站落地页模板 | 规芯模板库",
+      "description": "外贸工厂与 B2B 制造企业 Landing Page 模板：工业风视觉、产线能力、认证与验厂展示、询盘表单，适合承接海外采购商。"
+    },
+    "brand": {
+      "mark": "F",
+      "name": "PRECISION MFG 示例"
+    },
+    "nav": [
+      {
+        "label": "制造能力",
+        "href": "#features"
+      },
+      {
+        "label": "产品线",
+        "href": "#showcase"
+      },
+      {
+        "label": "获取报价",
+        "href": "#lead"
+      }
+    ],
     "hero": {
       "eyebrow": "B2B MANUFACTURING · TEMPLATE",
       "title": "把工厂实力，",
       "accent": "变成海外采购商看得懂的页面。",
       "subtitle": "用工业感视觉、清晰的生产能力与质量流程，把工厂从“低价供应商”变成“可靠的长期合作伙伴”。",
-      "ctaPrimary": { "label": "获取询盘页面方案", "href": "#lead" },
-      "ctaSecondary": { "label": "查看制造能力", "href": "#features" },
-      "badges": ["工业风视觉", "产能/设备模块", "质检流程", "询盘表单"],
+      "ctaPrimary": {
+        "label": "获取询盘页面方案",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看制造能力",
+        "href": "#features"
+      },
+      "badges": [
+        "工业风视觉",
+        "产能/设备模块",
+        "质检流程",
+        "询盘表单"
+      ],
       "art": "factory",
-      "floats": [ { "value": "OEM / ODM", "label": "合作模式展示" }, { "value": "24h", "label": "询盘响应目标" } ]
+      "floats": [
+        {
+          "value": "OEM / ODM",
+          "label": "合作模式展示"
+        },
+        {
+          "value": "24h",
+          "label": "询盘响应目标"
+        }
+      ]
     },
-    "stats": [ { "value": "3", "label": "核心能力模块" }, { "value": "4", "label": "质检步骤" }, { "value": "100%", "label": "移动端适配" }, { "value": "1", "label": "询盘表单" } ],
+    "stats": [
+      {
+        "value": "3",
+        "label": "核心能力模块"
+      },
+      {
+        "value": "4",
+        "label": "质检步骤"
+      },
+      {
+        "value": "100%",
+        "label": "移动端适配"
+      },
+      {
+        "value": "1",
+        "label": "询盘表单"
+      }
+    ],
     "painEyebrow": "WHY THIS TEMPLATE",
     "painTitle": "B2B 采购商首先判断：你是否靠谱。",
     "painPoints": [
-      { "title": "只有产品图，没有工厂感", "desc": "首屏强调制造能力与合作模式，而不是单纯堆产品。" },
-      { "title": "资质和流程说不清楚", "desc": "用流程卡展示打样、生产、质检、包装与出货节点。" },
-      { "title": "询盘入口太隐蔽", "desc": "导航、首屏和底部都提供询盘入口，表单采集目标市场与采购需求。" }
+      {
+        "title": "只有产品图，没有工厂感",
+        "desc": "首屏强调制造能力与合作模式，而不是单纯堆产品。"
+      },
+      {
+        "title": "资质和流程说不清楚",
+        "desc": "用流程卡展示打样、生产、质检、包装与出货节点。"
+      },
+      {
+        "title": "询盘入口太隐蔽",
+        "desc": "导航、首屏和底部都提供询盘入口，表单采集目标市场与采购需求。"
+      }
     ],
     "steps": [
-      { "title": "替换工厂主视觉", "desc": "使用真实产线、设备或产品细节图，避免使用无法证明的认证标志。" },
-      { "title": "填写制造能力", "desc": "写明设备、产能、材质范围与起订量，数据必须真实可核验。" },
-      { "title": "配置质检流程", "desc": "把来料、过程、终检、包装四个环节写清楚。" },
-      { "title": "发布并承接询盘", "desc": "表单进入平台线索池，团队按市场与品类分配跟进。" }
+      {
+        "title": "替换工厂主视觉",
+        "desc": "使用真实产线、设备或产品细节图，避免使用无法证明的认证标志。"
+      },
+      {
+        "title": "填写制造能力",
+        "desc": "写明设备、产能、材质范围与起订量，数据必须真实可核验。"
+      },
+      {
+        "title": "配置质检流程",
+        "desc": "把来料、过程、终检、包装四个环节写清楚。"
+      },
+      {
+        "title": "发布并承接询盘",
+        "desc": "表单进入平台线索池，团队按市场与品类分配跟进。"
+      }
     ],
     "features": [
-      { "icon": "01", "title": "工业风首屏", "desc": "深色底、琥珀色强调与硬朗标题，适合机械、五金、电子制造。" },
-      { "icon": "02", "title": "能力矩阵", "desc": "设备、产能、材质、工艺与交期拆成独立卡片。" },
-      { "icon": "03", "title": "合作模式", "desc": "展示 OEM / ODM、来图来样、批发与项目合作入口。" },
-      { "icon": "04", "title": "质检流程", "desc": "用步骤模块表达质量控制和验货流程，增强信任。" },
-      { "icon": "05", "title": "英文可配置", "desc": "全部文案支持替换为英文，适配海外采购商阅读习惯。" },
-      { "icon": "06", "title": "询盘留资", "desc": "邮箱、目标市场、需求说明一次收集，减少来回确认。" }
+      {
+        "icon": "01",
+        "title": "工业风首屏",
+        "desc": "深色底、琥珀色强调与硬朗标题，适合机械、五金、电子制造。"
+      },
+      {
+        "icon": "02",
+        "title": "能力矩阵",
+        "desc": "设备、产能、材质、工艺与交期拆成独立卡片。"
+      },
+      {
+        "icon": "03",
+        "title": "合作模式",
+        "desc": "展示 OEM / ODM、来图来样、批发与项目合作入口。"
+      },
+      {
+        "icon": "04",
+        "title": "质检流程",
+        "desc": "用步骤模块表达质量控制和验货流程，增强信任。"
+      },
+      {
+        "icon": "05",
+        "title": "英文可配置",
+        "desc": "全部文案支持替换为联合国六种官方语言，适配不同市场阅读习惯。"
+      },
+      {
+        "icon": "06",
+        "title": "询盘留资",
+        "desc": "邮箱、目标市场、需求说明一次收集，减少来回确认。"
+      }
     ],
     "showcase": {
       "eyebrow": "CAPABILITIES",
       "title": "把工厂能力展示成采购商关心的答案。",
       "items": [
-        { "tag": "PRODUCTION", "title": "生产能力", "desc": "设备数量、日产能与交期范围——用真实数据建立预期。", "art": "factory" },
-        { "tag": "QUALITY", "title": "质量控制", "desc": "从来料到出货的检验节点，支持第三方验货或验厂说明。", "art": "factory" },
-        { "tag": "CUSTOM", "title": "定制服务", "desc": "Logo、包装、颜色、规格与说明书的定制范围。", "art": "factory" }
+        {
+          "tag": "PRODUCTION",
+          "title": "生产能力",
+          "desc": "设备数量、日产能与交期范围——用真实数据建立预期。",
+          "art": "factory"
+        },
+        {
+          "tag": "QUALITY",
+          "title": "质量控制",
+          "desc": "从来料到出货的检验节点，支持第三方验货或验厂说明。",
+          "art": "factory"
+        },
+        {
+          "tag": "CUSTOM",
+          "title": "定制服务",
+          "desc": "Logo、包装、颜色、规格与说明书的定制范围。",
+          "art": "factory"
+        }
       ]
     },
     "faqs": [
-      { "q": "页面上的产能和认证怎么写？", "a": "只填写真实可核验的设备和认证信息；模板不会自动生成认证或检测结果。" },
-      { "q": "适合哪些 B2B 行业？", "a": "电子制造、五金、机械、包装、纺织、塑胶和工业配件等外贸工厂都可以使用。" },
-      { "q": "可以做成英文页面吗？", "a": "可以。配置中的文字全部可替换为英文，页面结构对英文长文案同样适配。" }
+      {
+        "q": "页面上的产能和认证怎么写？",
+        "a": "只填写真实可核验的设备和认证信息；模板不会自动生成认证或检测结果。"
+      },
+      {
+        "q": "适合哪些 B2B 行业？",
+        "a": "电子制造、五金、机械、包装、纺织、塑胶和工业配件等外贸工厂都可以使用。"
+      },
+      {
+        "q": "可以做成英文页面吗？",
+        "a": "可以。平台只支持联合国六种官方语言，配置中的文字可替换为所选语言，页面结构对长文案同样适配。"
+      }
     ],
-    "lead": { "eyebrow": "GET A QUOTE", "title": "让海外采购商快速看懂你的工厂。", "desc": "告诉我们你的行业、主要产品、目标市场和现有工厂资料，我们会给出页面结构与交付方案。", "submitLabel": "获取询盘页面方案", "successText": "需求已提交，我们会在 1 个工作日内联系你。", "marketDefault": "", "category": "B2B 制造 / 外贸工厂" },
+    "lead": {
+      "eyebrow": "GET A QUOTE",
+      "title": "让海外采购商快速看懂你的工厂。",
+      "desc": "告诉我们你的行业、主要产品、目标市场和现有工厂资料，我们会给出页面结构与交付方案。",
+      "submitLabel": "获取询盘页面方案",
+      "successText": "需求已提交，我们会在 1 个工作日内联系你。",
+      "marketDefault": "",
+      "category": "B2B 制造 / 外贸工厂"
+    },
     "footerNote": "页面为模板示例；产能、认证、检测与交期信息必须由企业按真实资料填写。"
   },
   {
@@ -249,58 +819,199 @@
     "industry": "服饰时尚",
     "layout": "bold",
     "lang": "zh-CN",
-    "palette": { "bg": "#0d0d10", "panel": "#17171d", "ink": "#f7f5ef", "muted": "#a8a4b3", "accent": "#e7ff5a", "accent2": "#ff7ad9", "line": "rgba(247,245,239,.16)" },
-    "seo": { "title": "服饰时尚品牌落地页模板 | 规芯模板库", "description": "服装、潮牌、运动服饰 Landing Page 模板：高对比时尚视觉、系列展示、面料卖点与留资表单，替换模特/产品图即可上线。" },
-    "brand": { "mark": "W", "name": "WAVE STUDIO 示例" },
-    "nav": [ { "label": "系列", "href": "#showcase" }, { "label": "设计", "href": "#features" }, { "label": "合作", "href": "#lead" } ],
+    "palette": {
+      "bg": "#0d0d10",
+      "panel": "#17171d",
+      "ink": "#f7f5ef",
+      "muted": "#a8a4b3",
+      "accent": "#e7ff5a",
+      "accent2": "#ff7ad9",
+      "line": "rgba(247,245,239,.16)"
+    },
+    "seo": {
+      "title": "服饰时尚品牌落地页模板 | 规芯模板库",
+      "description": "服装、潮牌、运动服饰 Landing Page 模板：高对比时尚视觉、系列展示、面料卖点与留资表单，替换模特/产品图即可上线。"
+    },
+    "brand": {
+      "mark": "W",
+      "name": "WAVE STUDIO 示例"
+    },
+    "nav": [
+      {
+        "label": "系列",
+        "href": "#showcase"
+      },
+      {
+        "label": "设计",
+        "href": "#features"
+      },
+      {
+        "label": "合作",
+        "href": "#lead"
+      }
+    ],
     "hero": {
       "eyebrow": "FASHION & APPAREL · TEMPLATE",
       "title": "穿出态度，",
       "accent": "不追随模板。",
       "subtitle": "高对比排版、利落线条和强记忆点色块，为服装品牌、潮牌和运动系列打造有辨识度的发布页。",
-      "ctaPrimary": { "label": "预约模板演示", "href": "#lead" },
-      "ctaSecondary": { "label": "查看系列展示", "href": "#showcase" },
-      "badges": ["高对比视觉", "系列展示位", "面料卖点", "移动端优先"],
+      "ctaPrimary": {
+        "label": "预约模板演示",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看系列展示",
+        "href": "#showcase"
+      },
+      "badges": [
+        "高对比视觉",
+        "系列展示位",
+        "面料卖点",
+        "移动端优先"
+      ],
       "art": "apparel",
-      "floats": [ { "value": "NEW", "label": "新品系列展示" }, { "value": "LOOKBOOK", "label": "画册式布局" } ]
+      "floats": [
+        {
+          "value": "NEW",
+          "label": "新品系列展示"
+        },
+        {
+          "value": "LOOKBOOK",
+          "label": "画册式布局"
+        }
+      ]
     },
-    "stats": [ { "value": "3", "label": "系列展示位" }, { "value": "4", "label": "设计卖点" }, { "value": "100%", "label": "响应式" }, { "value": "1", "label": "合作表单" } ],
+    "stats": [
+      {
+        "value": "3",
+        "label": "系列展示位"
+      },
+      {
+        "value": "4",
+        "label": "设计卖点"
+      },
+      {
+        "value": "100%",
+        "label": "响应式"
+      },
+      {
+        "value": "1",
+        "label": "合作表单"
+      }
+    ],
     "painEyebrow": "WHY THIS TEMPLATE",
     "painTitle": "服装品牌落地页，气质要先站住。",
     "painPoints": [
-      { "title": "页面像批发目录", "desc": "用时尚画册思路重排首屏和系列展示，突出品牌个性。" },
-      { "title": "图片风格不统一", "desc": "固定比例和留白规则，让不同批次的模特图也能放在一起。" },
-      { "title": "只有零售没有批发", "desc": "表单可同时承接零售咨询、批发合作与联名合作。" }
+      {
+        "title": "页面像批发目录",
+        "desc": "用时尚画册思路重排首屏和系列展示，突出品牌个性。"
+      },
+      {
+        "title": "图片风格不统一",
+        "desc": "固定比例和留白规则，让不同批次的模特图也能放在一起。"
+      },
+      {
+        "title": "只有零售没有批发",
+        "desc": "表单可同时承接零售咨询、批发合作与联名合作。"
+      }
     ],
     "steps": [
-      { "title": "替换系列主图", "desc": "上传一张最具品牌气质的模特或产品图，作为首屏视觉。" },
-      { "title": "选择强调色", "desc": "更改一个 accent 颜色即可切换荧光、复古或极简风格。" },
-      { "title": "替换面料与版型", "desc": "用真实面料、克重和版型描述替换示例卖点。" },
-      { "title": "发布并收集合作", "desc": "表单支持收集目标市场、渠道类型与合作需求。" }
+      {
+        "title": "替换系列主图",
+        "desc": "上传一张最具品牌气质的模特或产品图，作为首屏视觉。"
+      },
+      {
+        "title": "选择强调色",
+        "desc": "更改一个 accent 颜色即可切换荧光、复古或极简风格。"
+      },
+      {
+        "title": "替换面料与版型",
+        "desc": "用真实面料、克重和版型描述替换示例卖点。"
+      },
+      {
+        "title": "发布并收集合作",
+        "desc": "表单支持收集目标市场、渠道类型与合作需求。"
+      }
     ],
     "features": [
-      { "icon": "01", "title": "时尚画册式首屏", "desc": "大字号标题与倾斜视觉卡片，营造发布感。" },
-      { "icon": "02", "title": "系列展示卡", "desc": "适合展示新品、经典款与联名系列三条产品线。" },
-      { "icon": "03", "title": "强对比配色", "desc": "深色底 + 高亮强调色，适合潮牌、运动与街头风格。" },
-      { "icon": "04", "title": "批发与零售分流", "desc": "表单需求说明可引导零售、批发或渠道合作。" },
-      { "icon": "05", "title": "配置驱动", "desc": "换季只需替换图片和文案配置，不用重新设计页面。" },
-      { "icon": "06", "title": "SEO / 分享卡片", "desc": "配置 title、description 和 OG，适配社交媒体分享。" }
+      {
+        "icon": "01",
+        "title": "时尚画册式首屏",
+        "desc": "大字号标题与倾斜视觉卡片，营造发布感。"
+      },
+      {
+        "icon": "02",
+        "title": "系列展示卡",
+        "desc": "适合展示新品、经典款与联名系列三条产品线。"
+      },
+      {
+        "icon": "03",
+        "title": "强对比配色",
+        "desc": "深色底 + 高亮强调色，适合潮牌、运动与街头风格。"
+      },
+      {
+        "icon": "04",
+        "title": "批发与零售分流",
+        "desc": "表单需求说明可引导零售、批发或渠道合作。"
+      },
+      {
+        "icon": "05",
+        "title": "配置驱动",
+        "desc": "换季只需替换图片和文案配置，不用重新设计页面。"
+      },
+      {
+        "icon": "06",
+        "title": "SEO / 分享卡片",
+        "desc": "配置 title、description 和 OG，适配社交媒体分享。"
+      }
     ],
     "showcase": {
       "eyebrow": "COLLECTIONS",
       "title": "用系列讲品牌，而不是按 SKU 堆砌。",
       "items": [
-        { "tag": "NEW DROP", "title": "当季新品", "desc": "用视觉和短句介绍当季主题、面料和搭配灵感。", "art": "apparel" },
-        { "tag": "ESSENTIALS", "title": "经典基础款", "desc": "突出耐穿、百搭与版型优势，适合长期投放。", "art": "apparel" },
-        { "tag": "COLLAB", "title": "联名与限量", "desc": "为联名系列或限量发售页预留独立展示位。", "art": "apparel" }
+        {
+          "tag": "NEW DROP",
+          "title": "当季新品",
+          "desc": "用视觉和短句介绍当季主题、面料和搭配灵感。",
+          "art": "apparel"
+        },
+        {
+          "tag": "ESSENTIALS",
+          "title": "经典基础款",
+          "desc": "突出耐穿、百搭与版型优势，适合长期投放。",
+          "art": "apparel"
+        },
+        {
+          "tag": "COLLAB",
+          "title": "联名与限量",
+          "desc": "为联名系列或限量发售页预留独立展示位。",
+          "art": "apparel"
+        }
       ]
     },
     "faqs": [
-      { "q": "需要多少张图才能上线？", "a": "首屏一张主图加三张展示图即可组成基础页面，后续可逐步替换。" },
-      { "q": "能做批发招商页吗？", "a": "可以，表单中的需求说明和目标市场可用于收集批发与经销合作线索。" },
-      { "q": "可以改成浅色风格吗？", "a": "可以，在模板配置中替换背景、文字与强调色即可切换为浅色模式。" }
+      {
+        "q": "需要多少张图才能上线？",
+        "a": "首屏一张主图加三张展示图即可组成基础页面，后续可逐步替换。"
+      },
+      {
+        "q": "能做批发招商页吗？",
+        "a": "可以，表单中的需求说明和目标市场可用于收集批发与经销合作线索。"
+      },
+      {
+        "q": "可以改成浅色风格吗？",
+        "a": "可以，在模板配置中替换背景、文字与强调色即可切换为浅色模式。"
+      }
     ],
-    "lead": { "eyebrow": "COLLABORATE", "title": "为你的服装品牌做一个有个性的发布页。", "desc": "发送品牌名、系列主题和现有图片，我们会给出替换后的页面预览与交付方案。", "submitLabel": "预约模板演示", "successText": "需求已提交，我们会在 1 个工作日内联系你。", "marketDefault": "", "category": "服饰时尚" },
+    "lead": {
+      "eyebrow": "COLLABORATE",
+      "title": "为你的服装品牌做一个有个性的发布页。",
+      "desc": "发送品牌名、系列主题和现有图片，我们会给出替换后的页面预览与交付方案。",
+      "submitLabel": "预约模板演示",
+      "successText": "需求已提交，我们会在 1 个工作日内联系你。",
+      "marketDefault": "",
+      "category": "服饰时尚"
+    },
     "footerNote": "页面为模板示例；模特与产品图片请使用拥有授权的真实素材。"
   },
   {
@@ -309,58 +1020,199 @@
     "industry": "食品茶饮",
     "layout": "warm",
     "lang": "zh-CN",
-    "palette": { "bg": "#f7f2e7", "panel": "#fffaf0", "ink": "#2f2a20", "muted": "#7d7462", "accent": "#c56a3a", "accent2": "#5a7d4d", "line": "rgba(47,42,32,.12)" },
-    "seo": { "title": "食品茶饮品牌落地页模板 | 规芯模板库", "description": "茶叶、咖啡、饮品与食品品牌 Landing Page 模板：温暖手作感视觉、原料与工艺卖点、产品展示与留资表单。" },
-    "brand": { "mark": "T", "name": "SLOW LEAF 示例" },
-    "nav": [ { "label": "原料工艺", "href": "#features" }, { "label": "产品", "href": "#showcase" }, { "label": "合作", "href": "#lead" } ],
+    "palette": {
+      "bg": "#f7f2e7",
+      "panel": "#fffaf0",
+      "ink": "#2f2a20",
+      "muted": "#7d7462",
+      "accent": "#c56a3a",
+      "accent2": "#5a7d4d",
+      "line": "rgba(47,42,32,.12)"
+    },
+    "seo": {
+      "title": "食品茶饮品牌落地页模板 | 规芯模板库",
+      "description": "茶叶、咖啡、饮品与食品品牌 Landing Page 模板：温暖手作感视觉、原料与工艺卖点、产品展示与留资表单。"
+    },
+    "brand": {
+      "mark": "T",
+      "name": "SLOW LEAF 示例"
+    },
+    "nav": [
+      {
+        "label": "原料工艺",
+        "href": "#features"
+      },
+      {
+        "label": "产品",
+        "href": "#showcase"
+      },
+      {
+        "label": "合作",
+        "href": "#lead"
+      }
+    ],
     "hero": {
       "eyebrow": "FOOD & TEA · TEMPLATE",
       "title": "好味道，",
       "accent": "从原料开始被看见。",
       "subtitle": "用温暖的纸张质感、产地与工艺叙事，把茶叶、咖啡或食品的原料故事讲得清楚、有食欲、可信赖。",
-      "ctaPrimary": { "label": "预约模板演示", "href": "#lead" },
-      "ctaSecondary": { "label": "查看产品展示", "href": "#showcase" },
-      "badges": ["产地/原料", "工艺卖点", "批发合作", "留资表单"],
+      "ctaPrimary": {
+        "label": "预约模板演示",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看产品展示",
+        "href": "#showcase"
+      },
+      "badges": [
+        "产地/原料",
+        "工艺卖点",
+        "批发合作",
+        "留资表单"
+      ],
       "art": "food",
-      "floats": [ { "value": "ORIGIN", "label": "产地与原料展示" }, { "value": "CRAFT", "label": "工艺叙事" } ]
+      "floats": [
+        {
+          "value": "ORIGIN",
+          "label": "产地与原料展示"
+        },
+        {
+          "value": "CRAFT",
+          "label": "工艺叙事"
+        }
+      ]
     },
-    "stats": [ { "value": "3", "label": "产品展示位" }, { "value": "4", "label": "原料卖点" }, { "value": "100%", "label": "响应式" }, { "value": "1", "label": "合作表单" } ],
+    "stats": [
+      {
+        "value": "3",
+        "label": "产品展示位"
+      },
+      {
+        "value": "4",
+        "label": "原料卖点"
+      },
+      {
+        "value": "100%",
+        "label": "响应式"
+      },
+      {
+        "value": "1",
+        "label": "合作表单"
+      }
+    ],
     "painEyebrow": "WHY THIS TEMPLATE",
     "painTitle": "食品茶饮，需要讲清楚“为什么好”。",
     "painPoints": [
-      { "title": "只有包装图", "desc": "用首屏氛围视觉和工艺卖点，让买家先感受到产品调性。" },
-      { "title": "原料信息太散", "desc": "产地、原料、工艺与风味拆成独立卡片，方便扫读。" },
-      { "title": "批发客户和零售客户混在一起", "desc": "一张表单同时收集渠道类型、目标市场与采购需求。" }
+      {
+        "title": "只有包装图",
+        "desc": "用首屏氛围视觉和工艺卖点，让买家先感受到产品调性。"
+      },
+      {
+        "title": "原料信息太散",
+        "desc": "产地、原料、工艺与风味拆成独立卡片，方便扫读。"
+      },
+      {
+        "title": "批发客户和零售客户混在一起",
+        "desc": "一张表单同时收集渠道类型、目标市场与采购需求。"
+      }
     ],
     "steps": [
-      { "title": "替换产品主图", "desc": "使用真实产品与原材料/冲泡场景图，保持自然光线。" },
-      { "title": "写明真实产地产区", "desc": "只填写有依据的产地、原料与工艺信息。" },
-      { "title": "替换三组产品卡", "desc": "分别展示主推款、礼盒装与批发装。" },
-      { "title": "发布并承接合作", "desc": "留资进入平台线索池，按渠道与市场分配跟进。" }
+      {
+        "title": "替换产品主图",
+        "desc": "使用真实产品与原材料/冲泡场景图，保持自然光线。"
+      },
+      {
+        "title": "写明真实产地产区",
+        "desc": "只填写有依据的产地、原料与工艺信息。"
+      },
+      {
+        "title": "替换三组产品卡",
+        "desc": "分别展示主推款、礼盒装与批发装。"
+      },
+      {
+        "title": "发布并承接合作",
+        "desc": "留资进入平台线索池，按渠道与市场分配跟进。"
+      }
     ],
     "features": [
-      { "icon": "01", "title": "手作温暖视觉", "desc": "米白纸感底色与陶土红/草木绿点缀，适合茶、咖啡与烘焙。" },
-      { "icon": "02", "title": "原料产地卡片", "desc": "把产地、品种、工艺与风味拆开表达，增强可信度。" },
-      { "icon": "03", "title": "产品与礼盒位", "desc": "适合展示日常装、礼盒装与批发装三种规格。" },
-      { "icon": "04", "title": "渠道合作入口", "desc": "同时承接经销、团购、贴牌与跨境合作咨询。" },
-      { "icon": "05", "title": "FAQ 结构", "desc": "预置保存方式、冲泡方法、起订量等常见问题版式。" },
-      { "icon": "06", "title": "SEO 基础", "desc": "配置元信息、OG 与 FAQ 结构化数据。" }
+      {
+        "icon": "01",
+        "title": "手作温暖视觉",
+        "desc": "米白纸感底色与陶土红/草木绿点缀，适合茶、咖啡与烘焙。"
+      },
+      {
+        "icon": "02",
+        "title": "原料产地卡片",
+        "desc": "把产地、品种、工艺与风味拆开表达，增强可信度。"
+      },
+      {
+        "icon": "03",
+        "title": "产品与礼盒位",
+        "desc": "适合展示日常装、礼盒装与批发装三种规格。"
+      },
+      {
+        "icon": "04",
+        "title": "渠道合作入口",
+        "desc": "同时承接经销、团购、贴牌与跨境合作咨询。"
+      },
+      {
+        "icon": "05",
+        "title": "FAQ 结构",
+        "desc": "预置保存方式、冲泡方法、起订量等常见问题版式。"
+      },
+      {
+        "icon": "06",
+        "title": "SEO 基础",
+        "desc": "配置元信息、OG 与 FAQ 结构化数据。"
+      }
     ],
     "showcase": {
       "eyebrow": "PRODUCTS",
       "title": "用三款产品说清楚你的风味与规格。",
       "items": [
-        { "tag": "SIGNATURE", "title": "主推风味", "desc": "突出最具品牌特色的一款产品与风味描述。", "art": "food" },
-        { "tag": "GIFT", "title": "礼盒系列", "desc": "适合节日礼盒与伴手礼场景展示。", "art": "food" },
-        { "tag": "WHOLESALE", "title": "批发与贴牌", "desc": "说明起订量、包装规格与可定制范围。", "art": "food" }
+        {
+          "tag": "SIGNATURE",
+          "title": "主推风味",
+          "desc": "突出最具品牌特色的一款产品与风味描述。",
+          "art": "food"
+        },
+        {
+          "tag": "GIFT",
+          "title": "礼盒系列",
+          "desc": "适合节日礼盒与伴手礼场景展示。",
+          "art": "food"
+        },
+        {
+          "tag": "WHOLESALE",
+          "title": "批发与贴牌",
+          "desc": "说明起订量、包装规格与可定制范围。",
+          "art": "food"
+        }
       ]
     },
     "faqs": [
-      { "q": "可以做茶叶出口或跨境电商页面吗？", "a": "可以，配置中的语言与文案可替换为英文，并保留产地、规格与起订量等关键信息。" },
-      { "q": "食品信息有什么注意事项？", "a": "页面不替代食品标签与合规审核；功效、产地、认证等信息应以真实检测和法规要求为准。" },
-      { "q": "可以放视频吗？", "a": "模板当前以图片和文字为主，后续可按交付方案嵌入产品视频或第三方链接。" }
+      {
+        "q": "可以做茶叶出口或跨境电商页面吗？",
+        "a": "可以，配置中的语言与文案可替换为联合国六种官方语言之一，并保留产地、规格与起订量等关键信息。"
+      },
+      {
+        "q": "食品信息有什么注意事项？",
+        "a": "页面不替代食品标签与合规审核；功效、产地、认证等信息应以真实检测和法规要求为准。"
+      },
+      {
+        "q": "可以放视频吗？",
+        "a": "模板当前以图片和文字为主，后续可按交付方案嵌入产品视频或第三方链接。"
+      }
     ],
-    "lead": { "eyebrow": "WORK WITH US", "title": "把你的茶/饮品/食品故事讲给买家听。", "desc": "告诉我们产品品类、目标市场、现有图片与渠道计划，我们会给出页面预览和交付方案。", "submitLabel": "预约模板演示", "successText": "需求已提交，我们会在 1 个工作日内联系你。", "marketDefault": "", "category": "食品茶饮" },
+    "lead": {
+      "eyebrow": "WORK WITH US",
+      "title": "把你的茶/饮品/食品故事讲给买家听。",
+      "desc": "告诉我们产品品类、目标市场、现有图片与渠道计划，我们会给出页面预览和交付方案。",
+      "submitLabel": "预约模板演示",
+      "successText": "需求已提交，我们会在 1 个工作日内联系你。",
+      "marketDefault": "",
+      "category": "食品茶饮"
+    },
     "footerNote": "页面为模板示例；产地、原料、认证与功效信息请按真实资料填写。"
   },
   {
@@ -369,58 +1221,999 @@
     "industry": "SaaS / 软件服务",
     "layout": "tech",
     "lang": "zh-CN",
-    "palette": { "bg": "#080c20", "panel": "#111938", "ink": "#f1f5ff", "muted": "#98a6ce", "accent": "#63f5c8", "accent2": "#6b8cff", "line": "rgba(152,166,206,.2)" },
-    "seo": { "title": "SaaS 软件服务落地页模板 | 规芯模板库", "description": "SaaS 与 B2B 软件服务 Landing Page 模板：暗色科技视觉、功能矩阵、流程步骤、FAQ 与试用/咨询留资表单。" },
-    "brand": { "mark": "S", "name": "FLOW OS 示例" },
-    "nav": [ { "label": "功能", "href": "#features" }, { "label": "流程", "href": "#steps" }, { "label": "预约演示", "href": "#lead" } ],
+    "palette": {
+      "bg": "#080c20",
+      "panel": "#111938",
+      "ink": "#f1f5ff",
+      "muted": "#98a6ce",
+      "accent": "#63f5c8",
+      "accent2": "#6b8cff",
+      "line": "rgba(152,166,206,.2)"
+    },
+    "seo": {
+      "title": "SaaS 软件服务落地页模板 | 规芯模板库",
+      "description": "SaaS 与 B2B 软件服务 Landing Page 模板：暗色科技视觉、功能矩阵、流程步骤、FAQ 与试用/咨询留资表单。"
+    },
+    "brand": {
+      "mark": "S",
+      "name": "FLOW OS 示例"
+    },
+    "nav": [
+      {
+        "label": "功能",
+        "href": "#features"
+      },
+      {
+        "label": "流程",
+        "href": "#steps"
+      },
+      {
+        "label": "预约演示",
+        "href": "#lead"
+      }
+    ],
     "hero": {
       "eyebrow": "SAAS & B2B SOFTWARE · TEMPLATE",
       "title": "让复杂流程，",
       "accent": "变成清晰的自动化。",
       "subtitle": "面向 SaaS、B2B 工具与服务型公司的落地页模板：清楚说明解决什么问题、如何工作、下一步怎么开始。",
-      "ctaPrimary": { "label": "预约演示", "href": "#lead" },
-      "ctaSecondary": { "label": "查看功能", "href": "#features" },
-      "badges": ["功能矩阵", "流程说明", "FAQ", "演示预约表单"],
+      "ctaPrimary": {
+        "label": "预约演示",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看功能",
+        "href": "#features"
+      },
+      "badges": [
+        "功能矩阵",
+        "流程说明",
+        "FAQ",
+        "演示预约表单"
+      ],
       "art": "saas",
-      "floats": [ { "value": "14 DAYS", "label": "试用/演示引导位" }, { "value": "24/7", "label": "自助服务表达" } ]
+      "floats": [
+        {
+          "value": "14 DAYS",
+          "label": "试用/演示引导位"
+        },
+        {
+          "value": "24/7",
+          "label": "自助服务表达"
+        }
+      ]
     },
-    "stats": [ { "value": "6", "label": "功能展示位" }, { "value": "4", "label": "流程步骤" }, { "value": "100%", "label": "响应式" }, { "value": "1", "label": "演示预约" } ],
+    "stats": [
+      {
+        "value": "6",
+        "label": "功能展示位"
+      },
+      {
+        "value": "4",
+        "label": "流程步骤"
+      },
+      {
+        "value": "100%",
+        "label": "响应式"
+      },
+      {
+        "value": "1",
+        "label": "演示预约"
+      }
+    ],
     "painEyebrow": "WHY THIS TEMPLATE",
     "painTitle": "B2B 软件落地页，先讲清价值再讲功能。",
     "painPoints": [
-      { "title": "首页全是功能清单", "desc": "首屏先说结果，再用功能卡解释实现方式。" },
-      { "title": "访客不知道怎么开始", "desc": "用四步流程降低理解成本，引导预约演示或提交需求。" },
-      { "title": "没有信任与 FAQ", "desc": "底部预置常见问题与交付边界说明，减少无效沟通。" }
+      {
+        "title": "首页全是功能清单",
+        "desc": "首屏先说结果，再用功能卡解释实现方式。"
+      },
+      {
+        "title": "访客不知道怎么开始",
+        "desc": "用四步流程降低理解成本，引导预约演示或提交需求。"
+      },
+      {
+        "title": "没有信任与 FAQ",
+        "desc": "底部预置常见问题与交付边界说明，减少无效沟通。"
+      }
     ],
     "steps": [
-      { "title": "预约演示", "desc": "访客提交需求与目标市场，进入线索池。" },
-      { "title": "需求对齐", "desc": "确认场景、数据来源与现有工具。" },
-      { "title": "配置与接入", "desc": "按确认范围完成模板/流程配置与集成。" },
-      { "title": "上线与复盘", "desc": "上线后根据真实数据迭代页面与流程。" }
+      {
+        "title": "预约演示",
+        "desc": "访客提交需求与目标市场，进入线索池。"
+      },
+      {
+        "title": "需求对齐",
+        "desc": "确认场景、数据来源与现有工具。"
+      },
+      {
+        "title": "配置与接入",
+        "desc": "按确认范围完成模板/流程配置与集成。"
+      },
+      {
+        "title": "上线与复盘",
+        "desc": "上线后根据真实数据迭代页面与流程。"
+      }
     ],
     "features": [
-      { "icon": "01", "title": "价值先行首屏", "desc": "用一句结果型标题和两条 CTA 引导访客继续了解。" },
-      { "icon": "02", "title": "功能矩阵", "desc": "六个功能卡片讲清核心能力与适用对象。" },
-      { "icon": "03", "title": "流程可视化", "desc": "四步流程帮助潜在客户理解合作与上手路径。" },
-      { "icon": "04", "title": "FAQ 答疑", "desc": "提前说明边界、数据与交付方式，减少无效沟通。" },
-      { "icon": "05", "title": "演示预约表单", "desc": "收集称呼、邮箱、目标市场与需求，统一进入平台线索池。" },
-      { "icon": "06", "title": "可配置主题", "desc": "支持替换主色、辅色和内容，适配不同软件产品线。" }
+      {
+        "icon": "01",
+        "title": "价值先行首屏",
+        "desc": "用一句结果型标题和两条 CTA 引导访客继续了解。"
+      },
+      {
+        "icon": "02",
+        "title": "功能矩阵",
+        "desc": "六个功能卡片讲清核心能力与适用对象。"
+      },
+      {
+        "icon": "03",
+        "title": "流程可视化",
+        "desc": "四步流程帮助潜在客户理解合作与上手路径。"
+      },
+      {
+        "icon": "04",
+        "title": "FAQ 答疑",
+        "desc": "提前说明边界、数据与交付方式，减少无效沟通。"
+      },
+      {
+        "icon": "05",
+        "title": "演示预约表单",
+        "desc": "收集称呼、邮箱、目标市场与需求，统一进入平台线索池。"
+      },
+      {
+        "icon": "06",
+        "title": "可配置主题",
+        "desc": "支持替换主色、辅色和内容，适配不同软件产品线。"
+      }
     ],
     "showcase": {
       "eyebrow": "HOW IT WORKS",
       "title": "让访客在一屏内明白：你能解决什么问题。",
       "items": [
-        { "tag": "AUTOMATE", "title": "自动化流程", "desc": "把重复、易错的人工步骤交给系统执行。", "art": "saas" },
-        { "tag": "CONNECT", "title": "连接现有工具", "desc": "与已有账号、数据和平台协作，而不是推倒重来。", "art": "saas" },
-        { "tag": "VISIBILITY", "title": "过程可追踪", "desc": "关键步骤有记录、有状态，便于团队协作。", "art": "saas" }
+        {
+          "tag": "AUTOMATE",
+          "title": "自动化流程",
+          "desc": "把重复、易错的人工步骤交给系统执行。",
+          "art": "saas"
+        },
+        {
+          "tag": "CONNECT",
+          "title": "连接现有工具",
+          "desc": "与已有账号、数据和平台协作，而不是推倒重来。",
+          "art": "saas"
+        },
+        {
+          "tag": "VISIBILITY",
+          "title": "过程可追踪",
+          "desc": "关键步骤有记录、有状态，便于团队协作。",
+          "art": "saas"
+        }
       ]
     },
     "faqs": [
-      { "q": "模板适合哪些服务？", "a": "SaaS 工具、B2B 咨询、代运营、技术服务商、AI 工具与平台型产品均可使用。" },
-      { "q": "可以替换成英文吗？", "a": "可以，配置中的全部文案、导航和 FAQ 都支持替换为英文或其他语言。" },
-      { "q": "能接入我的预约系统吗？", "a": "模板默认用表单收集线索；如有日历或 CRM，可在交付方案中替换表单提交动作。" }
+      {
+        "q": "模板适合哪些服务？",
+        "a": "SaaS 工具、B2B 咨询、代运营、技术服务商、AI 工具与平台型产品均可使用。"
+      },
+      {
+        "q": "可以替换成英文吗？",
+        "a": "可以，配置中的全部文案、导航和 FAQ 都支持替换为联合国六种官方语言；不支持其他语种。"
+      },
+      {
+        "q": "能接入我的预约系统吗？",
+        "a": "模板默认用表单收集线索；如有日历或 CRM，可在交付方案中替换表单提交动作。"
+      }
     ],
-    "lead": { "eyebrow": "BOOK A DEMO", "title": "预约演示，看看它如何适配你的业务。", "desc": "告诉我们产品、目标客户和当前流程，我们会安排演示并发送适合你的模板方案。", "submitLabel": "预约演示", "successText": "需求已提交，我们会在 1 个工作日内联系你。", "marketDefault": "", "category": "SaaS / 软件服务" },
+    "lead": {
+      "eyebrow": "BOOK A DEMO",
+      "title": "预约演示，看看它如何适配你的业务。",
+      "desc": "告诉我们产品、目标客户和当前流程，我们会安排演示并发送适合你的模板方案。",
+      "submitLabel": "预约演示",
+      "successText": "需求已提交，我们会在 1 个工作日内联系你。",
+      "marketDefault": "",
+      "category": "SaaS / 软件服务"
+    },
     "footerNote": "页面为模板示例；功能、效果与数据能力请按实际产品情况填写。"
+  },
+  {
+    "slug": "handcraft",
+    "name": "手工艺 · 文创礼品",
+    "industry": "手工艺 / 文创礼品",
+    "layout": "editorial",
+    "lang": "zh-CN",
+    "palette": {
+      "bg": "#f7f2ea",
+      "panel": "#fffdf8",
+      "ink": "#2b2520",
+      "muted": "#776b60",
+      "accent": "#8c3b2e",
+      "accent2": "#1f6f6a",
+      "line": "rgba(43,37,32,.14)"
+    },
+    "seo": {
+      "title": "手工艺文创品牌独立站落地页模板 | 规芯模板库",
+      "description": "面向手工艺、文创礼品与非遗风格品牌的独立站落地页模板，强调材质、工艺、制作人和批次证据，自带产品展示、FAQ 与留资表单。"
+    },
+    "brand": {
+      "mark": "艺",
+      "name": "规芯 手作示例"
+    },
+    "nav": [
+      {
+        "label": "核心卖点",
+        "href": "#features"
+      },
+      {
+        "label": "产品展示",
+        "href": "#showcase"
+      },
+      {
+        "label": "常见问题",
+        "href": "#lead"
+      }
+    ],
+    "hero": {
+      "eyebrow": "HANDCRAFT · CULTURAL GIFTING · TEMPLATE",
+      "title": "让手作的温度，",
+      "accent": "被世界看见。",
+      "subtitle": "把材质、工艺、制作者和使用场景讲清楚，用真实细节建立信任，让海外买家愿意了解价格、起订量与交付方式。",
+      "ctaPrimary": {
+        "label": "获取同款落地页",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看产品展示",
+        "href": "#showcase"
+      },
+      "badges": [
+        "材质与工艺可核对",
+        "制作人与工坊信息",
+        "支持批发询盘",
+        "移动端优先"
+      ],
+      "art": "handcraft",
+      "floats": [
+        {
+          "value": "可溯源",
+          "label": "材质与工艺说明"
+        },
+        {
+          "value": "B2B",
+          "label": "批发与定制入口"
+        }
+      ]
+    },
+    "stats": [
+      {
+        "value": "5 层",
+        "label": "产品叙事结构"
+      },
+      {
+        "value": "3 步",
+        "label": "从询盘到打样"
+      },
+      {
+        "value": "100%",
+        "label": "真实事实驱动"
+      },
+      {
+        "value": "1 天",
+        "label": "替换资料即可预览"
+      }
+    ],
+    "painEyebrow": "WHY THIS TEMPLATE",
+    "painTitle": "手作产品，先把信任讲清楚。",
+    "painDesc": "海外买家看不到工坊，只能通过页面判断真实性。模板把材料、工艺、规格、批次与供应能力拆成清晰模块，避免只靠氛围图。",
+    "painPoints": [
+      {
+        "title": "只有图片，没有证据",
+        "desc": "用材质的原始信息、工艺说明与批次展示建立可信度，不编造认证或产地。"
+      },
+      {
+        "title": "故事很多，规格不清",
+        "desc": "把尺寸、重量、包装、起订量与交期放进结构化区块，买家少问几轮。"
+      },
+      {
+        "title": "询盘入口太弱",
+        "desc": "每个模块都有下一步，底部表单收集市场、渠道与数量，方便后续跟进。"
+      }
+    ],
+    "steps": [
+      {
+        "title": "整理产品事实",
+        "desc": "列出材质、工艺、尺寸、重量、批次和包装，不确定的内容标为待补。"
+      },
+      {
+        "title": "替换视觉素材",
+        "desc": "上传清晰产品图、细节图或工坊照片，保持真实，不使用夸大承诺。"
+      },
+      {
+        "title": "配置展示与问答",
+        "desc": "把常见问题写清楚：定制、交期、包装、护理和批发条件。"
+      },
+      {
+        "title": "发布并收集询盘",
+        "desc": "发布平台页面或推送到 Shopify，线索进入交付池后再人工确认。"
+      }
+    ],
+    "features": [
+      {
+        "icon": "01",
+        "title": "事实型首屏",
+        "desc": "强调材质、工艺和使用场景，避免空洞形容词。"
+      },
+      {
+        "icon": "02",
+        "title": "证据感展示",
+        "desc": "适合展示细节、工序、包装和批次的固定槽位。"
+      },
+      {
+        "icon": "03",
+        "title": "批发询盘表单",
+        "desc": "收集目标市场、采购数量和渠道，方便筛出真实商机。"
+      },
+      {
+        "icon": "04",
+        "title": "FAQ 结构化",
+        "desc": "输出 FAQPage 结构化数据，直接回答定制与交期问题。"
+      },
+      {
+        "icon": "05",
+        "title": "批发与零售兼容",
+        "desc": "可替换为 MOQ、样品政策或零售卖点。"
+      },
+      {
+        "icon": "06",
+        "title": "移动端体验",
+        "desc": "手机端首屏、卡片与表单按顺序阅读，不挤压。"
+      }
+    ],
+    "showcase": {
+      "eyebrow": "PRODUCT SHOWCASE",
+      "title": "展示工艺细节，而不是堆砌形容词。",
+      "desc": "用三张展示卡片讲清材料、工序和成品，替换为真实产品图片即可上线。",
+      "items": [
+        {
+          "tag": "MATERIAL",
+          "title": "材质与细节",
+          "desc": "突出看得见的纹理、颜色和结构，不写无法核实的产地或认证。"
+        },
+        {
+          "tag": "PROCESS",
+          "title": "工艺与工坊",
+          "desc": "用步骤和照片说明制作方式，让买家理解差异和交期。"
+        },
+        {
+          "tag": "PACKAGING",
+          "title": "包装与交付",
+          "desc": "说明包装方式、批发箱规与发货信息，减少往返确认。"
+        }
+      ]
+    },
+    "faqTitle": "常见问题",
+    "faqs": [
+      {
+        "q": "支持批发或定制吗？",
+        "a": "页面可配置起订量、定制方式和询盘入口，具体条件由商家确认。"
+      },
+      {
+        "q": "如何证明材质和工艺？",
+        "a": "只填写可核对的材料、工艺和批次资料；资料不足时明确标为待补。"
+      },
+      {
+        "q": "可以只用来展示品牌吗？",
+        "a": "可以。模板既可以作为品牌落地页，也可以替换内容转型为批发询盘页。"
+      }
+    ],
+    "lead": {
+      "eyebrow": "GET STARTED",
+      "title": "想用这套模板上线你的独立站？",
+      "desc": "填写真实需求，我们会按你的品牌、产品和目标市场评估交付范围。",
+      "submitLabel": "提交需求",
+      "successText": "需求已提交，我们会尽快联系你。",
+      "category": "手工艺 / 文创礼品"
+    },
+    "footerNote": "不承诺流量、销量或平台审核结果；具体交付以双方确认范围为准。"
+  },
+  {
+    "slug": "jewelry",
+    "name": "珠宝首饰 · 轻奢配饰",
+    "industry": "珠宝首饰 / 轻奢配饰",
+    "layout": "editorial",
+    "lang": "zh-CN",
+    "palette": {
+      "bg": "#0f0d0c",
+      "panel": "#1a1614",
+      "ink": "#f7f1e7",
+      "muted": "#bba98f",
+      "accent": "#d8b26a",
+      "accent2": "#f2e4c6",
+      "line": "rgba(247,241,231,.16)"
+    },
+    "seo": {
+      "title": "珠宝首饰轻奢配饰独立站落地页模板 | 规芯模板库",
+      "description": "面向珠宝首饰、轻奢配饰品牌的独立站落地页模板：突出材质、工艺、尺寸与佩戴场景，支持 FAQ 与询盘表单。"
+    },
+    "brand": {
+      "mark": "珠",
+      "name": "规芯 珠宝示例"
+    },
+    "nav": [
+      {
+        "label": "核心卖点",
+        "href": "#features"
+      },
+      {
+        "label": "产品展示",
+        "href": "#showcase"
+      },
+      {
+        "label": "常见问题",
+        "href": "#lead"
+      }
+    ],
+    "hero": {
+      "eyebrow": "JEWELRY · FINE ACCESSORIES · TEMPLATE",
+      "title": "细节够好，",
+      "accent": "光自然会来。",
+      "subtitle": "用干净的版面呈现材质、工艺、尺寸和佩戴方式，让首饰的质感来自真实细节，而不是夸张形容词。",
+      "ctaPrimary": {
+        "label": "获取同款落地页",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看产品展示",
+        "href": "#showcase"
+      },
+      "badges": [
+        "材质与工艺",
+        "尺寸与佩戴",
+        "礼盒与售后",
+        "移动端优先"
+      ],
+      "art": "jewelry",
+      "floats": [
+        {
+          "value": "精工",
+          "label": "细节与抛光说明"
+        },
+        {
+          "value": "礼赠",
+          "label": "包装与送礼场景"
+        }
+      ]
+    },
+    "stats": [
+      {
+        "value": "3 秒",
+        "label": "首屏建立质感"
+      },
+      {
+        "value": "4 层",
+        "label": "产品信息结构"
+      },
+      {
+        "value": "1 套",
+        "label": "可替换视觉槽位"
+      },
+      {
+        "value": "100%",
+        "label": "可编辑内容"
+      }
+    ],
+    "painEyebrow": "WHY THIS TEMPLATE",
+    "painTitle": "卖珠宝，先让买家看清“值在哪里”。",
+    "painDesc": "图片很美但不知道材质、大小和工艺，买家就不会下单。模板把饰品最关键的决策信息放在高质感版面里。",
+    "painPoints": [
+      {
+        "title": "图片漂亮，信息不足",
+        "desc": "把材质、尺寸、重量和工艺说清楚，减少犹豫和退货。"
+      },
+      {
+        "title": "风格统一但缺少转化",
+        "desc": "每一屏都有清晰的浏览和咨询入口，不让访客迷路。"
+      },
+      {
+        "title": "礼赠场景没有表达",
+        "desc": "通过包装与送礼模块，把“买给自己”延伸到“送给重要的人”。"
+      }
+    ],
+    "steps": [
+      {
+        "title": "放入主视觉",
+        "desc": "上传一张高清产品图或佩戴图，替换首屏的视觉卡片。"
+      },
+      {
+        "title": "写明材质工艺",
+        "desc": "只写商家能确认的材质、尺寸、表面处理和保养信息。"
+      },
+      {
+        "title": "补充佩戴与礼赠",
+        "desc": "用展示卡片写清佩戴、搭配、包装和保养。"
+      },
+      {
+        "title": "发布并获取咨询",
+        "desc": "发布落地页或 Shopify 页面，收集真实客户需求。"
+      }
+    ],
+    "features": [
+      {
+        "icon": "01",
+        "title": "轻奢视觉语言",
+        "desc": "深色底与金属色强调质感，不依赖浮夸装饰。"
+      },
+      {
+        "icon": "02",
+        "title": "产品细节卡",
+        "desc": "突出材质、尺寸、工艺和保养，让细节可读。"
+      },
+      {
+        "icon": "03",
+        "title": "礼赠与包装",
+        "desc": "把包装、卡片和送礼场景单独表达。"
+      },
+      {
+        "icon": "04",
+        "title": "FAQ 减少犹豫",
+        "desc": "提前回答尺寸、过敏、保养和售后问题。"
+      },
+      {
+        "icon": "05",
+        "title": "响应式排版",
+        "desc": "手机端简洁易读，图片与文字不互相挤压。"
+      },
+      {
+        "icon": "06",
+        "title": "结构化数据",
+        "desc": "输出页面 SEO、FAQPage 与 Organization 信息。"
+      }
+    ],
+    "showcase": {
+      "eyebrow": "PRODUCT SHOWCASE",
+      "title": "把每一处光泽，讲成可感知的细节。",
+      "desc": "用三张展示卡分别说明主材质、佩戴场景和包装交付，保持色调一致。",
+      "items": [
+        {
+          "tag": "MATERIAL",
+          "title": "材质与表面",
+          "desc": "说明金属、镀层或宝石的可见特征，不夸大价值。"
+        },
+        {
+          "tag": "STYLING",
+          "title": "尺寸与佩戴",
+          "desc": "展示尺寸、重量与搭配建议，帮助买家判断是否合适。"
+        },
+        {
+          "tag": "GIFTING",
+          "title": "包装与礼赠",
+          "desc": "介绍礼盒、卡片与售后政策，把礼赠场景说完整。"
+        }
+      ]
+    },
+    "faqTitle": "常见问题",
+    "faqs": [
+      {
+        "q": "页面可以展示哪些信息？",
+        "a": "可以展示材质、尺寸、工艺、保养、包装和 FAQ；所有参数由商家核实后填写。"
+      },
+      {
+        "q": "适合做珠宝批发询盘吗？",
+        "a": "可以。表单可收集渠道、数量和目标市场，也可以改成零售购买或预约咨询。"
+      },
+      {
+        "q": "如何控制退款和售后风险？",
+        "a": "把尺寸、材质、保养和退换条件写清楚，并在发布前核对政策与库存。"
+      }
+    ],
+    "lead": {
+      "eyebrow": "GET STARTED",
+      "title": "想用这套模板上线你的独立站？",
+      "desc": "填写真实需求，我们会按你的品牌、产品和目标市场评估交付范围。",
+      "submitLabel": "提交需求",
+      "successText": "需求已提交，我们会尽快联系你。",
+      "category": "珠宝首饰 / 轻奢配饰"
+    },
+    "footerNote": "不承诺流量、销量或平台审核结果；具体交付以双方确认范围为准。"
+  },
+  {
+    "slug": "outdoor",
+    "name": "户外运动 · 露营装备",
+    "industry": "户外运动 / 露营装备",
+    "layout": "bold",
+    "lang": "zh-CN",
+    "palette": {
+      "bg": "#0b1512",
+      "panel": "#12221c",
+      "ink": "#eff7f1",
+      "muted": "#9bb3a6",
+      "accent": "#c6f16b",
+      "accent2": "#ff8a3d",
+      "line": "rgba(239,247,241,.16)"
+    },
+    "seo": {
+      "title": "户外运动露营装备独立站落地页模板 | 规芯模板库",
+      "description": "面向户外、露营、登山和运动品牌的独立站落地页模板：可视化规格、场景模块、FAQ 和留资表单，一键替换产品资料即可上线。"
+    },
+    "brand": {
+      "mark": "野",
+      "name": "规芯 户外示例"
+    },
+    "nav": [
+      {
+        "label": "核心卖点",
+        "href": "#features"
+      },
+      {
+        "label": "产品展示",
+        "href": "#showcase"
+      },
+      {
+        "label": "常见问题",
+        "href": "#lead"
+      }
+    ],
+    "hero": {
+      "eyebrow": "OUTDOOR · CAMPING GEAR · TEMPLATE",
+      "title": "去更远的地方，",
+      "accent": "装备先靠谱。",
+      "subtitle": "把重量、容量、材质、防水和适用场景讲清楚，用高强度视觉与清晰规格，让户外用户快速做决定。",
+      "ctaPrimary": {
+        "label": "获取同款落地页",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看产品展示",
+        "href": "#showcase"
+      },
+      "badges": [
+        "重量与容量",
+        "材质与防水",
+        "场景化展示",
+        "支持批发询盘"
+      ],
+      "art": "outdoor",
+      "floats": [
+        {
+          "value": "轻量",
+          "label": "重量与收纳规格"
+        },
+        {
+          "value": "耐用",
+          "label": "材质与结构说明"
+        }
+      ]
+    },
+    "stats": [
+      {
+        "value": "5 场景",
+        "label": "露营/徒步/登山/骑行/通勤"
+      },
+      {
+        "value": "4 大",
+        "label": "核心规格结构"
+      },
+      {
+        "value": "1 天",
+        "label": "替换产品即可预览"
+      },
+      {
+        "value": "100%",
+        "label": "参数来自商家"
+      }
+    ],
+    "painEyebrow": "WHY THIS TEMPLATE",
+    "painTitle": "户外产品，先让参数和场景对上。",
+    "painDesc": "户外用户会快速判断重量、容量、防水和耐用性。模板把复杂参数拆成扫读模块，并用场景展示帮助买家理解。",
+    "painPoints": [
+      {
+        "title": "参数藏在详情页深处",
+        "desc": "把重量、尺寸、容量、材质放到首屏和展示卡，减少来回询问。"
+      },
+      {
+        "title": "不知道适合什么场景",
+        "desc": "按露营、徒步、骑行或通勤拆分用途，让买家对号入座。"
+      },
+      {
+        "title": "批发和零售混在一起",
+        "desc": "可独立配置零售卖点、MOQ 与批发询盘，不把两套逻辑混成一团。"
+      }
+    ],
+    "steps": [
+      {
+        "title": "替换装备主图",
+        "desc": "放入真实场景或产品主图，展示关键结构和细节。"
+      },
+      {
+        "title": "填写核心参数",
+        "desc": "重量、尺寸、容量、材质、防水等级只写可确认的值。"
+      },
+      {
+        "title": "补充场景与 FAQ",
+        "desc": "写清使用场景、保养方式、售后和批量采购条件。"
+      },
+      {
+        "title": "发布获取询盘",
+        "desc": "上线到平台或 Shopify，收集真实买家需求。"
+      }
+    ],
+    "features": [
+      {
+        "icon": "01",
+        "title": "高对比户外风格",
+        "desc": "深林底色配高亮强调色，清晰有力量感。"
+      },
+      {
+        "icon": "02",
+        "title": "参数模块化",
+        "desc": "重量、尺寸、材质、防水等参数独立呈现。"
+      },
+      {
+        "icon": "03",
+        "title": "场景化卡片",
+        "desc": "露营、徒步、骑行等场景用统一卡片展示。"
+      },
+      {
+        "icon": "04",
+        "title": "批发询盘入口",
+        "desc": "支持收集渠道、数量和目标市场。"
+      },
+      {
+        "icon": "05",
+        "title": "移动端优先",
+        "desc": "户外用户常用手机浏览，操作路径简洁。"
+      },
+      {
+        "icon": "06",
+        "title": "SEO / FAQ 结构",
+        "desc": "自动输出页面元信息与 FAQPage 结构化数据。"
+      }
+    ],
+    "showcase": {
+      "eyebrow": "PRODUCT SHOWCASE",
+      "title": "把装备放进真实使用场景里。",
+      "desc": "用三张场景卡展示产品在不同环境下的用途，替换为自己的真实产品素材即可。",
+      "items": [
+        {
+          "tag": "CAMP",
+          "title": "露营与野餐",
+          "desc": "把易用性、收纳和安全注意事项写清楚。"
+        },
+        {
+          "tag": "HIKE",
+          "title": "徒步与登山",
+          "desc": "突出轻量、耐用和携带方式，不写无法核验的极限数据。"
+        },
+        {
+          "tag": "DAILY",
+          "title": "城市与通勤",
+          "desc": "说明日常使用、保养和清洁方式，扩大适用人群。"
+        }
+      ]
+    },
+    "faqTitle": "常见问题",
+    "faqs": [
+      {
+        "q": "参数怎么填写才准确？",
+        "a": "所有重量、尺寸、容量与材质由商家根据真实产品填写；不确定的内容请标为待确认。"
+      },
+      {
+        "q": "可以用于批发客户吗？",
+        "a": "可以，表单可收集采购数量、渠道和目标市场，方便业务团队跟进。"
+      },
+      {
+        "q": "能做防水或认证宣称吗？",
+        "a": "只有在有真实检测依据时才可填写对应等级或认证，模板不替商家编造结论。"
+      }
+    ],
+    "lead": {
+      "eyebrow": "GET STARTED",
+      "title": "想用这套模板上线你的独立站？",
+      "desc": "填写真实需求，我们会按你的品牌、产品和目标市场评估交付范围。",
+      "submitLabel": "提交需求",
+      "successText": "需求已提交，我们会尽快联系你。",
+      "category": "户外运动 / 露营装备"
+    },
+    "footerNote": "不承诺流量、销量或平台审核结果；具体交付以双方确认范围为准。"
+  },
+  {
+    "slug": "pet",
+    "name": "宠物用品 · 宠物生活",
+    "industry": "宠物用品 / 宠物生活",
+    "layout": "warm",
+    "lang": "zh-CN",
+    "palette": {
+      "bg": "#fbf4ee",
+      "panel": "#fffdfa",
+      "ink": "#302a26",
+      "muted": "#83746a",
+      "accent": "#e07a5f",
+      "accent2": "#3d8b7d",
+      "line": "rgba(48,42,38,.12)"
+    },
+    "seo": {
+      "title": "宠物用品宠物生活独立站落地页模板 | 规芯模板库",
+      "description": "面向宠物用品、宠物食品与用品品牌的独立站落地页模板，突出安全材质、尺寸、使用场景与 FAQ，支持留资与小批量询盘。"
+    },
+    "brand": {
+      "mark": "宠",
+      "name": "规芯 宠物示例"
+    },
+    "nav": [
+      {
+        "label": "核心卖点",
+        "href": "#features"
+      },
+      {
+        "label": "产品展示",
+        "href": "#showcase"
+      },
+      {
+        "label": "常见问题",
+        "href": "#lead"
+      }
+    ],
+    "hero": {
+      "eyebrow": "PET CARE · EVERYDAY ESSENTIALS · TEMPLATE",
+      "title": "把日常照顾，",
+      "accent": "做得更舒服一点。",
+      "subtitle": "从材质安全、尺寸适配到清洁打理，把宠物主人最关心的细节放进清晰、温暖的页面结构里。",
+      "ctaPrimary": {
+        "label": "获取同款落地页",
+        "href": "#lead"
+      },
+      "ctaSecondary": {
+        "label": "查看产品展示",
+        "href": "#showcase"
+      },
+      "badges": [
+        "材质与清洁",
+        "尺寸适配",
+        "使用场景",
+        "留资与询盘"
+      ],
+      "art": "pet",
+      "floats": [
+        {
+          "value": "安心",
+          "label": "材质与清洁说明"
+        },
+        {
+          "value": "适配",
+          "label": "体型与尺寸建议"
+        }
+      ]
+    },
+    "stats": [
+      {
+        "value": "4 大",
+        "label": "宠物生活场景"
+      },
+      {
+        "value": "3 层",
+        "label": "决策信息结构"
+      },
+      {
+        "value": "100%",
+        "label": "内容可替换"
+      },
+      {
+        "value": "1 天",
+        "label": "上线前预览"
+      }
+    ],
+    "painEyebrow": "WHY THIS TEMPLATE",
+    "painTitle": "宠物用品，先回答“安全吗、适合吗”。",
+    "painDesc": "宠物主人担心材质、尺寸和清洁难度。模板把关键信息放在显眼位置，用温暖视觉降低距离感。",
+    "painPoints": [
+      {
+        "title": "担心材质不安全",
+        "desc": "把材质、清洁方式和注意事项写清楚，避免空泛承诺。"
+      },
+      {
+        "title": "不知道尺寸合不合适",
+        "desc": "按体型、场景和建议尺寸做说明，减少退货与反复咨询。"
+      },
+      {
+        "title": "页面缺乏信任感",
+        "desc": "用真实的细节、包装、售后和 FAQ 建立可信的第一印象。"
+      }
+    ],
+    "steps": [
+      {
+        "title": "替换宠物主图",
+        "desc": "选一张清晰、真实的产品图或使用场景图替换首屏。"
+      },
+      {
+        "title": "写清材质与尺寸",
+        "desc": "只填写可核实的材质、尺寸、适用宠物体型和清洁方式。"
+      },
+      {
+        "title": "补充使用场景",
+        "desc": "按居家、出行、喂食或玩耍等场景写清用途。"
+      },
+      {
+        "title": "发布并接收咨询",
+        "desc": "生成平台页面或 Shopify 页面，收集真实客户需求。"
+      }
+    ],
+    "features": [
+      {
+        "icon": "01",
+        "title": "温暖亲和视觉",
+        "desc": "暖色与柔和圆角适合宠物生活方式品牌。"
+      },
+      {
+        "icon": "02",
+        "title": "安全信息前置",
+        "desc": "材质、清洁和注意事项在首屏就能看到。"
+      },
+      {
+        "icon": "03",
+        "title": "体型与尺寸",
+        "desc": "用结构化卡片说明不同宠物体型的选择建议。"
+      },
+      {
+        "icon": "04",
+        "title": "FAQ 降疑问",
+        "desc": "回答清洁、耐用、适用年龄和退换问题。"
+      },
+      {
+        "icon": "05",
+        "title": "批发与零售兼容",
+        "desc": "可展示单品卖点，也可接收小批量渠道询盘。"
+      },
+      {
+        "icon": "06",
+        "title": "移动端友好",
+        "desc": "手机浏览舒适，图文不会互相挤压。"
+      }
+    ],
+    "showcase": {
+      "eyebrow": "PRODUCT SHOWCASE",
+      "title": "把产品放进宠物和主人的日常里。",
+      "desc": "用三张展示卡说明使用场景、清洁打理和尺寸选择，替换为真实产品图即可。",
+      "items": [
+        {
+          "tag": "HOME",
+          "title": "居家日常",
+          "desc": "展示产品在居家环境里的使用方式与收纳便利。"
+        },
+        {
+          "tag": "TRAVEL",
+          "title": "外出携带",
+          "desc": "突出便携、清洁与出行场景，说明注意事项。"
+        },
+        {
+          "tag": "CARE",
+          "title": "清洁与保养",
+          "desc": "写清清洁方法、晾干方式和更换建议。"
+        }
+      ]
+    },
+    "faqTitle": "常见问题",
+    "faqs": [
+      {
+        "q": "适合哪些体型的宠物？",
+        "a": "页面可以按体型与使用场景说明产品尺寸和建议范围，具体以商家提供的尺码为准。"
+      },
+      {
+        "q": "如何清洁和保养？",
+        "a": "建议在页面中写清可水洗、擦拭或手洗方式，并说明不可使用的清洁剂。"
+      },
+      {
+        "q": "可以直接在线购买吗？",
+        "a": "此模板用于展示和收集需求，可发布到 Shopify 并接入购买，也可作为询盘落地页使用。"
+      }
+    ],
+    "lead": {
+      "eyebrow": "GET STARTED",
+      "title": "想用这套模板上线你的独立站？",
+      "desc": "填写真实需求，我们会按你的品牌、产品和目标市场评估交付范围。",
+      "submitLabel": "提交需求",
+      "successText": "需求已提交，我们会尽快联系你。",
+      "category": "宠物用品 / 宠物生活"
+    },
+    "footerNote": "不承诺流量、销量或平台审核结果；具体交付以双方确认范围为准。"
   }
 ]

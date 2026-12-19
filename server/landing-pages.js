@@ -34,7 +34,11 @@ function artSvg(kind, p) {
     apparel: `<path d="M310 180 200 270l52 78 48-32v300h210V316l48 32 52-78-110-90-60 42h-70z" fill="${panel}" stroke="${a}" stroke-width="2.5" stroke-opacity=".7"/><path d="M305 182c20 48 90 48 110 0" fill="none" stroke="${b}" stroke-width="6"/><circle cx="510" cy="200" r="46" fill="${a}" fill-opacity=".25"/><path d="M70 520 170 405l70 70 92-128 120 173" fill="none" stroke="${b}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
     food: `<circle cx="360" cy="350" r="190" fill="${panel}" stroke="${a}" stroke-width="2" stroke-opacity=".45"/><circle cx="360" cy="350" r="135" fill="${b}" fill-opacity=".36"/><circle cx="330" cy="330" r="58" fill="${a}" fill-opacity=".62"/><circle cx="410" cy="385" r="44" fill="${ink}" fill-opacity=".42"/><path d="M520 155c55 28 85 76 86 140M170 150c-45 40-68 88-70 146" stroke="${a}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M540 465c34-24 64-54 88-92" stroke="${b}" stroke-width="5" fill="none" stroke-linecap="round"/>`,
     saas: `<rect x="120" y="140" width="480" height="360" rx="26" fill="${panel}" stroke="${a}" stroke-opacity=".35" stroke-width="2"/><rect x="150" y="175" width="170" height="120" rx="14" fill="${a}" fill-opacity=".25"/><rect x="340" y="175" width="230" height="56" rx="12" fill="${b}" fill-opacity=".4"/><rect x="340" y="248" width="160" height="47" rx="12" fill="${ink}" fill-opacity=".12"/><rect x="150" y="325" width="420" height="16" rx="8" fill="${ink}" fill-opacity=".2"/><rect x="150" y="365" width="280" height="16" rx="8" fill="${a}" fill-opacity=".4"/><rect x="150" y="405" width="350" height="16" rx="8" fill="${ink}" fill-opacity=".14"/><circle cx="500" cy="440" r="28" fill="${a}" fill-opacity=".5"/>`,
-    electronics: `<rect x="120" y="150" width="480" height="380" rx="32" fill="${panel}" fill-opacity=".92"/><rect x="170" y="220" width="120" height="230" rx="28" fill="${a}" fill-opacity=".3"/><rect x="320" y="220" width="120" height="230" rx="28" fill="${b}" fill-opacity=".35"/><circle cx="230" cy="200" r="48" fill="${a}" fill-opacity=".45"/><circle cx="380" cy="200" r="48" fill="${b}" fill-opacity=".45"/>`
+    electronics: `<rect x="120" y="150" width="480" height="380" rx="32" fill="${panel}" fill-opacity=".92"/><rect x="170" y="220" width="120" height="230" rx="28" fill="${a}" fill-opacity=".3"/><rect x="320" y="220" width="120" height="230" rx="28" fill="${b}" fill-opacity=".35"/><circle cx="230" cy="200" r="48" fill="${a}" fill-opacity=".45"/><circle cx="380" cy="200" r="48" fill="${b}" fill-opacity=".45"/>`,
+    handcraft: `<circle cx="360" cy="350" r="196" fill="${panel}" stroke="${a}" stroke-opacity=".4" stroke-width="2"/><path d="M230 430c40-120 150-190 270-190-16 86-62 155-136 198-42 25-88 39-134 42Z" fill="${a}" fill-opacity=".4"/><path d="M265 420c60-30 125-82 180-150M310 365c12-32 32-58 58-78" stroke="${b}" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="510" cy="220" r="42" fill="${b}" fill-opacity=".34"/><path d="M110 520c90-30 160-72 218-125" stroke="${b}" stroke-width="4" stroke-linecap="round" fill="none"/>`,
+    jewelry: `<circle cx="360" cy="310" r="120" fill="none" stroke="${a}" stroke-width="18" stroke-opacity=".85"/><circle cx="360" cy="310" r="58" fill="${b}" fill-opacity=".45"/><path d="M360 170 430 235l-70 42-70-42 70-65Z" fill="${a}" fill-opacity=".55" stroke="${a}" stroke-width="2"/><circle cx="360" cy="310" r="150" fill="none" stroke="${b}" stroke-opacity=".35" stroke-width="2"/><path d="M180 500h360M240 535h240" stroke="${a}" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>`,
+    outdoor: `<path d="M70 500 230 220l95 155 68-105 170 230Z" fill="${panel}" stroke="${a}" stroke-width="3" stroke-opacity=".7"/><path d="M230 220 305 375l-75-20-58 51" fill="${b}" fill-opacity=".4"/><circle cx="500" cy="175" r="58" fill="${b}" fill-opacity=".5"/><path d="M510 480c50-80 114-148 190-202" stroke="${a}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M120 160h120M120 190h70" stroke="${a}" stroke-width="4" stroke-linecap="round" opacity=".65"/>`,
+    pet: `<circle cx="360" cy="330" r="170" fill="${panel}" stroke="${a}" stroke-opacity=".35" stroke-width="2"/><circle cx="285" cy="300" r="34" fill="${a}" fill-opacity=".75"/><circle cx="435" cy="300" r="34" fill="${b}" fill-opacity=".7"/><path d="M250 430c0-75 52-120 110-120s110 45 110 120c0 48-52 78-110 78s-110-30-110-78Z" fill="${a}" fill-opacity=".36"/><path d="M510 235c40-25 78-25 114 2M548 275c25 12 43 33 55 61" stroke="${b}" stroke-width="5" fill="none" stroke-linecap="round"/>`
   };
   return `<svg class="lp-art" viewBox="0 0 720 720" role="img" aria-label="decorative visual">${shapes[kind] || shapes.saas}</svg>`;
 }
@@ -151,8 +155,20 @@ body.layout-tech .lp-hero::before{opacity:.9}
 .lp-tpl-preview b{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--lp-accent)}
 .lp-tpl-preview h3{font-size:22px;line-height:1.1;margin:0;color:var(--lp-ink)}
 .lp-tpl-body{padding:16px 18px 20px}.lp-tpl-body p{margin:0 0 12px;color:var(--lp-muted);font-size:12.5px;line-height:1.6}
+.lp-skip{position:fixed;left:16px;top:-100px;z-index:100;background:#fff;color:#111827;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.2)}.lp-skip:focus{top:12px}
+.lp-nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--lp-bg) 88%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid var(--lp-line)}
+.lp-nav a:focus-visible,.lp-btn:focus-visible,.lp-faq summary:focus-visible,.lp-mobile-nav summary:focus-visible,.lp-field input:focus-visible,.lp-field textarea:focus-visible{outline:3px solid var(--lp-accent);outline-offset:3px}
+.lp-mobile-nav{display:none;position:relative;margin-left:auto}
+.lp-mobile-nav summary{list-style:none;cursor:pointer;border:1px solid var(--lp-line);border-radius:999px;padding:8px 13px;font-size:12px;font-weight:800;color:var(--lp-ink);background:color-mix(in srgb,var(--lp-panel) 70%,transparent)}
+.lp-mobile-nav summary::-webkit-details-marker{display:none}
+.lp-mobile-nav nav{position:absolute;right:0;top:calc(100% + 8px);min-width:210px;padding:8px;border:1px solid var(--lp-line);border-radius:16px;background:var(--lp-panel);box-shadow:0 20px 50px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:2px}
+.lp-mobile-nav nav a{text-decoration:none;color:var(--lp-ink);padding:10px 12px;border-radius:9px;font-size:13.5px;font-weight:600}
+.lp-mobile-nav nav a:hover{background:color-mix(in srgb,var(--lp-ink) 7%,transparent)}
+.lp-hero-copy h1,.lp-section-head h2,.lp-lead-copy h2{text-wrap:balance}
+.lp-hero-sub,.lp-section-head p,.lp-pain p,.lp-step p,.lp-feature p,.lp-show-body p,.lp-faq p,.lp-lead-copy p{text-wrap:pretty}
+@media(max-width:960px){.lp-mobile-nav{display:block}.lp-nav-cta .ghost{display:none}}
 @media(max-width:960px){.lp-hero-inner,.lp-lead-grid{grid-template-columns:1fr;gap:34px}.lp-visual{min-height:380px}.lp-visual-card{max-width:400px}.lp-features,.lp-pains,.lp-showcase,.lp-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-nav-links{display:none}}
-@media(max-width:620px){.lp-wrap{width:min(100% - 28px,1180px)}.lp-hero{padding:52px 0 44px}.lp-section{padding:56px 0}.lp-stats-inner{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-stat{border-bottom:1px solid var(--lp-line)}.lp-stat:nth-child(2){border-right:0}.lp-features,.lp-pains,.lp-showcase,.lp-steps,.lp-gallery-grid,.lp-form-grid{grid-template-columns:1fr}.lp-float.left{left:-6px}.lp-float.right{right:-6px}.lp-nav-cta .ghost{display:none}.lp-actions .lp-btn{width:100%}}
+@media(max-width:620px){.lp-nav-cta{display:none}.lp-wrap{width:min(100% - 28px,1180px)}.lp-hero{padding:52px 0 44px}.lp-section{padding:56px 0}.lp-stats-inner{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-stat{border-bottom:1px solid var(--lp-line)}.lp-stat:nth-child(2){border-right:0}.lp-features,.lp-pains,.lp-showcase,.lp-steps,.lp-gallery-grid,.lp-form-grid{grid-template-columns:1fr}.lp-float.left{left:-6px}.lp-float.right{right:-6px}.lp-nav-cta .ghost{display:none}.lp-actions .lp-btn{width:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
 `;
 
@@ -267,7 +283,10 @@ function renderTemplate(t, opts) {
   const orgUrl = o.origin || BASE_URL;
   const faqLd = (t.faqs && t.faqs.length) ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: t.faqs.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }).replace(/</g, '\\u003c')}</script>` : '';
   const orgLd = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Organization', name: brand.name || '规芯科技', url: orgUrl, description: seo.description || '' }).replace(/</g, '\\u003c')}</script>`;
-  return `<!doctype html><html lang="${esc(t.lang || 'zh-CN')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  const pageLang = t.lang || 'zh-CN';
+  const pageDir = /^(ar|fa|he|ur)(-|$)/i.test(pageLang) ? 'rtl' : 'ltr';
+  const navHtml = (t.nav || []).map(x => `<a href="${esc(safeUrl(x.href))}">${esc(x.label)}</a>`).join('');
+  return `<!doctype html><html lang="${esc(pageLang)}" dir="${pageDir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(seo.title || t.name)}</title>
 <meta name="description" content="${esc(seo.description || '')}">
 <link rel="canonical" href="${canonical}">
@@ -277,12 +296,17 @@ ${hero.image ? '<meta property="og:image" content="' + esc(new URL(safeUrl(hero.
 ${orgLd}${faqLd}
 <style>${CSS}</style></head>
 <body class="layout-${layout}" style="${themeVars(p)}">
+<a class="lp-skip" href="#lp-main">Skip to content</a>
 <header class="lp-nav"><div class="lp-wrap lp-nav-inner">
 <a class="lp-brand" href="${esc(brandHref)}"><span class="lp-mark">${esc(brand.mark || '规')}</span>${esc(brand.name || '规芯科技')}</a>
-<nav class="lp-nav-links">${(t.nav || []).map(x => `<a href="${esc(safeUrl(x.href))}">${esc(x.label)}</a>`).join('')}</nav>
+<nav class="lp-nav-links" aria-label="Primary">${navHtml}</nav>
+<details class="lp-mobile-nav">
+  <summary aria-label="Open navigation">Menu</summary>
+  <nav aria-label="Mobile navigation">${navHtml}</nav>
+</details>
 <div class="lp-nav-cta">${o.merchant ? '' : '<a class="lp-btn ghost small" href="#lead">获取方案</a>'}<a class="lp-btn primary small" href="${esc(safeUrl(hero.ctaPrimary && hero.ctaPrimary.href, '#lead'))}">${esc((hero.ctaPrimary && hero.ctaPrimary.label) || '立即咨询')}</a></div>
 </div></header>
-<main>
+<main id="lp-main">
 <section class="lp-hero"><div class="lp-wrap lp-hero-inner">
 <div class="lp-reveal"><span class="lp-eyebrow">${esc(hero.eyebrow || '')}</span>
 <h1>${esc(hero.title || '')} ${hero.accent ? `<em>${esc(hero.accent)}</em>` : ''}</h1>

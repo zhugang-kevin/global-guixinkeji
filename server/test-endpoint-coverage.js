@@ -242,6 +242,12 @@ async function main() {
   const lget = (await request('GET', '/api/listing/list', undefined, token)).body.listings.find(x => x.id === lid);
   ok(lget && lget.title === 'COV Wool Bag Updated ' + stamp, '标题真的改了（不是只回 200）');
   ok(lget && lget.priceUsd === 55 && lget.price === 55, '别名 priceUsd → price 真实收敛');
+  const lred = await request('POST', '/api/listing/update', { id: lid, title: 'Ivory Carved Bowl ' + stamp }, token);
+  ok(lred.status >= 400 && lred.body && lred.body.ok === false && lred.body.code === 'BLOCKED', '编辑 Listing 同样受红线拦截，不能绕过保存门禁', lred.body);
+  const lstat = await request('POST', '/api/listing/update', { id: lid, status: 'listed' }, token);
+  ok(lstat.status >= 400 && lstat.body && lstat.body.ok === false, '编辑接口不能直接把 Listing 改成已上架', lstat.body);
+  const lnd = await request('POST', '/api/landing/pages', { templateSlug: 'handcraft', brandName: 'Cov Brand', title: 'Tibetan Buddha Statue', publicSlug: 'cov-blocked-' + stamp }, token);
+  ok(lnd.status >= 400 && lnd.body && lnd.body.ok === false, '商家落地页保存受红线拦截，不能生成公开违规页面', lnd.body);
 
   const lrm = await request('POST', '/api/listing/remove', { id: lid }, token);
   ok(lrm.status === 200 && lrm.body.ok === true, 'POST /api/listing/remove 成功');
@@ -464,7 +470,7 @@ async function main() {
   section('K. 货代真实报价（诚实降级，此前 0 覆盖）');
   // ============================================================
   const fq = await request('POST', '/api/logistics/freight/quote', { provider: '4px', service: 'standard', weightKg: 2.5, toCountry: 'US' }, token);
-  ok(fq.status === 400 && fq.body.ok === false && fq.body.code === 'NO_CREDENTIAL',
+  ok(fq.status === 412 && fq.body.ok === false && fq.body.code === 'NO_CREDENTIAL',
     '无货代凭证 → 明确 NO_CREDENTIAL（不编造费率）· 小写 4px 也被正确识别');
   ok(fq.body.hint && typeof fq.body.hint === 'string', 'NO_CREDENTIAL 附带真实接入提示');
   const fqBad = await request('POST', '/api/logistics/freight/quote', { provider: '不存在的货代', weightKg: 1 }, token);
@@ -605,6 +611,10 @@ async function main() {
   ok(dthemePkg.status === 403 && dthemePkg.body.code === 'PREPAYMENT_STAGE_BLOCKED', 'POST /api/shopify/delivery/:id/theme-package 未完成 G1–G4 授权时先阻断，不进入凭证链路');
   const dseoPack = await request('POST', '/api/shopify/delivery/' + encodeURIComponent(did) + '/seo-pack', {}, token);
   ok(dseoPack.status === 400 && dseoPack.body.code === 'PRIMARY_DOMAIN_UNVERIFIED', 'POST /api/shopify/delivery/:id/seo-pack 无已验证主域名时明确拒绝（成功路径见交付测试）');
+  const dseoAudit = await request('POST', '/api/shopify/delivery/' + encodeURIComponent(did) + '/seo-audit', {}, token);
+  ok(dseoAudit.status === 403 && dseoAudit.body.code === 'PREPAYMENT_STAGE_BLOCKED', 'POST /api/shopify/delivery/:id/seo-audit 未授权真实店铺时先阻断（成功路径见交付测试）');
+  const dstructured = await request('POST', '/api/shopify/delivery/' + encodeURIComponent(did) + '/structured-data', {}, token);
+  ok(dstructured.status === 403 && dstructured.body.code === 'PREPAYMENT_STAGE_BLOCKED', 'POST /api/shopify/delivery/:id/structured-data 未授权真实店铺时先阻断（成功路径见交付测试）');
   const dmanual = await request('POST', '/api/shopify/delivery/' + encodeURIComponent(did) + '/manual', { key: 'intake', done: true, note: 'probe' }, token);
   ok(dmanual.status === 200 && dmanual.body.project && dmanual.body.project.checks.intake.status === 'pass', '人工项确认接口真实落库');
   const shopListing = await request('POST', '/api/listing/save', { title: 'Shopify route probe', desc: 'Plain item', platform: 'Shopify', price: 9 }, token);

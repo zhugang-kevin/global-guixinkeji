@@ -5,8 +5,8 @@
 
 ## 一、发出去的模板
 
-- 仓库内文件：`app/downloads/DORJEA-catalog-template.xlsx`（只有一份，直接在静态目录里，不再往 docs 复制第二份）
-- 公网链接：**https://global.guixinkeji.cn/downloads/DORJEA-catalog-template.xlsx**
+- 仓库内文件：`app/downloads/demo-catalog-template.xlsx`（只有一份，直接在静态目录里，不再往 docs 复制第二份）
+- 公网链接：**https://global.guixinkeji.cn/downloads/demo-catalog-template.xlsx**
 - 站内入口：`https://global.guixinkeji.cn/intake.html`（需求页底部）
 
 发商家优先发链接，不要发附件——微信里的 Excel 会被清理，链接随时能点开。
@@ -23,7 +23,7 @@
 重新生成（改了列契约之后必须重跑，然后部署这一个文件）：
 
 ```bash
-node tools/dorjea-catalog-template.js --make-xlsx app/downloads/DORJEA-catalog-template.xlsx
+node tools/dorjea-catalog-template.js --make-xlsx app/downloads/demo-catalog-template.xlsx
 ```
 
 模板要改哪一列，改 `tools/dorjea-catalog-template.js` 里的 `COLUMNS`，同时改
@@ -78,7 +78,11 @@ BLOCK 第3行 [DJ-IN-010] [price_usd] PRICE_INVALID：售价无效：(空)
 读表时按列还原回 `2026-11-12`（只认 20000–60000 这段，避免把只填年份的 `2026` 变成 1975 年某天）。
 还原不了的（比如 `2026/11`）报 `DATE_FORMAT`；万一是 CSV 里残留序列号，报 `DATE_AS_SERIAL` 并算出对应日期。
 
-## 六、这套东西现在不能干什么
+## 六、平台后台的通用 Excel 导入
+
+平台工作台「我的商品 → 下载商品表格模板」提供同一份 `demo-catalog-template.xlsx`；「导入 Excel 商品」会把按该模板填写的 `.xlsx` 逐行校验后写入当前账号的商品库草稿（不直接发布 Shopify，仍需质检与双签）。本地图片文件名不会随 Excel 上传，`images` 列只有 HTTPS 公网地址才会进入商品图片；其余情况会在导入结果里明确提示，请保存后用原图建品上传。
+
+## 七、这套东西现在不能干什么
 
 - 它**不写 Shopify**。商品进店铺仍然需要后台令牌或人工录入，本工具只判资料能不能上。
 - 它**不验图片内容**。图是不是实拍、是不是工坊照，机器看不出来，仍需人工过一遍证据清单。

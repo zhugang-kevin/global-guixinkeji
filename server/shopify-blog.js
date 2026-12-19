@@ -88,6 +88,7 @@ async function listArticles(opts) {
   const client = (o.clientFactory || clientLib.createClient)({
     shopDomain,
     accessToken: credential.accessToken,
+    onRefresh: credential.onRefresh,
     fetchImpl: o.fetchImpl,
   });
   const res = await client.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query: QUERY, variables: { after } }) });

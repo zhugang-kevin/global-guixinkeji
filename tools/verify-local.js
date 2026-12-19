@@ -351,11 +351,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const rec = await request(port, 'POST', '/api/settlement/reconcile', { expectedForeign: 100 }, T);
     check('对账差额真实计算而非编造', rec.body && typeof rec.body.variance === 'number', JSON.stringify(rec.body).slice(0, 160));
 
-    const ITEM = { nameCn: '藏银吊坠', nameEn: 'Silver pendant', qty: 2, weightKg: 0.2, amountUsd: 60, destCountry: 'US' };
+    const ITEM = { orderNo: 'LOCAL-CUS-1', hsCode: '7117.19', nameCn: '藏银吊坠', nameEn: 'Silver pendant', qty: 2, unit: '件', weightKg: 0.2, amountUsd: 60, destCountry: 'US' };
     const badType = await request(port, 'POST', '/api/customs/add', { declareType: '非法申报类型', items: [ITEM] }, T);
     check('报关 declareType 非法值被拒（不静默兜底）',
       badType.body && badType.body.ok === false && /INVALID|CONTRACT_VIOLATION/.test(badType.body.code || ''), JSON.stringify(badType.body).slice(0, 160));
-    const ca = await request(port, 'POST', '/api/customs/add', { declareType: '清单核放', items: [ITEM] }, T);
+    const ca = await request(port, 'POST', '/api/customs/add', { declareType: '清单核放', domesticConsignor: '测试出口企业', domesticConsignorCode: '91360000TEST00001X', overseasConsignee: 'Test Buyer', tradeCountry: 'US', transportMode: '空运', tradeTerms: 'FOB', currency: 'USD', grossWeightKg: 1, packageCount: 1, packageType: '纸箱', invoiceNo: 'INV-LOCAL-1', items: [ITEM] }, T);
     const CID = ca.body && ca.body.batch && ca.body.batch.id;
     check('9610 报关批次真实落库', ca.body && ca.body.ok === true && !!CID, JSON.stringify(ca.body).slice(0, 200));
     const sub = await request(port, 'POST', '/api/customs/submit', { id: CID }, T);

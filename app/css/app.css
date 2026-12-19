@@ -318,7 +318,8 @@ body {
   background: var(--surface);
   border-top: 1px solid var(--line);
   font-size: 11.5px; color: var(--ink-3);
-  overflow: hidden; white-space: nowrap;
+  overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+  scrollbar-width: thin;
 }
 .statusbar .sb { display: inline-flex; align-items: center; gap: 5px; }
 .statusbar .sb b { color: var(--ink-2); font-weight: 600; }
@@ -742,6 +743,8 @@ pre.code {
   #app .nav-foot .btn { justify-content: center; padding: 6px 0; gap: 0; }
   #app .nav-foot .btn .lbl { display: none; }
   .omni { min-width: 140px; }
+  .topbar { gap: 8px; padding: 0 10px; }
+  .topbar .sub { display: none; }
   .form-grid.c3, .form-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 720px) {
@@ -1148,3 +1151,29 @@ input[type=date]:focus, input[type=email]:focus, select:focus, textarea:focus {
 .cf-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--ink-3); }
 .cf-meta a { color: var(--ink-3); text-decoration: none; }
 .cf-meta a:hover { color: var(--brand); text-decoration: underline; }
+
+
+/* 规则包说明：结构化卡片，避免长句挤成多列 */
+.rulepack-overview {
+  border: 1px solid #ead7a6;
+  background: #fffaf0;
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-top: 12px;
+  color: var(--ink);
+}
+.rulepack-overview .rp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.rulepack-overview .rp-kicker { display: block; font-size: 11px; font-weight: 700; color: #8a5a12; letter-spacing: .06em; margin-bottom: 2px; }
+.rulepack-overview .rp-head b { font-size: 16px; }
+.rulepack-overview .rp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.rulepack-overview .rp-item { background: #fff; border: 1px solid #f0dfb8; border-radius: 9px; padding: 10px 12px; min-width: 0; }
+.rulepack-overview .rp-item span { display: block; font-size: 11.5px; color: var(--ink-3); margin-bottom: 2px; }
+.rulepack-overview .rp-item b { font-size: 13px; line-height: 1.5; }
+.rulepack-overview .rp-block { background: #fff; border: 1px solid #f0dfb8; border-radius: 9px; padding: 10px 12px; margin-top: 8px; }
+.rulepack-overview .rp-block h3 { margin: 0 0 4px; font-size: 12.5px; color: #7a4d0c; }
+.rulepack-overview .rp-block p { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--ink-2); }
+.rulepack-overview .rp-block p + p { margin-top: 6px; }
+.rulepack-forbid { border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+.rulepack-forbid b { display: block; font-size: 12.5px; margin-bottom: 3px; }
+.rulepack-forbid p { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--ink-2); }
+@media (max-width: 720px) { .rulepack-overview .rp-grid { grid-template-columns: 1fr; } }

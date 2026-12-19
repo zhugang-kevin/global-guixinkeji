@@ -1,0 +1,28 @@
+<article class="c3-wrap c3-page c3-content-page c3-article-page">
+  <nav class="c3-breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ routes.root_url }}">Home</a><span aria-hidden="true">/</span>
+    {% if blog != blank %}<a href="{{ blog.url }}">{{ blog.title | escape }}</a><span aria-hidden="true">/</span>{% endif %}
+    <span>{{ article.title | escape }}</span>
+  </nav>
+  <header class="c3-page-head c3-article-head">
+    <span class="c3-kicker">ARTICLE</span>
+    <h1>{{ article.title | escape }}</h1>
+    <p class="c3-article-meta">
+      <span>{{ article.author | escape }}</span>
+      <span aria-hidden="true">·</span>
+      <time datetime="{{ article.published_at | date: '%Y-%m-%d' }}">{{ article.published_at | date: '%b %d, %Y' }}</time>
+    </p>
+  </header>
+  {% if article.image != blank %}
+    <figure class="c3-article-hero">
+      <img src="{{ article.image | image_url: width: 1400 }}" alt="{{ article.image.alt | default: article.title | escape }}" width="{{ article.image.width }}" height="{{ article.image.height }}">
+    </figure>
+  {% endif %}
+  <div class="c3-page-body">{{ article.content }}</div>
+  {% if article.tags.size > 0 %}
+    <footer class="c3-article-tags">{% for tag in article.tags %}<span class="c3-tag">{{ tag | escape }}</span>{% endfor %}</footer>
+  {% endif %}
+</article>
+{% schema %}
+{ "name": "Main article", "settings": [], "presets": [{ "name": "Main article" }] }
+{% endschema %}

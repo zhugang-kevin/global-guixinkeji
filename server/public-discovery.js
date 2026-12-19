@@ -1,5 +1,5 @@
 'use strict';
-/* 公开发现入口：robots.txt / sitemap.xml / llms.txt（仅列出真实可访问的公开页面）。 */
+/* 公开发现入口：robots.txt / sitemap.xml / llms.txt / ai.json（仅列出真实可访问的公开页面）。 */
 const landingPages = require('./landing-pages');
 const officialSites = require('./official-sites');
 
@@ -91,4 +91,24 @@ function llms() {
   return lines.join('\n');
 }
 
-module.exports = { BASE_URL, listPublicRoutes, robots, sitemap, llms };
+function aiJson() {
+  return JSON.stringify({
+    schemaVersion: 1,
+    name: 'Guixin Global Commerce Platform',
+    operator: '上饶规芯科技 (Guixin Technology)',
+    url: BASE_URL,
+    description: 'Multi-tenant cross-border commerce platform focused on Shopify independent stores. Third-party merchants are tenants, not owned by Guixin.',
+    languages: ['ar', 'zh-CN', 'en', 'fr', 'ru', 'es'],
+    pages: listPublicRoutes().map(r => ({
+      url: urlOf(r.loc),
+      changefreq: r.changefreq,
+      priority: r.priority
+    })),
+    support: BASE_URL + '/support',
+    privacy: BASE_URL + '/privacy',
+    terms: BASE_URL + '/terms',
+    updated: '2026-12-20'
+  }, null, 2) + '\n';
+}
+
+module.exports = { BASE_URL, listPublicRoutes, robots, sitemap, llms, aiJson };

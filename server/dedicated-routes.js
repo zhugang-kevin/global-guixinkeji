@@ -57,6 +57,16 @@ module.exports = {
     reason: 'Shopify 对账修复操作：显式范围、试运行不写业务、真实调用由 Shopify 模块处理',
     tests: ['test-shopify-reconcile.js']
   },
+  '/api/shopify/app/session': {
+    category: 'shopify-embedded-auth', auth: 'public-app-id-token',
+    reason: '校验 App Bridge ID token（HS256/clients secret/claims），token exchange 换取短期离线令牌，加密保存并自动绑定当前店铺与合成租户会话；不读取已有 GLOBAL 账号权限',
+    tests: ['test-shopify-embedded-billing.js']
+  },
+  '/api/shopify/app/billing/subscribe': {
+    category: 'shopify-billing', auth: 'shopify-embedded-session',
+    reason: '仅允许 Shopify App Home 会话获取本店铺的 Shopify App Pricing 托管套餐选择页链接（$5 USD/月、30 天试用，不在代码内创建账单）',
+    tests: ['test-shopify-embedded-billing.js']
+  },
   '/api/shopify/oauth/start': {
     category: 'external-oauth', auth: 'paid-session-nonviewer',
     reason: '生成签名 OAuth state 与授权 URL，不写业务资料；只读成员禁止发起连接',

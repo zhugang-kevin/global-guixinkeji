@@ -314,7 +314,9 @@ function applyEvent(event) {
   const topic = String(e.topic || '');
   if (topic === 'products/create' || topic === 'products/update') return applyProduct(e.owner, e.shopDomain, e.payload);
   if (topic === 'products/delete') return applyProductDelete(e.owner, e.shopDomain, e.payload);
-  if (topic === 'orders/create' || topic === 'orders/updated' || topic === 'orders/cancelled' || topic === 'orders/paid') return applyOrder(e.owner, e.shopDomain, e.payload);
+  if (topic === 'app/uninstalled') return { ok: true, action: 'uninstalled', shopDomain: e.shopDomain };
+  if (topic === 'orders/create' || topic === 'orders/updated' || topic === 'orders/cancelled' || topic === 'orders/paid' ||
+      topic === 'orders/fulfilled' || topic === 'orders/partially_fulfilled') return applyOrder(e.owner, e.shopDomain, e.payload);
   if (topic === 'orders/edited') return applyOrderEdit(e.owner, e.shopDomain, e.payload);
   if (topic === 'refunds/create') return applyRefund(e.owner, e.shopDomain, e.payload);
   if (topic === 'fulfillments/create' || topic === 'fulfillments/update') return applyFulfillment(e.owner, e.shopDomain, e.payload);

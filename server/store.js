@@ -255,21 +255,24 @@ function acquireFileLock(file, opts) {
       };
     } catch (e) {
       if (fd !== undefined) { try { fs.closeSync(fd); } catch (e2) { /* ignore */ } }
-      if (!e || e.code !== 'EEXIST') throw e;
+      // Windows may transiently return EPERM/EACCES while another process is
+      // releasing or replacing the lock file; treat these as contention, not fatal.
+      if (!e || !['EEXIST', 'EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
       const current = readLock(lockFile);
+      let age = 0;
+      try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (e2) { age = 0; }
       let stale = false;
-      if (current) {
-        let age = 0;
-        try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (e2) { age = 0; }
-        if (!current.pid || !isAlive(current.pid) || age > 60000) stale = true;
-      } else {
-        // 锁文件刚被另一进程创建、内容尚未写完：等待而不是误判为死锁。
-        let age = 0;
-        try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (e2) { age = 0; }
-        if (age > 5000) stale = true;
+      if (current && current.pid) {
+        if (!isAlive(current.pid) || age > 60000) stale = true;
+      } else if (age > 2000) {
+        // 锁文件刚创建、内容还没写完时是空的/半截 JSON，新鲜期内必须等待，不能抢锁。
+        stale = true;
       }
       if (stale) {
-        try { fs.unlinkSync(lockFile); } catch (e2) { if (e2 && e2.code !== 'ENOENT') { /* 下一轮重试 */ } }
+        const again = readLock(lockFile);
+        if (again && current && again.raw === current.raw) {
+          try { fs.unlinkSync(lockFile); } catch (e2) { if (e2 && e2.code !== 'ENOENT') { /* 下一轮重试 */ } }
+        }
         continue;
       }
       if (Date.now() >= deadline) {

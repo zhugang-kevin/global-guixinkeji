@@ -18,7 +18,9 @@
     category: ['分类', '按 Shopify 分类表匹配；无法确定时请人工选择', 2]
   };
   const keys = kind => Object.keys(fields).filter(k => kind !== 'article' || k !== 'category');
-  const emptyDraft = () => ({ source: {}, output: {}, notes: {}, campaign: {}, shop: '', revision: 0, status: '', origin: '' });
+  const languages = [['ar', '阿拉伯语'], ['zh-CN', '中文'], ['en', '英语'], ['fr', '法语'], ['ru', '俄语'], ['es', '西班牙语']];
+  const languageOptions = selected => languages.map(([code, label]) => `<option value="${code}"${(selected || 'en') === code ? ' selected' : ''}>${label}</option>`).join('');
+  const emptyDraft = () => ({ source: {}, output: {}, notes: {}, campaign: {}, shop: '', locale: 'en', revision: 0, status: '', origin: '' });
   const blankBlog = () => ({ shop: '', rows: [], next: null, filter: 'all', loaded: false, request: 0 });
   let kind, drafts, owner, blog, bridge, task, editor;
   let needsLoad = true;
@@ -62,7 +64,7 @@
     const article = kind === 'article';
     const collection = kind === 'collection';
     const titleLabel = article ? '文章主题' : (collection ? '集合名称' : '商品名称');
-    const titleHint = article ? '例如：如何选合适的香插' : (collection ? '例如：Morning Incense 晨间香' : '例如：黄铜香插');
+    const titleHint = article ? '例如：如何挑选合适的日常用品' : (collection ? '例如：Everyday Essentials' : '例如：Ceramic Tea Bowl');
     return [
       ['title', titleLabel, titleHint],
       ['audience', '目标读者', '例如：第一次选购的用户'],
@@ -84,8 +86,26 @@
           ${k === 'category' ? '' : button('润色', 'act.copy.polish', k)}
           ${button('复制', 'act.copy.clip', k)}
         </div></div>
-      <textarea lang="en" id="cp_out_${k}" rows="${lines}" placeholder="${hint}"></textarea>
+      <textarea id="cp_out_${k}" rows="${lines}" placeholder="${hint}"></textarea>
       <div class="ed-note" id="cp_warn_${k}" role="status"></div></section>`;
+  }
+
+  async function loadShopDomains() {
+    const dl = document.getElementById('shop_domains');
+    if (!dl || !global.OPC || !OPC.apiGet) return;
+    try {
+      const r = await OPC.apiGet('/api/stores');
+      const seen = new Set();
+      const opts = [];
+      for (const s of ((r && r.stores) || [])) {
+        const d = clean(s.shopifyDomain || String(s.shopUrl || '').replace(/^https?:\/\//, '').replace(/\/.*$/, ''));
+        if (/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(d) && !seen.has(d.toLowerCase())) {
+          seen.add(d.toLowerCase());
+          opts.push('<option value="' + esc(d.toLowerCase()) + '">' + esc((s.name || '') + ' · ' + d.toLowerCase()) + '</option>');
+        }
+      }
+      dl.innerHTML = opts.join('');
+    } catch (_) { /* 店铺列表读取失败时仍可手动输入域名 */ }
   }
   function viewCopy(host) {
     ensureUser();
@@ -93,13 +113,15 @@
     const d = drafts[kind];
     const spec = sources(kind);
     host.innerHTML = `<div class="ed" id="cp_workspace">
-      ${heading('内容工场', '从资料到英文草稿。这里只生成和检查内容，不会覆盖店铺。', button('商品库', 'go.listings') + button('博客库', 'go.blog'))}
+      ${heading('内容工场', '从资料到草稿。这里只生成和检查内容，不会覆盖店铺。', button('商品库', 'go.listings') + button('博客库', 'go.blog'))}
       <div class="ed-bar"><div class="ed-tabs">${tabs(modes, kind, 'act.copy.type')}</div>
         <div class="ed-actions">${button('清空本稿', 'act.copy.clear') + button('下载审稿包', 'act.copy.export', '', 'ghost')}</div>
       </div>
+      <datalist id="shop_domains"></datalist>
+      <div class="ed-push"><label for="cp_locale">写成什么语言（仅联合国六种官方语言）</label><select id="cp_locale">${languageOptions(d.locale)}</select></div>
       ${kind === 'collection'
-        ? '<p class="ed-sub" id="cp_push_note">Shopify 集合没有草稿状态，为避免直接上线可见，暂不支持从平台推送集合；生成后的文案请到 Shopify 后台手动创建集合。</p>'
-        : '<div class="ed-push">' + input('cp_shop', '店铺域名（推送 Shopify 草稿用）', 'your-store.myshopify.com') + button('推送到 Shopify 草稿', 'act.copy.push', '', 'ghost') + '<span id="cp_push_msg" role="status" class="ed-sub"></span></div>'}
+        ? '<div class="ed-push">' + input('cp_shop', '店铺域名（更新已有集合用）', 'your-store.myshopify.com').replace('<input ', '<input list="shop_domains" ') + input('cp_collection_handle', '已有集合 handle', '例如 tea-bowls；不会新建集合') + button('更新已有集合', 'act.copy.push', '', 'ghost') + '<span id="cp_push_msg" role="status" class="ed-sub"></span></div><p class="ed-sub" id="cp_push_note">只更新 Shopify 中已存在集合的描述与搜索信息，不会新建集合，也不会把未发布内容直接上线。</p>'
+        : '<div class="ed-push">' + input('cp_shop', '店铺域名（推送 Shopify 草稿用）', 'your-store.myshopify.com').replace('<input ', '<input list="shop_domains" ') + button('推送到 Shopify 草稿', 'act.copy.push', '', 'ghost') + '<span id="cp_push_msg" role="status" class="ed-sub"></span></div>'}
       ${kind === 'product' ? '<div id="cp_photos"></div>' : ''}
       <div class="ed-layout"><div>
         <section class="ed-block"><div class="ed-line"><span class="ed-index">01</span><h2>整理资料</h2></div>
@@ -112,7 +134,7 @@
             <p>使用门户已配置的模型，按用量计费。分类匹配免费。切换页面会停止后续生成。</p>
           </div>
         </section>
-        <section class="ed-block"><div class="ed-line"><span class="ed-index">02</span><h2>编辑英文稿</h2></div>
+        <section class="ed-block"><div class="ed-line"><span class="ed-index">02</span><h2>编辑草稿</h2></div>
           <p class="ed-sub">切换页面保留本次编辑。重要内容请下载审稿包，并核对保存状态。</p>
           ${kind === 'article' ? '<div class="ed-grid">' + input('cp_blog_handle', '博客栏目短名（可选）', '例如 news；默认 journal 或首个栏目') + input('cp_tags', '文章标签', '例如 Guides, Charging') + '</div>' : ''}
           ${keys(kind).map(output).join('')}
@@ -124,6 +146,7 @@
         </section>
         ${campaignPanel()}
       </aside></div></div>`;
+    loadShopDomains();
     if (kind === 'product' && global.OPCPhoto) {
       global.OPCPhoto.mount(el('cp_photos'), (row, article) => {
         const text = [row.desc, ...row.bullets].join('\n');
@@ -152,6 +175,17 @@
     spec.forEach(([k]) => bind('cp_' + k, 'source', k));
     keys(kind).forEach(k => bind('cp_out_' + k, 'output', k));
     if (kind === 'article') ['blog_handle', 'tags'].forEach(k => bind('cp_' + k, 'output', k));
+    if (kind === 'collection') bind('cp_collection_handle', 'output', 'collection_handle');
+    const localeNode = el('cp_locale');
+    if (localeNode) {
+      localeNode.value = d.locale || 'en';
+      localeNode.addEventListener('change', () => {
+        d.locale = localeNode.value;
+        d.status = '语言已切换；已有草稿请重新生成或人工修改。';
+        update(d);
+        persist(kind);
+      });
+    }
     campaignFields.forEach(([k]) => bind('cm_' + k, 'campaign', k));
     updateCampaign(d);
     const shopNode = el('cp_shop');
@@ -186,8 +220,8 @@
     const count = review.filter(r => r[1]).length;
     const page = httpsLink(d.campaign.page);
     el('cp_preview').innerHTML = `<div class="ed-result"><small>搜索结果示意 · ${esc(page ? page.hostname : modes[kind])}</small>
-      <strong lang="en">${esc(clean(o.meta_title) || clean(o.title) || '搜索标题')}</strong>
-      <p lang="en">${esc(clean(o.meta_description) || clean(o.excerpt) || '写好描述后，在这里检查买家会看到的第一句话。')}</p></div>`;
+      <strong lang="${esc(d.locale || 'en')}">${esc(clean(o.meta_title) || clean(o.title) || '搜索标题')}</strong>
+      <p lang="${esc(d.locale || 'en')}">${esc(clean(o.meta_description) || clean(o.excerpt) || '写好描述后，在这里检查买家会看到的第一句话。')}</p></div>`;
     el('cp_checks').innerHTML = `<div class="ed-line"><b>结构评分 ${scoreOf(d).score} 分 · 已满足 ${count} / ${review.length} 项</b>
       <progress value="${count}" max="${review.length}" aria-label="已满足的结构检查"></progress></div>
       <p class="ed-sub">${httpsLink(d.source.related) ? '已关联下一步页面' : '建议补充相关商品或指南网址'} · ${clean(d.source.alt_hint) ? '请核对图片说明' : '请提供真实图片线索'}（不计入结构分）</p>` +
@@ -228,7 +262,7 @@
         d.notes[field] = '处理中…';
         update(d);
         try {
-          const result = await OPC.apiPost('/api/copy/generate', { type: kind, field, mode,
+          const result = await OPC.apiPost('/api/copy/generate', { type: kind, field, mode, locale: d.locale || 'en',
             source: { ...source, existing: mode === 'polish' ? before : '' } });
           if (!result || result.ok === false) throw result || new Error('没有收到结果');
           if (!active() || (d.output[field] || '') !== before) {
@@ -247,7 +281,7 @@
         } catch (e) {
           errors++;
           d.notes[field] = '未生成：' + (e.msg || e.message || '请稍后重试');
-          if (['KEY_REQUIRED', 'MODEL_FAILED', 'FORBIDDEN', 'NETWORK'].includes(e.code) || [401, 403, 429].includes(e.status)) break;
+          if (['KEY_REQUIRED', 'MODEL_FAILED', 'FORBIDDEN', 'NETWORK', 'LANGUAGE_UNSUPPORTED'].includes(e.code) || [401, 403, 429].includes(e.status)) break;
         }
       }
     } finally {
@@ -335,10 +369,11 @@
     host.innerHTML = `<div class="ed" id="blog_workspace">
       ${heading('博客', '检查店铺文章的摘要、配图和阅读路径。编辑的是副本，原文保持不变。', button('写博客文章', 'act.copy.type', 'article', 'teal'))}
       <section class="ed-block"><div class="ed-shop">
-      ${input('blog_shop', 'Shopify 店铺域名', 'your-store.myshopify.com')}
+      ${input('blog_shop', 'Shopify 店铺域名', 'your-store.myshopify.com').replace('<input ', '<input list="shop_domains" ')}
       <div class="ed-actions">${button('读取文章', 'act.blog.load', '', 'teal') + button('刷新', 'act.blog.refresh', '', 'ghost')}</div></div>
       <p id="blog_msg" class="ed-sub" role="status">使用门户已连接的店铺，只读。刷新会从第一页重新读取。</p>
       <div id="blog_kpis"></div><div id="blog_tbl"></div><div id="blog_next"></div></section></div>`;
+    loadShopDomains();
     el('blog_shop').value = blog.shop;
     el('blog_shop').addEventListener('input', () => {
       if (clean(el('blog_shop').value) === blog.shop) return;
@@ -408,7 +443,7 @@
     if (!d || !bridge || typeof bridge.saveDrafts !== 'function') return;
     dirty.add(d);
     const snapshot = JSON.parse(JSON.stringify({ source: d.source, output: d.output, notes: d.notes, campaign: d.campaign,
-      shop: d.shop, revision: d.revision, status: d.status, origin: d.origin }));
+      shop: d.shop, locale: d.locale || 'en', revision: d.revision, status: d.status, origin: d.origin }));
     const save = (pendingSaves.get(d) || Promise.resolve()).then(async () => {
       if (drafts[type] !== d) return;
       try {
@@ -489,14 +524,18 @@
     OPC.on('act.copy.push', async () => {
       const d = drafts[kind];
       const msg = el('cp_push_msg');
-      if (!d || kind === 'collection' || pushing.has(d)) return;
+      if (!d || pushing.has(d)) return;
       const type = kind;
       const shop = clean(d.shop || (el('cp_shop') && el('cp_shop').value));
       const o = d.output;
       if (!shop) { if (msg) msg.textContent = '请先填写店铺域名。'; return; }
       if (!clean(o.title)) { if (msg) msg.textContent = '请先写或生成标题。'; return; }
       if (!clean(o.content)) { if (msg) msg.textContent = '请先写或生成正文。'; return; }
-      if (global.confirm && !global.confirm('将在 Shopify 新建一条草稿（不会发布）。继续吗？')) return;
+      if (type === 'collection' && !clean(o.collection_handle)) { if (msg) msg.textContent = '请填写已有集合的 handle；平台不会自动新建集合。'; return; }
+      const ask = type === 'collection'
+        ? '将更新 Shopify 已有集合「' + clean(o.collection_handle) + '」的描述与搜索信息（不会新建集合）。继续吗？'
+        : '将在 Shopify 新建一条草稿（不会发布）。继续吗？';
+      if (global.confirm && !global.confirm(ask)) return;
       pushing.add(d);
       if (msg) msg.textContent = '正在推送…';
       try {
@@ -504,14 +543,15 @@
           title: o.title || '', content: o.content || '', excerpt: o.excerpt || '',
           question: d.source.question || '', answer: o.answer || '',
           reference: d.source.reference || '', related: d.source.related || '',
-          meta_title: o.meta_title || '', meta_description: o.meta_description || '',
-          ...(kind === 'article' ? { blog_handle: o.blog_handle || '', tags: o.tags || '' } : {}) } });
+          meta_title: o.meta_title || '', meta_description: o.meta_description || '', locale: d.locale || 'en',
+          ...(kind === 'article' ? { blog_handle: o.blog_handle || '', tags: o.tags || '' } : {}),
+          ...(kind === 'collection' ? { collection_handle: o.collection_handle || '' } : {}) } });
         if (!res || res.ok === false) throw res || new Error('没有收到结果');
         if (drafts[type] !== d) return;
-        if (msg) msg.innerHTML = '已建草稿（未发布）：' + esc(res.id || '') + (res.handle ? ' · ' + esc(res.handle) : '') +
+        if (msg) msg.innerHTML = (kind === 'collection' ? '已更新已有集合：' : '已建草稿（未发布）：') + esc(res.id || '') + (res.handle ? ' · ' + esc(res.handle) : '') +
           (res.adminUrl ? ' <a href="' + esc(res.adminUrl) + '" target="_blank" rel="noopener">在 Shopify 后台查看 →</a>' : '') +
           (res.warnings && res.warnings.length ? ' · ' + esc(res.warnings.join('；')) : '');
-        d.status = '已推送为 Shopify 草稿' + (res.id ? ' ' + res.id : '') + '（未发布）' + (res.warnings?.length ? ' · ' + res.warnings.join('；') : '');
+        d.status = (kind === 'collection' ? '已更新已有集合' : '已推送为 Shopify 草稿') + (res.id ? ' ' + res.id : '') + (kind === 'collection' ? '（未新建）' : '（未发布）') + (res.warnings?.length ? ' · ' + res.warnings.join('；') : '');
         if (kind === type && el('cp_workspace')) update(d);
         persist(type);
       } catch (e) {

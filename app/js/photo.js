@@ -59,7 +59,7 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       let data;
-      for (const quality of [.9, .8, .7, .6]) {
+      for (const quality of [.95, .92, .9, .85, .8, .75, .7, .65, .6]) {
         data = canvas.toDataURL('image/jpeg', quality);
         if (data.length <= 1100000) break;
       }

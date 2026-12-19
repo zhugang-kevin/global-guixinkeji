@@ -81,7 +81,31 @@ function mock() {
   } });
   const artOut = await dp.pushDraft({ owner: 'o@example.com', shopDomain: 'seo-test.myshopify.com', type: 'article', vaultResolve: async () => ({ accessToken: 't' }), clientFactory: dClient, fields: { title: 'My article title', content: 'Body', meta_title: 'MT title', meta_description: 'MD description' } });
   const mfCall = dCalls.find(c => /metafieldsSet/.test(c.query));
-  ok(artOut.ok && artOut.seoWritten === true && artOut.warnings.length === 0 && mfCall && mfCall.variables.metafields.some(m => m.namespace === 'global' && m.key === 'title_tag' && m.value === 'MT title') && mfCall.variables.metafields.some(m => m.key === 'description_tag'), '文章草稿 SEO 标题/描述成功写回并在失败时保留告警路径', artOut);
+  ok(artOut.ok && artOut.seoWritten === true && artOut.structuredDataWritten === true && artOut.warnings.length === 0 && mfCall && mfCall.variables.metafields.some(m => m.namespace === 'global' && m.key === 'title_tag' && m.value === 'MT title') && mfCall.variables.metafields.some(m => m.key === 'description_tag') && mfCall.variables.metafields.some(m => m.namespace === 'guixin_seo' && m.key === 'structured_data' && /BlogPosting/.test(m.value)), '文章草稿 SEO 标题/描述与 BlogPosting 结构化数据成功写回', artOut);
+  const collectionCalls = [];
+  const collectionClient = () => ({ request: async (_u, req) => {
+    const b = JSON.parse(req.body); collectionCalls.push(b);
+    if (/CollectionByHandle/.test(b.query)) {
+      if (b.variables.handle !== 'incense-morning') return { status: 200, json: { data: { shop: { name: 'Test Store', primaryDomain: { url: 'https://seo-test.myshopify.com' } }, collectionByHandle: null } } };
+      return { status: 200, json: { data: { shop: { name: 'Test Store', primaryDomain: { url: 'https://seo-test.myshopify.com' } }, collectionByHandle: { id: 'gid://shopify/Collection/42', handle: 'incense-morning', title: 'Morning Incense', seo: { title: '', description: '' } } } } };
+    }
+    if (/collectionUpdate/.test(b.query)) {
+      const input = b.variables.input;
+      return { status: 200, json: { data: { collectionUpdate: { collection: { id: input.id, handle: 'incense-morning', title: 'Morning Incense', seo: input.seo || { title: '', description: '' }, descriptionHtml: input.descriptionHtml || '' }, userErrors: [] } } } };
+    }
+    if (/metafieldsSet/.test(b.query)) {
+      const m = b.variables.metafields || [];
+      return { status: 200, json: { data: { metafieldsSet: { metafields: m.map(({ namespace, key, value }, i) => ({ id: 'cmf' + i, namespace, key, value })), userErrors: [] } } } };
+    }
+    throw new Error('unexpected collection query');
+  } });
+  const col = await dp.pushDraft({ owner: 'o@example.com', shopDomain: 'seo-test.myshopify.com', type: 'collection', vaultResolve: async () => ({ accessToken: 't' }), clientFactory: collectionClient, fields: { title: 'Morning Incense', content: '## Calm mornings\nA soft blend for slow starts.', meta_title: 'Morning Incense | Store', meta_description: 'A soft incense blend for calm morning routines and slow starts.', collection_handle: 'incense-morning' } });
+  ok(col.ok && col.updatedExisting === true && col.seoWritten === true && col.structuredDataWritten === true, '已有集合更新 SEO 描述并写入 CollectionPage 结构化数据', col);
+  ok(collectionCalls.some(c => /collectionUpdate/.test(c.query)) && !collectionCalls.some(c => /collectionCreate/.test(c.query)), '集合只更新已有记录，不新建集合');
+  const colMissing = await dp.pushDraft({ owner: 'o@example.com', shopDomain: 'seo-test.myshopify.com', type: 'collection', vaultResolve: async () => ({ accessToken: 't' }), clientFactory: collectionClient, fields: { title: 'Missing', content: 'Body', collection_handle: 'no-such-collection' } });
+  ok(!colMissing.ok && colMissing.code === 'COLLECTION_NOT_FOUND', '不存在的集合明确拒绝，不自动创建', colMissing);
+  const colNoHandle = await dp.pushDraft({ owner: 'o@example.com', shopDomain: 'seo-test.myshopify.com', type: 'collection', vaultResolve: async () => ({ accessToken: 't' }), clientFactory: collectionClient, fields: { title: 'Missing', content: 'Body' } });
+  ok(!colNoHandle.ok && colNoHandle.code === 'COLLECTION_HANDLE_REQUIRED', '集合缺少 handle 时拒绝');
   const apiSource = fs.readFileSync(path.join(__dirname, 'platform-api.js'), 'utf8');
   ok(['/api/copy/seo-score', '/api/seo/product-schema', '/api/shopify/queue'].every(x => apiSource.includes(x)), '平台 API 已接入 SEO 评分与商品 schema 路由');
 

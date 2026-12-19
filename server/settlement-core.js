@@ -151,6 +151,7 @@ function summarize(filter, owner) {
   filter = filter || {};
   let arr = visible(owner);
   if (filter.platform) arr = arr.filter(x => x.platform === filter.platform);
+  if (filter.currency) arr = arr.filter(x => String(x.currency || '').toUpperCase() === String(filter.currency).trim().toUpperCase());
   if (filter.from || filter.to) arr = arr.filter(x => inRange(x.date, filter.from, filter.to));
   const byCurrency = {}; const byPlatform = {};
   for (const r of arr) {
@@ -163,19 +164,45 @@ function summarize(filter, owner) {
   return { ok: true, total: arr.length, byCurrency, byPlatform };
 }
 
-// 对账：给定期望回款(外币净额合计)，与实际录入的结算单净额对比，给出差异。
+// 对账：按币种核对期望回款，不能把 USD、EUR 等不同币种的净额直接相加。
 function reconcile(filter, owner) {
   filter = filter || {};
-  const s = summarize(filter, owner);
+  const curFilter = filter.currency ? String(filter.currency).trim().toUpperCase() : '';
+  const s = summarize(Object.assign({}, filter, curFilter ? { currency: curFilter } : {}), owner);
+  const currencies = Object.keys(s.byCurrency || {});
+  const expRaw = filter.expectedByCurrency && typeof filter.expectedByCurrency === 'object' ? filter.expectedByCurrency : null;
+  if ((currencies.length > 1 && !curFilter) || expRaw) {
+    const rows = {};
+    let matchedAll = true;
+    for (const cur of currencies) {
+      const net = Math.round((s.byCurrency[cur].netForeign || 0) * 100) / 100;
+      const rawExp = expRaw ? expRaw[cur] : null;
+      const exp = rawExp === undefined || rawExp === null || rawExp === '' ? NaN : Number(rawExp);
+      const hasExp = Number.isFinite(exp);
+      const variance = hasExp ? Math.round((net - exp) * 100) / 100 : null;
+      const matched = hasExp ? Math.abs(variance) < 0.01 : null;
+      if (matched === false) matchedAll = false;
+      rows[cur] = { netForeign: net, expectedForeign: hasExp ? exp : null, variance, matched };
+    }
+    const anyExp = Object.values(rows).some(r => r.expectedForeign !== null);
+    return {
+      ok: true, count: s.total, multiCurrency: true, currency: curFilter || null,
+      actualNetForeign: null, expectedForeign: null, variance: null,
+      matched: anyExp && currencies.every(c => rows[c].matched === true) ? true : (anyExp ? false : null),
+      byCurrency: s.byCurrency, currencies: rows,
+      msg: '存在多种币种，不能把不同币种净额直接相加；请按币种查看差异' + (expRaw ? '，或使用 expectedByCurrency 逐币种填写期望值' : '')
+    };
+  }
+  const actual = Math.round(currencies.reduce((a, k) => a + (s.byCurrency[k].netForeign || 0), 0) * 100) / 100;
   const exp = Number(filter.expectedForeign);
-  let actual = 0;
-  for (const k in s.byCurrency) actual += s.byCurrency[k].netForeign;
-  const hasExp = Number.isFinite(exp);
+  const hasExp = filter.expectedForeign !== undefined && filter.expectedForeign !== null && filter.expectedForeign !== '' && Number.isFinite(exp);
   const variance = hasExp ? Math.round((actual - exp) * 100) / 100 : null;
   return {
     ok: true,
     count: s.total,
-    actualNetForeign: Math.round(actual * 100) / 100,
+    multiCurrency: false,
+    currency: curFilter || (currencies[0] || null),
+    actualNetForeign: actual,
     expectedForeign: hasExp ? exp : null,
     variance,
     matched: hasExp ? Math.abs(variance) < 0.01 : null,

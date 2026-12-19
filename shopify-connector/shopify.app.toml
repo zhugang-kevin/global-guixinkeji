@@ -1,10 +1,10 @@
 name = "Guixin Connector"
 client_id = "38a95ccbe7863c35b1d2668cc3c22c4f"
-application_url = "https://global.guixinkeji.cn/"
-embedded = false
+application_url = "https://global.guixinkeji.cn/shopify/app"
+embedded = true
 
 [access_scopes]
-scopes = "read_products,write_products,read_publications,write_publications,read_orders,read_inventory,write_inventory,read_locations,read_themes,write_themes,read_files,write_files,read_content,write_content"
+scopes = "read_products,write_products,read_publications,write_publications,read_orders,read_inventory,write_inventory,read_locations,read_files,write_files,read_content,write_content,read_online_store_navigation,write_online_store_navigation"
 
 [auth]
 redirect_urls = [

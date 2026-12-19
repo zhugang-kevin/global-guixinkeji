@@ -70,11 +70,24 @@ function fakeModel(text) {
   {
     const p = eng.buildPrompt({ type: 'product', field: 'meta_description', mode: 'polish', source: { existing: 'Old text', material: 'juniper' }, locale: 'en-US' });
     ok(/Swap Test/.test(p), 'meta 描述含 Swap Test 规则');
-    ok(/English only/.test(p), '英文-only 约束');
+    ok(/Write the final output in English \(en\)/.test(p), '语言约束使用联合国六种语言白名单');
+    ok(eng.buildPrompt({ type: 'product', field: 'meta_description', mode: 'write', source: { title: 'X' }, locale: 'zh-CN' }).includes('Chinese (zh-CN)'), '中文生成提示');
     ok(/Old text/.test(p), '润色携带现有文本');
     ok(/MODE: polish/.test(p), '润色模式声明');
     const p2 = eng.buildPrompt({ type: 'product', field: 'content', mode: 'write', source: { title: 'X' } });
     ok(/invent/i.test(p2) && /certified/.test(p2), '反编造与禁用词清单在 prompt 中');
+  }
+
+  console.log('5b) 语言白名单只允许联合国六种官方语言');
+  {
+    for (const code of ['ar', 'zh-CN', 'en', 'fr', 'ru', 'es']) {
+      const p = eng.buildPrompt({ type: 'product', field: 'title', mode: 'write', source: { title: 'X' }, locale: code });
+      ok(/Write the final output in/.test(p), '支持 ' + code);
+    }
+    const bad = await eng.generate(Object.assign({}, base, { locale: 'ja-JP' }), { callModel: fakeModel('hello') });
+    ok(!bad.ok && bad.code === 'LANGUAGE_UNSUPPORTED', '日语被拒绝', bad.code);
+    const alias = await eng.generate(Object.assign({}, base, { locale: 'en-US' }), { callModel: fakeModel('Juniper sticks for daily use') });
+    ok(alias.ok && alias.locale === 'en', '旧英语别名规范到 en', alias.locale);
   }
 
   console.log('6) 模型输出解析');

@@ -80,6 +80,7 @@ function ownerForShop(input) {
   let shopDomain;
   try { shopDomain = core.normalizeShopDomain(input); } catch (e) { return { ok: false, code: e.code }; }
   const owners = Array.from(new Set(load().connections.filter(x => x.shopDomain === shopDomain &&
+    x.status !== 'uninstalled' && x.status !== 'revoked' &&
     (x.status !== 'framework-ready' || x.oauthVerifiedAt)).map(x => x.owner)));
   if (!owners.length) return { ok: false, code: 'SHOPIFY_SHOP_NOT_CONNECTED' };
   if (owners.length > 1) return { ok: false, code: 'SHOPIFY_SHOP_AMBIGUOUS' };
@@ -116,6 +117,8 @@ function recordAuthorization(owner, shopDomain, webhooks) {
   const conn = d.connections.find(c => c.owner === owner && c.shopDomain === shopDomain);
   conn.oauthVerifiedAt = now();
   conn.webhooksReady = webhooks?.ok === true;
+  conn.status = 'registered';
+  delete conn.uninstalledAt;
   conn.updatedAt = conn.oauthVerifiedAt;
   save(d);
   return { ok: true };
@@ -165,6 +168,19 @@ function ingestWebhook(owner, input) {
   let action = null;
   if (norm.kind === 'order' && norm.data.shopifyId) action = upsertOrder(d, owner, Object.assign({ shopDomain }, norm.data));
   if (norm.kind === 'product' && norm.data.shopifyId) action = upsertProduct(d, owner, Object.assign({ shopDomain }, norm.data));
+  if (norm.kind === 'uninstall') {
+    for (const conn of d.connections) {
+      if (conn.owner === owner && conn.shopDomain === shopDomain) {
+        conn.status = 'uninstalled';
+        conn.uninstalledAt = now();
+        conn.webhooksReady = false;
+        conn.updatedAt = conn.uninstalledAt;
+      }
+    }
+    try { require('./shopify-embedded-store').remove(shopDomain); } catch (e) { /* best effort */ }
+    try { require('./shopify-billing').updateLocal(owner, shopDomain, { status: 'CANCELLED', uninstalledAt: now() }); } catch (e) { /* best effort */ }
+    action = 'uninstalled';
+  }
   recordLog(d, owner, 'webhook:' + topic, true, { eventId, action });
   save(d);
   return { ok: true, duplicate: false, eventId, kind: norm.kind, action };

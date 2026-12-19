@@ -54,8 +54,8 @@ function ok(v, name, extra) { if (v) { pass++; console.log('  ✓ ' + name); } e
   const done = await connect.completePendingInstall({ installId: pend.id, owner: 'merchant@example.com', fetchImpl, identityUrl: 'https://identity.test', ssoSecret: 'sso', webhookUrl: 'https://global.guixinkeji.cn/api/shopify/webhook', cfg });
   ok(done.ok === true && done.shop === 'review-shop.myshopify.com' && done.store && done.created === true, '登录后完成待绑定店铺创建', done);
   ok(done.store.owner === 'merchant@example.com' && done.store.shopifyDomain === 'review-shop.myshopify.com' && done.store.shopifyPublicationId === 'gid://shopify/Publication/11', '店铺绑定到当前登录商家并保存渠道信息', done.store);
-  ok(done.webhooks && done.webhooks.ok === true && done.webhooks.subscriptions.length === 11, '完成绑定时自动注册 11 个业务 Webhook', done.webhooks);
-  ok(registered.length === 11 && registered.every(v => v.webhookSubscription.uri === 'https://global.guixinkeji.cn/api/shopify/webhook'), 'Webhook 回调地址正确且全部注册', registered.length);
+  ok(done.webhooks && done.webhooks.ok === true && done.webhooks.subscriptions.length === 13, '完成绑定时自动注册 13 个业务 Webhook', done.webhooks);
+  ok(registered.length === 13 && registered.every(v => v.webhookSubscription.uri === 'https://global.guixinkeji.cn/api/shopify/webhook'), 'Webhook 回调地址正确且全部注册', registered.length);
   ok(storeCore.list('merchant@example.com').length === 1 && storeCore.list('other@example.com').length === 0, '店铺只对当前登录商家可见', storeCore.list('merchant@example.com'));
   ok(fs.readFileSync(persistFile, 'utf8').indexOf(pend.id) < 0, '完成绑定后清除待绑定票据落盘');
 

@@ -31,8 +31,11 @@
   function readLs(k) { return lsGet(k); }
   function writeLs(k, v) { lsSet(k, v); }
 
+  var memToken = '';
+  var memUser = null;
+  var memoryMode = false;
   var session = {
-    get: function () { try { return global.sessionStorage.getItem('opc_token') || ''; } catch (e) { return ''; } },
+    get: function () { if (memoryMode) return memToken; try { return global.sessionStorage.getItem('opc_token') || ''; } catch (e) { return ''; } },
     set: function (token, user) {
       try {
         global.sessionStorage.setItem('opc_token', token);
@@ -42,7 +45,9 @@
         global.sessionStorage.removeItem('opc_pending');
       } catch (e) { }
     },
+    setMemory: function (token, user) { memoryMode = true; memToken = token || ''; memUser = user && typeof user === 'object' ? Object.assign({}, user) : null; },
     clear: function () {
+      memToken = ''; memUser = null; memoryMode = false;
       try {
         global.sessionStorage.removeItem('opc_token');
         global.sessionStorage.removeItem('opc_user');
@@ -52,10 +57,12 @@
       } catch (e) { }
     },
     user: function () {
+      if (memoryMode) return memUser;
       try { return JSON.parse(global.sessionStorage.getItem('opc_user') || 'null'); } catch (e) { return null; }
     },
     updateUser: function (user) {
       if (!user || typeof user !== 'object') return;
+      if (memoryMode) memUser = Object.assign({}, memUser || {}, user);
       try {
         var cur = session.user() || {};
         global.sessionStorage.setItem('opc_user', JSON.stringify(Object.assign({}, cur, user)));

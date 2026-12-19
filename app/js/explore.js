@@ -101,7 +101,19 @@
     else if (S.step === 3) box.innerHTML = step3();
     else if (S.step === 4) box.innerHTML = step4();
     else box.innerHTML = step5();
+    fillFromDiagnosis();
     bind();
+  }
+  function setV(id, v) { var e = document.getElementById(id); if (e && v !== undefined && v !== null && v !== '') e.value = String(v); }
+  function fillFromDiagnosis() {
+    var d = S.diagInput || {};
+    if (S.step === 3 && !S.cost) {
+      setV('ex_factory', d.factoryPriceCny); setV('ex_price', d.priceUsd); setV('ex_fx', d.fxRate);
+      setV('ex_freight', (S.costInput && S.costInput.freightCny));
+    }
+    if (S.step === 4 && !S.comp) {
+      setV('ex_ccat', d.category); setV('ex_dest', d.destCountry); setV('ex_plat', d.platform || d.channel);
+    }
   }
 
   /* ---------- 第 1 步：诊断表单 ---------- */
@@ -309,7 +321,8 @@
       return head() +
         '<div class="alert warn"><div><b>平台还没有录入服务商。</b>这不是故障：服务商目录由平台主人工维护，' +
         '不做预置、不编造。你可以先按上面的清单直接联系当地报关行 / 综试区公共服务平台。</div></div>' +
-        '<div class="row" style="margin-top:14px"><button type="button" class="btn ghost" id="ex_close">先看到这里</button></div>';
+        '<div class="row" style="margin-top:14px"><button type="button" class="btn ghost" id="ex_close">先看到这里</button>' +
+        ' <a class="btn" href="/support" target="_blank" rel="noopener">去平台支持页咨询</a></div>';
     }
     var list = S.providers.map(function (p) {
       return '<div class="alert info" style="margin-bottom:8px"><div style="width:100%">' +
@@ -344,14 +357,17 @@
       '<div id="ex_err" class="alert danger" style="display:none;margin-top:10px"></div>' +
       '<div class="row" style="margin-top:14px"><button type="button" class="btn primary" id="ex_submit">提交需求</button>' +
       '<button type="button" class="btn ghost" id="ex_cancel">返回</button></div>';
-    if (!S.token) {
+    var logged = !!(S.token || (global.OPC && OPC.session && OPC.session.get && OPC.session.get()));
+    if (!logged) {
       document.getElementById('ex_account').innerHTML =
-        '<div class="alert warn" style="margin-top:10px"><b>提交需求需要原外贸账号。</b>' +
-        '规芯统一账号请使用<a href="https://guixinkeji.cn/contact.html" target="_blank" rel="noopener">官方咨询</a>，不要在这里填写统一账号密码。</div>' +
-        '<div class="form-grid c2">' +
-        field('账号（≥3 字符）', input('ex_user', '如：dali_fang')) +
-        field('密码', input('ex_pwd', '原外贸账号密码', 'password')) +
-        '</div>';
+        '<div class="alert warn" style="margin-top:10px"><b>提交需求需要登录 GLOBAL 账号。</b>' +
+        '登录只用于接收平台回复和防止垃圾线索，这里不再要求填写原外贸账号密码。' +
+        ' <button type="button" class="btn ghost sm" id="ex_go_login">去登录 / 注册</button></div>';
+      var gl = document.getElementById('ex_go_login');
+      if (gl) gl.addEventListener('click', function () {
+        close();
+        if (global.OPCAuth && global.OPCAuth.showTab) global.OPCAuth.showTab('login');
+      });
     }
     bind();
   }
@@ -375,6 +391,7 @@
   }
 
   function err(msg) {
+    if (global.OPC && OPC.explain) msg = OPC.explain(null, msg);
     var e = document.getElementById('ex_err');
     if (e) { e.style.display = 'block'; e.textContent = msg; }
     else if (global.OPC) OPC.toastErr(msg);
@@ -396,7 +413,7 @@
       S.cost = (r.cost && r.cost.ok) ? r.cost : null;
       S.comp = r.compliance || null;
       S.step = 2; render();
-    }).catch(function (e) { err('[' + (e.code || 'ERR') + '] ' + e.message); });
+    }).catch(function (e) { err((e && e.message) || '请求失败，请稍后重试'); });
   }
 
   function nextStep() {
@@ -435,24 +452,26 @@
       returnShippingCny: numOrNull(val('ex_ret_ship')),
       feeRefundRate: numOrNull(val('ex_fee_refund'))
     };
+    S.costInput = body;
     call('POST', '/api/explore/cost', body).then(function (r) {
       S.cost = r; render();
-    }).catch(function (e) { err('[' + (e.code || 'ERR') + '] ' + e.message); });
+    }).catch(function (e) { err((e && e.message) || '请求失败，请稍后重试'); });
   }
 
   function submitCompliance() {
     var body = { category: val('ex_ccat'), destCountry: val('ex_dest'), platform: val('ex_plat') };
     call('POST', '/api/explore/compliance', body).then(function (r) {
       S.comp = r; S.compInput = body; render();
-    }).catch(function (e) { err('[' + (e.code || 'ERR') + '] ' + e.message); });
+    }).catch(function (e) { err((e && e.message) || '请求失败，请稍后重试'); });
   }
 
   function ensureToken() {
     if (S.token) return Promise.resolve(S.token);
-    var u = val('ex_user'), p = val('ex_pwd');
-    if (!u || !p) return Promise.reject(new Error('请填写原外贸账号与密码'));
-    return call('POST', '/api/auth/free-login', { username: u, password: p })
-      .then(function (r) { S.token = r.token; return S.token; });
+    var existing = (global.OPC && OPC.session && OPC.session.get && OPC.session.get()) || '';
+    if (existing) { S.token = existing; return Promise.resolve(existing); }
+    var e = new Error('请先登录 GLOBAL 账号，再提交需求');
+    e.code = 'LOGIN_REQUIRED';
+    return Promise.reject(e);
   }
 
   function submitLead() {
@@ -471,7 +490,7 @@
       S.lead = { id: r.lead.id, providerId: body.providerId };
       S.step = 5; render();
     }).catch(function (e) {
-      err('[' + (e.code || 'ERR') + '] ' + e.message);
+      err((e && e.message) || '请求失败，请稍后重试');
     });
   }
 

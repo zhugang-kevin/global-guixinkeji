@@ -1,15 +1,33 @@
-<section class="c3-wrap" style="padding:40px 0">
-  <span class="c3-kicker">COLLECTION</span>
-  <h1>{{ collection.title | escape }}</h1>
-  {% if collection.description != blank %}<p class="c3-muted">{{ collection.description | escape }}</p>{% endif %}
-  <div class="c3-grid c3-grid-3">
-    {% for product in collection.products %}
-      {% render 'product-card', product: product %}
-    {% else %}
-      <p class="c3-muted">No products in this collection yet.</p>
-    {% endfor %}
+<section class="c3-page c3-collection-page">
+  <div class="c3-wrap">
+    <nav class="c3-breadcrumb" aria-label="Breadcrumb">
+      <a href="{{ routes.root_url }}">Home</a><span aria-hidden="true">/</span><span>{{ collection.title | escape }}</span>
+    </nav>
+    <header class="c3-page-head c3-collection-head">
+      <div>
+        <span class="c3-kicker">COLLECTION</span>
+        <h1>{{ collection.title | escape }}</h1>
+        {% if collection.description != blank %}<p class="c3-page-sub">{{ collection.description | escape }}</p>{% endif %}
+      </div>
+      <span class="c3-count">{{ collection.products_count }} {% if collection.products_count == 1 %}product{% else %}products{% endif %}</span>
+    </header>
+    {% paginate collection.products by 24 %}
+      <div class="c3-grid c3-grid-3">
+        {% for product in collection.products %}
+          {% render 'product-card', product: product %}
+        {% else %}
+          <div class="c3-empty">
+            <h2>No products in this collection yet</h2>
+            <p>New products added to this collection will appear here.</p>
+            <a class="c3-btn c3-btn-primary" href="{{ routes.all_products_collection_url }}">Browse all products</a>
+          </div>
+        {% endfor %}
+      </div>
+      {% if paginate.pages > 1 %}
+        <nav class="c3-pagination" aria-label="Pagination">{{ paginate | default_pagination }}</nav>
+      {% endif %}
+    {% endpaginate %}
   </div>
-  {% paginate collection.products by 24 %}{% endpaginate %}
 </section>
 {% schema %}
 { "name": "Collection grid", "settings": [], "presets": [{ "name": "Collection grid" }] }

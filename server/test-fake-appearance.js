@@ -230,7 +230,10 @@ async function main() {
   // ============================================================
   const cu = await request('POST', '/api/customs/add', {
     declareType: '清单核放', carrier: '4PX',
-    items: [{ nameCn: '羊毛手提包', nameEn: 'wool bag', qty: 1, weightKg: 0.6, amountUsd: 42, destCountry: 'US' }]
+    domesticConsignor: '测试出口企业', domesticConsignorCode: '91360000TEST00001X', overseasConsignee: 'Test Buyer',
+    tradeCountry: 'US', transportMode: '空运', tradeTerms: 'FOB', currency: 'USD', grossWeightKg: 1,
+    packageCount: 1, packageType: '纸箱', invoiceNo: 'INV-003',
+    items: [{ orderNo: 'E4', hsCode: '4202.92', nameCn: '羊毛手提包', nameEn: 'wool bag', qty: 1, unit: '件', weightKg: 0.6, amountUsd: 42, destCountry: 'US' }]
   }, T);
   const cid = cu.body && cu.body.batch && cu.body.batch.id;
   ok(!!cid, '真实创建报关批次', JSON.stringify(cu.body).slice(0, 130));
