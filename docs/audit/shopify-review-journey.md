@@ -43,7 +43,7 @@
 
 ## 2026-12-20 阻塞解除与生产实测
 
-- **发布清单**：通过 CLI 创建未释放版本 `review-5scopes`（`gid://shopify/Version/1303629496321`，inactive），重新生成 `.shopify/deploy-bundle/manifest.json`，权限与源码一致为 `read_locations,read_orders,read_publications,write_content,write_products`；未改动审核中 active 版本。
+- **发布清单与版本对齐**：通过 CLI 创建版本 `review-5scopes`（`gid://shopify/Version/1303629496321`），重新生成 `.shopify/deploy-bundle/manifest.json`，权限与源码一致为 `read_locations,read_orders,read_publications,write_content,write_products`；随后已执行 `shopify app release --version=review-5scopes`，当前 active 版本为 `review-5scopes`，旧 `guixin-connector-4` 转为 inactive，消除激活版本 14 项权限与源码/部署清单 5 项权限的冲突。真实开发店重新打开已通过 5 项权限版本验证；Partner Dashboard 仍显示 Submitted。
 - **Partner API**：在 Dev Dashboard 组织安全页创建仅含 `Manage apps` 权限的 Partner API 客户端（经用户明确授权），令牌只写入仓库外受限本地环境文件和服务器 systemd 600 drop-in，未进入聊天、日志、仓库或文档。用真实开发店铺 `guixin-connector-qa.myshopify.com` 的 Admin 安装令牌实测 `activeSubscription` 成功：`TRIAL`、`gid://shopify/AppSubscription/76172165199`、`trialEndsAt=2027-01-18T19:50:10Z`、`noCharge=true`、无待变更。
 - **发布门禁**：注入真实配置后 `node tools/verify-shopify-release.js` 返回 `{"ok":true,"issues":[]}`；`test-shopify-embedded-billing.js` 104/104、`test-shopify-oauth.js` 26/26、全量 `npm test` 退出码 0。
 - **生产部署**：`47.93.122.222:/opt/guixin-global` 已部署 34 个变更文件并重启，备份 `deploy-backups/pre-shopify-review-20261220054931-code.tgz`；`/health`、`/shopify/app`、`/css/embedded.css`、`/js/embedded.js`、`/terms`、`/privacy`、`/support`、`/ai.json` 均 200；生产进程环境已包含 `SHOPIFY_PARTNER_ORG_ID`、`SHOPIFY_PARTNER_API_ACCESS_TOKEN`、`SHOPIFY_APP_GID`。
