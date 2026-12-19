@@ -3,7 +3,7 @@
 ## Identity and roles
 
 - 平台域名：`https://global.guixinkeji.cn`（服务端 `platform-api`，生产 ECS `/opt/guixin-global`）。
-- 统一账号中心：`https://guixinkeji.cn`（身份门户，提供 SSO、金库与账号管理）。
+- GLOBAL 独立身份：密码登录、邮件链接、注册确认、找回均走本站与独立 Supabase Auth；主站账号、密码及 SSO 票据不通用。内置发信只供受邀团队内测，公众使用 `/#experience`，不开放自助注册。主站可选的模型/Shopify 金库不是 GLOBAL 登录来源。
 - 角色：规芯科技是服务商 + 平台方；入驻商家是第三方租户。平台公开内容不得冒充任何商家经营数据。
 
 ## Current product surface
@@ -13,6 +13,8 @@
 - **3C / 商品情报**：`product-intelligence.js` 属性字典与兼容性/筛选/对比；`product-schema.js` Product JSON-LD 预览；`shopify-3c-v1/` Shopify OS 2.0 主题骨架。
 - **落地页**：`/lp` 行业模板库 + 登录后“落地页”自助创建、平台 `/l/<slug>` 发布、Shopify 页面创建/更新。
 - **增长与分发**：`/growth-system` 公共方法页、增长工作台 30 天营收任务计划/每日看板/审批、内容分发中心（多渠道文案/UTM/排期）。
+- **套餐服务**：启航、成长、旗舰均按当前有效套餐限制新增；商家在「套餐与用量」申请，负责人在「平台管理」接单并交付，由商家验收。续期按合同选择月付/年付；非自动扣费。
+- **引导与复盘**：五阶段全部补齐才计完成。复盘按 UTC 选周期、对比等长上期并记录带结果的行动，缺数据不当成销售为零。
 - **公共入口**：`/site/cutetalkers` 品牌官网模板、`/privacy` `/terms` `/support`、`/robots.txt` `/sitemap.xml` `/llms.txt`。
 
 ## Data and security boundaries

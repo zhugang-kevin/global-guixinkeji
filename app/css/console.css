@@ -87,7 +87,22 @@
 }
 
 /* —— 进度条 / 账号服务信息 / 无障碍焦点 —— */
-.trade-progress { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.trade-progress { display: grid; gap: 8px; margin: 0 0 16px; min-width: 0; }
+.trade-progress .qprog-head { margin-bottom: 0; }
+.service-desk, .retro-lead { border: 1px solid var(--line); padding: 16px; border-radius: 12px; background: #f6faf9; margin: 14px 0; }
+.service-desk h3, #admin_services h3 { font-size: 16px; margin: 0; }
+.service-ticket, .retro-follow { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; overflow-wrap: anywhere; }
+.service-ticket p { white-space: pre-wrap; margin: 6px 0; }
+.service-ticket .btnrow, .service-desk .field, .retro-follow button { margin-top: 8px; }
+.service-desk textarea, .service-ticket textarea, .retro-follow input { width: 100%; max-width: 100%; }
+.retro-period, .retro-inputs { flex-wrap: wrap; align-items: end; gap: 12px; margin: 10px 0; }
+.retro-inputs .field { flex: 1 1 220px; min-width: 0; }
+.retro-follow label, .retro-history-row details { display: block; margin: 8px 0; }
+.retro-history-row { overflow-wrap: anywhere; }
+.retro-history-row summary { color: #0e6f66; cursor: pointer; }
+.retro-lead p { margin: 8px 0 12px; }
+#retro_dates:not([hidden]) { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+#service_status:not(:empty) { margin-top: 10px; color: #b42318; }
 .tp-bar { flex: 1; height: 8px; border-radius: 999px; background: #e5e9ee; overflow: hidden; }
 .tp-bar span { display: block; height: 100%; background: linear-gradient(90deg, #0e6f66, #0d9488); border-radius: 999px; transition: width .3s ease; }
 .tp-label { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
@@ -127,7 +142,7 @@
 .plan-services { margin-top: 10px; }
 .plan-services ul { margin: 6px 0 0 18px; padding: 0; }
 .plan-services li { margin: 3px 0; }
-.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-top: 14px; }
 .plan-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fff; }
 .plan-card.current { border-color: #0d9488; box-shadow: 0 0 0 2px rgba(13,148,136,.12); }
 .plan-card-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
@@ -137,7 +152,7 @@
 .plan-limits { margin: 8px 0; padding-left: 18px; font-size: 12px; color: var(--ink-2); }
 .plan-card ul { margin: 6px 0 0 18px; padding: 0; font-size: 12px; }
 .plan-card li { margin: 3px 0; }
-.retro-focus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.retro-focus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
 .retro-focus-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fff; }
 .retro-focus-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .retro-question { font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }

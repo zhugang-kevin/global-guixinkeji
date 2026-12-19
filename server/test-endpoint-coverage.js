@@ -344,6 +344,9 @@ async function main() {
   ok(authz.status === 200 && authz.body.ok === true, 'POST /api/admin/authorize 授权成功（关键写）');
   ok(authz.body.meta && authz.body.meta.contextId, '关键写自动产生了可审计的变更上下文 id');
 
+  const customerLogin = await request('POST', '/api/auth/login', { username: uname, password: 'cov-pass-123' });
+  const support = await request('POST', '/api/plans/service', { action: 'create', kind: 'support', message: '确认资料清单' }, customerLogin.body.token);
+  ok(support.status === 200 && support.body.ticket?.owner === uname && support.body.ticket?.status === 'submitted', '商家提交在线工单进入本人队列');
   const lk = await request('GET', '/api/changes/lookup?ref=' + encodeURIComponent(uname), undefined, token);
   const lkDump = ' [status=' + lk.status + ' body=' + JSON.stringify(lk.body).slice(0, 300) + ']';
   ok(lk.status === 200 && lk.body.ok === true && lk.body.change && lk.body.change.id,
@@ -614,9 +617,13 @@ async function main() {
   ok(plansProbe.status === 200 && plansProbe.body.plans && plansProbe.body.plans.length === 3, 'GET /api/plans 返回三套餐与当前额度');
   const progressProbe = await request('GET', '/api/onboarding/progress', undefined, token);
   ok(progressProbe.status === 200 && progressProbe.body.steps && progressProbe.body.steps.length === 5, 'GET /api/onboarding/progress 返回五阶段引导');
+  const linkLocal = await request('POST', '/api/auth/email/login-link', { email: 'link@example.test' });
+  ok(linkLocal.status === 400 && linkLocal.body.code === 'AUTH_PROVIDER_LOCAL', '本地模式不使用 GLOBAL 团队登录邮件');
   const retroGet = await request('GET', '/api/retrospective', undefined, token);
   ok(retroGet.status === 200 && Array.isArray(retroGet.body.sections), 'GET /api/retrospective 返回真实复盘方向');
   const retroPost = await request('POST', '/api/retrospective', { periodType: 'week', summary: 'coverage retro', sections: { goal: { note: 'check', nextAction: 'next' } } }, token);
+  const closedAction = await request('POST', '/api/retrospective/finish', { reviewId: retroPost.body.review?.id, actionKey: 'goal', result: 'reviewed' }, token);
+  ok(closedAction.status === 200 && closedAction.body.review?.nextActions[0].result === 'reviewed', 'POST /api/retrospective/finish 保存行动结果');
   ok(retroPost.status === 200 && retroPost.body.ok === true && retroPost.body.review && retroPost.body.review.id, 'POST /api/retrospective 保存复盘记录');
   // ============================================================
   const fs = require('fs');

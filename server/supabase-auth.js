@@ -6,7 +6,8 @@ const crypto = require('crypto');
 function config() {
   const url = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const key = String(process.env.SUPABASE_ANON_KEY || '').trim();
-  const site = String(process.env.PUBLIC_BASE_URL || 'https://global.guixinkeji.cn').trim().replace(/\/+$/, '');
+  // 邮件回调只允许 GLOBAL；不能使用营销站地址或来访 Host。
+  const site = 'https://global.guixinkeji.cn';
   return {
     url, key, configured: !!(url && key),
     signupRedirect: site + '/auth-callback.html',
@@ -14,10 +15,27 @@ function config() {
   };
 }
 
+function teamList() {
+  return [process.env.GLOBAL_TEAM_EMAILS, process.env.OPC_BOOTSTRAP_ADMIN_EMAIL]
+    .filter(Boolean).join(',').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+}
+
+function teamConfigured() { return teamList().length > 0; }
+function inTeam(email) {
+  return teamList().includes(String(email || '').trim().toLowerCase());
+}
+function teamOnly() {
+  return { ok: false, status: 403, code: 'TEAM_ONLY', msg: '目前仅限获邀的内测团队邮箱。其他访客可免登录体验，已有 GLOBAL 账号请用密码登录。' };
+}
+
 function mapError(data, status) {
   const j = data || {};
   const code = String(j.error_code || j.code || j.error || '').toLowerCase();
   const desc = String(j.error_description || j.msg || j.message || j.error || '');
+  if (/email_address_not_authorized|email address not authorized/i.test(code + ' ' + desc)) return teamOnly();
+  if (/flow_state_expired|flow_state_not_found|bad_code_verifier|otp_expired/.test(code)) {
+    return { code: 'AUTH', msg: '请重新申请登录链接，在发起登录的浏览器中打开最新一封邮件。' };
+  }
   if (/already|exists|user_already_exists/.test(code + ' ' + desc)) {
     return { code: 'EXISTS', msg: '这个邮箱已经注册过了，直接登录或找回密码即可' };
   }
@@ -76,7 +94,7 @@ async function signUp(opts) {
   const o = opts || {};
   const cfg = config();
   if (!cfg.configured) return { ok: false, status: 503, code: 'AUTH_NOT_CONFIGURED', msg: '账号服务尚未配置，请联系平台负责人' };
-  const target = o.redirectTo || cfg.signupRedirect;
+  const target = cfg.signupRedirect;
   const data = { display_name: String(o.displayName || '').slice(0, 80) };
   const res = await call('/auth/v1/signup', {
     method: 'POST',
@@ -124,21 +142,49 @@ async function loginWithPassword(opts) {
   };
 }
 
-async function resendConfirmation(email, redirectTo) {
+// 只有发起登录的浏览器持有 PKCE verifier。普通注册确认只绑定邮箱。
+async function requestLoginLink(email, verifier) {
+  if (!inTeam(email)) return teamOnly();
+  const res = await call('/auth/v1/otp', {
+    query: { redirect_to: config().signupRedirect },
+    body: {
+      email, create_user: false,
+      code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 's256'
+    }
+  });
+  if (!res.ok) return res;
+  return { ok: true, mailStatus: 'accepted', note: '请求已受理。若邮箱已注册，请在同一浏览器打开最新登录链接；未收到时也可用密码登录。' };
+}
+
+async function exchangeLoginCode(code, verifier) {
+  const invalid = { ok: false, code: 'AUTH', msg: '请用发起登录的浏览器打开最新邮件。若已过期，请重新申请链接。' };
+  if (!/^[A-Za-z0-9_-]{43}$/.test(verifier) || typeof code !== 'string' || !code || code.length > 512) return invalid;
+  const res = await call('/auth/v1/token', {
+    query: { grant_type: 'pkce' }, body: { auth_code: code, code_verifier: verifier }
+  });
+  if (!res.ok) return res;
+  const { user, access_token: access } = res.data;
+  if (!access || !user || !user.id || !user.email) return invalid;
+  if (!inTeam(user.email)) return teamOnly();
+  return { ok: true, user };
+}
+
+async function resendConfirmation(email) {
   const cfg = config();
   if (!cfg.configured) return { ok: false, status: 503, code: 'AUTH_NOT_CONFIGURED', msg: '账号服务尚未配置，请联系平台负责人' };
   const res = await call('/auth/v1/resend', {
     method: 'POST',
-    query: { redirect_to: redirectTo || cfg.signupRedirect },
-    body: { type: 'signup', email, options: { emailRedirectTo: redirectTo || cfg.signupRedirect } }
+    query: { redirect_to: cfg.signupRedirect },
+    body: { type: 'signup', email, options: { emailRedirectTo: cfg.signupRedirect } }
   });
   return res.ok ? { ok: true, delivered: true, note: '已提交请求。如果邮箱已注册且尚未验证，请查收确认邮件。' } : res;
 }
 
-async function requestPasswordReset(email, redirectTo) {
+async function requestPasswordReset(email) {
   const cfg = config();
   if (!cfg.configured) return { ok: false, status: 503, code: 'AUTH_NOT_CONFIGURED', msg: '账号服务尚未配置，请联系平台负责人' };
-  const target = redirectTo || cfg.resetRedirect;
+  const target = cfg.resetRedirect;
   const res = await call('/auth/v1/recover', {
     method: 'POST', query: { redirect_to: target }, body: { email }
   });
@@ -168,6 +214,7 @@ async function updatePassword(accessToken, password) {
 
 module.exports = {
   config, call, signUp, loginWithPassword, resendConfirmation,
+  inTeam, teamOnly, teamConfigured, requestLoginLink, exchangeLoginCode,
   requestPasswordReset, getUser, updatePassword,
   // 测试与内部可注入的随机标识（不参与认证）
   newTraceId: () => crypto.randomBytes(8).toString('hex')

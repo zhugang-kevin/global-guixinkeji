@@ -202,7 +202,7 @@ function createMathCaptcha() {
 const SLIDER_W = 280, SLIDER_H = 140, SLIDER_PIECE = 52, SLIDER_TOP = 48;
 const SLIDER_TOLERANCE = 12;
 function sliderPath() {
-  return 'M6,6 h28 a8,8 0 0 1 8,8 v5 a8,8 0 1 0 0,16 v5 a8,8 0 0 1 -8,8 h-28 a6,6 0 0 1 -6,-6 v-11 a8,8 0 1 0 0,-16 v-11 a6,6 0 0 1 6,-6 z';
+  return 'M7,5 H34 Q40,5 40,11 V18 a8,8 0 1 1 0,16 V41 Q40,47 34,47 H7 Q1,47 1,41 V34 a8,8 0 1 0 0,-16 V11 Q1,5 7,5 Z';
 }
 function sliderScene(hue) {
   // 一张小场景图：天空、太阳、远山、湖面、云；拼图块直接裁出对应图块，便于肉眼比对。
@@ -234,8 +234,8 @@ function createSliderCaptcha() {
     '<g transform="translate(' + target + ',' + SLIDER_TOP + ')"><path d="' + bgPath + '" fill="rgba(8,18,24,.58)" stroke="rgba(255,255,255,.9)" stroke-width="1.5"/></g>' +
     '</svg>';
   const piece = '<svg xmlns="http://www.w3.org/2000/svg" width="' + SLIDER_PIECE + '" height="' + SLIDER_PIECE + '" viewBox="0 0 52 52" role="img" aria-label="拼图块">' +
-    '<g clip-path="url(#p-capture)"><g transform="translate(' + (-target) + ',' + (-SLIDER_TOP) + ')">' + scene + '</g></g>' +
-    '<defs><clipPath id="p-capture"><path d="' + bgPath + '"/></clipPath></defs>' +
+    '<g clip-path="url(#p-capture-' + id + ')"><g transform="translate(' + (-target) + ',' + (-SLIDER_TOP) + ')">' + scene + '</g></g>' +
+    '<defs><clipPath id="p-capture-' + id + '"><path d="' + bgPath + '"/></clipPath></defs>' +
     '<path d="' + bgPath + '" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.5"/></svg>';
   captchas.set(id, { kind: 'slider', target, expiresAt: Date.now() + CAPTCHA_TTL_MS, tries: 0 });
   if (captchas.size > 5000) {
@@ -257,7 +257,8 @@ function verifyCaptcha(id, answer) {
   let ok = false;
   if (rec.kind === 'slider') {
     const n = Number(answer);
-    ok = Number.isFinite(n) && Math.abs(n - rec.target) <= SLIDER_TOLERANCE;
+    ok = (typeof answer === 'number' || (typeof answer === 'string' && /^\d{1,3}$/.test(answer))) &&
+      Number.isInteger(n) && n >= 0 && n <= SLIDER_W - SLIDER_PIECE - 12 && Math.abs(n - rec.target) <= SLIDER_TOLERANCE;
   } else {
     const got = captchaHash(String(id), answer);
     ok = got.length === rec.hash.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(rec.hash));

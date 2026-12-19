@@ -58,6 +58,9 @@ function assertStore(storeId, owner, opts) {
 }
 
 function addStore(rec, owner) {
+  return store.withFileLock(FILE, () => addStoreLocked(rec, owner));
+}
+function addStoreLocked(rec, owner) {
   rec = rec || {};
   const name = txt(rec.name);
   if (!name) return { ok: false, code: 'INVALID', msg: '店铺名必填' };
@@ -113,6 +116,9 @@ function addStore(rec, owner) {
 }
 
 function updateStore(id, patch, owner) {
+  return store.withFileLock(FILE, () => updateStoreLocked(id, patch, owner));
+}
+function updateStoreLocked(id, patch, owner) {
   const arr = loadAll();
   const i = arr.findIndex(x => x.id === id);
   if (i < 0) return { ok: false, code: 'NOT_FOUND', msg: '店铺不存在' };
@@ -173,6 +179,9 @@ function updateStore(id, patch, owner) {
 // 删除前先看有没有商品/订单挂着：有就拒绝，要求先归档/迁移，
 // 避免删店后商品变成「无主账」，报表再也对不上。
 function removeStore(id, owner) {
+  return store.withFileLock(FILE, () => removeStoreLocked(id, owner));
+}
+function removeStoreLocked(id, owner) {
   const arr = loadAll();
   const i = arr.findIndex(x => x.id === id);
   if (i < 0) return { ok: false, code: 'NOT_FOUND', msg: '店铺不存在' };

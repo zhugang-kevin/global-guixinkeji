@@ -1,6 +1,6 @@
 # 规芯全球跨境电商平台 · 当前架构与质量链路（2026-12-17）
 
-> 本文描述代码与目标架构，并非部署证明。以[本地复验](../audit/2026-12-18-retest.md)及[入口逐项清单](../audit/2026-12-18-routes.md)为准；历史单一商家材料不能当作平台默认值或经营数据。
+> 本文描述代码与目标架构，并非部署证明。以[本轮增量验收](../audit/2026-12-19-journey.md)及[入口逐项清单](../audit/2026-12-19-routes.md)为准；历史单一商家材料不能当作平台默认值或经营数据。
 
 ## 1. 分层与职责
 
@@ -23,13 +23,13 @@
 4. **落地页**：`landing-pages` → `merchant-landing`。平台 SSR 仅展示已发布快照；有真实问答才输出 FAQPage。表单进入对应商家询盘。Shopify Page 为独立发布通道，在 2026-10 通过 `metafields` 写 global.title_tag/description_tag 并核实字段，不查询不存在的 Page.seo。
 5. **内容分发**：`content-distribution` 多渠道文案 + UTM + 排期；人工复制/回填外部链接；不冒充自动登录第三方。
 6. **增长**：`growth-service` 信号/内容/询盘/实验/回访/经营账/30 天营收任务；`growth-mission` 计算计划/贡献/ROAS/CAC 与每日看板；预算超贡献或非所有者提交走审批。效果链直接汇总 `growth.json`、`business_flow.json`、`orders.json`、`settlements.json` 与任务自报，系统镜像事件只作对账、不重复计数。
-7. **账号与套餐**：独立 Supabase 认证负责注册/登录/找回/邮箱确认；账号首次激活日期 `activatedAt` 与到期日期 `expiresAt` 在仪表盘、套餐页与账号菜单实时刷新；三档套餐配额在服务端强制。
+7. **账号与套餐**：独立 Supabase 认证负责注册/登录/找回/邮箱确认；账号首次激活日期 `activatedAt` 与到期日期 `expiresAt` 在仪表盘、套餐页与账号菜单实时刷新；三档套餐配额在服务端强制。`plan-service` 按登录身份创建、排队、交付和验收服务。登录链接用 PKCE，注册确认不直接签发业务会话；受邀名单与已有账号规则见[独立身份手册](../runbooks/independent-auth-supabase.md)。
 8. **合规**：`shopify-compliance` 处理三类强制 Webhook；`customers/redact` 清理已识别的嵌套客户资料及重放载荷；`customers/data_request` 白名单导出；`shop/redact` 清理可定位的关联数据；删除记录写入 `deletion-ledger`，备份恢复时自动重放，避免已删除资料复活。
 
 ## 3. 契约与边界覆盖
 
 - 核心写端点走 `doWrite`/`exec.write`（契约→边界→治理→执行→哈希链→可观测→事件）。
-- 新模块边界归入已有域：`listing` 包含 `landing_pages`；`growth` 包含 `content_distributions`；`stores` 包含 `app_installations`。
+- 新模块边界归入已有域：`listing` 包含 `landing_pages`；`growth` 包含 `content_distributions` 和 `growth_retrospectives`；`auth` 包含 `service_requests`；`stores` 包含 `app_installations`。
 - 新增错误码登记 `support-core.js` 客服话术，避免未知码落到无话术。
 
 ## 4. 数据与安全

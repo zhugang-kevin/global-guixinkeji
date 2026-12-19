@@ -15,7 +15,7 @@ const PLANS = {
     services: [
       '平台核心功能：仪表盘、商品、内容与搜索优化、落地页、店铺、订单、结算、报关、物流、增长工作台、经营复盘',
       '新手引导、模板库和知识库',
-      '在线工单支持'
+      '在线工单支持：普通队列，查看回复、要求补充或确认验收'
     ],
     notes: '以自助入驻为主；不包含专属实施和代运营。'
   },
@@ -25,8 +25,8 @@ const PLANS = {
     limits: { stores: 10, landingPages: 15, distributionItems: 200 },
     services: [
       '包含启航版全部功能，店铺、落地页和内容分发额度更高',
-      '一次上线实施与使用培训协助',
-      '优先工单支持'
+      '一次上线实施与使用培训协助（每账号一次，以商家验收为准）',
+      '优先工单支持：排在普通队列之前，平台接单后可追踪结果'
     ],
     notes: '实施与培训按合同范围执行；不承诺销量、流量或平台审核结果。'
   },
@@ -36,7 +36,7 @@ const PLANS = {
     limits: { stores: 30, landingPages: 50, distributionItems: 500 },
     services: [
       '包含成长版全部功能，店铺、落地页和内容分发额度最高',
-      '专属实施对接、培训和阶段复盘',
+      '专属实施对接、培训和阶段复盘：专人接单，提交成果后由商家验收',
       '定制模板、接口或私有化部署按项目另行评估'
     ],
     notes: '服务内容与响应级别以合同为准；当前单账号模型不包含子账号。'
@@ -58,8 +58,8 @@ LIMITS.professional = PLANS.pro.limits;
 
 function canonical(id) {
   const raw = String(id || '').trim().toLowerCase();
-  const mapped = LEGACY_ALIASES[raw] || raw;
-  return PLANS[mapped] ? mapped : 'starter';
+  const mapped = Object.hasOwn(LEGACY_ALIASES, raw) ? LEGACY_ALIASES[raw] : raw;
+  return Object.hasOwn(PLANS, mapped) ? mapped : 'starter';
 }
 
 function getPlan(id) {
@@ -80,7 +80,8 @@ function planOf(owner) {
   const users = auth.loadUsers();
   const u = users.find((x) => String(x.username || '').toLowerCase() === String(owner || '').toLowerCase()
     || (x.email && String(x.email).toLowerCase() === String(owner || '').toLowerCase()));
-  return canonical((u && u.plan) || 'starter');
+  const plan = canonical(u && u.plan);
+  return plan === 'platform-owner' && u?.role !== 'superadmin' ? 'starter' : plan;
 }
 
 function limitsFor(owner) {

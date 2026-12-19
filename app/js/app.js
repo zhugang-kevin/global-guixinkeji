@@ -136,6 +136,7 @@
     // 统一账号票据：从规芯门户跳进来时，用一次性票据换本地会话。
     // 票据只用一次，先清掉地址栏参数，避免刷新时重复核销。
     var ssoTicket = new URLSearchParams(location.search).get('ticket');
+    if (ssoTicket && location.hostname === 'global.guixinkeji.cn') history.replaceState(null, '', location.pathname);
     if (ssoTicket && location.hostname !== 'global.guixinkeji.cn') {
       history.replaceState(null, '', location.pathname);
       if (global.OPCAuth) global.OPCAuth.renderAuth();

@@ -53,6 +53,11 @@ p = progress.get(owner);
 ok(step(p, 'store').percent === 50 && step(p, 'store').color === 'amber', '只有本地店铺记录时商店质量 50% 橙色', step(p, 'store'));
 const s2 = storeCore.addStore({ name: 'Shopify 店', platform: 'Shopify', status: 'active', shopifyDomain: 'demo-shop.myshopify.com' }, owner);
 ok(s2.ok === true, '创建已连接 Shopify 店铺', s2);
+ok(step(progress.get(owner), 'store').percent === 50, '手填域名不等于完成 OAuth 授权');
+ok(step(progress.get(owner), 'content').nextAction.view === 'landing', '没有落地页时跳到正确入口');
+const shopify = require('./shopify-service');
+const originalStatus = shopify.status;
+shopify.status = who => ({ connections: who === owner ? [{ shopDomain: 'demo-shop.myshopify.com', oauthVerifiedAt: new Date().toISOString() }] : [] });
 p = progress.get(owner);
 ok(step(p, 'store').percent === 100 && step(p, 'store').color === 'green', '连接 Shopify 后商店质量 100% 绿色', step(p, 'store'));
 
@@ -114,6 +119,40 @@ ok(badPeriod.ok === false && badPeriod.code === 'RETROSPECTIVE_PERIOD_INVALID', 
 const tooLong = retrospective.save(owner, { periodType: 'week', summary: 'x'.repeat(5000) });
 ok(tooLong.ok === false && tooLong.code === 'RETROSPECTIVE_CONTENT_TOO_LONG', '过长内容被拒绝', tooLong);
 
+shopify.status = originalStatus;
+ok(progress.qualityBand(99.8).percent === 99 && p.steps.every(s => s.done === (s.percent === 100)), '不提前显示完成或四舍五入到绿色');
+ok(step(p, 'growth').percent === 100, '入驻阶段以完成录入为准，不混淆经营成绩');
+const rd = require('./product-readiness');
+let calls = 0;
+const c = rd.listingCheck({ shopifyImages: [{}] }, { review: { check() { calls++; return { ok: true }; } } });
+ok(calls === 1 && c.missing.some(x => x.includes('图片')), '检查仅调用一次，空图不能得分');
+ok(rd.landingCheck({ status: 'published', unpublishedChanges: true }).missing.some(x => x.includes('发布')), '发布后有未发布变更不能报完成');
+const period = { periodType: 'custom', periodStart: '2026-12-19', periodEnd: '2026-12-19' };
+ok(!retrospective.save(owner, { ...period, periodStart: '2026-02-30', summary: '测试' }).ok, '无效自然日期被拒');
+const selected = () => retrospective.getFocus(owner, period).sections.find(s => s.key === 'goal');
+ok(selected().metrics.daysRecorded === 0 && selected().metrics.revenue === null, '区间外营收不得带入，缺失不当零');
+growth.recordMissionDaily(owner, { date: '2026-12-19', visits: 120, orders: 3, revenue: 250, adSpend: 0 }, { actor: owner, role: 'owner' });
+ok(selected().metrics.revenue === 250 && selected().metrics.revenueDelta === 50, '日期过滤后与等长上期比较');
+const report = retrospective.getFocus(owner, period);
+const goal = report.sections.find(s => s.key === 'goal');
+ok(goal.metrics.pacePct === 25 && goal.metrics.estimatedContribution === 112.5 &&
+  goal.status === 'warning', '按选定日期分摊目标，已录营收低于计划仍预警，贡献为估计值');
+growth.recordMissionDaily(owner, { date: '2026-12-20', visits: 200, orders: 3, revenue: 300, adSpend: 150 }, { actor: owner, role: 'owner' });
+const risk = retrospective.getFocus(owner, { ...period, periodStart: '2026-12-20', periodEnd: '2026-12-20' });
+ok(risk.focus[0].key === 'goal' && risk.focus[0].status === 'critical' && risk.focus[0].metrics.estimatedContribution === -15 &&
+  risk.focus[0].evidence.join(' ').includes('不是净利润'), '广告费虽小于营收，扣除计划成本后贡献为负仍是首要风险');
+ok(risk.suggestion.text.includes('核对') && !risk.suggestion.text.includes('？'), '建议包含下一步和复核标准，不把问题直接当行动');
+const nodes = require('./ecosystem-nodes'), settlement = require('./settlement-core');
+const oldOrders = nodes.listOrders, oldSettlements = settlement.list;
+nodes.listOrders = () => ['A','B','C'].map(storeId => ({ orderNo: 'same', storeId, createdAt: '2026-12-19T10:00:00Z' })).concat({ orderNo: 'old', createdAt: '2026-11-01' });
+settlement.list = () => [{ orderNo: 'same', storeId: 'A', status: 'reconciled' }, { orderNo: 'same', storeId: 'B', status: 'pending' }];
+const orders = retrospective.getFocus(owner, period).sections.find(s => s.key === 'orders').metrics;
+ok(orders.orders === 3 && orders.unwrittenSettlements === 1 && orders.pendingSettlements === 1, '仅比较本期订单，不跨店混算或把待核对当回款');
+nodes.listOrders = oldOrders; settlement.list = oldSettlements;
+const follow = { reviewId: saved.review.id, actionKey: 'goal', result: '核实实际记录' };
+ok(!retrospective.finish('another', follow).ok && !retrospective.finish(owner, { ...follow, result: ' ' }).ok, '不能越权或无结果结案');
+ok(retrospective.finish(owner, follow).ok && !retrospective.finish(owner, { ...follow, result: '覆盖' }).ok, '行动复核一次，不得覆盖结果');
+ok(retrospective.list(owner)[0].nextActions[0].result === follow.result, '行动结果持久可读');
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('\n结果：PASS ' + pass + ' / FAIL ' + fail);
 process.exit(fail ? 1 : 0);

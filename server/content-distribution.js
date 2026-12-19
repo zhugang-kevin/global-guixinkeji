@@ -97,6 +97,9 @@ function buildVariants(input) {
 }
 
 function create(owner, input) {
+  return store.withFileLock(FILE, () => createLocked(owner, input));
+}
+function createLocked(owner, input) {
   if (!owner) return { ok: false, code: 'OWNER_REQUIRED' };
   const arrBefore = loadAll();
   const quota = planLimits.assertQuota(owner, 'distributionItems', arrBefore.filter(x => x.owner === owner).length);
@@ -137,6 +140,9 @@ function create(owner, input) {
 }
 
 function updateVariant(owner, id, input) {
+  return store.withFileLock(FILE, () => updateVariantLocked(owner, id, input));
+}
+function updateVariantLocked(owner, id, input) {
   const b = input || {};
   const arr = loadAll();
   const rec = arr.find(x => x.owner === owner && x.id === id);
@@ -164,6 +170,9 @@ function updateVariant(owner, id, input) {
 }
 
 function remove(owner, id) {
+  return store.withFileLock(FILE, () => removeLocked(owner, id));
+}
+function removeLocked(owner, id) {
   const arr = loadAll();
   const i = arr.findIndex(x => x.owner === owner && x.id === id);
   if (i < 0) return { ok: false, code: 'DISTRIBUTION_NOT_FOUND', status: 404, msg: '分发包不存在或不属于当前账号' };

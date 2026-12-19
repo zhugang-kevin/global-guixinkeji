@@ -54,6 +54,19 @@ const mock = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1');
     const p = u.pathname;
     calls.push({ method: req.method, path: p, query: u.search, body, auth: req.headers.authorization || '', apikey: req.headers.apikey || '' });
+    if (p === '/auth/v1/otp') {
+      if (body.email === 'resend@example.test') return json(res, 400, { error_code: 'email_address_not_authorized' });
+      return json(res, 200, {});
+    }
+    if (p === '/auth/v1/token' && u.searchParams.get('grant_type') === 'pkce') {
+      const otp = calls.findLast(c => c.path === '/auth/v1/otp');
+      const digest = require('node:crypto').createHash('sha256').update(body.code_verifier || '').digest('base64url');
+      if (body.auth_code !== 'one-time-example' || !otp || digest !== otp.body.code_challenge || otp.used) {
+        return json(res, 400, { error_code: 'flow_state_expired' });
+      }
+      otp.used = true;
+      return json(res, 200, issueToken(otp.body.email));
+    }
     if (p === '/auth/v1/signup' && req.method === 'POST') {
       const email = String(body.email || '').toLowerCase();
       if (accounts.has(email)) return json(res, 422, { code: 422, error_code: 'user_already_exists', msg: 'User already registered' });
@@ -97,6 +110,7 @@ test.before(async () => {
   await new Promise(r => mock.listen(0, '127.0.0.1', r));
   base = 'http://127.0.0.1:' + mock.address().port;
   process.env.OPC_AUTH_PROVIDER = 'supabase';
+  process.env.GLOBAL_TEAM_EMAILS = 'new.user@example.com,legacy@example.com,owner@example.com,reset@example.com,nobody@example.com,confirm@example.com,portal-only@example.com,contract@example.test,wire@example.test,migration@example.test,waiting@example.test,resend@example.test,instant@example.test,owner-bootstrap@example.test,legacy-unbound@example.test,link@example.test';
   process.env.SUPABASE_URL = base;
   process.env.SUPABASE_ANON_KEY = 'test-anon-key';
   process.env.IDENTITY_URL = 'http://127.0.0.1:1';
@@ -440,9 +454,105 @@ test('未绑定独立账号的旧账号不能直接发送找回密码邮件', as
   const email = 'legacy-unbound@example.test';
   writeUsers([...usersFile(), { username: email, email, role: 'user', authorized: true, plan: 'starter', authProvider: 'sso' }]);
   const auth = require('./auth-core');
-  const sa = await auth.login({ username: 'superadmin', password: process.env.SUPERADMIN_PWD }, '127.0.0.1');
+  const local = await auth.login({ username: 'superadmin', password: process.env.SUPERADMIN_PWD }, '127.0.0.1');
+  assert.equal(local.ok, true);
+  assert.equal((await req('GET', '/api/auth/session', undefined, local.token)).status, 401);
+  const sa = (await req('POST', '/api/auth/login', { email: 'owner-bootstrap@example.test', password: 'bootstrap-pass-1' })).body;
   assert.equal(sa.ok, true);
   const out = await req('POST', '/api/admin/user/reset-password', { username: email }, sa.token);
   assert.equal(out.body.ok, false);
   assert.equal(out.body.code, 'ACCOUNT_MIGRATION_REQUIRED');
+});
+
+test('内测名单默认关闭，不接纳门户身份，不把未邀请的外部身份当 GLOBAL 注册', async () => {
+  const email = 'not-in-team@example.test';
+  const before = calls.length;
+  const res = await req('POST', '/api/auth/register', { email, password: 'test-only-123' });
+  assert.equal(res.status, 403);
+  assert.equal(res.body.code, 'TEAM_ONLY');
+  assert.equal(calls.length, before);
+  const auth = require('./auth-core');
+  const other = createAccount(email, 'test-only-123', true);
+  assert.equal(auth.bindSupabaseUser({ supabaseUser: other }).code, 'TEAM_ONLY');
+  assert.ok(!usersFile().some(x => x.email === email));
+  const portal = usersFile().find(x => x.email === 'legacy-unbound@example.test');
+  assert.equal(auth.bindSupabaseUser({ supabaseUser: { ...other, email: portal.email } }).code, 'ACCOUNT_CONFLICT');
+  assert.deepEqual(usersFile().find(x => x.email === portal.email), portal);
+  assert.equal(auth.ssoLogin({ email: 'new.user@example.com' }).ok, false);
+  const sso = auth.ssoLogin({ email: 'separate@example.test' });
+  assert.ok(sso.ok);
+  assert.equal((await req('GET', '/api/auth/session', undefined, sso.token)).status, 401);
+  const guest = await req('POST', '/api/auth/free-login', { email: 'new.user@example.com', password: accounts.get('new.user@example.com').password });
+  assert.ok(guest.body.ok && guest.body.token);
+  assert.equal(auth.authenticateToken(guest.body.token).authProvider, 'supabase');
+  const old = process.env.PUBLIC_BASE_URL;
+  try {
+    process.env.PUBLIC_BASE_URL = 'https://guixinkeji.cn';
+    assert.equal(new URL(require('./supabase-auth').config().resetRedirect).hostname, 'global.guixinkeji.cn');
+  } finally { if (!old) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = old; }
+});
+
+test('邮件链接只登录：同浏览器一次性交换、未付费仍受限、不返回上游凭证', async () => {
+  const email = 'link@example.test';
+  createAccount(email, 'test-only-123', true);
+  async function requestLink() {
+    const r = await fetch(origin + '/api/auth/email/login-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    assert.equal(r.status, 200);
+    const data = await r.json();
+    assert.equal(data.mailStatus, 'accepted');
+    assert.ok(!data.token && !data.delivered);
+    const cookie = r.headers.get('set-cookie');
+    assert.ok(cookie && /HttpOnly/i.test(cookie) && /Secure/i.test(cookie));
+    const otp = calls.findLast(c => c.path === '/auth/v1/otp');
+    assert.equal(otp.body.create_user, false);
+    assert.equal(otp.body.code_challenge_method.toLowerCase(), 's256');
+    assert.equal(new URLSearchParams(otp.query).get('redirect_to'), 'https://global.guixinkeji.cn/auth-callback.html');
+    return cookie.split(';')[0];
+  }
+  async function exchange(cookie) {
+    const r = await fetch(origin + '/api/auth/supabase/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ code: 'one-time-example' }) });
+    return r.json();
+  }
+  const first = await requestLink();
+  assert.equal((await exchange('')).ok, false);
+  assert.equal((await exchange(first)).code, 'NOT_AUTHORIZED');
+  writeUsers(usersFile().map(x => x.email === email ? { ...x, authorized: true, plan: 'pro' } : x));
+  const second = await requestLink();
+  const login = await exchange(second);
+  assert.ok(login.ok && login.token);
+  assert.equal(login.user.plan, 'pro');
+  assert.ok(!/access_token|refresh_token|accessToken|refreshToken/.test(JSON.stringify(login)));
+  assert.equal((await exchange(second)).ok, false);
+  assert.equal((await req('POST', '/api/auth/email/login-link', { email: 'resend@example.test' })).body.code, 'TEAM_ONLY');
+});
+
+test('独立身份：无团队名单不对外开放，不可在后台代建本地账号、改写已绑定邮箱或无限期开通', async t => {
+  // 另一组隔离访客，不共用前面十次注册的测试配额；保留原限流策略。
+  t.mock.method(require('./security-core'), 'clientIp', () => '192.0.2.22');
+  const team = process.env.GLOBAL_TEAM_EMAILS;
+  const email = 'link@example.test';
+  const sa = (await req('POST', '/api/auth/login', { email: 'owner-bootstrap@example.test', password: accounts.get('owner-bootstrap@example.test').password })).body;
+  assert.ok(sa.token);
+  try {
+    delete process.env.GLOBAL_TEAM_EMAILS;
+    const cfg = (await req('GET', '/api/config/public')).body.security;
+    assert.equal(cfg.registrationMode, 'team');
+    assert.equal(cfg.teamConfigured, false);
+    const posture = (await req('GET', '/api/admin/security/status', undefined, sa.token)).body.security;
+    assert.equal(posture.teamConfigured, false);
+    assert.ok(posture.warnings.some(w => w.includes('内测名单')));
+    assert.equal((await req('GET', '/api/auth/initial-credentials')).body.available, false);
+    const before = calls.length;
+    for (const path of ['register', 'email/login-link', 'email/resend', 'password-reset/request']) {
+      const res = await req('POST', '/api/auth/' + path, { email, password: 'local-test-only' });
+      assert.equal(res.body.code, 'TEAM_ONLY');
+    }
+    assert.equal(calls.length, before);
+    const login = await req('POST', '/api/auth/login', { email, password: accounts.get(email).password });
+    assert.equal(login.body.ok, true);
+    assert.equal((await req('POST', '/api/admin/users', { username: 'not-global', password: 'test-only-888' }, sa.token)).body.code, 'AUTH_PROVIDER_SUPABASE');
+    assert.equal((await req('POST', '/api/admin/user/email', { username: email, email: 'edited@example.test' }, sa.token)).body.code, 'AUTH_PROVIDER_SUPABASE');
+    assert.equal((await req('POST', '/api/admin/authorize', { username: email, authorized: true, plan: 'pro' }, sa.token)).body.ok, false);
+    assert.ok(!usersFile().some(u => u.username === 'not-global' || u.email === 'edited@example.test'));
+  } finally { process.env.GLOBAL_TEAM_EMAILS = team; }
 });

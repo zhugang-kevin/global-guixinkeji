@@ -26,6 +26,7 @@ test.before(async () => {
 });
 test.afterEach(() => {
   process.env.OPC_AUTH_PROVIDER = 'local';
+  delete process.env.GLOBAL_TEAM_EMAILS;
   for (const b of browsers.splice(0)) b.w.OPC.realtime.stop();
   for (const key of ['OPC_PUBLIC_MODE','OPC_CAPTCHA','OPC_REQUIRE_EMAIL_VERIFIED','OPC_EMAIL_ENDPOINT','OPC_EMAIL_KEY','OPC_EMAIL_FROM']) delete process.env[key];
 });
@@ -77,6 +78,7 @@ test('独立注册：等待确认时可体验；刷新仍用链接，不显示�
   const mail = require('./supabase-auth');
   process.env.OPC_AUTH_PROVIDER = 'supabase';
   const email = 'preview-link@example.test';
+  process.env.GLOBAL_TEAM_EMAILS = email;
   t.mock.method(mail, 'config', () => ({ configured: true }));
   const signup = t.mock.method(mail, 'signUp', async fields => ({
     ok: true, user: { id: 'smoke-link', email: fields.email }, verificationRequired: true,
@@ -122,6 +124,7 @@ test('独立认证未就绪：注册和找回均不误导提交，保留体验�
   assert.ok(!p.get('btn_rs_request'));
   assert.ok(p.get('reg_retry'));
   configured = true;
+  process.env.GLOBAL_TEAM_EMAILS = 'preview-recovery@example.test';
   p.click('reg_retry');
   await until(() => p.get('btn_rs_request'), '账号服务恢复');
   p.tab('register');
@@ -289,6 +292,9 @@ test('customer entry: register URL opens register tab and pending page lists thr
   const pending = page({ storage: { opc_pending: 'new-customer@example.test' }, publicSite: true });
   await until(() => pending.doc.querySelectorAll('#pending_price .plan-card').length === 3, '等待开通页显示三档套餐');
   assert.match(pending.get('pending_price').textContent, /启航版|成长版|旗舰版/);
+  assert.match(pending.get('pending_price').textContent, /在线工单/);
+  assert.match(pending.get('pending_price').textContent, /一次上线实施/);
+  assert.match(pending.get('pending_price').textContent, /阶段复盘/);
 });
 test('activated account with an empty store enters the dashboard, logs out visibly and logs back in', async () => {
   const email = 'returning@example.test';
@@ -424,4 +430,98 @@ test('platform account lands on the platform backend only, and slow health canno
   assert.equal(p.get('app').classList.contains('hidden'), false);
   p.click('btn_logout_top');
   await until(() => !p.w.OPC.session.get(), '账号退出');
+});
+
+test('内测注册与邮件登录提示明确；只发送邮箱、不自动注册、不影响密码输入', async t => {
+  process.env.OPC_AUTH_PROVIDER = 'supabase';
+  process.env.GLOBAL_TEAM_EMAILS = 'link@example.test';
+  t.mock.method(require('./supabase-auth'), 'config', () => ({ configured: true }));
+  let sent;
+  const p = page({ publicSite: true, intercept: (route, opts) => {
+    if (route !== '/api/auth/email/login-link') return;
+    sent = JSON.parse(opts.body);
+    return Response.json({ ok: true, mailStatus: 'accepted', note: '请在同一浏览器打开链接' });
+  } });
+  p.tab('register');
+  await until(() => p.get('reg_user'), '内测注册');
+  assert.match(p.get('auth_body').textContent, /仅限.*内测/);
+  p.tab('login');
+  p.fill('login_user', 'link@example.test');
+  p.fill('login_pwd', password);
+  p.click('btn_login_link');
+  await until(() => sent && /同一浏览器/.test(p.get('login_msg').textContent), '链接登录');
+  assert.deepEqual(sent, { email: 'link@example.test' });
+  assert.equal(p.get('login_pwd').value, password);
+  assert.equal(p.w.OPC.session.get(), '');
+});
+
+test('窄屏拼图：逻辑坐标与显示同步，第二指针与过期事件不改变当前题目', async () => {
+  process.env.OPC_CAPTCHA = '1';
+  const p = page({ intercept: route => route === '/api/auth/captcha' ? Response.json({
+    id: 'fixture-slider', kind: 'slider', width: 280, height: 140, pieceTop: 48,
+    pieceSize: 52, maxX: 216, bg: '<svg></svg>', piece: '<svg></svg>'
+  }) : undefined });
+  p.tab('register');
+  await until(() => p.get('reg_slide_piece'), '拼图');
+  const stage = p.doc.querySelector('.slide-stage'), piece = p.get('reg_slide_piece'), range = p.get('reg_slide_range');
+  stage.getBoundingClientRect = () => ({ width: 140 });
+  let released = null;
+  piece.setPointerCapture = () => {};
+  piece.releasePointerCapture = id => { released = id; };
+  piece.onpointerdown({ pointerId: 2, clientX: 0 });
+  piece.onpointermove({ pointerId: 3, clientX: 30 });
+  assert.equal(Number(range.value), 0);
+  piece.onpointermove({ pointerId: 2, clientX: 70 });
+  assert.equal(Number(range.value), 140);
+  assert.equal(piece.style.left, '50%');
+  piece.onpointerup({ pointerId: 2 });
+  assert.equal(released, 2);
+  range.value = '70'; range.oninput();
+  assert.equal(piece.style.left, '25%');
+  p.tab('login'); p.tab('register');
+  await until(() => p.get('reg_slide_piece') && p.get('reg_slide_piece') !== piece, '新题');
+  range.value = '99'; range.oninput();
+  assert.equal(piece.style.left, '25%');
+  assert.equal(Number(p.get('reg_slide_range').value), 0);
+});
+
+test('登录链接回跳：清除地址栏、只保存 GLOBAL 会话，未开通或失败不能进入工作台', async () => {
+  for (const status of [200, 403, 401]) {
+    const w = createSandbox();
+    w.document.body.innerHTML = '<div id="result"></div>';
+    w.location = { pathname: '/auth-callback.html', search: '?code=single-use', hash: '', replace(path) { this.to = path; } };
+    w.history = { replaceState() { w.location.search = ''; } };
+    w.URLSearchParams = URLSearchParams;
+    let sent;
+    w.fetch = async (route, o) => {
+      assert.equal(route, '/api/auth/supabase/exchange');
+      assert.equal(w.location.search, '');
+      sent = JSON.parse(o.body);
+      const user = { email: 'sample@example.test' };
+      return Response.json(status === 200 ? { ok: true, user, token: 'local-only' } :
+        status === 403 ? { ok: false, code: 'NOT_AUTHORIZED', user } : { ok: false, msg: '已过期' }, { status });
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(dir, 'js/auth-callback.js'), 'utf8'), w);
+    await until(() => w.location.to || /过期|开通/.test(w.document.getElementById('result').textContent), '回跳状态');
+    assert.deepEqual(sent, { code: 'single-use' });
+    assert.equal(w._storage.opc_token || '', status === 200 ? 'local-only' : '');
+    assert.equal(w.location.to || '', status === 200 ? '/' : '');
+  }
+});
+
+test('账号网关已配置但没有内测名单：保留密码登录，访客直接体验，无发信按钮', async t => {
+  process.env.OPC_AUTH_PROVIDER = 'supabase';
+  delete process.env.GLOBAL_TEAM_EMAILS;
+  delete process.env.OPC_BOOTSTRAP_ADMIN_EMAIL;
+  t.mock.method(require('./supabase-auth'), 'config', () => ({ configured: true }));
+  const p = page({ publicSite: true });
+  p.tab('register');
+  await until(() => p.get('reg_retry'), '内测未开放提示');
+  assert.match(p.get('auth_body').textContent, /内测名单/);
+  assert.ok(!p.get('btn_reg'));
+  p.tab('login');
+  assert.ok(p.get('btn_login') && !p.get('btn_login_link'));
+  p.click('btn_try');
+  await until(() => p.get('try_title'), '免登录试用');
+  assert.ok(!p.w.OPC.session.get());
 });

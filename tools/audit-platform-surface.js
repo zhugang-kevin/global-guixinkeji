@@ -105,7 +105,7 @@ for (const r of rows.sort((a,b) => a.start-b.start)) {
   const c = r.contract;
   put('|'+[r.start,r.method,r.route,r.kind,r.match ? r.id : r.id ? '需核对 '+r.id : '—',c ? c.module+' → '+c.target : '—'].join('|')+'|');
 }
-const target = path.join(root, 'docs/audit/2026-12-18-routes.md');
+const target = path.join(root, 'docs/audit/2026-12-19-routes.md');
 const output = doc.join('\n')+'\n';
 if (process.argv.includes('--write')) fs.writeFileSync(target, output);
 if (process.argv.includes('--check') && (!fs.existsSync(target) || fs.readFileSync(target, 'utf8').replace(/\r\n/g,'\n') !== output)) {

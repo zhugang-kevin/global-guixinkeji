@@ -263,7 +263,13 @@ function loadSessions() {
   return SESSIONS;
 }
 function persistSessions() {
-  try { store.save('sessions.json', SESSIONS, { durable: false }); } catch (e) { /* 会话落盘失败不阻断请求 */ }
+  // 冷启动后未访问会话时内存为空，不能用它覆盖上次运行留下的有效记录。
+  if (!sessionsLoaded) return;
+  try {
+    store.save('sessions.json', SESSIONS, { durable: false });
+    // 同步写已经包含最新续期、退出和吊销。取消排队的旧快照写，避免重载后再次落盘。
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  } catch (e) { /* 保留尚未执行的续期写入，存储层记录错误 */ }
 }
 function schedulePersist() {
   if (saveTimer) return;
@@ -736,6 +742,12 @@ function bindSupabaseUser(input) {
     return { ok: false, code: 'ACCOUNT_CONFLICT', msg: '同一邮箱存在多个旧账号，请联系平台负责人处理' };
   }
   if (!u) u = hit.user;
+  if (u && (u.ssoManaged || u.authProvider === 'sso')) {
+    return { ok: false, code: 'ACCOUNT_CONFLICT', msg: '此邮箱有门户历史记录，不能用于自动绑定。请联系 GLOBAL 负责人核对独立账号。' };
+  }
+  // 防止直接通过上游创建未经邀请的本地账号；已绑定的 GLOBAL 账号继续可用。
+  const mail = require('./supabase-auth');
+  if ((!u || !u.supabaseUserId) && !mail.inTeam(em)) return mail.teamOnly();
   if (u && u.supabaseUserId && String(u.supabaseUserId) !== id) {
     return { ok: false, code: 'ACCOUNT_CONFLICT', msg: '该邮箱已经绑定其他登录身份，请联系平台负责人' };
   }
@@ -798,6 +810,7 @@ function issueSession(u, paid, extra) {
   loadSessions();
   SESSIONS[token] = {
     username: u.username, role: u.role, authorized: paid, tier: paid ? 'paid' : 'free',
+    authProvider: u.authProvider || 'local',
     createdAt: now,
     expiresAt: Math.min(now + SESSION_TTL_MS, now + SESSION_ABSOLUTE_MS),
     absoluteExpiresAt: now + SESSION_ABSOLUTE_MS,
@@ -932,7 +945,7 @@ function authenticateToken(token) {
   // 滑动续期（不超过绝对上限）—— 桌面端长时间挂着不会被莫名踢下线
   const renewed = Math.min(now + SESSION_TTL_MS, s.absoluteExpiresAt);
   if (renewed !== s.expiresAt) { s.expiresAt = renewed; s.lastSeenAt = now; schedulePersist(); }
-  return { username: s.username, role: s.role, authorized: s.authorized, tier: s.tier || (s.authorized ? 'paid' : 'free'), expiresAt: s.expiresAt, ssoEmail: s.ssoEmail || '', dataOwner: s.dataOwner || s.ssoEmail || s.username, dataRole: s.dataRole || (s.role === 'superadmin' ? 'admin' : 'owner'), mfaSetup: !!s.mfaSetup };
+  return { username: s.username, role: s.role, authorized: s.authorized, tier: s.tier || (s.authorized ? 'paid' : 'free'), expiresAt: s.expiresAt, authProvider: s.authProvider || 'local', ssoEmail: s.ssoEmail || '', dataOwner: s.dataOwner || s.ssoEmail || s.username, dataRole: s.dataRole || (s.role === 'superadmin' ? 'admin' : 'owner'), mfaSetup: !!s.mfaSetup };
 }
 function requireSuperAdmin(token) {
   const s = authenticateToken(token);
@@ -1036,6 +1049,16 @@ async function createUser(token, { username, email, password, displayName }) {
   // 结果用户拿邮箱登录永远查不到账号，只能靠内部用户名，和界面承诺不一致。
   return registerUser({ username, email, password, displayName });
 }
+// 自然月按 UTC 顺延，月末落在目标月最后一天，不跨到下个月。
+function subscriptionEnd(start, months) {
+  const d = new Date(start);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return d.toISOString();
+}
 function authorizeUser(token, { username, authorized, paymentMethod, paymentNote, paymentAmount, plan, months }) {
   const chk = requireSuperAdmin(token);
   if (!chk.ok) return chk;
@@ -1057,17 +1080,15 @@ function authorizeUser(token, { username, authorized, paymentMethod, paymentNote
   }
   if (plan !== undefined && plan !== null && plan !== '') {
     const plans = require('./plan-limits');
-    if (!plans.PLAN_IDS.includes(String(plan))) return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
+    if (!plans.PLAN_IDS.includes(String(plan)) || plan === 'platform-owner') return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
     u.plan = plans.canonical(plan);
   }
-  // 订阅期：months 为有效月数（0 或缺省 = 永久授权）
+  // 兼容旧本地模式缺省期限；独立 GLOBAL 开通时必须给出有效月数。
   if (authorized) {
     if (months !== undefined && months !== null && months !== '') {
       const m = Number(months);
-      if (!Number.isFinite(m) || m <= 0) return { ok: false, code: 'INVALID', msg: 'months 必须为正数' };
-      const d = new Date();
-      d.setMonth(d.getMonth() + m);
-      u.expiresAt = d.toISOString();
+      if (!Number.isSafeInteger(m) || m <= 0 || m > 1200) return { ok: false, code: 'INVALID', msg: '订阅期必须是 1–1200 的整数月' };
+      u.expiresAt = subscriptionEnd(now, m);
     } else if (u.expiresAt === undefined || u.expiresAt === null) {
       u.expiresAt = null; // 永久
     }
@@ -1089,22 +1110,25 @@ function renewUser(token, { username, months, paymentAmount, paymentMethod, paym
   if (!u) return { ok: false, code: 'NOT_FOUND', msg: '用户不存在' };
   if (u.role === 'superadmin') return { ok: false, code: 'FORBIDDEN', msg: '不能续期超级管理员账号' };
   const m = Number(months);
-  if (!Number.isFinite(m) || m <= 0) return { ok: false, code: 'INVALID', msg: 'months 必须为正数' };
+  if (!Number.isSafeInteger(m) || m <= 0 || m > 1200) return { ok: false, code: 'INVALID', msg: '订阅期必须是 1–1200 的整数月' };
   // 续期必须先有有效授权（付费才能续）
   if (!u.authorized) return { ok: false, code: 'NOT_AUTHORIZED', msg: '该账号未激活，请先授权激活' };
   const base = (u.expiresAt && !isExpired(u)) ? new Date(u.expiresAt) : new Date();
-  base.setMonth(base.getMonth() + m);
-  u.expiresAt = base.toISOString();
+  u.expiresAt = subscriptionEnd(base, m);
   u.authorized = true;
   if (!u.activatedAt) u.activatedAt = u.authorizedAt || new Date().toISOString();
   u.authorizedAt = new Date().toISOString();
   u.authorizedBy = chk.session.username;
-  if (paymentAmount !== undefined && paymentAmount !== null && paymentAmount !== '') u.paymentAmount = Number(paymentAmount);
+  if (paymentAmount !== undefined && paymentAmount !== null && paymentAmount !== '') {
+    const amount = Number(paymentAmount);
+    if (!Number.isFinite(amount) || amount < 0) return { ok: false, code: 'INVALID', msg: '实收金额必须为非负数' };
+    u.paymentAmount = amount;
+  }
   if (paymentMethod !== undefined && paymentMethod !== '') u.paymentMethod = paymentMethod;
   if (paymentNote !== undefined && paymentNote !== '') u.paymentNote = paymentNote;
   if (plan !== undefined && plan !== null && plan !== '') {
     const plans = require('./plan-limits');
-    if (!plans.PLAN_IDS.includes(String(plan))) return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
+    if (!plans.PLAN_IDS.includes(String(plan)) || plan === 'platform-owner') return { ok: false, code: 'PLAN_INVALID', msg: '套餐不在支持清单内' };
     u.plan = plans.canonical(plan);
   }
   saveUsers(users);
@@ -1296,6 +1320,9 @@ function ssoLogin({ email, displayName, dataOwner, role, app }) {
   const users = loadUsers();
   let u = users.find(x => String(x.email || '').toLowerCase() === em)
     || users.find(x => String(x.username || '').toLowerCase() === em);
+  if (u && (u.authProvider === 'supabase' || u.supabaseUserId)) {
+    return { ok: false, code: 'SSO_DENIED', msg: 'GLOBAL 账号只能在独立站登录。' };
+  }
   if (u && (u.role === 'superadmin' || u.mfaEnabled)) {
     return { ok: false, code: 'MFA_REQUIRED', msg: '管理员账号请在本系统用密码 + 动态码登录' };
   }

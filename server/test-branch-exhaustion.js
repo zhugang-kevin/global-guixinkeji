@@ -110,7 +110,7 @@ const PUBLIC = new Set([
   // 安全入口：验证码、二次验证第二步、邮箱验证都不是已登录会话才能走的
   'GET /api/auth/captcha', 'POST /api/auth/mfa/verify', 'POST /api/auth/email/verify', 'POST /api/auth/email/resend',
   // 独立账号邮箱确认回调：没有平台会话，只带邮箱确认令牌
-  'POST /api/auth/supabase/exchange',
+  'POST /api/auth/supabase/exchange', 'POST /api/auth/email/login-link',
   // Shopify 服务器到服务器通知 / OAuth 回调：没有登录会话，只靠 HMAC/state 验签
   'POST /api/shopify/webhook', 'GET /api/shopify/oauth/callback'
 ]);
@@ -275,6 +275,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('GET', '/api/auth/captcha', null);
   setValid('POST', '/api/auth/mfa/verify', { mfaToken: 'NO-SUCH-CHALLENGE', code: '000000' });
   setValid('POST', '/api/auth/email/verify', { email: 'branch-probe@example.com', code: '000000' });
+  setValid('POST', '/api/auth/email/login-link', { email: 'link@example.test' });
   setValid('POST', '/api/auth/email/resend', { email: 'branch-probe@example.com' });
   setValid('GET', '/api/admin/mfa', null);
   setValid('POST', '/api/admin/mfa/setup', {});
@@ -367,6 +368,8 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('GET', '/api/shopify/compliance/requests', null);
   setValid('GET', '/api/theme-packages', null);
   setValid('GET', '/api/plans', null);
+  setValid('POST', '/api/plans/service', { action: 'create', kind: 'support', message: '协助核对' });
+  setValid('POST', '/api/retrospective/finish', { reviewId: 'missing', actionKey: 'goal', result: '已复核' });
   setValid('GET', '/api/onboarding/progress', null);
   setValid('GET', '/api/retrospective', null);
   setValid('POST', '/api/retrospective', { periodType: 'week', summary: '分支复盘', sections: { goal: { note: '检查', nextAction: '下一步' } } });
@@ -1324,6 +1327,25 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
       badRestore3.code === 'BACKUP_NOT_FOUND' && upd.n === 1 && noUpd.n === 1);
   }
 
+  {
+    const desk = require('./plan-service'), retro = require('./retrospective');
+    const merchant = { actor: 'branch_tenant', owner: 'branch_tenant', role: 'user' };
+    const ops = { actor: 'ops', role: 'superadmin' };
+    const create = { action: 'create', kind: 'support', message: '协助核对' };
+    const start = desk.write(merchant, create);
+    const id = start.ticket?.id;
+    const act = (ctx, action, message) => desk.write(ctx, { id, action, message });
+    ok('套餐工单重复提交、套餐限制、接单与交付验收', !!id &&
+      desk.write(merchant, create).ticket.id === id && !desk.write(merchant, { ...create, kind: 'review' }).ok &&
+      !act(merchant, 'claim').ok && act(ops, 'claim').ok && !act(ops, 'deliver', '').ok &&
+      act(ops, 'deliver', '已处理').ok && act(merchant, 'reopen', '请补充材料').ok &&
+      act(ops, 'deliver', '已补充材料').ok && act(merchant, 'confirm').ok &&
+      desk.read(ops).tickets.some(t => t.id === id && t.status === 'confirmed'));
+    const r = retro.save(merchant.owner, { periodType: 'month', sections: { goal: { nextAction: '核对记录' } } });
+    const action = { reviewId: r.review?.id, actionKey: 'goal', result: '已核对' };
+    ok('复盘行动按户复核且不能覆盖', !retro.finish('different-owner', action).ok &&
+      retro.finish(merchant.owner, action).ok && !retro.finish(merchant.owner, action).ok);
+  }
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();
   const covDir = process.env.OPC_BRANCH_COV_DIR;

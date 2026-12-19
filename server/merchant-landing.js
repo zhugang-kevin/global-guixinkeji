@@ -41,6 +41,9 @@ function normalizeFaqs(input) {
 }
 
 function save(owner, input) {
+  return store.withFileLock(FILE, () => saveLocked(owner, input));
+}
+function saveLocked(owner, input) {
   if (!owner) return { ok: false, code: 'OWNER_REQUIRED', msg: '缺少商家账号' };
   const b = input || {};
   const tpl = landingPages.get(String(b.templateSlug || ''));
@@ -97,6 +100,9 @@ function save(owner, input) {
 }
 
 function publishLocal(owner, id) {
+  return store.withFileLock(FILE, () => publishLocalLocked(owner, id));
+}
+function publishLocalLocked(owner, id) {
   const arr = loadAll();
   const rec = arr.find(x => x.owner === owner && x.id === id);
   if (!rec) return { ok: false, code: 'LANDING_NOT_FOUND', status: 404, msg: '落地页不存在或不属于当前账号' };
@@ -111,6 +117,9 @@ function publishLocal(owner, id) {
 }
 
 function remove(owner, id) {
+  return store.withFileLock(FILE, () => removeLocked(owner, id));
+}
+function removeLocked(owner, id) {
   const arr = loadAll();
   const i = arr.findIndex(x => x.owner === owner && x.id === id);
   if (i < 0) return { ok: false, code: 'LANDING_NOT_FOUND', status: 404, msg: '落地页不存在或不属于当前账号' };

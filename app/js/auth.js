@@ -172,6 +172,7 @@
         throw Error('注册配置不完整');
       }
       securityInfo = c.security;
+      enableLinkLogin();
       legalInfo = (c && c.legal) || null;
       if (OPC.applyLegal && legalInfo) OPC.applyLegal(legalInfo);
       renderLegal();
@@ -188,10 +189,11 @@
     });
   }
   function waitingForConfig(body, tab) {
-    var unavailable = isSupabaseAuth() && !securityInfo.emailConfigured;
+    var unavailable = isSupabaseAuth() && (!securityInfo.emailConfigured || securityInfo.teamConfigured === false);
     if (securityInfo && !unavailable) return false;
     body.innerHTML = '<div id="auth_wait" role="status" data-for="' + tab + '">' +
-      (unavailable ? '账号服务尚未就绪，暂时无法注册或找回密码。可以先打开上方样品体验，稍后重试或联系平台负责人。' :
+      (unavailable && securityInfo.emailConfigured ? '内测名单尚未设置，注册和邮件服务暂未开放。已有 GLOBAL 账号可用密码登录，其他访客可先体验样品。' :
+       unavailable ? '账号服务尚未就绪，暂时无法注册或找回密码。可以先打开上方样品体验，稍后重试或联系平台负责人。' :
         configFailed ? '暂时连不上账号服务。请检查网络后重试。' : '正在连接账号服务…') + '</div>' +
       (configFailed || unavailable ? '<button type="button" class="btn ghost" id="reg_retry">重新连接</button>' : '');
     var retry = document.getElementById('reg_retry');
@@ -204,7 +206,7 @@
   }
   function captchaHtml(kind) {
     return '<div class="field" id="' + kind + '_captcha_wrap" style="display:none;margin-top:10px">' +
-      '<label>人机验证（防止机器批量注册）</label>' +
+      '<label>人机验证</label>' +
       '<div class="captcha-row"><div class="captcha-img" id="' + kind + '_captcha_img">正在出题…</div>' +
       '<input id="' + kind + '_captcha_answer" inputmode="numeric" placeholder="算一下，填结果">' +
       '<button type="button" class="btn ghost sm" data-captcha="' + kind + '">换一题</button></div></div>';
@@ -232,26 +234,29 @@
       var box = document.getElementById(kind + '_captcha_img');
       if (!box) return;
       if (r.kind === 'slider') {
-        captchaState[kind] = { id: r.id, type: 'slider', offset: 0, moved: false };
+        var state = captchaState[kind] = { id: r.id, type: 'slider', offset: 0, moved: false };
+        function active() {
+          return state === captchaState[kind] && generation === img._generation && img === document.getElementById(kind + '_captcha_img');
+        }
         box.classList.add('slider');
         if (ans) ans.style.display = 'none';
         box.innerHTML =
-          '<div class="slide-stage" style="width:' + r.width + 'px;height:' + r.height + 'px">' +
+          '<div class="slide-stage" style="width:100%;max-width:' + r.width + 'px;aspect-ratio:' + r.width + '/' + r.height + '">' +
           '<div class="slide-bg">' + r.bg + '</div>' +
-          '<div class="slide-piece" id="' + kind + '_slide_piece" style="top:' + r.pieceTop + 'px;left:0">' + r.piece + '</div>' +
+          '<div class="slide-piece" id="' + kind + '_slide_piece" style="top:' + (100 * r.pieceTop / r.height) + '%;width:' + (100 * r.pieceSize / r.width) + '%;height:' + (100 * r.pieceSize / r.height) + '%;left:0">' + r.piece + '</div>' +
           '</div>' +
           '<input type="range" class="slide-range" id="' + kind + '_slide_range" min="0" max="' + r.maxX + '" value="0" aria-label="拖动拼图">' +
-          '<div class="slide-hint">按住拼图块拖到缺口；也可以拖动下面的滑块微调</div>';
+          '<div class="slide-hint">拖到缺口后提交。也可选中下方滑块，用方向键微调。</div>';
         var range = document.getElementById(kind + '_slide_range');
         var piece = document.getElementById(kind + '_slide_piece');
         var stage = box.querySelector('.slide-stage');
         function setSlider(x) {
           var st = captchaState[kind];
-          if (!st) return;
+          if (!active()) return;
           var max = Number(r.maxX) || 0;
           var val = Math.max(0, Math.min(max, Number(x) || 0));
           val = Math.round(val);
-          piece.style.left = val + 'px';
+          piece.style.left = (100 * val / r.width) + '%';
           if (range) range.value = String(val);
           st.offset = val; st.moved = true;
         }
@@ -259,24 +264,28 @@
         if (stage && piece) {
           var drag = null;
           piece.onpointerdown = function (ev) {
-            if (!ev || ev.button === 2) return;
+            if (!active() || drag || !ev || ev.isPrimary === false || (ev.button !== undefined && ev.button !== 0)) return;
             if (ev.preventDefault) ev.preventDefault();
             var st = captchaState[kind];
             if (!st) return;
             var rect = stage.getBoundingClientRect ? stage.getBoundingClientRect() : null;
             var scale = rect && rect.width ? (r.width / rect.width) : 1;
-            drag = { clientX: Number(ev.clientX) || 0, start: Number(st.offset) || 0, scale: scale };
+            drag = { id: ev.pointerId, clientX: Number(ev.clientX) || 0, start: Number(st.offset) || 0, scale: scale };
             if (piece.setPointerCapture && ev.pointerId !== undefined) { try { piece.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ } }
           };
           piece.onpointermove = function (ev) {
-            if (!drag) return;
+            if (!drag || drag.id !== ev.pointerId || !active()) return;
             if (ev.preventDefault) ev.preventDefault();
             setSlider(drag.start + ((Number(ev.clientX) || 0) - drag.clientX) * drag.scale);
           };
-          var endDrag = function () {
+          var endDrag = function (ev) {
+            if (!drag || ev.pointerId !== drag.id) return;
             drag = null;
-            if (piece.releasePointerCapture && piece._activePointer !== undefined) { try { piece.releasePointerCapture(piece._activePointer); } catch (e) { /* ignore */ } }
+            if (piece.releasePointerCapture && ev.pointerId !== undefined) {
+              try { piece.releasePointerCapture(ev.pointerId); } catch (e) { /* 浏览器已释放 */ }
+            }
           };
+          piece.onlostpointercapture = function (ev) { if (drag && ev.pointerId === drag.id) drag = null; };
           piece.onpointerup = endDrag;
           piece.onpointercancel = endDrag;
         }
@@ -402,6 +411,45 @@
     document.getElementById('mfa_code').addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
   }
 
+  function enableLinkLogin() {
+    var host = document.getElementById('login_link_box');
+    if (!host || !isSupabaseAuth() || !securityInfo.emailConfigured || securityInfo.teamConfigured === false || document.getElementById('btn_login_link')) return;
+    host.innerHTML = captchaHtml('link') +
+      '<button type="button" class="btn ghost" id="btn_login_link">用邮件链接登录</button>';
+    var btn = document.getElementById('btn_login_link');
+    btn.addEventListener('click', function () {
+      if (btn.disabled) return;
+      var msg = document.getElementById('login_msg');
+      var email = OPC.value('login_user').trim();
+      msg.style.display = 'block'; msg.className = 'alert info';
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = '请先填写已注册的 GLOBAL 内测邮箱。'; return; }
+      if (securityInfo.captchaRequired && !btn._challenged) {
+        btn._challenged = true;
+        prepareCaptcha('link');
+        btn.textContent = '发送登录链接';
+        msg.textContent = '先完成上方验证，再发送登录链接。无需填写密码。';
+        return;
+      }
+      var cap = captchaPayload('link');
+      if (!cap) { msg.textContent = '请先完成人机验证。'; return; }
+      btn.disabled = true;
+      msg.textContent = '正在请求登录链接…';
+      OPC.apiPost('/api/auth/email/login-link', Object.assign({ email: email }, cap)).then(function (r) {
+        if (!r || !r.ok || r.mailStatus !== 'accepted') throw { msg: '暂未确认发信，请重试。' };
+        msg.textContent = r.note;
+      }).catch(function (err) {
+        msg.className = 'alert danger'; msg.textContent = OPC.explain(err.code, err.msg);
+      }).finally(function () {
+        btn.disabled = false;
+        if (document.getElementById('btn_login_link') === btn && btn._challenged) {
+          btn._challenged = false;
+          btn.textContent = '用邮件链接登录';
+          document.getElementById('link_captcha_wrap').style.display = 'none';
+        }
+      });
+    });
+  }
+
   function showTab(tab) {
     // 自足性：外壳可能尚未渲染（首次进入 / 异步探活后才进入），此时先补渲染，
     // 避免"调用方必须先 renderAuth"这种隐式前置条件导致空指针。
@@ -424,18 +472,21 @@
         '<div class="field"><label for="login_user">邮箱或账号</label><input id="login_user" type="text" autocomplete="username" placeholder="注册时使用的邮箱或账号"></div>' +
         '<div class="field" style="margin-top:10px"><label for="login_pwd">密码</label><input id="login_pwd" type="password" autocomplete="current-password" placeholder="输入密码"></div>' +
         '<div class="btnrow" style="margin-top:14px"><button type="button" class="btn submit" id="btn_login">登 录</button></div>' +
+        '<div id="login_link_box" style="margin-top:8px"></div>' +
         '<div id="login_msg" role="alert" class="alert" style="display:none;margin-top:10px"></div>' +
-        '<p class="auth-intro">账号在本站独立注册和登录。还没有账号请点上方「注册」，忘记密码请点「找回密码」。</p>';
+        '<p class="auth-intro">GLOBAL 账号与主站分开。' + (officialSite || isSupabaseAuth() ? '注册与邮件仅限内测团队；其他访客可直接打开上方免费体验。' : '忘记密码请点「找回密码」。') + '</p>';
       document.getElementById('btn_login').addEventListener('click', doLogin);
+      enableLinkLogin();
       var pwd = document.getElementById('login_pwd');
       pwd.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
     } else if (tab === 'experience') {
       body.innerHTML = '<strong>免费体验区</strong>' +
-        '<p class="auth-intro">可以反复换样品、检查原图和试算成本。样品不会保存到店铺。需要连接自己的 Shopify 店铺？先注册并登录，再查看套餐和开通方式。</p>' +
+        '<p class="auth-intro">可以反复换样品、检查原图和试算成本。样品不会保存到店铺。正式店铺仅向已开通的 GLOBAL 账号开放。</p>' +
         '<button type="button" class="btn primary" id="experience_login">返回登录 / 注册</button>';
       document.getElementById('experience_login').addEventListener('click', function () { showTab('login'); });
     } else if (tab === 'register') {
       body.innerHTML =
+        (isSupabaseAuth() ? '<p class="alert info">仅限获邀内测团队注册。还没有邀请？上方体验区无需登录，也能检查原图、试写内容和估算利润。</p>' : '') +
         '<div class="field"><label for="reg_user">邮箱</label><input id="reg_user" type="email" autocomplete="username" placeholder="用于登录和找回密码"></div>' +
         '<div class="field" style="margin-top:10px"><label for="reg_pwd">密码（至少 6 位）</label><input id="reg_pwd" type="password" autocomplete="new-password" maxlength="200" placeholder="自己想一个，别用生日"></div>' +
         '<div class="field" style="margin-top:10px"><label for="reg_name">店铺名（可以不填）</label><input id="reg_name" type="text" placeholder="例如：小林手作"></div>' +
@@ -465,6 +516,7 @@
     if (waitingForConfig(body, 'reset')) return;
     if (isSupabaseAuth()) {
       body.innerHTML =
+        '<p class="auth-intro">仅限 GLOBAL 内测团队邮箱。主站密码不会改变。</p>' +
         '<div class="field"><label for="rs_email">注册时用的邮箱</label>' +
         '<input id="rs_email" type="email" autocomplete="username" placeholder="填写注册邮箱"></div>' +
         captchaHtml('rs') +
@@ -706,7 +758,9 @@
           var lim = pl.limits || {};
           return '<div class="plan-card"><div class="plan-card-head"><h3>' + OPC.esc(pl.label || pl.id) + '</h3><span>' + pr + '</span></div>' +
             '<div class="hint">' + OPC.esc(pl.tagline || '') + '</div>' +
-            '<div class="hint">店铺 ' + OPC.esc(lim.stores === undefined ? '—' : lim.stores) + ' · 落地页 ' + OPC.esc(lim.landingPages === undefined ? '—' : lim.landingPages) + ' · 内容分发 ' + OPC.esc(lim.distributionItems === undefined ? '—' : lim.distributionItems) + '</div></div>';
+            '<div class="hint">店铺 ' + OPC.esc(lim.stores === undefined ? '—' : lim.stores) + ' · 落地页 ' + OPC.esc(lim.landingPages === undefined ? '—' : lim.landingPages) + ' · 内容分发 ' + OPC.esc(lim.distributionItems === undefined ? '—' : lim.distributionItems) + '</div>' +
+            '<ul>' + (pl.services || []).map(function (item) { return '<li>' + OPC.esc(item) + '</li>'; }).join('') + '</ul>' +
+            '<div class="hint">' + OPC.esc(pl.notes || '') + '</div></div>';
         }).join('') + '</div>' : '';
         p.innerHTML = (cfg.paymentNote ? '<div class="hint">' + OPC.esc(cfg.paymentNote) + '</div>' : '') + planHtml +
           '<div class="hint">不向个人账户转账；对公付款方式与金额以平台负责人确认的合同/报价为准。</div>';

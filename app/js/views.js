@@ -213,7 +213,8 @@
       var freshUser = all[5] || OPC.session.user() || u;
       var k = kres.kpi || {};
       var stores = sres.stores || [];
-      var steps = (pg.steps || []).map(function (s) { return s; });
+      var validProgress = pg.ok && Array.isArray(pg.steps) && pg.steps.length && pg.overall && Number.isFinite(pg.overall.percent);
+      var steps = validProgress ? pg.steps : [];
       var overall = pg.overall || { percent: 0, color: 'red', label: '待启动 · 需重点完善' };
       var next = pg.next || null;
       var nextStep = next ? (steps.filter(function (s) { return s.key === next.key; })[0] || null) : null;
@@ -221,12 +222,13 @@
       var todo = steps.filter(function (s) { return !s.done; });
 
       var pr = document.getElementById('dash_progress');
-      if (pr) {
+      if (pr && !validProgress) pr.innerHTML = '<p role="alert">入驻进度暂不可用，没有更改你的记录。</p>';
+      if (pr && validProgress) {
         pr.innerHTML =
-          '<div class="qprog-head"><b>入驻进度 ' + OPC.esc(overall.percent) + '%</b>' +
+          '<div class="qprog-head"><b>入驻进度 ' + OPC.esc(overall.percent) + '% · 已完成 ' + done.length + '/' + steps.length + ' 步</b>' +
           '<span class="qband qband-' + OPC.esc(overall.color) + '">' + OPC.esc(overall.label) + '</span></div>' +
-          '<div class="qprog-bar"><span class="qbg-' + OPC.esc(overall.color) + '" style="width:' + Number(overall.percent || 0) + '%"></span></div>' +
-          '<div class="qprog-legend">颜色代表完成质量：100% 绿色 · 80–99% 蓝绿色 · 50–79% 橙色 · 50% 以下红色。点下方阶段可去补缺项。</div>';
+          '<div class="qprog-bar" role="progressbar" aria-label="入驻完成质量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Number(overall.percent) + '"><span class="qbg-' + OPC.esc(overall.color) + '" style="width:' + Number(overall.percent || 0) + '%"></span></div>' +
+          '<div class="qprog-legend">颜色代表完成质量：100% 绿色 · 80–99% 蓝绿色 · 50–79% 橙色 · 50% 以下红色。每一步补齐到 100% 才算完成；不代表销量或盈利。</div>';
       }
       var metaEl = document.getElementById('dash_meta');
       if (metaEl) {
@@ -248,7 +250,14 @@
       var heroT = document.getElementById('dash_next_title');
       var heroD = document.getElementById('dash_next_desc');
       var heroC = document.getElementById('dash_next_cta');
-      if (next) {
+      if (!validProgress || (!next && overall.percent !== 100)) {
+        if (heroT) heroT.textContent = '正在等待进度数据';
+        if (heroD) heroD.textContent = '暂时无法核对下一步，请重新读取。';
+        if (heroC) {
+          heroC.innerHTML = '<button type="button" class="btn primary" id="dash_retry">重新读取进度</button>';
+          document.getElementById('dash_retry').addEventListener('click', loadDash);
+        }
+      } else if (next) {
         if (heroT) heroT.textContent = next.title;
         if (heroD) heroD.textContent = nextStep && nextStep.missing && nextStep.missing.length
           ? nextStep.missing.join('；')
@@ -289,15 +298,15 @@
         kpi('报关 / 待发', (k.customsBatches || 0) + ' / ' + (k.pendingShipments || 0), '已报关单数 / 待发货数', (k.pendingShipments || 0) > 0 ? 'todo' : '');
 
       var dn = document.getElementById('dash_done'), dt = document.getElementById('dash_todo');
-      if (dn) dn.innerHTML = done.length
+      if (dn) dn.innerHTML = !validProgress ? '待核对' : done.length
         ? done.map(function (s) { return '<div class="dash-row done"><span class="tick">✓</span><b>' + OPC.esc(s.title) + '</b><span class="sub">' + OPC.esc(s.percent + '% · ' + s.label) + '</span><button type="button" class="btn ghost sm" data-act="go.' + OPC.esc(s.nextAction && s.nextAction.view || 'dash') + '">查看</button></div>'; }).join('')
         : '<p class="hint">还没完成任何一步。从上面的「下一步」开始。</p>';
-      if (dt) dt.innerHTML = todo.length
+      if (dt) dt.innerHTML = !validProgress ? '待核对' : todo.length
         ? todo.map(function (s) { return '<div class="dash-row todo"><span class="tick">○</span><b>' + OPC.esc(s.title) + '</b><span class="sub">' + OPC.esc((s.missing || []).join('；') || s.description) + '</span><button type="button" class="btn ghost sm" data-act="go.' + OPC.esc(s.nextAction && s.nextAction.view || 'dash') + '">' + OPC.esc((s.nextAction && s.nextAction.label) || '去做 →') + '</button></div>'; }).join('')
         : '<p class="hint">全部阶段已完成。有新任务时这里会出现提醒。</p>';
       var dnn = document.getElementById('dash_done_n'), dtn = document.getElementById('dash_todo_n');
-      if (dnn) dnn.textContent = done.length + ' 步';
-      if (dtn) dtn.textContent = todo.length + ' 步';
+      if (dnn) dnn.textContent = validProgress ? done.length + ' 步' : '—';
+      if (dtn) dtn.textContent = validProgress ? todo.length + ' 步' : '—';
 
       Shell.setStatus([
         { k: '当前', v: '仪表盘' },
@@ -1651,6 +1660,9 @@
     host.appendChild(el('div', '<div class="card"><header><h2>收款概览（你自己登记的）</h2>' +
       '<span class="desc">不是银行流水，也没和收款账户核对过</span></header><div class="body" id="admin_rev"></div></div>'));
 
+    host.appendChild(el('div', '<div class="card"><div class="body" id="admin_services">正在读取商家工单…</div></div>'));
+    loadServiceQueue();
+
     host.appendChild(el('div', '<div class="card"><header><h2>找回密码请求</h2>' +
       '<span class="desc">独立账号模式由邮箱自动发送找回邮件；未启用独立账号的站点才需要在这里转达重置码</span></header>' +
       '<div class="body tight" id="admin_resets"></div></div>'));
@@ -1678,25 +1690,24 @@
       '<span class="desc">看现状、开管理员二次验证；应用内加固不替代专业防护服务</span></header>' +
       '<div class="body" id="admin_sec">正在读取安全状态…</div></div>'));
 
-    // 独立账号模式下，商家账号由商家自助注册并由平台负责人开通，后台不再代建本地密码账号。
+    // 先确定身份模式。配置异常时不得显示本地代建密码表单。
     OPC.apiGet('/api/config/public', { auth: false }).then(function (cfg) {
-      if (!cfg || !cfg.security || cfg.security.authProvider !== 'supabase') return;
       var card = document.getElementById('admin_create_card');
-      if (!card) return;
-      card.innerHTML = '<header><h2>商家入驻方式</h2><span class="desc">独立账号模式</span></header>' +
-        '<div class="body"><div class="alert info" style="margin:0">商家请在登录页自行注册并完成邮箱确认。你可以在上方“商家账号”里设置套餐并开通；系统不再在后台代建本地密码账号。</div></div>';
-    }).catch(function () { /* 保持原本地模式表单 */ });
+      if (!card || !cfg || !cfg.security) return;
+      if (cfg.security.authProvider === 'local' && location.hostname !== 'global.guixinkeji.cn') {
+        card.innerHTML = '<header><h2>帮他建一个账号</h2></header><div class="body"><div class="form-grid c3">' +
+          field('账号', input('c_user', '给对方想一个')) +
+          field('密码', '<input id="c_pwd" type="password" placeholder="先给个临时密码">') +
+          field('店铺名', input('c_name', '他店里的名字')) +
+          field('操作', '<div class="row">' + btn('建好（先不开通）', 'act.admin.create', 'teal') + '</div>', '', 3) + '</div></div>';
+      }
+    }).catch(function () { /* 配置不可用时只显示独立账号说明 */ });
 
     host.appendChild(el('div', '<div class="card"><header><h2>数据备份与监控</h2>' +
       '<span class="desc">本机备份 + 健康检查；不是异地多机房备份</span></header><div class="body" id="admin_backup">正在读取备份状态…</div></div>'));
 
-    host.appendChild(el('div', '<div class="card" id="admin_create_card"><header><h2>帮他建一个账号</h2></header><div class="body">' +
-      '<div class="form-grid c3">' +
-      field('账号', input('c_user', '给对方想一个')) +
-      field('密码', '<input id="c_pwd" type="password" placeholder="先给个临时密码">') +
-      field('店铺名', input('c_name', '他店里的名字')) +
-      field('操作', '<div class="row">' + btn('建好（先不开通）', 'act.admin.create', 'teal') + '</div>', '', 3) +
-      '</div></div></div>'));
+    host.appendChild(el('div', '<div class="card" id="admin_create_card"><header><h2>内测入驻方式</h2></header>' +
+      '<div class="body">仅限获邀团队成员在 GLOBAL 自行注册并确认邮箱。请核对合同与到账信息后，选择对应套餐和月付或年付周期开通。后台不代建密码账号。</div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>备案信息（上线前填）</h2>' +
       '<span class="desc">登录页底部会显示公司主体、备案号与联系邮箱</span></header><div class="body">' +
@@ -1712,7 +1723,7 @@
       '</div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>对公付款说明</h2></header><div class="body">' +
-      '<div class="hint" style="margin-bottom:10px">只允许公司对公账户收款。商家在规芯门户登录且管理员勾选「付款」后才能看到对公账户；这里不要再放个人收款码。</div>' +
+      '<div class="hint" style="margin-bottom:10px">说明会在 GLOBAL 等待开通页展示。只接受公司对公付款，不要填写个人收款码、银行账号或敏感资料。</div>' +
       '<div class="form-grid">' +
       field('付款说明', '<textarea id="cfg_note" style="min-height:70px" placeholder="请只向公司对公账户转账，转账后把回单/流水号发给管理员。"></textarea>', '', 2) +
       '</div>' +
@@ -1742,7 +1753,10 @@
         ['运行模式', sec.publicMode ? '公网模式' : '本地模式', sec.publicMode ? 'info' : ''],
         ['加密访问', sec.httpsConfigured ? '已启用' : (sec.trustProxy ? '由入口加密' : '未启用'), (sec.httpsConfigured || sec.trustProxy) ? 'ok' : 'warn'],
         ['人机验证', sec.captchaRequired ? '强制' : '本地免打扰', sec.captchaRequired ? 'ok' : 'warn'],
-        ['邮箱验证', sec.authProvider === 'supabase' ? '独立账号邮件已启用' : (sec.emailConfigured ? '能发验证码' : '还没配置发信'), sec.emailConfigured ? 'ok' : 'warn'],
+        ['邮箱验证', sec.authProvider === 'supabase'
+          ? (!sec.emailConfigured ? '账号服务未配置' : sec.teamConfigured ? '团队内测 · 收件待验证' : '内测名单未设置')
+          : (sec.emailConfigured ? '能发验证码' : '还没配置发信'),
+          sec.emailConfigured && sec.teamConfigured !== false ? 'info' : 'warn'],
         ['管理员二次验证', sec.admin2faRequired ? '要求开启' : '可选', sec.admin2faRequired ? 'ok' : 'warn'],
         ['备份健康', b.healthy ? '正常' : '要处理', b.healthy ? 'ok' : 'warn'],
         ['操作记录', sec.hashchain && sec.hashchain.ok ? '完好' : '有问题', sec.hashchain && sec.hashchain.ok ? 'ok' : 'no'],
@@ -1839,11 +1853,12 @@
               var amt = '<input data-amt="' + OPC.esc(r.username) + '" placeholder="实收金额" style="width:76px;padding:3px 6px;font-size:11.5px">';
               var curPlan = r.plan === 'standard' || r.plan === 'basic' ? 'starter' : (r.plan === 'professional' ? 'pro' : (r.plan || 'starter'));
               var planSel = '<select data-plan="' + OPC.esc(r.username) + '" style="padding:3px 4px;font-size:11.5px">' + [['starter', '启航版'], ['pro', '成长版'], ['flagship', '旗舰版 / 服务机构版']].map(function (x) { return '<option value="' + x[0] + '"' + (curPlan === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
+              var termSel = '<select aria-label="订阅周期" data-term="' + OPC.esc(r.username) + '"><option value="1">月付 · 1 个月</option><option value="12">年付 · 12 个月</option></select>';
               var acts = (r.authorized
                 ? btn('停用', 'act.admin.authorize', 'danger sm', r.username + '|0') + btn('续期', 'act.admin.renew', 'teal sm', r.username)
                 : btn('开通', 'act.admin.authorize', 'teal sm', r.username + '|1')) +
                 btn('重置密码', 'act.admin.resetpwd', 'ghost sm', r.username);
-              return '<div class="row tight" style="justify-content:flex-end">' + planSel + pay + amt + acts + '</div>';
+              return '<div class="row tight" style="justify-content:flex-end">' + planSel + termSel + pay + amt + acts + '</div>';
             }
           }
         ]
@@ -2527,27 +2542,7 @@
     A('act.console.reload', function () { loadConsole(); });
     A('act.plan.reload', function () { loadPlan(); });
     A('act.retro.reload', function () { loadRetrospective(); });
-    A('act.retro.save', function () {
-      var summary = OPC.value('retro_summary');
-      var sections = {};
-      var notes = document.querySelectorAll('[data-retro-note]');
-      for (var i = 0; i < notes.length; i++) {
-        var key = notes[i].getAttribute('data-retro-note');
-        var actEl = document.querySelector('[data-retro-action="' + key + '"]');
-        sections[key] = {
-          note: notes[i].value || '',
-          nextAction: actEl ? (actEl.value || '') : ''
-        };
-      }
-      if (!summary && !Object.keys(sections).some(function (k) { return sections[k].note || sections[k].nextAction; })) {
-        OPC.toastWarn('请至少写下一条复盘结论或下一步动作');
-        return;
-      }
-      OPC.guard(OPC.apiPost('/api/retrospective', { periodType: OPC.value('retro_period') || 'week', summary: summary, sections: sections })).then(function (res) {
-        OPC.toastOk((res && res.note) || '复盘已保存');
-        loadRetrospective();
-      });
-    });
+    A('act.retro.save', saveRetrospective);
     A('go.growth', function () { Shell.navigate('growth'); });
     A('act.listings.bySales', function () {
       T.saveState('listings-sales', {});
@@ -3506,13 +3501,14 @@
       var body = {
         username: username, authorized: authorized,
         paymentMethod: payEl ? payEl.value.trim() : '',
-        paymentNote: authorized ? '已付费开通' : '已停用'
+        paymentNote: authorized ? '人工核对开通' : '已停用'
       };
       if (planEl && planEl.value) body.plan = planEl.value;
       if (authorized && amtEl && amtEl.value.trim() !== '') body.paymentAmount = amtEl.value.trim();
       if (authorized) {
-        var m = document.getElementById('cfg_months');
-        if (m && m.value.trim() !== '') body.months = m.value.trim();
+        var m = document.querySelector('[data-term="' + username + '"]');
+        if (!m || !m.value) { OPC.toastWarn('请选择订阅周期'); return; }
+        body.months = Number(m.value);
       }
       OPC.guard(OPC.apiPostCtx('/api/admin/authorize', body, '开通 / 停用账号')).then(function (res) {
         if (!res) return;
@@ -3523,8 +3519,9 @@
     A('act.admin.renew', function (username) {
       var amtEl = document.querySelector('[data-amt="' + username + '"]');
       var planEl = document.querySelector('[data-plan="' + username + '"]');
-      var m = document.getElementById('cfg_months');
-      var body = { username: username, months: (m && m.value.trim()) || 12 };
+      var m = document.querySelector('[data-term="' + username + '"]');
+      if (!m || !m.value) { OPC.toastWarn('请选择续期周期'); return; }
+      var body = { username: username, months: Number(m.value) };
       if (planEl && planEl.value) body.plan = planEl.value;
       if (amtEl && amtEl.value.trim() !== '') body.paymentAmount = amtEl.value.trim();
       OPC.guard(OPC.apiPostCtx('/api/admin/renew', body, '账号续期')).then(function (res) {
@@ -3674,7 +3671,7 @@
       if (sc) body.strictChangeContext = !!sc.checked;
       OPC.guard(OPC.apiPost('/api/admin/config', body)).then(function (res) {
         if (!res) return;
-        OPC.toastOk('已保存（商家只会在门户看到对公付款说明）');
+        OPC.toastOk('已保存，商家可在 GLOBAL 等待开通页查看付款说明。');
       });
     });
 
@@ -4951,6 +4948,95 @@
   function viewBlog(host) { global.OPCEditorial.viewBlog(host); }
   function viewCopy(host) { global.OPCEditorial.viewCopy(host); }
 
+  var serviceStates = { submitted: '待接单', claimed: '处理中', delivered: '待商家确认', confirmed: '已验收' };
+  var serviceActions = { create: '提交申请', claim: '接单', deliver: '提交交付结果', reopen: '请补充', confirm: '确认验收' };
+  var priorities = ['', '普通', '优先', '专属'];
+  function renderServices(box, data, reload) {
+    var options = data.options || [], tickets = data.tickets || [];
+    var available = options.filter(function (o) { return o.available; });
+    var title = data.admin ? '商家服务队列' : '申请服务';
+    function ticketHtml(t, i) {
+      var actions = [], needsText = false;
+      if (data.admin && t.status === 'submitted') actions.push('claim');
+      if (data.admin && t.status === 'claimed' && t.assignee === OPC.session.user().username) { actions.push('deliver'); needsText = true; }
+      if (!data.admin && t.status === 'delivered') { actions.push('confirm', 'reopen'); needsText = true; }
+      return '<article class="service-ticket"><div class="qprog-head"><b>' + OPC.esc(t.label) + ' · ' + priorities[t.priority] + '</b>' +
+        '<span class="pill ' + (t.status === 'confirmed' ? 'ok' : 'warn') + '">' + OPC.esc(serviceStates[t.status]) + '</span></div>' +
+        '<div class="hint">' + (data.admin ? OPC.esc(t.owner) + ' · ' : '') + OPC.esc(OPC.fmtDate(t.createdAt)) +
+        (t.assignee ? ' · 对接人：' + OPC.esc(t.assignee) : '') + '</div>' +
+        t.history.map(function (h) {
+          return '<p><b>' + OPC.esc(serviceActions[h.action]) + '</b> ' + OPC.esc(h.message) + '</p>';
+        }).join('') +
+        (needsText ? '<textarea data-service-reply id="service_reply_' + i + '" rows="2" maxlength="1500" aria-label="处理说明" placeholder="' +
+          (data.admin ? '填写实际交付内容或结果' : '如需补充，请说明缺少什么；验收时可留空') + '"></textarea>' : '') +
+        '<div class="btnrow">' + actions.map(function (act) {
+          return '<button type="button" class="btn ' + (act === 'reopen' ? 'ghost' : 'teal') + '" data-index="' + i +
+            '" data-service-action="' + act + '">' + serviceActions[act] + '</button>';
+        }).join('') + '</div></article>';
+    }
+    box.innerHTML = '<div class="qprog-head"><h3>' + title + '</h3>' +
+      '<button type="button" class="btn ghost sm" id="service_reload">刷新工单</button></div>' +
+      (data.admin ? '<p class="hint">先处理专属、优先工单，同级按提交时间排序。商家确认后才算验收。</p>' :
+        '<p class="hint">每类服务同时处理一张申请。请勿提供密码、密钥、客户或订单个人信息。</p>' +
+        '<ul>' + options.map(function (o) {
+          return '<li>' + OPC.esc(o.label) + ' · ' + (o.activeId ? '已有工单' : o.remaining === 0 ? '已使用' :
+            o.remaining === 1 ? '剩余 1 次' : '可申请') + '</li>';
+        }).join('') + '</ul>' +
+        (available.length ? '<div class="field"><label for="service_kind">选择服务</label>' +
+          select('service_kind', available.map(function (o) { return [o.kind, o.label]; })) +
+          '<div class="hint" id="service_detail"></div></div><div class="field"><label for="service_message">需要什么帮助？</label>' +
+          '<textarea id="service_message" rows="3" maxlength="1500"></textarea></div>' +
+          '<button type="button" class="btn primary" id="service_create">提交申请</button>' : '')) +
+      '<div id="service_status" role="status"></div>' + (tickets.length ? tickets.map(ticketHtml).join('') : '<p class="hint">暂无工单。</p>');
+    var kind = box.querySelector('#service_kind');
+    var msg = box.querySelector('#service_status');
+    function sendService(button, action, row) {
+      if (button.disabled) return;
+      var payload = { action: action };
+      if (action === 'create') { payload.kind = kind.value; payload.message = OPC.value('service_message'); }
+      else { payload.id = tickets[row].id; payload.message = OPC.value('service_reply_' + row); }
+      if (['create', 'deliver', 'reopen'].indexOf(action) >= 0 && !payload.message) {
+        msg.textContent = '请先填写说明。'; return;
+      }
+      button.disabled = true;
+      OPC.apiPost('/api/plans/service', payload).then(function (r) {
+        if (!r || !r.ok || !r.ticket) throw { msg: '未确认处理结果，请先刷新查看。' };
+        if (document.getElementById(box.id) !== box) return;
+        OPC.toastOk(r.duplicate ? '已显示原工单，未重复提交。' : '已更新：' + serviceStates[r.ticket.status]);
+        reload();
+      }).catch(function (err) {
+        msg.textContent = err.msg || '操作未完成。请检查网络后重试。';
+        OPC.toastErr(msg.textContent);
+      }).finally(function () { button.disabled = false; });
+    }
+    box.querySelector('#service_reload').addEventListener('click', reload);
+    if (kind) {
+      kind.value = available[0].kind;
+      function detail() {
+        var item = available.filter(function (o) { return o.kind === kind.value; })[0];
+        box.querySelector('#service_detail').textContent = item ? item.detail : '';
+      }
+      kind.addEventListener('change', detail); detail();
+      var create = box.querySelector('#service_create');
+      create.addEventListener('click', function () { sendService(create, 'create'); });
+    }
+    box.querySelectorAll('[data-service-action]').forEach(function (button) {
+      button.addEventListener('click', function () { sendService(button, button.getAttribute('data-service-action'), Number(button.getAttribute('data-index'))); });
+    });
+  }
+  function loadServiceQueue() {
+    var box = document.getElementById('admin_services');
+    if (!box) return;
+    OPC.apiGet('/api/plans').then(function (r) {
+      if (box !== document.getElementById('admin_services')) return;
+      if (!r.service || !r.service.admin) throw Error();
+      renderServices(box, r.service, loadServiceQueue);
+    }).catch(function () {
+      box.innerHTML = '<p role="alert">工单暂未载入。</p><button type="button" class="btn ghost">重新读取</button>';
+      box.querySelector('button').addEventListener('click', loadServiceQueue);
+    });
+  }
+
   function viewPlan(host) {
     host.innerHTML = pageHead('套餐与用量',
       '查看当前套餐、服务内容和额度使用情况。价格与服务以合同为准，系统不会自动扣款。',
@@ -4969,8 +5055,9 @@
   function loadPlan() {
     var box = document.getElementById('plan_body');
     if (!box) return;
-    OPC.guard(OPC.apiGet('/api/plans')).then(function (res) {
-      if (!document.getElementById('plan_body')) return;
+    OPC.apiGet('/api/plans').then(function (res) {
+      if (box !== document.getElementById('plan_body')) return;
+      if (!res || !res.current || !res.service) throw { msg: '套餐服务信息不完整，请刷新。' };
       var cur = res.current || {}, usage = res.usage || {}, plans = res.plans || [];
       var price = cur.price ? ('建议价 ' + cur.price.monthly + ' 元/月 或 ' + cur.price.yearly + ' 元/年') : '内部账号';
       var status = cur.authorized
@@ -4991,6 +5078,7 @@
         '</div>' +
         '<div class="plan-services"><b>当前套餐包含的服务</b><ul>' + (cur.services || []).map(function (s) { return '<li>' + OPC.esc(s) + '</li>'; }).join('') + '</ul>' +
         (cur.notes ? '<div class="hint">' + OPC.esc(cur.notes) + '</div>' : '') + '</div>' +
+        '<section class="service-desk" id="merchant_services"></section>' +
         '<div class="plan-grid">' + plans.map(function (p) {
           var pr = p.price ? ('<b>' + p.price.monthly + ' 元/月</b><span>或 ' + p.price.yearly + ' 元/年</span>') : '<b>内部账号</b>';
           var lim = p.limits || {};
@@ -5001,64 +5089,163 @@
             (p.notes ? '<div class="hint">' + OPC.esc(p.notes) + '</div>' : '') + '</div>';
         }).join('') + '</div>';
       box.innerHTML = html;
+      renderServices(document.getElementById('merchant_services'), res.service, loadPlan);
     }).catch(function (e) {
       if (box) box.innerHTML = '<div class="alert danger">读取套餐失败：' + OPC.esc((e && e.msg) || '请稍后重试') + '</div>';
     });
   }
 
-  var RETRO_STATUS = { critical: ['danger', '需立即处理'], warning: ['warn', '需关注'], missing: ['warn', '缺数据'], ok: ['ok', '正常'] };
+  var RETRO_STATUS = { critical: ['danger', '立即核对'], warning: ['warn', '需关注'], missing: ['warn', '缺数据'], ok: ['ok', '正常'] };
   function viewRetrospective(host) {
-    host.innerHTML = pageHead('经营复盘',
-      '复盘不是写感想：先看真实数据和缺口，再写原因与下一步动作。没有数据的地方会如实标出。',
+    host.innerHTML = pageHead('经营复盘', '先确定要解决的问题，记录一个具体行动。下次回来，用实际结果检查它有没有用。',
       btn('刷新', 'act.retro.reload', 'ghost'));
-    host.appendChild(el('div', '<div id="retro_focus">正在读取真实数据…</div>'));
-    host.appendChild(el('div', '<div id="retro_form" style="margin-top:14px"></div>'));
-    host.appendChild(el('div', '<div id="retro_history" style="margin-top:14px"></div>'));
+    host.appendChild(el('div', '<div class="row retro-period">' +
+      '<div class="field"><label for="retro_period">复盘周期</label>' +
+      select('retro_period', [['week', '本周'], ['month', '本月'], ['custom', '自定义']]) + '</div>' +
+      '<div id="retro_dates" hidden><label>从 <input type="date" id="retro_from"></label> <label>至 <input type="date" id="retro_to"></label>' +
+      '<button class="btn ghost sm" id="retro_query" type="button">查看这段时间</button></div></div>' +
+      '<div id="retro_focus" aria-live="polite">正在读取真实数据…</div>' +
+      '<div id="retro_form" style="margin-top:14px"></div><div id="retro_history" style="margin-top:14px"></div>'));
+    var period = document.getElementById('retro_period');
+    period.value = 'week';
+    period.addEventListener('change', function () {
+      document.getElementById('retro_dates').hidden = period.value !== 'custom';
+      loadRetrospective();
+    });
+    document.getElementById('retro_query').addEventListener('click', function () { loadRetrospective(); });
+    ['retro_from', 'retro_to'].forEach(function (name) {
+      document.getElementById(name).addEventListener('change', function () { loadRetrospective(); });
+    });
     loadRetrospective();
   }
-  function loadRetrospective() {
-    var focusBox = document.getElementById('retro_focus');
-    if (!focusBox) return;
-    OPC.guard(OPC.apiGet('/api/retrospective')).then(function (res) {
-      if (!document.getElementById('retro_focus')) return;
-      var focus = res.focus || [], sections = res.sections || [], history = res.history || [];
-      var focusHtml = '<div class="card"><header><h2>本期先看这些</h2><span class="desc">按真实数据排序的重点</span></header><div class="body">' +
-        (focus.length ? '<div class="retro-focus-grid">' + focus.map(function (f) {
-          var st = RETRO_STATUS[f.status] || ['info', f.status || '提示'];
-          return '<div class="retro-focus-card"><div class="retro-focus-head"><span class="pill ' + st[0] + '">' + OPC.esc(st[1]) + '</span><b>' + OPC.esc(f.title) + '</b></div>' +
-            '<div class="retro-question">' + OPC.esc(f.question || '') + '</div>' +
-            '<ul>' + (f.evidence || []).map(function (x) { return '<li>' + OPC.esc(x) + '</li>'; }).join('') + '</ul>' +
-            (f.next ? btn(f.next.label, 'go.' + f.next.view, 'teal sm') : '') + '</div>';
-        }).join('') + '</div>' : '<div class="alert ok">本期真实数据没有明显缺口，可以按下面的问题做持续优化。</div>') +
-        '</div></div>';
-      focusBox.innerHTML = focusHtml;
-
-      var form = document.getElementById('retro_form');
-      form.innerHTML = '<div class="card"><header><h2>写下本期复盘</h2><span class="desc">保存时会记录当时的真实数据和缺口</span></header><div class="body">' +
-        '<div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap"><div class="field" style="min-width:160px"><label>复盘周期</label>' +
-        select('retro_period', [['week', '本周'], ['month', '本月']], '') + '</div></div>' +
-        '<div class="field" style="margin-top:10px"><label for="retro_summary">本期总结（可以先写一句最重要的结论）</label>' +
-        '<textarea id="retro_summary" rows="3" placeholder="例如：本周流量有起色，但商品页还没有解决信任说明；下周先补主图和问答。"></textarea></div>' +
-        sections.map(function (s) {
-          return '<div class="retro-section" data-section="' + OPC.esc(s.key) + '"><div class="retro-section-head"><b>' + OPC.esc(s.title) + '</b><span class="hint">' + OPC.esc(s.question || '') + '</span></div>' +
-            '<div class="hint">' + OPC.esc((s.evidence || []).join('；')) + '</div>' +
-            '<div class="row" style="gap:10px;flex-wrap:wrap;margin-top:6px"><div class="field" style="flex:1;min-width:220px"><label>发现 / 原因</label><input data-retro-note="' + OPC.esc(s.key) + '" placeholder="写你看到的真实情况"></div>' +
-            '<div class="field" style="flex:1;min-width:220px"><label>下一步动作</label><input data-retro-action="' + OPC.esc(s.key) + '" placeholder="谁在什么时候做什么"></div></div></div>';
-        }).join('') +
-        '<div class="btnrow" style="margin-top:12px">' + btn('保存复盘', 'act.retro.save', 'primary') + '</div>' +
-        '<div class="hint" style="margin-top:6px">没有真实数据支撑的判断请不要写成结论；缺失的数据先补，再复盘。</div></div></div>';
-
-      var hist = document.getElementById('retro_history');
-      hist.innerHTML = '<div class="card"><header><h2>历史复盘</h2><span class="desc">按保存时间倒序</span></header><div class="body' + (history.length ? ' tight' : '') + '">' +
-        (history.length ? history.map(function (r) {
-          return '<div class="retro-history-row"><div><b>' + OPC.esc(r.periodStart + ' ~ ' + r.periodEnd) + '</b><span class="hint"> · ' + OPC.esc(OPC.fmtDate(r.createdAt)) + '</span></div>' +
-            '<div style="margin-top:4px">' + OPC.esc(r.summary || '（未填写总结）') + '</div>' +
-            (r.nextActions && r.nextActions.length ? '<div class="hint" style="margin-top:4px">下一步：' + OPC.esc(r.nextActions.map(function (a) { return a.text; }).join('；')) + '</div>' : '') +
-            '</div>';
-        }).join('') : '<div style="padding:14px 18px"><div class="alert info" style="margin:0">还没有保存过复盘记录。先处理上面的缺项，再写第一条。</div></div>') +
-        '</div></div>';
-    }).catch(function (e) {
-      if (focusBox) focusBox.innerHTML = '<div class="card"><div class="body"><div class="alert danger">读取复盘数据失败：' + OPC.esc((e && e.msg) || '请稍后重试') + '</div></div></div>';
+  function retroEntries() {
+    var sections = {};
+    document.querySelectorAll('[data-retro-note]').forEach(function (note) {
+      var key = note.getAttribute('data-retro-note');
+      var field = document.querySelector('[data-retro-action="' + key + '"]');
+      sections[key] = { note: note.value || '', nextAction: field ? field.value || '' : '' };
+    });
+    return { sections: sections, summary: OPC.value('retro_summary') };
+  }
+  function saveRetrospective() {
+    var box = document.getElementById('retro_focus'), button = document.getElementById('retro_save');
+    if (!box || !button || button.disabled || !box._period) return;
+    var data = retroEntries();
+    if (!data.summary && !Object.keys(data.sections).some(function (k) { return data.sections[k].note.trim() || data.sections[k].nextAction.trim(); })) {
+      OPC.toastWarn('请至少写下一条复盘结论或下一步动作'); return;
+    }
+    var p = box._period;
+    data.periodType = p.periodType; data.periodStart = p.periodStart; data.periodEnd = p.periodEnd;
+    button.disabled = true;
+    OPC.apiPost('/api/retrospective', data).then(function (res) {
+      if (!res || !res.ok || !res.review || !res.review.id) throw { msg: '尚未确认保存结果，请刷新核对。' };
+      if (button !== document.getElementById('retro_save')) return;
+      OPC.toastOk(res.note || '复盘已保存');
+      delete box._drafts[box._key];
+      loadRetrospective(true);
+    }).catch(function (err) { OPC.toastErr(err.msg || '未保存，请保留内容并重试。'); })
+      .finally(function () { button.disabled = false; });
+  }
+  function retroHistory(history) {
+    var hist = document.getElementById('retro_history');
+    var pending = history.reduce(function (n, r) { return n + (r.nextActions || []).filter(function (a) { return !a.finishedAt; }).length; }, 0);
+    hist.innerHTML = '<div class="card"><header><h2>历史复盘 · ' + pending + ' 项待复核</h2><span class="desc">全部周期，按保存时间倒序</span></header><div class="body">' +
+      (history.length ? history.map(function (r, i) {
+        return '<div class="retro-history-row"><b>' + OPC.esc(r.periodStart + ' 至 ' + r.periodEnd) + '</b> · ' + OPC.esc(r.summary || '未填写总结') +
+          '<details><summary>查看保存时的事实和判断</summary>' + ((r.snapshot && r.snapshot.sections) || []).map(function (s) {
+            var note = (r.sections || {})[s.key];
+            return '<p><b>' + OPC.esc(s.title) + '</b> ' + OPC.esc((s.evidence || []).join('；')) + '</p>' +
+              (note && note.note ? '<p>判断：' + OPC.esc(note.note) + '</p>' : '');
+          }).join('') + '</details>' +
+          (r.nextActions || []).map(function (a, j) {
+            var id = 'retro_result_' + i + '_' + j;
+            return '<div class="retro-follow"><b>' + OPC.esc(a.text) + '</b>' +
+              (a.finishedAt ? '<p>已复核 · ' + OPC.esc(OPC.fmtDate(a.finishedAt)) + '：' + OPC.esc(a.result) + '</p>' :
+                '<label for="' + id + '">实际做了什么，结果如何？</label><input id="' + id + '" data-retro-result="1" maxlength="1500">' +
+                '<button class="btn ghost sm" type="button" data-retro-finish="' + id + '" data-review="' + i + '" data-item="' + j + '">记录复核结果</button>') + '</div>';
+          }).join('') + '</div>';
+      }).join('') : '<div class="alert info">还没有保存过复盘记录。先从上面的建议开始。</div>') + '</div></div>';
+    hist.querySelectorAll('[data-retro-finish]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (button.disabled) return;
+        var review = history[Number(button.getAttribute('data-review'))];
+        var action = review.nextActions[Number(button.getAttribute('data-item'))];
+        var result = OPC.value(button.getAttribute('data-retro-finish'));
+        if (!result) { OPC.toastWarn('请先写下实际结果。'); return; }
+        button.disabled = true;
+        OPC.apiPost('/api/retrospective/finish', { reviewId: review.id, actionKey: action.key, result: result }).then(function (r) {
+          if (!r || !r.ok || !r.review) throw { msg: '没有确认保存结果。' };
+          if (hist !== document.getElementById('retro_history')) return;
+          var input = document.getElementById(button.getAttribute('data-retro-finish'));
+          if (!input || !button.parentNode) return;
+          button.parentNode.textContent = action.text + ' · 已复核：' + result;
+          var h2 = hist.querySelector('h2');
+          if (h2) h2.textContent = '历史复盘 · ' + (--pending) + ' 项待复核';
+        }).catch(function (err) { OPC.toastErr(err.msg || '复核未保存，请重试。'); })
+          .finally(function () { button.disabled = false; });
+      });
+    });
+  }
+  function loadRetrospective(clear) {
+    var focusBox = document.getElementById('retro_focus'), form = document.getElementById('retro_form');
+    if (!focusBox || !form) return;
+    var generation = focusBox._generation = (focusBox._generation || 0) + 1;
+    var drafts = focusBox._drafts = focusBox._drafts || {};
+    if (clear !== true && focusBox._key && document.getElementById('retro_summary')) drafts[focusBox._key] = retroEntries();
+    focusBox._period = null;
+    form.textContent = '';
+    var type = OPC.value('retro_period') || 'week', query = '?periodType=' + encodeURIComponent(type);
+    if (type === 'custom') {
+      var start = OPC.value('retro_from'), end = OPC.value('retro_to');
+      if (!start || !end || start > end) { focusBox.textContent = '请选择有效的开始和结束日期。'; return; }
+      query += '&periodStart=' + encodeURIComponent(start) + '&periodEnd=' + encodeURIComponent(end);
+    }
+    focusBox.textContent = '正在核对记录…';
+    function active() { return focusBox === document.getElementById('retro_focus') && generation === focusBox._generation; }
+    OPC.apiGet('/api/retrospective' + query).then(function (res) {
+      if (!active()) return;
+      if (!res || !res.ok || !res.period || !res.suggestion || !res.sections || !res.sections.length) throw { msg: '缺少周期或复盘数据' };
+      var p = focusBox._period = res.period;
+      var key = focusBox._key = [p.periodType, p.periodStart, p.periodEnd].join(':');
+      var draft = drafts[key] || { sections: {}, summary: '' };
+      var first = res.focus[0] || res.sections[0];
+      focusBox.innerHTML = '<div class="card"><header><h2>本期先看这些</h2><span class="desc">' + OPC.esc(p.periodStart + ' 至 ' + p.periodEnd) +
+        ' · 对比 ' + OPC.esc(p.previousStart + ' 至 ' + p.previousEnd) + '</span></header><div class="body">' +
+        '<div class="retro-lead"><b>先做这一件 · ' + OPC.esc(first.title) + '</b><p>' + OPC.esc(first.question) + '</p>' +
+        '<div class="btnrow">' + btn(first.next.label, 'go.' + first.next.view, 'teal') +
+        '<button type="button" class="btn ghost" id="retro_suggest">填入建议行动</button></div></div>' +
+        '<p class="hint">日期按 UTC。目标取当前计划的日记录；订单按台账新增日期，回款按当前对账状态。商品、内容与履约显示当前情况，不是历史统计。</p>' +
+        '<div class="retro-focus-grid">' + res.sections.map(function (s) {
+          var st = RETRO_STATUS[s.status] || ['info', '待核对'];
+          return '<div class="retro-focus-card"><div class="retro-focus-head"><span class="pill ' + st[0] + '">' + st[1] + '</span><b>' +
+            OPC.esc(s.title) + '</b></div><ul>' + s.evidence.map(function (x) { return '<li>' + OPC.esc(x) + '</li>'; }).join('') +
+            '</ul>' + btn(s.next.label, 'go.' + s.next.view, 'ghost sm') + '</div>';
+        }).join('') + '</div></div></div>';
+      form.innerHTML = '<div class="card"><header><h2>写下本期复盘</h2><span class="desc">可只填写重点项，保存时会同时记录数据</span></header><div class="body">' +
+        '<div class="field"><label for="retro_summary">最重要的结论</label>' +
+        '<textarea id="retro_summary" rows="2" maxlength="2000" placeholder="哪些变化有数据支持？还有哪些不能确定？"></textarea></div>' +
+        res.sections.map(function (s) {
+          return '<div class="retro-section"><b>' + OPC.esc(s.title) + '</b><div class="hint">' + OPC.esc(s.question) + '</div>' +
+            '<div class="row retro-inputs"><label class="field">发现 / 原因<input maxlength="1500" data-retro-note="' + OPC.esc(s.key) + '"></label>' +
+            '<label class="field">下一步动作<input maxlength="1500" data-retro-action="' + OPC.esc(s.key) + '" placeholder="谁在何时做什么，如何检查"></label></div></div>';
+        }).join('') + '<button type="button" id="retro_save" class="btn primary">保存复盘</button></div></div>';
+      document.getElementById('retro_summary').value = draft.summary;
+      res.sections.forEach(function (s) {
+        var entry = draft.sections[s.key];
+        if (!entry) return;
+        form.querySelector('[data-retro-note="' + s.key + '"]').value = entry.note;
+        form.querySelector('[data-retro-action="' + s.key + '"]').value = entry.nextAction;
+      });
+      document.getElementById('retro_save').addEventListener('click', saveRetrospective);
+      document.getElementById('retro_suggest').addEventListener('click', function () {
+        var field = form.querySelector('[data-retro-action="' + res.suggestion.key + '"]');
+        if (!field.value) field.value = res.suggestion.text;
+        else OPC.toastWarn('已经有行动内容，已保留原文。');
+        field.focus();
+      });
+      retroHistory(res.history || []);
+    }).catch(function (err) {
+      if (active()) focusBox.textContent = '读取复盘数据失败：' + (err.msg || '请点击刷新重试。');
     });
   }
 

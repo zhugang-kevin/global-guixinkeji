@@ -136,6 +136,8 @@ function rawGet(port, p) {
   // 模拟"服务重启"：清模块缓存重新加载 —— 会话必须仍然有效
   delete require.cache[require.resolve('./auth-core')];
   const authRestarted = require('./auth-core');
+  // 触发一次滑动续期，然后在写延迟到期前登出并模拟重启。
+  await new Promise(resolve => setTimeout(resolve, 5));
   const survived = authRestarted.authenticateToken(TOKEN);
   ok('进程重启后已登录会话仍然有效', !!survived && survived.username === 'superadmin', JSON.stringify(survived));
 
@@ -156,6 +158,11 @@ function rawGet(port, p) {
   const authExpired = require('./auth-core');
   ok('过期会话被拒绝（不是靠内存时间戳，是真的落盘判定）', authExpired.authenticateToken(T2) === null);
   ok('过期会话被从磁盘清理', !JSON.parse(fs.readFileSync(SESS_FILE, 'utf8'))[T2]);
+
+  // 已经完成同步落盘后旧实例不应再保存快照。跨过一次防抖周期，单独检查已过期条目。
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  ok('旧实例的延迟写不会在重启清理后重新写回过期会话',
+    !JSON.parse(fs.readFileSync(SESS_FILE, 'utf8'))[T2]);
 
   // 授权吊销 → 该用户所有会话立即失效
   const li3 = await authExpired.login({ username: 'superadmin', password: SUPER_PWD });
@@ -322,6 +329,13 @@ function rawGet(port, p) {
     Object.keys(diskSessionsAfter).length >= Object.keys(diskSessionsBefore).length,
     Object.keys(diskSessionsBefore).length + ' → ' + Object.keys(diskSessionsAfter).length);
   ok('关闭提示已输出', true);
+  // 模拟一个从未读取会话的空闲进程启动后直接关闭，绝不能把空缓存覆盖到磁盘。
+  delete require.cache[require.resolve('./auth-core')];
+  const idle = require('./auth-core');
+  idle.flushSessions();
+  const idleDisk = JSON.parse(fs.readFileSync(SESS_FILE, 'utf8'));
+  ok('空闲重启后直接关闭保留已有会话', Object.keys(diskSessionsAfter).length > 0 &&
+    Object.keys(diskSessionsAfter).every(t => !!idleDisk[t]));
 
   // F2. 硬杀（Windows 关闭控制台的真实情形）：数据必须完好，且重启后仍已登录
   const killPort = await freePort();

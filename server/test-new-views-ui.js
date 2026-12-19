@@ -43,7 +43,7 @@ async function api(method, p, body, token) {
   const r = await fetch(origin + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 }
-function loadPage(storage) {
+function loadPage(storage, intercept) {
   const w = createSandbox(), doc = w.document;
   w.location = { origin: 'https://local.example.test', hostname: 'local.example.test', protocol: 'https:', search: '', pathname: '/', hash: '' };
   w.history = { replaceState() {} };
@@ -52,7 +52,8 @@ function loadPage(storage) {
   w.fetch = async (url, opts) => {
     const route = String(url);
     assert.ok(route.startsWith('/') && !route.startsWith('//'));
-    return fetch(origin + route, opts);
+    const response = intercept && intercept(route, opts);
+    return response || fetch(origin + route, opts);
   };
   vm.createContext(w);
   for (const [filename, code] of scripts) vm.runInContext(code, w, { filename });
@@ -82,6 +83,8 @@ test('登录后：质量颜色进度、套餐用量、经营复盘都能真实�
   const progressText = page.doc.getElementById('dash_progress').textContent;
   assert.match(progressText, /入驻进度/);
   assert.match(progressText, /颜色代表完成质量/);
+  assert.match(progressText, /已完成 0\/5 步/);
+  assert.equal(page.doc.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), '0');
   assert.ok(page.doc.querySelectorAll('.step-card').length === 5, '五个引导阶段');
   assert.match(page.doc.getElementById('dash_steps').innerHTML, /qbg-(red|amber|teal|green)/);
   const metaText = page.doc.getElementById('dash_meta').textContent;
@@ -105,6 +108,29 @@ test('登录后：质量颜色进度、套餐用量、经营复盘都能真实�
   assert.match(planText, /启航版/);
   assert.match(planText, /旗舰版/);
 
+  const invalid = await api('POST', '/api/admin/authorize', { username: email, authorized: true, plan: 'platform-owner' }, sa.body.token);
+  assert.equal(invalid.body.code, 'PLAN_INVALID');
+  const get = id => page.doc.getElementById(id);
+  assert.match(planText, /申请服务/);
+  get('service_kind').value = 'launch';
+  get('service_message').value = '需要上线和培训清单';
+  get('service_create').click();
+  await until(() => /待接单/.test(get('plan_body').textContent), '工单创建');
+  const ops = loadPage({ opc_token: sa.body.token, opc_user: JSON.stringify(sa.body.user) });
+  pages.push(ops);
+  await until(() => ops.doc.querySelector('[data-service-action="claim"]'), '管理员队列');
+  await until(() => ops.doc.querySelector('[data-term]'), '按商家选择订阅周期');
+  assert.match(ops.doc.querySelector('[data-term]').textContent, /月付.*年付/);
+  ops.doc.querySelector('[data-service-action="claim"]').click();
+  await until(() => ops.doc.querySelector('[data-service-action="deliver"]'), '实际接单');
+  ops.doc.querySelector('[data-service-reply]').value = '已提供实施与培训清单';
+  ops.doc.querySelector('[data-service-action="deliver"]').click();
+  await until(() => /待商家确认/.test(ops.doc.getElementById('admin_services').textContent), '等待商家确认');
+  page.w.OPCShell.navigate('dash');
+  page.w.OPCShell.navigate('plan');
+  await until(() => page.doc.querySelector('[data-service-action="confirm"]'), '商家可查看交付');
+  page.doc.querySelector('[data-service-action="confirm"]').click();
+  await until(() => /已验收/.test(get('plan_body').textContent), '商家实际验收');
   page.w.OPCShell.navigate('retrospective');
   await until(() => { const f = page.doc.getElementById('retro_focus'); return f && /本期先看这些/.test(f.textContent); }, '复盘页渲染');
   assert.match(page.doc.getElementById('retro_focus').textContent, /目标与结果/);
@@ -113,6 +139,15 @@ test('登录后：质量颜色进度、套餐用量、经营复盘都能真实�
   assert.ok(page.doc.querySelectorAll('[data-retro-note]').length === 5, '五个复盘方向输入框');
   assert.match(page.doc.getElementById('retro_history').textContent, /还没有保存过复盘记录/);
 
+  assert.match(page.doc.getElementById('retro_focus').textContent, /先做这一件/);
+  get('retro_suggest').click();
+  get('retro_summary').value = '先落实首要动作';
+  get('retro_save').click();
+  await until(() => page.doc.querySelector('[data-retro-finish]'), '保存并生成待复核行动');
+  page.doc.querySelector('[data-retro-result]').value = '已完成核对，等待下期观察';
+  page.doc.querySelector('[data-retro-finish]').click();
+  await until(() => /已完成核对/.test(get('retro_history').textContent), '复核与追踪结果落盘');
+
   page.w.OPCShell.navigate('growth');
   await until(() => { const o = page.doc.getElementById('gr_funnel_out'); return o && /曝光/.test(o.textContent) && /数据来源/.test(o.textContent); }, '增长工作台效果链自动渲染');
   const funnelText = page.doc.getElementById('gr_funnel_out').textContent;
@@ -120,4 +155,61 @@ test('登录后：质量颜色进度、套餐用量、经营复盘都能真实�
   assert.match(funnelText, /报价/);
   assert.match(funnelText, /回款：结算单/);
   assert.match(funnelText, /增长事件 \/ 经营流程 \/ 订单台账 \/ 结算单/);
+});
+
+test('三档切换按月或年续期，月末不溢出、降档保留数据且不允许超额新建', async () => {
+  const sa = (await api('POST', '/api/auth/login', { username: 'superadmin', password: process.env.SUPERADMIN_PWD })).body;
+  const auth = require('./auth-core');
+  const email = 'plan-transition@example.test';
+  assert.ok((await auth.registerUser({ email, password: 'plan-test-123' })).ok);
+  const change = (plan, months, paymentAmount = 0) => auth.renewUser(sa.token, { username: email, plan, months, paymentAmount });
+  assert.ok(auth.authorizeUser(sa.token, { username: email, plan: 'starter', authorized: true, months: 1 }).ok);
+  const store = require('./store'), stores = require('./store-core');
+  store.update('users.json', [], rows => rows.map(u => u.username === email ? { ...u, expiresAt: '2032-01-31T12:00:00.000Z' } : u));
+  assert.equal(change('pro', 1).user.expiresAt, '2032-02-29T12:00:00.000Z');
+  assert.equal(change('flagship', 12).user.expiresAt, '2033-02-28T12:00:00.000Z');
+  assert.equal(change('platform-owner', 12).ok, false);
+  assert.equal(change('pro', 0.5).ok, false);
+  assert.equal(change('pro', 1, -1).ok, false);
+  for (let i = 0; i < 11; i++) assert.ok(stores.addStore({ name: 'Store ' + i, platform: 'Shopify' }, email).ok);
+  assert.equal(change('starter', 1).user.plan, 'starter');
+  assert.equal(stores.list(email).length, 11);
+  assert.equal(stores.addStore({ name: 'Extra', platform: 'Shopify' }, email).code, 'PLAN_LIMIT_STORES');
+  assert.equal(change('flagship', 1).user.plan, 'flagship');
+  assert.ok(stores.addStore({ name: 'Extra', platform: 'Shopify' }, email).ok);
+});
+
+test('进度加载失败可重试；复盘切换周期不丢草稿，提交失败不报成功', async () => {
+  const login = (await api('POST', '/api/auth/login', { email: 'views-ui@example.test', password: 'views-ui-pass-1' })).body;
+  assert.ok(login.ok && login.token);
+  let failProgress = true;
+  const page = loadPage({ opc_token: login.token, opc_user: JSON.stringify(login.user) }, (url, opts) => {
+    if (url === '/api/onboarding/progress' && failProgress) return Response.json({ ok: false, code: 'FAILED' }, { status: 503 });
+    if (url === '/api/retrospective' && opts.method === 'POST') return Response.json({ ok: false, msg: '未保存' }, { status: 400 });
+  });
+  pages.push(page);
+  const get = id => page.doc.getElementById(id);
+  await until(() => get('dash_retry'), '提供重试');
+  assert.doesNotMatch(get('dash_next_title').textContent + get('dash_todo').textContent, /全部完成|全部阶段已完成/);
+  failProgress = false;
+  get('dash_retry').click();
+  await until(() => get('dash_progress').textContent.includes('已完成'), '重试读取新进度');
+  page.w.OPCShell.navigate('retrospective');
+  await until(() => get('retro_summary'), '进入复盘');
+  get('retro_summary').value = '周草稿';
+  const select = get('retro_period');
+  const switchTo = value => { select.value = value; select.dispatchEvent(require('./mini-dom').makeEvent('change', select)); };
+  switchTo('month');
+  await until(() => get('retro_summary'), '月复盘');
+  assert.equal(get('retro_summary').value, '');
+  switchTo('week');
+  await until(() => get('retro_summary'), '周复盘');
+  assert.equal(get('retro_summary').value, '周草稿');
+  let ok = 0, error = 0;
+  page.w.OPC.toastOk = () => { ok++; };
+  page.w.OPC.toastErr = () => { error++; };
+  get('retro_save').click();
+  await until(() => error, '失败提示');
+  assert.equal(ok, 0);
+  assert.equal(get('retro_summary').value, '周草稿');
 });

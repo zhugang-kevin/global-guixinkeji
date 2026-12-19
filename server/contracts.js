@@ -49,6 +49,13 @@ define({
   response: { required: ['ok'] }
 });
 define({
+  id: 'auth.service', method: 'POST', path: '/api/plans/service', write: true,
+  module: 'auth', target: 'service_requests', event: 'auth.service.updated',
+  desc: '按套餐受理服务、接单、交付、补充与商家验收；不直接变更授权',
+  body: { action: S(true), kind: S(false), message: S(false), id: S(false) },
+  response: { required: ['ok', 'ticket'] }
+});
+define({
   id: 'auth.email.set', method: 'POST', path: '/api/admin/user/email', write: true,
   module: 'auth', target: 'users', requireSuperAdmin: true, event: 'auth.email.set',
   desc: '平台负责人给账号补/改登录邮箱（老账号过渡用；邮箱唯一，不跨账号复用，改完不影响原账号名登录）',
@@ -577,6 +584,13 @@ define({
   desc: '录入/更新某日实际数据（访问、订单、营收、广告花费），按同一日期幂等覆盖',
   body: { date: S(true), visits: N(true), orders: N(true), revenue: N(true), adSpend: N(true), note: S(false) },
   response: { required: ['ok'] }
+});
+define({
+  id: 'growth.retrospective.finish', method: 'POST', path: '/api/retrospective/finish', write: true,
+  module: 'growth', target: 'growth_retrospectives', event: 'growth.retrospective.finished',
+  desc: '商家复核已保存的复盘行动并记录实际结果',
+  body: { reviewId: S(true), actionKey: S(true), result: S(true) },
+  response: { required: ['ok', 'review'] }
 });
 define({
   id: 'growth.retrospective.save', method: 'POST', path: '/api/retrospective', write: true,

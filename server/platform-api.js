@@ -67,6 +67,7 @@ const productSchema = require('./product-schema');
 const contentScore = require('./content-score');
 const onboardingProgress = require('./onboarding-progress');
 const retrospective = require('./retrospective');
+const planService = require('./plan-service');
 
 // 生态系统层
 const bus = require('./ecosystem-bus');
@@ -108,18 +109,18 @@ function ssoAppKeyOf(req) {
   return SSO_APP_KEYS[h] || 'global';
 }
 // GLOBAL 站点默认独立认证（Supabase）；其他站点/本地测试保留原方式。
-// 显式设置 OPC_AUTH_PROVIDER=supabase|local 可覆盖，避免生产误回退到门户。
+// GLOBAL 始终独立。仅在其他域名（含本地隔离测试）允许选择本地登录。
 function authProviderFor(req) {
-  const env = String(process.env.OPC_AUTH_PROVIDER || '').trim().toLowerCase();
-  if (env === 'supabase' || env === 'local') return env;
-  const h = hostOf(req && req.headers && req.headers.host);
-  return h === 'global.guixinkeji.cn' ? 'supabase' : 'local';
+  const h = hostOf(req && req.headers && req.headers.host).replace(/\.$/, '');
+  const independent = String(process.env.OPC_AUTH_PROVIDER || '').trim().toLowerCase() === 'supabase';
+  return h === 'global.guixinkeji.cn' || independent ? 'supabase' : 'local';
 }
 function identityFailureStatus(code) {
   if (code === 'RATE_LIMITED') return 429;
   if (['AUTH_NOT_CONFIGURED', 'AUTH_SERVICE_UNAVAILABLE', 'AUTH_SERVICE_ERROR'].includes(code)) return 503;
   if (code === 'ACCOUNT_CONFLICT') return 409;
-  if (code === 'EMAIL_NOT_VERIFIED') return 403;
+  if (['EMAIL_NOT_VERIFIED', 'TEAM_ONLY', 'NOT_AUTHORIZED', 'EXPIRED'].includes(code)) return 403;
+  if (code === 'AUTH' || code === 'MFA_REQUIRED') return 401;
   return 400;
 }
 async function registerIndependent(fields) {
@@ -128,6 +129,7 @@ async function registerIndependent(fields) {
   const { displayName, password } = fields;
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return { ok: false, code: 'INVALID', msg: '邮箱格式不正确' };
   if (password.length < 6 || password.length > 200) return { ok: false, code: 'WEAK_PASSWORD', msg: '密码请使用 6–200 位' };
+  if (!supabaseAuth.inTeam(email)) return supabaseAuth.teamOnly();
   const out = await supabaseAuth.signUp({ email, password, displayName });
   if (!out.ok) return { ok: false, code: out.code, msg: out.msg };
   const bound = auth.bindSupabaseUser({ supabaseUser: out.user, displayName, registration: out.verificationRequired });
@@ -564,6 +566,9 @@ const requestHandler = async (req, res) => {
   /* 强制 MFA 绑定：未绑定管理员拿到的是受限会话，只能访问 MFA 绑定相关接口。 */
   if (p.startsWith('/api/')) {
     const early = auth.authenticateToken(getToken(req));
+    if (early && authProviderFor(req) === 'supabase' && (early.authProvider !== 'supabase' || early.ssoEmail)) {
+      return send(res, 401, { ok: false, code: 'NO_SESSION', msg: '请使用 GLOBAL 独立账号重新登录。' });
+    }
     if (early && early.mfaSetup) {
       const allowed = p === '/api/health' || p === '/api/config/public'
         || p.indexOf('/api/auth/') === 0 || p.indexOf('/api/admin/mfa') === 0;
@@ -962,16 +967,7 @@ const requestHandler = async (req, res) => {
           : out;
         obs.counter('login.supabase.' + (r.ok ? 'ok' : (r.code || 'fail')));
         if (r.ok) obs.log('info', 'auth.login', { provider: 'supabase', username: r.user && r.user.username });
-        let code = 200;
-        if (!r.ok) {
-          if (r.code === 'AUTH') code = 401;
-          else if (r.code === 'RATE_LIMITED') code = 429;
-          else if (r.code === 'NOT_AUTHORIZED' || r.code === 'EXPIRED' || r.code === 'EMAIL_NOT_VERIFIED') code = 403;
-          else if (r.code === 'MFA_REQUIRED') code = 401;
-          else if (r.code === 'AUTH_NOT_CONFIGURED' || r.code === 'AUTH_SERVICE_UNAVAILABLE') code = 503;
-          else code = 400;
-        }
-        return send(res, code, r);
+        return send(res, r.ok ? 200 : identityFailureStatus(r.code), r);
       }
       const loginCfg = security.config();
       let r = await auth.login(b, clientKey(req), { requireEmailVerified: loginCfg.emailVerificationRequired && loginCfg.emailConfigured });
@@ -1026,10 +1022,36 @@ const requestHandler = async (req, res) => {
       }
       return send(res, r.code === 'MFA_EXPIRED' ? 401 : 400, r);
     }
+    // 邮件链接登录不自动注册；短期 verifier 仅在本站 HTTPS 浏览器内使用。
+    if (req.method === 'POST' && p === '/api/auth/email/login-link') {
+      if (authProviderFor(req) !== 'supabase') return send(res, 400, { ok: false, code: 'AUTH_PROVIDER_LOCAL', msg: '当前站点不使用邮件链接登录' });
+      const b = await readBody(req);
+      const email = String(b.email || '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return send(res, 400, { ok: false, code: 'INVALID', msg: '邮箱格式不正确' });
+      if (security.config().captchaRequired) {
+        const cap = security.verifyCaptcha(b.captchaId, b.captchaAnswer);
+        if (!cap.ok) return send(res, 400, cap);
+      }
+      const verifier = crypto.randomBytes(32).toString('base64url');
+      const out = await supabaseAuth.requestLoginLink(email, verifier);
+      if (!out.ok) return send(res, identityFailureStatus(out.code), { ok: false, code: out.code, msg: out.msg });
+      res.setHeader('Set-Cookie', '__Host-global-link=' + verifier + '; Max-Age=900; Path=/; Secure; HttpOnly; SameSite=Lax');
+      hc.append('auth', 'login-link:requested', { provider: 'supabase', mailStatus: 'accepted' });
+      return send(res, 200, out);
+    }
     // ---- 邮箱验证 ----
     if (req.method === 'POST' && p === '/api/auth/supabase/exchange') {
       if (authProviderFor(req) !== 'supabase') return send(res, 400, { ok: false, code: 'AUTH_PROVIDER_LOCAL', msg: '当前站点不使用独立邮箱确认' });
       const b = await readBody(req);
+      if (b.code !== undefined) {
+        const match = /(?:^|;\s*)__Host-global-link=([a-zA-Z0-9_-]{43})(?:;|$)/.exec(req.headers.cookie || '');
+        const out = await supabaseAuth.exchangeLoginCode(b.code, match ? match[1] : '');
+        if (!out.ok) return send(res, identityFailureStatus(out.code), { ok: false, code: out.code, msg: out.msg });
+        res.setHeader('Set-Cookie', '__Host-global-link=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax');
+        const login = await auth.completeSupabaseLogin({ supabaseUser: out.user });
+        hc.append('auth', 'login-link:exchanged', { provider: 'supabase', result: login.ok ? 'ok' : login.code });
+        return send(res, login.ok ? 200 : identityFailureStatus(login.code), login);
+      }
       const got = await supabaseAuth.getUser(String(b.accessToken || ''));
       if (!got.ok) return send(res, got.code === 'AUTH_NOT_CONFIGURED' || got.code === 'AUTH_SERVICE_UNAVAILABLE' ? 503 : 401, { ok: false, code: got.code === 'AUTH_NOT_CONFIGURED' || got.code === 'AUTH_SERVICE_UNAVAILABLE' ? got.code : 'AUTH', msg: got.msg || '邮件链接无效或已过期，请重新申请' });
       const bound = auth.bindSupabaseUser({
@@ -1053,6 +1075,7 @@ const requestHandler = async (req, res) => {
       if (authProviderFor(req) === 'supabase') {
         const email = String(b.email || '').trim().toLowerCase();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { ok: false, code: 'INVALID', msg: '邮箱格式不正确' });
+        if (!supabaseAuth.inTeam(email)) return send(res, 403, supabaseAuth.teamOnly());
         const out = await supabaseAuth.resendConfirmation(email);
         if (!out.ok) return send(res, identityFailureStatus(out.code), { ok: false, code: out.code, msg: out.msg });
         return send(res, 200, { ok: true, delivered: true, mailStatus: 'accepted', mailService: 'supabase', note: out.note });
@@ -1078,6 +1101,7 @@ const requestHandler = async (req, res) => {
       if (authProviderFor(req) === 'supabase') {
         const email = String(b.email || '').trim().toLowerCase();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return send(res, 400, { ok: false, code: 'INVALID', msg: '邮箱格式不正确' });
+        if (!supabaseAuth.inTeam(email)) return send(res, 403, supabaseAuth.teamOnly());
         const out = await supabaseAuth.requestPasswordReset(email);
         if (!out.ok) return send(res, identityFailureStatus(out.code), { ok: false, code: out.code, msg: out.msg });
         obs.counter('auth.reset.request.supabase');
@@ -1137,6 +1161,8 @@ const requestHandler = async (req, res) => {
         security: {
           publicMode: security.config().publicMode,
           authProvider: authProviderFor(req),
+          registrationMode: authProviderFor(req) === 'supabase' ? 'team' : 'local',
+          teamConfigured: authProviderFor(req) === 'supabase' ? supabaseAuth.teamConfigured() : undefined,
           captchaRequired: security.config().captchaRequired,
           emailVerificationRequired: authProviderFor(req) === 'supabase' ? true : security.config().emailVerificationRequired,
           emailConfigured: authProviderFor(req) === 'supabase' ? supabaseAuth.config().configured : security.config().emailConfigured,
@@ -1233,6 +1259,14 @@ const requestHandler = async (req, res) => {
     // 免费探索登录：密码正确但未付费 / 已过期 → 只读探索会话（不是绕过付费）
     if (req.method === 'POST' && p === '/api/auth/free-login') {
       const b = await readBody(req);
+      if (authProviderFor(req) === 'supabase') {
+        const email = String(b.email || b.username || '').trim().toLowerCase();
+        const password = String(b.password || '');
+        if (!email || !password) return send(res, 400, { ok: false, code: 'INVALID', msg: '请填写 GLOBAL 邮箱和密码' });
+        const out = await supabaseAuth.loginWithPassword({ email, password });
+        const login = out.ok ? await auth.completeSupabaseLogin({ supabaseUser: out.user, allowFree: true }) : out;
+        return send(res, login.ok ? 200 : identityFailureStatus(login.code), login);
+      }
       const r = await auth.freeLogin(b, clientKey(req));
       obs.counter('free_login.' + (r.ok ? 'ok' : (r.code || 'fail')));
       if (r.ok) return send(res, 200, r);
@@ -1245,6 +1279,7 @@ const requestHandler = async (req, res) => {
     // 所以登录页必须从真实文件回读，不能写死 —— 写死就是一个永远登不进去的账号。
     // 平台主记住口令后删除 data/_superadmin-credentials.txt，此接口即停止提供。
     if (req.method === 'GET' && p === '/api/auth/initial-credentials') {
+      if (authProviderFor(req) === 'supabase') return send(res, 200, { ok: true, available: false });
       // 反向代理下 socket 是 127.0.0.1，必须看代理写入的真实客户端地址；
       // 只信 X-Real-IP（Nginx 用 $remote_addr 覆盖），不信可被伪造的 XFF 首项。
       const realIp = String(req.headers['x-real-ip'] || (req.socket && req.socket.remoteAddress) || '');
@@ -1654,7 +1689,15 @@ const requestHandler = async (req, res) => {
           expired: planUser ? planUser.expired : false,
           daysLeft: planUser ? planUser.daysLeft : null
         },
-        usage
+        usage, service: planService.read(ctxBase)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/plans/service') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.service', chainType: 'business',
+        handler: b => planService.write(ctxBase, b),
+        refOf: r => r.ticket?.id || null,
+        eventPayload: r => ({ id: r.ticket?.id, status: r.ticket?.status })
       });
     }
     if (req.method === 'GET' && p === '/api/onboarding/progress') {
@@ -1662,9 +1705,16 @@ const requestHandler = async (req, res) => {
       return send(res, out.ok ? 200 : 400, out);
     }
     if (req.method === 'GET' && p === '/api/retrospective') {
-      const focus = retrospective.getFocus(ctxBase.owner);
+      const focus = retrospective.getFocus(ctxBase.owner, Object.fromEntries(url.searchParams));
       if (!focus.ok) return send(res, 400, focus);
       return send(res, 200, Object.assign({}, focus, { history: retrospective.list(ctxBase.owner) }));
+    }
+    if (req.method === 'POST' && p === '/api/retrospective/finish') {
+      return doWrite(req, res, url, {
+        contractId: 'growth.retrospective.finish', chainType: 'business',
+        handler: b => retrospective.finish(ctxBase.owner, b),
+        refOf: r => r.review?.id || null
+      });
     }
     if (req.method === 'POST' && p === '/api/retrospective') {
       return doWrite(req, res, url, {
@@ -2186,6 +2236,9 @@ const requestHandler = async (req, res) => {
         posture.emailVerificationRequired = true;
         posture.emailProvider = 'supabase';
         posture.warnings = (posture.warnings || []).filter(w => !/邮件网关/.test(w));
+        posture.teamConfigured = supabaseAuth.teamConfigured();
+        if (!posture.emailConfigured) posture.warnings.push('GLOBAL 独立账号服务尚未配置，不能登录或请求邮件。');
+        if (!posture.teamConfigured) posture.warnings.push('内测名单尚未设置：新注册和邮件入口关闭，访客可免登录体验。');
       }
       return send(res, 200, {
         ok: true,
@@ -2225,7 +2278,16 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/admin/user/email') {
       return doWrite(req, res, url, {
         contractId: 'auth.email.set', chainType: 'auth',
-        handler: (b) => auth.setUserEmail(b.username, b.email),
+        handler: (b) => {
+          if (authProviderFor(req) === 'supabase') {
+            const u = auth.loadUsers().find(x => x.username === b.username);
+            if (u && (u.authProvider === 'sso' || u.ssoManaged || u.supabaseUserId || u.authProvider === 'supabase')) {
+              return { ok: false, code: 'AUTH_PROVIDER_SUPABASE', status: 403, msg: '不能在平台后台改写已绑定的身份邮箱。' };
+            }
+            if (!supabaseAuth.inTeam(b.email)) return supabaseAuth.teamOnly();
+          }
+          return auth.setUserEmail(b.username, b.email);
+        },
         refOf: (r) => (r && r.user ? r.user.username : null)
       });
     }
@@ -2256,13 +2318,14 @@ const requestHandler = async (req, res) => {
             if (!u.supabaseUserId) {
               return { ok: false, code: 'ACCOUNT_MIGRATION_REQUIRED', status: 409, msg: '该账号尚未绑定独立账号：请让商家先在登录页用同一邮箱完成注册并确认邮箱，绑定后再由平台发送找回密码邮件' };
             }
+            if (!supabaseAuth.inTeam(u.email)) return supabaseAuth.teamOnly();
             const sent = await supabaseAuth.requestPasswordReset(u.email);
             if (!sent.ok) return sent;
             return {
               ok: true, username: u.username, email: u.email,
               revokedSessions: auth.revokeUserSessions(u.username),
               mode: 'supabase-email', temporaryPassword: null,
-              msg: '已向该账号邮箱发送重设密码邮件，并让其旧登录会话下线。'
+              msg: '重设密码邮件请求已受理，尚未确认收件；该账号旧登录会话已下线。'
             };
           }
           return auth.adminResetPassword(getToken(req), b);
@@ -2276,14 +2339,23 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/admin/users') {
       return doWrite(req, res, url, {
         contractId: 'auth.user.create', superAdmin: true,
-        handler: async (b) => auth.createUser(getToken(req), b),
+        handler: async (b) => authProviderFor(req) === 'supabase'
+          ? { ok: false, code: 'AUTH_PROVIDER_SUPABASE', status: 403, msg: '由获邀成员在 GLOBAL 注册并确认邮箱，后台不代建本地密码账号。' }
+          : auth.createUser(getToken(req), b),
         refOf: (r) => (r.user ? r.user.username : null)
       });
     }
     if (req.method === 'POST' && p === '/api/admin/authorize') {
       return doWrite(req, res, url, {
         contractId: 'auth.authorize', superAdmin: true,
-        handler: (b) => auth.authorizeUser(getToken(req), b),
+        handler: b => {
+          if (authProviderFor(req) === 'supabase' && b.authorized) {
+            if (!b.months) return { ok: false, code: 'INVALID', msg: '请按合同选择服务周期。' };
+            const u = auth.loadUsers().find(x => x.username === b.username);
+            if (!u?.supabaseUserId || !u.emailVerified) return { ok: false, code: 'EMAIL_NOT_VERIFIED', msg: '请先在 GLOBAL 注册并确认邮箱。' };
+          }
+          return auth.authorizeUser(getToken(req), b);
+        },
         refOf: (r) => (r.user ? r.user.username : null),
         contextTitle: (b) => (b.authorized ? '账号授权激活：' + b.username : '账号授权取消：' + b.username),
         contextWhy: (b) => '平台主核对线下付款记录后操作（付款方式：' + (b.paymentMethod || '未填') + '；付款备注：' + (b.paymentNote || '无') + '）',
@@ -2293,7 +2365,14 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/admin/renew') {
       return doWrite(req, res, url, {
         contractId: 'auth.renew', superAdmin: true,
-        handler: (b) => auth.renewUser(getToken(req), b),
+        handler: b => {
+          if (authProviderFor(req) === 'supabase') {
+            if (!b.months) return { ok: false, code: 'INVALID', msg: '请按合同选择服务周期。' };
+            const u = auth.loadUsers().find(x => x.username === b.username);
+            if (!u?.supabaseUserId || !u.emailVerified) return { ok: false, code: 'EMAIL_NOT_VERIFIED', msg: '请先在 GLOBAL 注册并确认邮箱。' };
+          }
+          return auth.renewUser(getToken(req), b);
+        },
         refOf: (r) => (r.user ? r.user.username : null),
         contextTitle: (b) => '订阅续期：' + b.username,
         contextWhy: (b) => '平台主核对续费记录后操作（付款备注：' + (b.paymentNote || '无') + '）',
@@ -3409,7 +3488,10 @@ if (require.main === module) {
     if (secCfg.publicMode) console.log('  自动备份：每 ' + secCfg.backupIntervalHours + ' 小时，保留 ' + secCfg.backupKeep + ' 份（目录 ' + backup.BACKUP_DIR + '）');
     if (ALLOWED_ORIGINS.length) console.log('  CORS 白名单：' + ALLOWED_ORIGINS.join(', '));
     else console.log('  CORS：未配置白名单（默认宽松，桌面单机适用）');
-    if (secCfg.publicMode && !secCfg.emailConfigured) {
+    if (authProviderFor() === 'supabase') {
+      console.log('  GLOBAL 独立身份：' + (supabaseAuth.config().configured ? '已配置' : '未配置') +
+        ' · 团队邮件：' + (supabaseAuth.teamConfigured() ? '已设名单，收件待验证' : '未设名单，入口关闭'));
+    } else if (secCfg.publicMode && !secCfg.emailConfigured) {
       console.log('  ⚠ 公网模式未配置邮件网关：自助注册不发送邮箱验证码，新账号需平台负责人核对后开通。');
     }
   });

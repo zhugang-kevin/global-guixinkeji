@@ -311,7 +311,7 @@ function getMission(owner, opts) {
     plan,
     metrics: plan ? mission.metrics(plan) : null,
     dashboard: plan ? mission.dashboard(plan, allDaily, opts && opts.today) : null,
-    daily: allDaily.slice(-90),
+    daily: opts?.allDates ? allDaily : allDaily.slice(-90),
     pending_plan: active ? pending : null,
     history: plans.slice(0, 12).map((p) => ({ id: p.id, name: p.name, status: p.status, startDate: p.startDate, days: p.days, targetRevenue: p.targetRevenue, proposedBy: p.proposedBy, approvedBy: p.approvedBy, createdAt: p.createdAt })),
     approvals: approvals.slice(0, 20),
