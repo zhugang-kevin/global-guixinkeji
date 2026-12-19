@@ -350,12 +350,13 @@ function save(owner, input) {
 }
 
 function finish(owner, input) {
-  const result = clean(input.result);
+  const b = input || {};
+  const result = clean(b.result);
   if (!result || result.length > MAX_NOTE) return { ok: false, code: 'INVALID', status: 400, msg: '请用 1–1500 字记录实际动作和观察结果' };
   return store.withFileLock(FILE, () => {
     const rows = loadAll();
-    const review = rows.find(r => owner && r.owner === owner && r.id === input.reviewId);
-    const action = review?.nextActions?.find(x => x.key === input.actionKey);
+    const review = rows.find(r => owner && r.owner === owner && r.id === b.reviewId);
+    const action = review?.nextActions?.find(x => x.key === b.actionKey);
     if (!action) return { ok: false, code: 'NOT_FOUND', status: 404, msg: '没有找到这项复盘行动' };
     if (action.finishedAt) return { ok: false, code: 'INVALID', status: 409, msg: '这项行动已经复核，不能覆盖结果' };
     Object.assign(action, { result, finishedAt: now() });

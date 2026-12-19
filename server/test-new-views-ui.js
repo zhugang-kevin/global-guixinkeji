@@ -155,6 +155,24 @@ test('登录后：质量颜色进度、套餐用量、经营复盘都能真实�
   assert.match(funnelText, /报价/);
   assert.match(funnelText, /回款：结算单/);
   assert.match(funnelText, /增长事件 \/ 经营流程 \/ 订单台账 \/ 结算单/);
+
+  const created = await api('POST', '/api/listing/save', {
+    title: 'Bamboo Tea Strainer', desc: 'A fine bamboo strainer for loose leaf tea at home.', priceUsd: 12
+  }, login.body.token);
+  assert.equal(created.status, 200);
+  assert.ok(created.body.listing.metaTitle && created.body.listing.metaDescription, '新建商品自动补齐搜索信息');
+  page.w.OPCShell.navigate('listings');
+  await until(() => page.doc.querySelector('[data-act="act.listing.edit"]'), '商品搜索信息入口');
+  page.doc.querySelector('[data-act="act.listing.edit"]').click();
+  await until(() => page.doc.getElementById('ls_meta_title'), '搜索信息弹窗');
+  page.doc.getElementById('ls_meta_title').value = 'Bamboo Tea Strainer for Loose Leaf';
+  page.doc.getElementById('ls_meta_desc').value = 'A fine bamboo strainer for loose leaf tea at home and travel.';
+  page.doc.querySelector('.modal .btn.primary').click();
+  await until(() => !page.doc.getElementById('ls_meta_title'), '搜索信息保存并关闭弹窗');
+  const listAfter = await api('GET', '/api/listing/list', undefined, login.body.token);
+  const savedListing = (listAfter.body.listings || []).find(x => x.id === created.body.listing.id);
+  assert.equal(savedListing.metaTitle, 'Bamboo Tea Strainer for Loose Leaf');
+  assert.equal(savedListing.metaDescription, 'A fine bamboo strainer for loose leaf tea at home and travel.');
 });
 
 test('三档切换按月或年续期，月末不溢出、降档保留数据且不允许超额新建', async () => {
@@ -205,6 +223,15 @@ test('进度加载失败可重试；复盘切换周期不丢草稿，提交失�
   switchTo('week');
   await until(() => get('retro_summary'), '周复盘');
   assert.equal(get('retro_summary').value, '周草稿');
+  switchTo('custom');
+  assert.ok(/请选择有效/.test(get('retro_focus').textContent), '自定义周期缺日期时等待填写');
+  const fromDate = get('retro_from');
+  fromDate.value = '2026-12-01';
+  fromDate.dispatchEvent(require('./mini-dom').makeEvent('change', fromDate));
+  assert.ok(/请选择有效/.test(get('retro_focus').textContent), '只填开始日期仍不误请求');
+  switchTo('week');
+  await until(() => get('retro_summary'), '从自定义返回周复盘');
+  assert.equal(get('retro_summary').value, '周草稿', '自定义日期输入不会覆盖原周期草稿');
   let ok = 0, error = 0;
   page.w.OPC.toastOk = () => { ok++; };
   page.w.OPC.toastErr = () => { error++; };

@@ -296,3 +296,27 @@ test('photo workbench: locally preview, authorize, auto-save and send once, clea
   assert.equal(field('consent').checked, false);
   assert.equal(field('history').textContent, '');
 });
+
+test('photo draft auto-fills search metadata and allows editing only search metadata', async () => {
+  const metaOwner = 'photo-meta-test';
+  const metaStore = stores.addStore({ name: 'Photo Meta', platform: 'Shopify', shopifyDomain: 'photo-meta.myshopify.com',
+    shopifyPublicationId: 'gid://shopify/Publication/5', shopifyLocationId: 'gid://shopify/Location/6' }, metaOwner).store;
+  const generated = await run({ owner: metaOwner, storeId: metaStore.id });
+  assert.ok(generated.ok, generated.msg);
+  const added = listings.add({ ...generated.draft, storeId: metaStore.id, photoFiles: opt.photos }, metaOwner);
+  assert.ok(added.ok, added.msg);
+  const before = added.listing;
+  assert.equal(before.metaTitle, output.title);
+  assert.equal(before.metaDescription, output.desc);
+  const edited = listings.update(before.id, {
+    metaTitle: 'Blue Round Incense Holders for Home',
+    metaDescription: 'A round blue incense holder with a raised rim for calm daily use.'
+  }, metaOwner, { merchantEdit: true });
+  assert.ok(edited.ok, edited.msg);
+  assert.equal(edited.listing.metaTitle, 'Blue Round Incense Holders for Home');
+  assert.equal(edited.listing.title, before.title);
+  assert.deepEqual(edited.listing.shopifyImages.map(x => x.url), before.shopifyImages.map(x => x.url));
+  assert.notEqual(edited.listing.contentHash, before.contentHash);
+  const rejected = listings.update(before.id, { title: 'Changed title' }, metaOwner, { merchantEdit: true });
+  assert.equal(rejected.ok, false);
+});

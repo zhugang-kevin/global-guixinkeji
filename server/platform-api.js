@@ -134,11 +134,11 @@ async function registerIndependent(fields) {
   if (!out.ok) return { ok: false, code: out.code, msg: out.msg };
   const bound = auth.bindSupabaseUser({ supabaseUser: out.user, displayName, registration: out.verificationRequired });
   if (!bound.ok) return bound;
-  // "delivered" is the historical provider-acceptance flag, not inbox delivery.
+  // Only provider acceptance; never present this as inbox delivery.
   return {
     ok: true, user: { username: email, email, role: 'user', authorized: false, plan: 'starter', emailVerified: !!bound.user.emailVerified },
     authProvider: 'supabase', verificationRequired: out.verificationRequired,
-    delivered: out.verificationRequired, mailStatus: out.verificationRequired ? 'accepted' : 'not_required',
+    accepted: !!out.verificationRequired, delivered: false, mailStatus: out.verificationRequired ? 'accepted' : 'not_required',
     verificationNote: out.verificationNote, mailService: 'supabase'
   };
 }
@@ -457,6 +457,7 @@ function resolveScope(sess, url) {
 // 错误码 → HTTP 状态
 function statusFor(r) {
   if (r && r.ok) return 200;
+  if (r && Number.isInteger(r.status) && r.status >= 400 && r.status < 500) return r.status;
   const code = (r && r.code) || '';
   const stage = (r && r.meta && r.meta.stage) || '';
   if (code === 'FORBIDDEN') return 403;
@@ -1078,7 +1079,7 @@ const requestHandler = async (req, res) => {
         if (!supabaseAuth.inTeam(email)) return send(res, 403, supabaseAuth.teamOnly());
         const out = await supabaseAuth.resendConfirmation(email);
         if (!out.ok) return send(res, identityFailureStatus(out.code), { ok: false, code: out.code, msg: out.msg });
-        return send(res, 200, { ok: true, delivered: true, mailStatus: 'accepted', mailService: 'supabase', note: out.note });
+        return send(res, 200, { ok: true, accepted: true, delivered: false, mailStatus: 'accepted', mailService: 'supabase', note: out.note });
       }
       const r = await auth.requestEmailVerification(b.email);
       // 不暴露"这个邮箱是否注册过"：没注册也返回同样的 200 外壳。
@@ -1106,7 +1107,7 @@ const requestHandler = async (req, res) => {
         if (!out.ok) return send(res, identityFailureStatus(out.code), { ok: false, code: out.code, msg: out.msg });
         obs.counter('auth.reset.request.supabase');
         hc.append('auth', 'password-reset:requested', { provider: 'supabase', mailStatus: 'accepted' });
-        return send(res, 200, { ok: true, delivered: true, mailStatus: 'accepted', mailService: 'supabase', note: out.note });
+        return send(res, 200, { ok: true, accepted: true, delivered: false, mailStatus: 'accepted', mailService: 'supabase', note: out.note });
       }
       const r = auth.requestPasswordReset(b);
       obs.counter('auth.reset.request.' + (r.ok ? 'ok' : 'fail'));
@@ -2508,7 +2509,10 @@ const requestHandler = async (req, res) => {
         contractId: 'listing.update',
         handler: (b) => {
           if (listing.get(b.id, scope)?.source === photoWorkflow.sourceName) {
-            return { ok: false, code: 'INVALID', msg: '请从原图建品补齐资料，不能手动更改上架状态' };
+            const editable = ['id', 'metaTitle', 'metaDescription', 'changeContextId'];
+            if (Object.keys(b).some(k => !editable.includes(k))) {
+              return { ok: false, code: 'INVALID', msg: '原图建品只能修改搜索标题和搜索描述，不能手动更改上架状态或其他资料' };
+            }
           }
           return listing.update(b.id, semantic.normalize('listing', b), scope, { merchantEdit: true });
         },

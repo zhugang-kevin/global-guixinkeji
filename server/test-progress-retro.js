@@ -57,6 +57,10 @@ ok(step(progress.get(owner), 'store').percent === 50, '手填域名不等于完�
 ok(step(progress.get(owner), 'content').nextAction.view === 'landing', '没有落地页时跳到正确入口');
 const shopify = require('./shopify-service');
 const originalStatus = shopify.status;
+shopify.status = who => ({ connections: who === owner ? [{ shopDomain: 'demo-shop.myshopify.com', status: 'framework-ready', credentialRef: 'portal:custom_app' }] : [] });
+ok(step(progress.get(owner), 'store').percent === 50, '只有框架登记没有授权记录不算完成连接');
+shopify.status = who => ({ connections: who === owner ? [{ shopDomain: 'demo-shop.myshopify.com', status: 'registered', credentialRef: 'portal:custom_app' }] : [] });
+ok(step(progress.get(owner), 'store').percent === 100, '已有门户凭证授权记录的 Shopify 连接计入完成');
 shopify.status = who => ({ connections: who === owner ? [{ shopDomain: 'demo-shop.myshopify.com', oauthVerifiedAt: new Date().toISOString() }] : [] });
 p = progress.get(owner);
 ok(step(p, 'store').percent === 100 && step(p, 'store').color === 'green', '连接 Shopify 后商店质量 100% 绿色', step(p, 'store'));
@@ -126,6 +130,20 @@ const rd = require('./product-readiness');
 let calls = 0;
 const c = rd.listingCheck({ shopifyImages: [{}] }, { review: { check() { calls++; return { ok: true }; } } });
 ok(calls === 1 && c.missing.some(x => x.includes('图片')), '检查仅调用一次，空图不能得分');
+const readyBase = {
+  title: 'Bamboo Tea Strainer', desc: 'A fine bamboo strainer for loose leaf tea at home.',
+  priceUsd: 12, metaTitle: 'Bamboo Tea Strainer for Loose Leaf Tea',
+  metaDescription: 'A fine bamboo strainer for loose leaf tea at home.'
+};
+const okReview = { review: { check: () => ({ ok: true }) } };
+const photoRef = 'photo:' + 'a'.repeat(64);
+const photoReady = rd.listingCheck({ ...readyBase, shopifyImages: [{ url: photoRef }] }, okReview);
+ok(photoReady.score === 100 && !photoReady.missing.some(x => x.includes('图片')), '原图建品保存的图片引用可达到满分', photoReady);
+ok(rd.listingCheck({ ...readyBase, shopifyImages: [{ url: 'photo:short' }] }, okReview).score === 85, '无效图片引用不计分');
+ok(rd.listingCheck({ ...readyBase, shopifyImages: [{ url: 'https://cdn.example.com/item.jpg' }] }, okReview).score === 100, '有效 https 图片可达到满分');
+const metaListing = listing.add({ title: 'Bamboo Tea Strainer', desc: 'A fine bamboo strainer for loose leaf tea.', priceUsd: 12 }, 'meta-default@test.local');
+ok(metaListing.ok && metaListing.listing.metaTitle === 'Bamboo Tea Strainer' &&
+  metaListing.listing.metaDescription === 'A fine bamboo strainer for loose leaf tea.', '新建商品自动补齐搜索标题与搜索描述', metaListing);
 ok(rd.landingCheck({ status: 'published', unpublishedChanges: true }).missing.some(x => x.includes('发布')), '发布后有未发布变更不能报完成');
 const period = { periodType: 'custom', periodStart: '2026-12-19', periodEnd: '2026-12-19' };
 ok(!retrospective.save(owner, { ...period, periodStart: '2026-02-30', summary: '测试' }).ok, '无效自然日期被拒');

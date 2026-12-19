@@ -154,7 +154,7 @@ async function requestLoginLink(email, verifier) {
     }
   });
   if (!res.ok) return res;
-  return { ok: true, mailStatus: 'accepted', note: '请求已受理。若邮箱已注册，请在同一浏览器打开最新登录链接；未收到时也可用密码登录。' };
+  return { ok: true, accepted: true, delivered: false, mailStatus: 'accepted', note: '请求已受理，但不代表已送达。若邮箱已注册，请在同一浏览器打开最新登录链接；未收到时也可用密码登录。' };
 }
 
 async function exchangeLoginCode(code, verifier) {
@@ -178,7 +178,7 @@ async function resendConfirmation(email) {
     query: { redirect_to: cfg.signupRedirect },
     body: { type: 'signup', email, options: { emailRedirectTo: cfg.signupRedirect } }
   });
-  return res.ok ? { ok: true, delivered: true, note: '已提交请求。如果邮箱已注册且尚未验证，请查收确认邮件。' } : res;
+  return res.ok ? { ok: true, accepted: true, delivered: false, mailStatus: 'accepted', note: '已提交重发请求；这不代表邮件已送达。若邮箱已注册且未验证，请查收确认邮件并检查垃圾邮件。' } : res;
 }
 
 async function requestPasswordReset(email) {
@@ -189,7 +189,7 @@ async function requestPasswordReset(email) {
     method: 'POST', query: { redirect_to: target }, body: { email }
   });
   if (!res.ok) return res;
-  return { ok: true, delivered: true, note: '如果这个邮箱已经注册，找回密码邮件会发送到邮箱。' };
+  return { ok: true, accepted: true, delivered: false, mailStatus: 'accepted', note: '已提交找回密码请求；这不代表邮件已送达。若邮箱已注册并获邀，请查收找回密码邮件并检查垃圾邮件。' };
 }
 
 async function getUser(accessToken) {

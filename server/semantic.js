@@ -66,6 +66,8 @@ const ENTITIES = {
       owner: { type: 'string' },
       title: { type: 'string', required: true },
       desc: { type: 'string' },
+      metaTitle: { type: 'string' },
+      metaDescription: { type: 'string' },
       tags: { type: 'array', of: 'string' },
       type: { type: 'string' },
       material: { type: 'string' },

@@ -27,12 +27,14 @@ function get(owner) {
   // 1. 店铺
   const stores = storeCore.list(owner);
   const connections = stores.length ? require('./shopify-service').status(owner).connections : [];
+  const authorized = c => Number.isFinite(Date.parse(c.oauthVerifiedAt)) ||
+    (!!c.status && c.status !== 'framework-ready' && !!c.credentialRef);
   const shopifyConnected = stores.some(s => s.platform === 'Shopify' && s.status === 'active' && s.shopifyDomain &&
-    connections.some(c => c.shopDomain === s.shopifyDomain && Number.isFinite(Date.parse(c.oauthVerifiedAt))));
+    connections.some(c => String(c.shopDomain || '').toLowerCase() === String(s.shopifyDomain || '').toLowerCase() && authorized(c)));
   const storePct = stores.length ? (shopifyConnected ? 100 : 50) : 0;
   const storeMissing = [];
   if (!stores.length) storeMissing.push('还没有店铺记录');
-  else if (!shopifyConnected) storeMissing.push('请在「我的店铺」完成 Shopify 授权并保持店铺启用。只填域名不算连接。');
+  else if (!shopifyConnected) storeMissing.push('请在「我的店铺」完成 Shopify 授权并保持店铺启用。只填域名或框架登记不算连接。');
   steps.push(Object.assign({
     key: 'store', title: '开通店铺', description: '先有一家自己的店铺，商品和订单才有归属；连接 Shopify 后通道才算打通。',
     done: storePct === 100, missing: storeMissing,

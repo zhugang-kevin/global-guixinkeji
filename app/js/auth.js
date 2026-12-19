@@ -332,7 +332,7 @@
       if (resend.disabled) return;
       resend.disabled = true;
       OPC.apiPost('/api/auth/email/resend', { email: email }).then(function (r) {
-        msg((r && r.note) || '如果该邮箱已注册且未验证，确认邮件会发送到邮箱。', r && r.delivered ? 'info' : 'warn');
+        msg((r && r.note) || '已提交重发请求；这不代表邮件已送达。', r && (r.accepted === true || r.mailStatus === 'accepted') ? 'info' : 'warn');
       }).catch(function (e) { msg(OPC.explain(e.code, e.msg), 'danger'); }).finally(function () { resend.disabled = false; });
     });
   }
@@ -541,7 +541,7 @@
           .then(function (r) {
             tip.style.display = 'block';
             tip.className = 'alert info';
-            tip.innerHTML = OPC.esc((r && r.note) || '如果这个邮箱已经注册，找回密码邮件会发送到邮箱。请打开邮件里的链接设置新密码。');
+            tip.innerHTML = OPC.esc((r && r.note) || '找回密码请求已受理，受理不代表已送达；请查收邮箱（含垃圾邮件）里的链接设置新密码。');
           })
           .catch(function (e) { if (document.getElementById('btn_rs_request') === request) showResetMsg(OPC.explain(e.code, e.msg), 'danger'); })
           .finally(function () {

@@ -156,7 +156,8 @@ test('GLOBAL 独立认证：注册发确认邮件、本地不存密码、未确�
   assert.equal(reg.status, 200);
   assert.equal(reg.body.ok, true);
   assert.equal(reg.body.verificationRequired, true);
-  assert.equal(reg.body.delivered, true);
+  assert.equal(reg.body.accepted, true);
+  assert.equal(reg.body.delivered, false);
   assert.equal(reg.body.token, undefined);
   const signupCall = calls.find(c => c.path === '/auth/v1/signup');
   assert.ok(signupCall, '必须调用 Supabase 注册');
@@ -183,6 +184,8 @@ test('GLOBAL 独立认证：注册发确认邮件、本地不存密码、未确�
   const resent = await req('POST', '/api/auth/email/resend', { email: 'new.user@example.com' });
   assert.equal(resent.status, 200);
   assert.equal(resent.body.ok, true);
+  assert.equal(resent.body.accepted, true);
+  assert.equal(resent.body.delivered, false);
   assert.ok(calls.some(c => c.path === '/auth/v1/resend'), '重发验证邮件走 Supabase');
 });
 
@@ -265,7 +268,8 @@ test('找回密码：Supabase 发邮件、重置链接改密、旧会话失效',
   const r1 = await req('POST', '/api/auth/password-reset/request', { email: 'reset@example.com' });
   assert.equal(r1.status, 200);
   assert.equal(r1.body.ok, true);
-  assert.equal(r1.body.delivered, true);
+  assert.equal(r1.body.accepted, true);
+  assert.equal(r1.body.delivered, false);
   const recover = calls.find(c => c.path === '/auth/v1/recover');
   assert.ok(recover, '必须调用 Supabase 找回密码');
   assert.match(recover.query, /redirect_to=/);
@@ -423,6 +427,7 @@ test('独立账号服务直返会话时不多发验证邮件、不下发身份�
   assert.equal(r.body.user.authorized, false);
   assert.equal(r.body.verificationRequired, false);
   assert.equal(r.body.delivered, false);
+  assert.equal(r.body.accepted, false);
   assert.equal(r.body.mailStatus, 'not_required');
   assert.ok(!/access_token|refresh_token|accessToken|refreshToken/.test(JSON.stringify(r.body)));
 });
@@ -500,6 +505,7 @@ test('邮件链接只登录：同浏览器一次性交换、未付费仍受限�
     assert.equal(r.status, 200);
     const data = await r.json();
     assert.equal(data.mailStatus, 'accepted');
+    assert.equal(data.accepted, true);
     assert.ok(!data.token && !data.delivered);
     const cookie = r.headers.get('set-cookie');
     assert.ok(cookie && /HttpOnly/i.test(cookie) && /Secure/i.test(cookie));

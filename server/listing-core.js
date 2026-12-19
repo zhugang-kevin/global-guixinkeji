@@ -105,8 +105,8 @@ function add(rec, owner, pack, options) {
     platform: own.platform,
     title: String(rec.title).trim(),
     desc: String(rec.desc || ''),
-    metaTitle: cleanStr(rec.metaTitle || (rec.seo && rec.seo.title)),
-    metaDescription: cleanStr(rec.metaDescription || (rec.seo && rec.seo.description)),
+    metaTitle: cleanStr(rec.metaTitle || (rec.seo && rec.seo.title)) || cleanStr(rec.title).slice(0, 70),
+    metaDescription: cleanStr(rec.metaDescription || (rec.seo && rec.seo.description)) || cleanStr(rec.desc).replace(/\s+/g, ' ').slice(0, 200),
     tags: Array.isArray(rec.tags) ? rec.tags.map(String) : [],
     type: rec.type || '',
     material: rec.material || '',
@@ -177,7 +177,7 @@ function update(id, patch, owner, options) {
   const r = arr[i];
   const previous = { platform: r.platform, storeId: r.storeId, status: r.status };
   if (r.source === photos.sourceName) {
-    if (Object.keys(patch).some(k => !['id','status','seoScore','changeContextId','facts'].includes(k))) {
+    if (Object.keys(patch).some(k => !['id','status','seoScore','changeContextId','facts','metaTitle','metaDescription'].includes(k))) {
       return { ok: false, code: 'INVALID', msg: '请从原图建品补齐资料，避免文案、图片和库存错位' };
     }
     if (patch.facts) {

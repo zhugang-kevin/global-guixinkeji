@@ -2,6 +2,11 @@
 /* 商品 / 落地页 / 内容分发的真实完成度与缺口（供进度和复盘共用）。 */
 function clean(v) { return String(v == null ? '' : v).trim(); }
 
+function validImageRef(value) {
+  const ref = clean(value);
+  return /^https?:\/\/[^\s]+$/i.test(ref) || /^photo:[a-f0-9]{64}$/.test(ref);
+}
+
 function listingCheck(L, deps) {
   const r = L || {};
   const review = (deps && deps.review) || require('./review-core');
@@ -11,9 +16,9 @@ function listingCheck(L, deps) {
   else missing.push('商品标题或描述还没写全');
   if (Number(r.priceUsd) > 0) score += 15;
   else missing.push('商品售价还没填写');
-  if (Array.isArray(r.shopifyImages) && r.shopifyImages.some(img => /^https?:\/\/[^\s/]+\//i.test(clean(typeof img === 'string' ? img : img?.url)))) score += 15;
+  if (Array.isArray(r.shopifyImages) && r.shopifyImages.some(img => validImageRef(typeof img === 'string' ? img : img?.url))) score += 15;
   else missing.push('商品图片还没准备');
-  if (clean(r.metaTitle) && clean(r.metaDescription)) score += 20;
+  if (clean(r.metaTitle || (r.seo && r.seo.title)) && clean(r.metaDescription || (r.seo && r.seo.description))) score += 20;
   else missing.push('搜索标题或搜索描述还没补齐');
   let reviewOk = false;
   try { reviewOk = !!review.check(r)?.ok; } catch (e) { reviewOk = false; }

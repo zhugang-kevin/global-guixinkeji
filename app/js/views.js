@@ -526,6 +526,7 @@
             key: '_act', label: '操作', sortable: false, align: 'right', render: function (r) {
               return (!r.storeId ? btn('归店', 'act.listing.store', 'ghost sm', r.id) : '') +
                 btn('优化文案', 'act.copy.listing', 'ghost sm', r.id) +
+                btn('搜索信息', 'act.listing.edit', 'ghost sm', r.id) +
                 btn(r.platform === 'Shopify' ? '上传 Shopify' : '上架', 'act.listing.publish', 'teal sm', r.id) +
                 btn('删除', 'act.listing.remove', 'danger sm', r.id);
             }
@@ -1246,6 +1247,10 @@
       '<textarea id="ed_desc" rows="10">' + OPC.esc(L.desc || '') + '</textarea></div>' +
       '<div class="field" style="grid-column:1/-1"><label>英文标签（用逗号隔开）</label>' +
       '<input id="ed_tags" value="' + OPC.esc((L.tags || []).join(', ')) + '"></div>' +
+      '<div class="field" style="grid-column:1/-1"><label>搜索标题（可空，保存时自动使用英文标题，最多 70 字符）</label>' +
+      '<input id="ed_meta_title" maxlength="70" value="' + OPC.esc(L.metaTitle || '') + '"></div>' +
+      '<div class="field" style="grid-column:1/-1"><label>搜索描述（可空，保存时自动使用英文描述，最多 200 字符）</label>' +
+      '<textarea id="ed_meta_desc" rows="2" maxlength="200">' + OPC.esc(L.metaDescription || '') + '</textarea></div>' +
       shop +
       '</div>' +
       '<div class="row" style="margin-top:8px">' +
@@ -1664,7 +1669,7 @@
     loadServiceQueue();
 
     host.appendChild(el('div', '<div class="card"><header><h2>找回密码请求</h2>' +
-      '<span class="desc">独立账号模式由邮箱自动发送找回邮件；未启用独立账号的站点才需要在这里转达重置码</span></header>' +
+      '<span class="desc">独立账号模式由账号服务尝试发送找回邮件；是否收件以本人邮箱为准。未启用独立账号的站点才需要在这里转达重置码</span></header>' +
       '<div class="body tight" id="admin_resets"></div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>商家账号</h2></header><div class="body tight" id="admin_users"></div></div>'));
@@ -1869,7 +1874,7 @@
       var box = document.getElementById('admin_resets');
       if (!box || !res) return;
       if (res.mode === 'supabase') {
-        box.innerHTML = '<div style="padding:14px 18px"><div class="alert info" style="margin:0">' + OPC.esc(res.note || '当前站点由独立账号服务自动发送找回密码邮件，不需要人工转达重置码。') + '</div></div>';
+        box.innerHTML = '<div style="padding:14px 18px"><div class="alert info" style="margin:0">' + OPC.esc(res.note || '当前站点由独立账号服务提交找回密码请求，是否收件以本人邮箱为准，不需要人工转达重置码。') + '</div></div>';
         return;
       }
       var rows = res.resets || [];
@@ -2613,17 +2618,25 @@
       var title = OPC.value('ed_title').trim();
       var desc = OPC.value('ed_desc');
       var tags = OPC.value('ed_tags').split(/[,，;；\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      var metaTitle = OPC.value('ed_meta_title').trim();
+      var metaDesc = OPC.value('ed_meta_desc').trim();
       if (!title || !desc) {
         if (msg) { msg.className = 'alert danger'; msg.innerHTML = '标题和描述不能空着。'; }
         return;
       }
+      if (metaTitle.length > 70 || metaDesc.length > 200) {
+        if (msg) { msg.className = 'alert danger'; msg.innerHTML = '搜索标题最多 70 字符，搜索描述最多 200 字符。'; }
+        return;
+      }
+      metaTitle = metaTitle || title.slice(0, 70);
+      metaDesc = metaDesc || desc.replace(/\s+/g, ' ').trim().slice(0, 200);
       var shopifyFields = L.platform === 'Shopify' ? {
         shopifyHandle: OPC.value('ed_shop_handle'),
         shopifySku: OPC.value('ed_shop_sku'),
         shopifyVariants: parseVariantLines(OPC.value('ed_shop_variants')),
         shopifyImages: parseImageLines(OPC.value('ed_shop_images'))
       } : {};
-      var edited = Object.assign({}, L, { title: title, desc: desc, tags: tags, bullets: bulletsFromDesc(desc) }, shopifyFields);
+      var edited = Object.assign({}, L, { title: title, desc: desc, tags: tags, bullets: bulletsFromDesc(desc), metaTitle: metaTitle, metaDescription: metaDesc }, shopifyFields);
       if (msg) { msg.className = 'alert info'; msg.innerHTML = '<span class="spin"></span> 正在重新检查…'; }
       OPC.guard(OPC.apiPost('/api/listing/review', { listing: edited })).then(function (res) {
         if (!res) return;
@@ -2649,7 +2662,7 @@
         }
         // 已经存进商品库的，修改必须落回服务端；否则签收的是旧内容，导出会显示「内容已改」。
         OPC.guard(OPC.apiPost('/api/listing/update', Object.assign({
-          id: edited.id, title: title, desc: desc, tags: tags,
+          id: edited.id, title: title, desc: desc, tags: tags, metaTitle: metaTitle, metaDescription: metaDesc,
           size: edited.size || '', use: edited.use || '', region: edited.region || '',
           bullets: edited.bullets || [], facts: edited.facts || null
         }, shopifyFields))).then(function (up) {
@@ -2668,7 +2681,7 @@
       S.factory.batch.reduce(function (p, it) {
         return p.then(function () {
           return OPC.apiPost('/api/listing/save', {
-            title: it.title, desc: it.desc, tags: it.tags, type: it.type || '',
+            title: it.title, desc: it.desc, metaTitle: it.metaTitle || '', metaDescription: it.metaDescription || '', tags: it.tags, type: it.type || '',
             material: (it.facts && it.facts.material) || it.material || '',
             craft: (it.facts && it.facts.craft) || it.craft || '',
             size: it.size || '', use: (it.facts && it.facts.use) || it.use || '',
@@ -2785,6 +2798,30 @@
     });
 
     A('act.listing.store', function (id) { openStoreAssign('listing', id); });
+    A('act.listing.edit', function (id) {
+      var row = (S.listings.rows || []).find(function (x) { return x.id === id; });
+      if (!row) { OPC.toastWarn('请刷新商品清单后再试'); return; }
+      var fallbackTitle = String(row.metaTitle || row.title || '').slice(0, 70);
+      var fallbackDesc = String(row.metaDescription || row.desc || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      OPC.openModal({
+        title: '编辑搜索信息',
+        body: '<p class="hint">搜索标题最多 70 字符，搜索描述最多 200 字符；保存后会更新商品内容核对码，原有签收需要重新确认。原图建品的商品只允许改这两项搜索信息。</p>' +
+          field('搜索标题', '<input id="ls_meta_title" maxlength="70" value="' + OPC.esc(fallbackTitle) + '">') +
+          field('搜索描述', '<textarea id="ls_meta_desc" rows="3" maxlength="200">' + OPC.esc(fallbackDesc) + '</textarea>'),
+        actions: [{ label: '取消', kind: 'ghost' }, { label: '保存', kind: 'primary', onClick: function (h) {
+          var mt = OPC.value('ls_meta_title').trim();
+          var md = OPC.value('ls_meta_desc').trim();
+          if (!mt || !md) { OPC.toastWarn('搜索标题和搜索描述都要填写'); return; }
+          if (mt.length > 70 || md.length > 200) { OPC.toastWarn('搜索标题最多 70 字符，搜索描述最多 200 字符'); return; }
+          OPC.guard(OPC.apiPost('/api/listing/update', { id: row.id, metaTitle: mt, metaDescription: md })).then(function (res) {
+            if (!res) return;
+            h.close();
+            OPC.toastOk('搜索信息已保存，内容核对码已更新');
+            loadListings();
+          });
+        } }]
+      });
+    });
     A('act.order.store', function (orderNo) { openStoreAssign('order', orderNo); });
 
     /* 店铺 */
@@ -3549,7 +3586,7 @@
       OPC.openModal({
         title: '重置「' + username + '」的密码',
         body: '<div class="alert warn"><div>操作后该账号所有已登录设备会立刻下线，旧登录凭证失效，需要重新验证。</div></div>' +
-          '<div class="hint" style="margin-top:10px">当前站点启用独立账号服务时，系统会向该账号邮箱发送找回密码邮件，由本人设置新密码；未启用时才生成一次性临时密码。</div>',
+          '<div class="hint" style="margin-top:10px">当前站点启用独立账号服务时，系统会提交找回密码邮件请求，由本人查收邮箱并设置新密码；未启用时才生成一次性临时密码。</div>',
         actions: [
           { label: '取消', kind: 'ghost' },
           {
@@ -3559,9 +3596,9 @@
                 if (!res) return;
                 if (res.mode === 'supabase-email') {
                   OPC.openModal({
-                    title: '找回密码邮件已提交',
-                    body: '<div class="alert ok">已向 <b>' + OPC.esc(res.email || '') + '</b> 提交找回密码邮件，并让该账号旧登录会话下线。</div>' +
-                      '<div class="hint" style="margin-top:10px">请让对方打开邮箱里的重置链接设置自己的新密码。</div>'
+                    title: '找回密码请求已受理',
+                    body: '<div class="alert info">已向 <b>' + OPC.esc(res.email || '') + '</b> 提交找回密码请求（受理不代表邮件已送达），并让该账号旧登录会话下线。</div>' +
+                      '<div class="hint" style="margin-top:10px">请让对方查收邮箱（含垃圾邮件）里的重置链接设置自己的新密码。</div>'
                   });
                   loadAdmin();
                   return;
@@ -3941,7 +3978,7 @@
   function saveListing(L, src) {
     if (!L || !L.title) { OPC.toastWarn('没有可保存的内容'); return; }
     return OPC.apiPost('/api/listing/save', {
-      title: L.title, desc: L.desc, tags: L.tags || [], type: L.type || '',
+      title: L.title, desc: L.desc, metaTitle: L.metaTitle || '', metaDescription: L.metaDescription || '', tags: L.tags || [], type: L.type || '',
       material: (L.facts && L.facts.material) || L.material || '',
       craft: (L.facts && L.facts.craft) || L.craft || '',
       size: L.size || '', use: (L.facts && L.facts.use) || L.use || '',
@@ -5175,7 +5212,7 @@
         button.disabled = true;
         OPC.apiPost('/api/retrospective/finish', { reviewId: review.id, actionKey: action.key, result: result }).then(function (r) {
           if (!r || !r.ok || !r.review) throw { msg: '没有确认保存结果。' };
-          if (hist !== document.getElementById('retro_history')) return;
+          if (hist !== document.getElementById('retro_history') || !hist.contains(button)) return;
           var input = document.getElementById(button.getAttribute('data-retro-finish'));
           if (!input || !button.parentNode) return;
           button.parentNode.textContent = action.text + ' · 已复核：' + result;
@@ -5192,6 +5229,7 @@
     var generation = focusBox._generation = (focusBox._generation || 0) + 1;
     var drafts = focusBox._drafts = focusBox._drafts || {};
     if (clear !== true && focusBox._key && document.getElementById('retro_summary')) drafts[focusBox._key] = retroEntries();
+    focusBox._key = '';
     focusBox._period = null;
     form.textContent = '';
     var type = OPC.value('retro_period') || 'week', query = '?periodType=' + encodeURIComponent(type);
