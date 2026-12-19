@@ -4,6 +4,10 @@
 const vm = require('vm');
 const { createSandbox } = require('./mini-dom');
 
+function documentLink(window, part) {
+  return !!window.document.querySelector('a[href*="' + part + '"]');
+}
+
 function shopify(query, v, log) {
   const pageInfo = { hasNextPage: false };
   if (query.includes('GuixinOrders')) {
@@ -61,7 +65,10 @@ async function run({ httpReq, goodToken, SHOP, ok, fakeCaptured: log, setPlan })
   const w = createSandbox(), d = w.document;
   w.localStorage = w.sessionStorage = undefined;
   let tokens = 0, requests = 0;
-  w.shopify = { idToken: async () => { tokens++; return goodToken; } };
+  w.shopify = {
+    idToken: async () => { tokens++; return goodToken; },
+    reviews: { request: async () => { log.reviews = (log.reviews || 0) + 1; return { success: true, code: 'success', message: 'Review modal shown' }; } }
+  };
   w.location.search = '?shop=' + SHOP + '&embedded=1';
   w.document.body.innerHTML = '<main id="home"></main>';
   let navigation, detail, token, unsafe;
@@ -107,6 +114,24 @@ async function run({ httpReq, goodToken, SHOP, ok, fakeCaptured: log, setPlan })
   ok(privacy.status === 200 && Array.isArray(privacy.body.requests), '嵌入端可查看本店的顾客数据请求');
   const plans = await httpReq('GET', '/api/plans', null, token);
   ok(plans.status === 403, 'Shopify 用户不进入 GLOBAL 套餐体系');
+  ok(!!el('cancelPlan') && !!el('reviewApp') && /Unsubscribe|取消订阅/i.test(content()) &&
+    /Manage or uninstall in Shopify|在 Shopify 管理或卸载/.test(content()) &&
+    script.raw.includes('settings/apps/app_installations/app/guixin-connector'), '订阅提供管理/取消入口、评价按钮和 Shopify 卸载管理链接');
+  click('cancelPlan');
+  ok(navigation?.dest === '_top' && /\/charges\/guixin-connector\/pricing_plans$/.test(navigation.url), '取消订阅在 Shopify 托管套餐页处理');
+  const reviewBefore = log.reviews || 0;
+  click('reviewApp');
+  await until(() => el('reviewApp') && content().includes('Review window opened'), 'review prompt');
+  ok((log.reviews || 0) === reviewBefore + 1, '评价按钮调用 Shopify 原生 Reviews API');
+  ok(el('like-0') && el('like-0').getAttribute('aria-pressed') === 'false', '商品支持喜欢收藏按钮');
+  const likesBefore = await httpReq('GET', '/api/shopify/app/likes', null, token);
+  click('like-0');
+  await until(() => el('like-0') && el('like-0').getAttribute('aria-pressed') === 'true', 'like toggle');
+  const liked = await httpReq('GET', '/api/shopify/app/likes', null, token);
+  ok(liked.status === 200 && Array.isArray(liked.body.ids) && liked.body.ids.length === likesBefore.body.ids.length + 1, '喜欢状态按店铺持久化保存');
+  click('toggleLiked');
+  ok(!!el('toggleLiked') && /Show all|显示全部/.test(el('toggleLiked').textContent), '支持只看已喜欢商品');
+  click('toggleLiked');
   click('language');
   ok(content().includes('同步'), '中文工作台切换不重新授权');
   click('language');

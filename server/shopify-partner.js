@@ -1,6 +1,6 @@
 'use strict';
 // Admin identifies this installation only. Partner API is the billing authority.
-const IDENTITY_QUERY = 'query BillingIdentity { shop { id myshopifyDomain } currentAppInstallation { app { id } } }';
+const IDENTITY_QUERY = 'query BillingIdentity { shop { id myshopifyDomain } currentAppInstallation { app { id } activeSubscriptions { id createdAt } } }';
 const ACTIVE_QUERY = `query ActiveSubscription($appId: ID!, $shopId: ID!) {
   activeSubscription(appId: $appId, shopId: $shopId) {
     app { id } shop { id myshopifyDomain }
@@ -32,7 +32,9 @@ async function installation(client, shop) {
   const appId = admin?.data?.currentAppInstallation?.app?.id;
   if (!/^gid:\/\/shopify\/Shop\/\d+$/.test(shopId) || keyOf(admin.data.shop.myshopifyDomain) !== shop ||
       !/^gid:\/\/shopify\/App\/\d+$/.test(appId) || (config.appId && config.appId !== appId)) return null;
-  return { shopId, appId, config };
+  const subs = admin?.data?.currentAppInstallation?.activeSubscriptions;
+  const created = Array.isArray(subs) && subs[0] && Number.isFinite(Date.parse(subs[0].createdAt)) ? subs[0].createdAt : null;
+  return { shopId, appId, config, subscriptionCreatedAt: created };
 }
 
 async function currentContract(client, shop, opts, plan) {
@@ -53,12 +55,13 @@ async function currentContract(client, shop, opts, plan) {
   if (!res.ok) return null;
   const data = await res.json();
   if (!data || data.errors?.length) return null;
-  return parseContract(data, shop, shopId, appId, plan);
+  return parseContract(data, shop, shopId, appId, plan, target.subscriptionCreatedAt);
 }
 
-function parseContract(data, shop, shopId, appId, plan) {
+function parseContract(data, shop, shopId, appId, plan, subscriptionCreatedAt) {
   const sub = data.data?.activeSubscription;
   if (sub === null) return { status: 'NONE', subscriptionId: null, currentPeriodEnd: null, trialEndsAt: null,
+    trialStartedAt: null, subscriptionCreatedAt: null,
     pendingChange: false, cancelAtEndOfCycle: false, noCharge: false };
   if (!sub || sub.app?.id !== appId || sub.shop?.id !== shopId || keyOf(sub.shop.myshopifyDomain) !== shop ||
       sub.billingPeriod !== plan.interval || !Array.isArray(sub.items)) return null;
@@ -68,9 +71,12 @@ function parseContract(data, shop, shopId, appId, plan) {
   const trial = sub.currentBillingCycle === null && Date.parse(sub.trialEndsAt) > Date.now();
   const end = trial ? sub.trialEndsAt : sub.currentBillingCycle?.endTime;
   if (!(Date.parse(end) > Date.now()) || (!trial && !(Date.parse(sub.currentBillingCycle.startTime) <= Date.now()))) return null;
+  const created = Number.isFinite(Date.parse(subscriptionCreatedAt)) ? subscriptionCreatedAt : null;
   return {
     status: trial ? 'TRIAL' : 'ACTIVE', subscriptionId: sub.legacySubscriptionId || null,
-    currentPeriodEnd: end, trialEndsAt: trial ? end : null, noCharge: Number(item.price.amount) === 0,
+    currentPeriodEnd: end, trialEndsAt: trial ? end : null,
+    trialStartedAt: trial ? created : null, subscriptionCreatedAt: created,
+    noCharge: Number(item.price.amount) === 0,
     cancelAtEndOfCycle: sub.cancelAtEndOfCycle === true, pendingChange: !!sub.pendingUpdate
   };
 }

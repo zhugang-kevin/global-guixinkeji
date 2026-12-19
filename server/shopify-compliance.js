@@ -275,6 +275,7 @@ function purgeRelatedData(shopDomain) {
 function handleShopRedact(shopDomain) {
   require('./shopify-embedded-store').remove(shopDomain);
   require('./shopify-billing').remove(shopDomain);
+  require('./shopify-app-likes').removeShop(shopDomain);
   require('./auth-core').forgetShopifyShop(shopDomain);
   const svc = shopifyService.purgeShop(shopDomain);
   const led = nodes.purgeShopOrders(shopDomain);

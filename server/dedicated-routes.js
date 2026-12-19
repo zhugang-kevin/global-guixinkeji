@@ -67,6 +67,11 @@ module.exports = {
     reason: '仅允许 Shopify App Home 会话获取本店铺的 Shopify App Pricing 托管套餐选择页链接（$5 USD/月、30 天试用，不在代码内创建账单）',
     tests: ['test-shopify-embedded-billing.js']
   },
+  '/api/shopify/app/likes': {
+    category: 'shopify-home-state', auth: 'shopify-embedded-session',
+    reason: '仅允许已订阅的 Shopify App Home 会话为本店铺商品切换本地喜欢收藏；只保存商品数字 ID，不写 Shopify、不记录客户个人资料，卸载与店铺删除时清理',
+    tests: ['test-shopify-embedded-billing.js', 'test-shopify-home-journey.js']
+  },
   '/api/shopify/oauth/start': {
     category: 'external-oauth', auth: 'paid-session-nonviewer',
     reason: '兼容旧调用，只返回 Shopify 官方入口，不使用手填店铺域名发起授权，也不接受自动发布参数',

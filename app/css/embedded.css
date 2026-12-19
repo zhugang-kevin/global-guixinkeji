@@ -30,6 +30,10 @@ button:hover { background: #f2f4f5; }
 button:disabled { cursor: default; opacity: .58; }
 button.primary { color: white; background: #252626; border-color: #191a1a; }
 button.primary:hover { background: #090909; }
+button.liked { color: #005c43; background: #e3f1ec; border-color: #8fc3b3; }
+.policy-list { margin: 12px 0 0; padding-left: 20px; }
+.policy-list li { display: list-item; border: 0; padding: 4px 0; color: var(--sub); }
+.policy-list li::marker { color: var(--green); }
 nav button { background: transparent; color: var(--sub); border-color: transparent; box-shadow: none; }
 nav button.current, nav button:hover { background: #e2e5e6; color: var(--ink); }
 :focus-visible { outline: 3px solid #005bd3; outline-offset: 3px; }

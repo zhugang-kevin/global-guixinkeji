@@ -416,6 +416,8 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/shopify/app/session', {});
   setValid('GET', '/api/shopify/app/billing/status', null);
   setValid('POST', '/api/shopify/app/billing/subscribe', {});
+  setValid('GET', '/api/shopify/app/likes', null);
+  setValid('POST', '/api/shopify/app/likes', { productId: '123', liked: true });
   setValid('POST', '/api/customs/update', { id: CID, note: '分支回归' });
   setValid('POST', '/api/customs/remove', { id: 'NO-SUCH-BATCH' });
   setValid('POST', '/api/customs/submit', { id: CID });

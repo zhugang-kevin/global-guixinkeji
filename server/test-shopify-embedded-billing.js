@@ -105,7 +105,8 @@ function signJwt(payload, secret) {
   ok(billing.isEntitled(OWNER, SHOP) === false && billing.statusView(OWNER, SHOP).status === 'NONE' && billing.statusView(OWNER, SHOP).billingSource === 'shopify-app-pricing',
     '未批准前不授予订阅权益，且账单来源标记为 Shopify App Pricing');
   const identity = { shop: { id: 'gid://shopify/Shop/789', myshopifyDomain: SHOP },
-    currentAppInstallation: { app: { id: process.env.SHOPIFY_APP_GID } } };
+    currentAppInstallation: { app: { id: process.env.SHOPIFY_APP_GID },
+      activeSubscriptions: [{ id: 'gid://shopify/AppSubscription/123', createdAt: '2026-12-01T00:00:00.000Z' }] } };
   const cycle = { startTime: new Date(Date.now() - 60000).toISOString(), endTime: new Date(Date.now() + 86400000).toISOString() };
   const subscription = {
     shop: identity.shop, app: identity.currentAppInstallation.app, billingPeriod: 'EVERY_30_DAYS',
@@ -114,7 +115,7 @@ function signJwt(payload, secret) {
   };
   const activeClient = { request: async (_path, options) => {
     const { query } = JSON.parse(options.body);
-    if (query.includes('activeSubscriptions')) return { status: 200, json: { data: {
+    if (!query.includes('BillingIdentity') && query.includes('activeSubscriptions')) return { status: 200, json: { data: {
       currentAppInstallation: { activeSubscriptions: [{ id: 'gid://shopify/AppSubscription/123', status: 'ACTIVE' }] } } } };
     return { status: 200, json: { data: identity } };
   } };
@@ -144,7 +145,9 @@ function signJwt(payload, secret) {
   ok(cancelling.entitled && cancelling.billing.cancelAtEndOfCycle && cancelling.billing.pendingChange && cancelling.billing.currentPeriodEnd === cycle.endTime, '周期末取消或切换保留本期权益');
   answer.data.activeSubscription = { ...subscription, currentBillingCycle: null, trialEndsAt: cycle.endTime };
   const trial = await verify();
-  ok(trial.entitled && trial.status === 'TRIAL' && trial.billing.trialEndsAt === cycle.endTime, '试用无当前账期也能开通');
+  ok(trial.entitled && trial.status === 'TRIAL' && trial.billing.trialEndsAt === cycle.endTime &&
+    trial.billing.trialStartedAt === '2026-12-01T00:00:00.000Z',
+    '试用无当前账期也能开通，并返回试用开始与结束日期');
   for (const [name, invalid] of Object.entries({
     shop: { shop: { ...identity.shop, id: 'gid://shopify/Shop/111' } }, app: { app: { id: 'gid://shopify/App/333' } },
     plan: { items: [{ handle: 'other' }] }, interval: { billingPeriod: 'ANNUAL' },
@@ -206,11 +209,19 @@ function signJwt(payload, secret) {
   const terms = require('./legal-pages').terms();
   const support = require('./legal-pages').support();
   ok(/\$5\.00/.test(terms) && /30-day free trial/i.test(terms) && /Shopify App Pricing/.test(terms), '服务条款写明 $5 USD/30 天试用与 Shopify App Pricing');
-  ok(/\$5\.00/.test(support) && /30-day free trial/i.test(support) && /hosted plan selection/i.test(support), '支持页说明 30 天试用、$5/月账单与托管套餐页');
+  ok(/trial start/i.test(terms) && /trial end/i.test(terms) && /unsubscribe|cancel/i.test(terms) && /excludes applicable taxes/i.test(terms),
+    '服务条款明确试用起止日期、取消订阅和税费外价格');
+  ok(/\$5\.00/.test(support) && /30-day free trial/i.test(support) && /hosted plan selection/i.test(support) &&
+    /unsubscribe|cancel/i.test(support) && /Review this app/i.test(support) && /uninstall/i.test(support),
+    '支持页说明 30 天试用、$5/月账单、取消、评价与卸载');
   const embeddedUi = fs.readFileSync(path.join(repo, 'app', 'js', 'embedded.js'), 'utf8');
   ok(embeddedUi.includes('planSelectionUrl') && embeddedUi.includes("global.open(url, '_top')") && !embeddedUi.includes('/api/shopify/app/billing/subscribe'),
     '嵌入前端通过 App Bridge 顶层跳转 Shopify 托管套餐页，不再请求代码内创建订阅');
   ok(embeddedUi.includes("referrerPolicy: 'no-referrer'"), '嵌入会话请求不发送 Referer，避免 id_token 进入访问日志');
+  ok(embeddedUi.includes('shopify.reviews') && embeddedUi.includes("btn('reviewApp'") &&
+    embeddedUi.includes("btn('cancelPlan'") && embeddedUi.includes('shopify/app/likes') &&
+    embeddedUi.includes('trialStartedAt') && embeddedUi.includes('subscriptionPolicy'),
+    '嵌入界面提供订阅/取消、试用起止日期、喜欢收藏、原生评价与 Shopify 卸载管理入口');
   ok(!/localStorage|sessionStorage|document\.cookie|data-act="logout"/.test(embeddedUi) &&
     embeddedUi.includes('Guixin Connector') && embeddedUi.includes("credentials: 'omit'"),
     '独立嵌入模式无需第三方存储和 GLOBAL 登录');
@@ -322,6 +333,17 @@ function signJwt(payload, secret) {
   ok(statusRes.status === 200 && statusRes.body && statusRes.body.entitled === true && statusRes.body.status === 'ACTIVE', 'Shopify 订阅批准后 status 接口核实 ACTIVE 并解锁权益', statusRes.body);
   const allowed = await httpReq('GET', '/api/listing/list', null, internalToken);
   ok(allowed.status === 200 && allowed.body && allowed.body.ok === true, '订阅生效后嵌入式会话可正常访问商家业务接口');
+  const likes0 = await httpReq('GET', '/api/shopify/app/likes', null, internalToken);
+  const like1 = await httpReq('POST', '/api/shopify/app/likes', { productId: '123', liked: true }, internalToken);
+  const likes1 = await httpReq('GET', '/api/shopify/app/likes', null, internalToken);
+  const likeBad = await httpReq('POST', '/api/shopify/app/likes', { productId: 'bad-id', liked: true }, internalToken);
+  const unlike = await httpReq('POST', '/api/shopify/app/likes', { productId: '123', liked: false }, internalToken);
+  const like2 = await httpReq('POST', '/api/shopify/app/likes', { productId: '456', liked: true }, internalToken);
+  ok(likes0.status === 200 && likes0.body.ids.length === 0 && like1.status === 200 && like1.body.liked &&
+    like1.body.ids.includes('123') && likes1.body.ids.includes('123') && likeBad.status === 400 &&
+    likeBad.body.code === 'INVALID_PRODUCT_ID' && unlike.body.liked === false && unlike.body.ids.length === 0 &&
+    like2.body.liked && like2.body.ids.includes('456'),
+    '喜欢收藏接口按店铺校验并持久化商品 ID，非法编号被拒绝');
   fakeActive = 'scheduled';
   const whBody = JSON.stringify({ app_subscription: { admin_graphql_api_id: 'gid://shopify/AppSubscription/123', status: 'cancelled', name: 'Guixin Monthly' } });
   const whHmac = crypto.createHmac('sha256', SECRET).update(whBody).digest('base64');
@@ -362,6 +384,11 @@ function signJwt(payload, secret) {
     fakeCaptured.exchanges === beforeReinstall + 1 && beforeHooks === 13 && fakeCaptured.hooks === beforeHooks + 13,
     '重装先换取授权，重建 13 个业务通知，不能沿用旧套餐');
   ok(!reinstall.body.user && !reinstall.body.owner && !reinstall.raw.includes('flagship'), '嵌入工作台接口不下发 GLOBAL 内部身份与旗舰套餐标记');
+  fakeActive = true;
+  await httpReq('GET', '/api/shopify/app/billing/status', null, reinstall.body.token);
+  const likesAfter = await httpReq('GET', '/api/shopify/app/likes', null, reinstall.body.token);
+  ok(likesAfter.status === 200 && likesAfter.body && likesAfter.body.ids && likesAfter.body.ids.length === 0, '卸载后喜欢收藏数据被清理', { status: likesAfter.status, body: likesAfter.body });
+  fakeActive = false;
   const savedStores = storeLib.load('stores.json', []);
   storeLib.save('stores.json', savedStores.map(st => ({ ...st, owner: 'other-merchant' })));
   const conflict = await httpReq('POST', '/api/shopify/app/session', {}, goodToken);

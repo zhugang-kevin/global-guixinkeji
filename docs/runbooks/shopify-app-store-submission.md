@@ -47,7 +47,15 @@
 8. **开发店铺实测**：`guixin-connector-qa.myshopify.com` 已创建并安装 Guixin Connector；测试套餐已批准；13 个 Webhook 已注册且 `webhooksReady=true`。部分 Shopify Admin 新路由在本自动化浏览器触发 Cloudflare 人工验证，未绕过验证码；这不属于 App 自身故障。
 9. **重新提交**：Embedded app checks 已完成并显示 `Ready to submit`；已点击 `Submit for review`，Partner Dashboard 显示 **Submitted / We're assigning a reviewer to your submission**，并提示 `Success! We received your submission.`（通知邮箱 `cutetalkers@gmail.com`）。审核期间不得伪造修改 Listing/配置；后续按审核邮件处理。
 
-## 4. 尚未由代码单独解决的真实边界
+## 4. 订阅政策、评价与安装卸载功能（2026-12-20 补充）
+
+- **订阅与取消**：App Home 未订阅时显示 `Subscribe in Shopify`；已订阅显示 `Manage subscription in Shopify` 与 `Unsubscribe / cancel in Shopify`，均在 Shopify App Pricing 托管页处理，不在应用内收费。页面展示 `Trial start`、`Trial end`、`Next billing / access end`、`cancelAtEndOfCycle`、`pendingChange` 与 `Plan status`；托管页由 Shopify 确认资格与准确试用日期。
+- **清晰政策文案**：明确 USD $5.00 / 30 天、30 天免费试用起止日期、试用结束自动续费、试用/周期结束前在 Shopify 取消、已安排取消保留权限至周期末、卸载取消订阅、价格不含适用税费及其他费用、所有账单/退款仅由 Shopify App Pricing 处理。Terms 第 5 节、Support FAQ、App Home 同步。
+- **评价合规**：使用 Shopify App Bridge Reviews API（`shopify.reviews.request()`），不出售/不奖励评价、不以评价解锁功能、对 Shopify 的 rate limit/eligibility 拒绝码给出清晰说明；草稿创建成功后非阻塞触发，每会话最多一次。
+- **喜欢/收藏**：商品支持本地 ♥ 喜欢/取消喜欢与只看已喜欢筛选；收藏只存本店商品数字 ID，不写 Shopify、不含客户个人资料，卸载/店铺删除时清理。
+- **安装/卸载**：安装从 Shopify App Store/Admin 发起并自动绑定当前店铺；App Home footer 的 `Manage or uninstall in Shopify` 打开本店 Shopify 应用安装详情，卸载由商家在 Shopify 确认，`app/uninstalled` Webhook 吊销会话、清理加密令牌、订阅、收藏与相关数据。
+
+## 5. 尚未由代码单独解决的真实边界
 
 - **审核结果与上架**：只能由 Shopify 官方审核团队决定；任何本地/开发店铺测试都不能保证通过。
 - **App Pricing 状态查询**：Shopify 官方推荐用 Partner API `activeSubscription` 做权威门禁（需 Partner API client 的 Manage apps token）；当前生产未配置该 token，使用 Admin API `currentAppInstallation.activeSubscriptions` 的 ACTIVE 状态与 `app_subscriptions/update` Webhook 组合。后续应在 Dev Dashboard 创建 Partner API client 并配置 `SHOPIFY_PARTNER_ORG_ID/SHOPIFY_PARTNER_API_ACCESS_TOKEN/SHOPIFY_APP_GID` 后切换，以准确处理周期末取消/降级等边界。

@@ -9,10 +9,11 @@
   let zh = /^zh\b/i.test(new URLSearchParams(global.location.search).get('locale') || '');
   const t = (en, cn) => zh ? cn : en;
   const date = value => new Date(value).toLocaleString(zh ? 'zh-CN' : 'en-US');
-  const btn = (id, label, kind = '') => '<button type="button" id="' + id + '" class="' + kind + '">' + label + '</button>';
+  const btn = (id, label, kind = '', attrs = '') => '<button type="button" id="' + id + '" class="' + kind + '"' + (attrs ? ' ' + attrs : '') + '>' + label + '</button>';
   const msg = (text, kind = '') => '<div role="status" class="notice ' + kind + '">' + text + '</div>';
   let session, connectedShop, data, drafts = {}, templates = [], pages = [], tab = 'overview';
   let busy = false, syncIssue = false, notice = '', issue = '', productLimit = 10, orderLimit = 8;
+  let likes = [], likedOnly = false, reviewAsked = false;
   const editing = {}, receipts = {};
   let picture = null, pictureVersion = 0, privacy = null;
   const admin = () => 'https://admin.shopify.com/store/' + session.shop.split('.')[0] + '/';
@@ -68,13 +69,14 @@
     if (session.billing?.entitled && !session.billingError) await load();
   }
   async function load() {
-    const [snapshot, copy, layouts, landing] = await Promise.all([
-      api('stores/overview'), api('copy/drafts'), api('landing/templates'), api('landing/pages')
+    const [snapshot, copy, layouts, landing, liked] = await Promise.all([
+      api('stores/overview'), api('copy/drafts'), api('landing/templates'), api('landing/pages'), api('shopify/app/likes')
     ]);
     data = snapshot;
     drafts = copy.drafts;
     pages = landing.pages;
     templates = layouts.templates;
+    likes = Array.isArray(liked.ids) ? liked.ids : [];
     syncIssue = data.connection.syncFailed;
     if (!data.connection.lastSyncAt && !syncIssue) await sync();
   }
@@ -100,8 +102,9 @@
     else text = t('Sync products and orders, prepare search listings and send unpublished drafts to Shopify for your review.', '同步商品和订单，准备搜索信息，把未发布的草稿送到 Shopify 复核。');
     return '<section class="panel gate"><h2>' + (available ? 'Guixin Monthly' : t('Connection paused', '连接暂停')) +
       '</h2><p>' + text + '</p>' + (available ? '<p class="price">$' + esc(billing.plan.amount) + ' USD ' +
-      t('every 30 days', ' / 30 天') + '</p><p>' + t('30-day free trial for eligible stores. Applicable taxes and other charges excluded. Shopify confirms the trial and charges before approval.', '符合条件的店铺可免费试用 30 天，不含税费及其他费用。以 Shopify 确认页为准。') + '</p>' : '') +
-      '<div class="row">' + (available && billing.planSelectionUrl ? btn('plan', t('Choose plan in Shopify', '在 Shopify 选择套餐'), 'primary') : '') +
+      t('every 30 days', ' / 30 天') + '</p><p>' + t('30-day free trial for eligible stores. The trial starts when you approve the plan in Shopify and ends 30 days later; after that USD $5.00 renews every 30 days unless you cancel in Shopify before the trial ends. Shopify confirms eligibility and the exact trial dates before approval. Price excludes applicable taxes and other charges.', '符合条件的店铺可免费试用 30 天。试用从你在 Shopify 批准套餐当天开始，30 天后结束；之后每 30 天续费 5.00 美元，除非你在试用结束前于 Shopify 取消。资格与准确试用日期以 Shopify 确认页为准。价格不含适用税费及其他费用。') + '</p>' +
+      '<p><small>' + t('Subscriptions, cancellations, and refunds are handled only by Shopify App Pricing; no charges are taken inside this app.', '订阅、取消与退款只由 Shopify App Pricing 处理；本应用内不会收取任何费用。') + '</small></p>' : '') +
+      '<div class="row">' + (available && billing.planSelectionUrl ? btn('plan', t('Subscribe in Shopify', '在 Shopify 订阅套餐'), 'primary') : '') +
       btn('retry', available ? t('I approved it · Check again', '已批准，重新核实') : t('Retry connection', '重试连接')) + '</div></section>';
   }
 
@@ -115,6 +118,10 @@
     if (amount == null || !currency || !Number.isFinite(Number(amount))) return '—';
     return esc(currency) + ' ' + Number(amount).toFixed(2);
   }
+  function shownProducts() {
+    const list = data && Array.isArray(data.products) ? data.products : [];
+    return likedOnly ? list.filter(p => likes.includes(String(p.shopifyProductId))) : list;
+  }
   function overview() {
     const { connection: c, total, orders, products } = data;
     const b = session.billing;
@@ -122,11 +129,14 @@
     const done = 1 + Number(c.webhooksReady) + Number(!!c.lastSyncAt && !showIssue);
     const net = Object.entries(total.netByCurrency || {}).map(([cur, amount]) => money(amount, cur)).join(' · ');
     const metric = (label, value) => '<div><span>' + label + '</span><strong>' + value + '</strong></div>';
-    const productRows = products.slice(0, productLimit).map((p, i) => {
+    const shown = shownProducts();
+    const productRows = shown.slice(0, productLimit).map((p, i) => {
       const id = p.shopifyProductId;
+      const liked = likes.includes(String(id));
       const photo = p.shopifyImages?.[0]?.url;
       const image = /^https:\/\/cdn\.shopify\.com\//i.test(photo) ? '<img loading="lazy" width="44" height="44" alt="" src="' + esc(photo) + '">' : '';
       return '<li>' + image + '<div class="grow"><b>' + esc(p.title) + '</b><small>' + inventory(p) + '</small></div>' +
+        (/^\d+$/.test(id) ? btn('like-' + i, liked ? t('♥ Liked', '♥ 已喜欢') : t('♡ Like', '♡ 喜欢'), liked ? 'liked' : '', 'aria-pressed="' + (liked ? 'true' : 'false') + '"') : '') +
         btn('use-' + i, t('Use for article', '用作文章素材')) +
         (/^\d+$/.test(id) ? btn('item-' + i, t('View', '查看')) : '') + '</li>';
     }).join('');
@@ -138,8 +148,17 @@
       return '<li><div class="grow"><b>' + money(o.amount, o.currency) + '</b>' + refund + '<small>' + state +
         '</small></div>' + (/^\d+$/.test(o.externalId) ? btn('order-' + i, t('Order ', '订单 ') + esc(o.externalId)) : '') + '</li>';
     }).join('');
-    const list = (heading, rows, more, id, empty) => '<section class="panel"><h2>' + heading + '</h2>' +
+    const list = (heading, rows, more, id, empty, tools) => '<section class="panel"><div class="row between"><h2>' + heading + '</h2>' + (tools || '') + '</div>' +
       (rows ? '<ul>' + rows + '</ul>' : '<p>' + empty + '</p>') + (more ? btn(id, t('Show more', '查看更多')) : '') + '</section>';
+    const trialStart = b.trialStartedAt ? date(b.trialStartedAt) : null;
+    const trialEnd = b.trialEndsAt ? date(b.trialEndsAt) : null;
+    const periodEnd = b.currentPeriodEnd ? date(b.currentPeriodEnd) : null;
+    const subStatus = b.cancelAtEndOfCycle ? t('Cancellation scheduled', '已安排在周期末取消') :
+      b.status === 'TRIAL' ? (b.noCharge ? t('30-day free trial · no charge (test store)', '30 天免费试用 · 测试店免费') : t('30-day free trial', '30 天免费试用')) :
+      t('Active', '已生效');
+    const accessEnd = b.cancelAtEndOfCycle ? periodEnd : (b.status === 'TRIAL' ? trialEnd : periodEnd);
+    const likeTools = products.length ? btn('toggleLiked', likedOnly ? t('Show all', '显示全部') : t('Liked only', '只看已喜欢'), likedOnly ? 'primary' : '') : '';
+    const productsHeading = t('Products & inventory', '商品与库存') + (likes.length ? ' · ' + likes.length + t(' liked', ' 已喜欢') : '');
     return '<section class="panel"><div class="row between"><h2>' + t('Store setup', '店铺连接进度') + ' · ' + done + '/3</h2>' +
       btn('sync', t('Sync now', '立即同步'), 'primary') + '</div>' +
       '<progress aria-label="' + t('Store setup', '店铺连接进度') + '" max="3" value="' + done + '"></progress>' +
@@ -153,14 +172,24 @@
       '<div class="stats">' + metric(t('Products', '商品'), total.products) + metric(t('Recorded orders', '已记录订单'), showIssue ? '—' : total.orders) +
       metric(t('Order value after refunds', '扣除退款的订单金额'), showIssue ? '—' : net || '—') + '</div>' +
       '<small>' + t('Synced orders only, excluding cancellations. Not profit or a Shopify payout.', '只统计已同步的非取消订单金额，不代表利润或 Shopify 实际结算额。') + '</small></section>' +
-      list(t('Products & inventory', '商品与库存'), productRows, products.length > productLimit, 'moreProducts',
-        t('No products loaded. Create a product draft or sync your store.', '尚无已导入商品。创建商品草稿或同步店铺。')) +
+      list(productsHeading, productRows, shown.length > productLimit, 'moreProducts',
+        likedOnly ? t('No liked products yet. Tap Like on a product to save it here.', '还没有喜欢的商品。点击商品上的“喜欢”即可收藏至此。') :
+          t('No products loaded. Create a product draft or sync your store.', '尚无已导入商品。创建商品草稿或同步店铺。'), likeTools) +
       list(t('Order activity', '订单动态'), orderRows, orders.length > orderLimit, 'moreOrders',
         showIssue ? t('Order data unavailable.', '订单数据暂不可用。') : t('No orders recorded yet.', '尚未记录订单。')) +
-      '<section class="panel"><div class="row between"><h2>Guixin Monthly</h2>' + btn('plan', t('Manage in Shopify', '在 Shopify 管理')) + '</div>' +
-      '<p>' + (b.noCharge ? t('No charge', '当前免费') : b.status === 'TRIAL' ? t('Trial', '试用中') : t('Active', '已生效')) +
-      ' · ' + (b.cancelAtEndOfCycle ? t('Access ends ', '可用至 ') : b.status === 'TRIAL' ? t('Trial ends ', '试用至 ') : t('Current period ends ', '当前周期至 ')) +
-      esc(date(b.currentPeriodEnd)) + (b.pendingChange ? t(' · Plan change scheduled', ' · 存在待生效的变更') : '') + '</p></section>';
+      '<section class="panel" id="subscriptionPolicy"><div class="row between"><h2>Guixin Monthly</h2><div class="row">' +
+      btn('plan', t('Manage subscription in Shopify', '在 Shopify 管理订阅')) +
+      btn('cancelPlan', t('Unsubscribe / cancel in Shopify', '在 Shopify 取消订阅')) + '</div></div>' +
+      '<div class="stats">' + metric(t('Plan status', '套餐状态'), subStatus) +
+      metric(t('Trial start', '试用开始'), trialStart || t('Not in trial', '当前不在试用期')) +
+      metric(t('Trial end', '试用结束'), trialEnd || '—') + '</div>' +
+      '<p><b>' + t('Next billing / access end: ', '下个账期 / 可用截止：') + '</b>' + esc(accessEnd || '—') + '</p>' +
+      '<ul class="policy-list">' +
+      '<li>' + t('Subscription: USD $5.00 every 30 days after a 30-day free trial. Price excludes applicable taxes and other charges; Shopify confirms the exact trial start and end dates.', '订阅：30 天免费试用结束后每 30 天 5.00 美元。价格不含适用税费及其他费用；准确试用起止日期以 Shopify 为准。') + '</li>' +
+      '<li>' + t('Trial and renewal: the 30-day trial starts when Shopify records your approved subscription. Unless you cancel in Shopify before the trial ends, it renews automatically every 30 days.', '试用与续费：30 天试用从 Shopify 记录你批准的订阅时开始。除非你在试用结束前于 Shopify 取消，否则每 30 天自动续费。') + '</li>' +
+      '<li>' + t('Cancel / unsubscribe: use Unsubscribe / cancel in Shopify before the trial or current period ends. A scheduled cancellation keeps access until the end of the paid/trial period; no further charge after that. Uninstalling in Shopify ends access and cancels the app subscription.', '取消订阅：请在试用或当前周期结束前使用“在 Shopify 取消订阅”。已安排的取消会保留权限至当前试用/付费周期结束，之后不再扣费。在 Shopify 卸载应用会停止访问并取消应用订阅。') + '</li>' +
+      '<li>' + t('Billing and refunds: all charges are handled by Shopify App Pricing and appear in Shopify admin. No charges happen inside this app. Refunds follow Shopify policy and applicable law.', '账单与退款：所有扣费均由 Shopify App Pricing 处理并显示在 Shopify 后台；本应用内不收费。退款遵循 Shopify 政策与适用法律。') + '</li>' +
+      '</ul>' + (b.pendingChange ? '<p><small>' + t('A plan change is scheduled in Shopify.', 'Shopify 中已安排套餐变更。') + '</small></p>' : '') + '</section>';
   }
 
   function field(key, label, limit, area = false) {
@@ -270,6 +299,42 @@
     receipts[tab] = { key: fingerprint(), url: item.adminUrl };
     notice = item.warnings?.length ? t('Draft created. Check search fields and media in Shopify.', '已创建草稿，请在 Shopify 核对搜索信息及媒体。') :
       t('Ready for review in Shopify.', '可以在 Shopify 复核。');
+    maybeAskReview();
+  }
+
+  function reviewMessage(code) {
+    const messages = {
+      'recently-installed': t('Shopify lets merchants review an app after 24 hours of installation. Please try again later.', 'Shopify 要求安装满 24 小时后才能评价，请稍后再试。'),
+      'already-reviewed': t('You have already reviewed Guixin Connector. Thank you for your feedback.', '你已经评价过 Guixin Connector，感谢反馈。'),
+      'cooldown-period': t('A review prompt was shown recently. Shopify limits prompts to once every 60 days.', '近期已展示过评价提示，Shopify 限制每 60 天最多一次。'),
+      'annual-limit-reached': t('Shopify has reached its annual review prompt limit for this store.', '该店铺已达到 Shopify 年度评价提示上限。'),
+      'merchant-ineligible': t('This store is not eligible to submit a review right now.', '当前店铺暂不符合提交评价的条件。'),
+      'mobile-app': t('Open Guixin Connector on a desktop browser to leave a review.', '请在桌面浏览器打开 Guixin Connector 后评价。'),
+      'already-open': t('The review window is already open.', '评价窗口已经打开。'),
+      'open-in-progress': t('The review window is opening.', '评价窗口正在打开。'),
+      'cancelled': t('Review prompt was cancelled.', '已取消评价提示。')
+    };
+    return messages[code] || t('Review prompt is not available right now. You can leave a review later from the Shopify App Store.', '当前无法打开评价窗口，可稍后在 Shopify App Store 评价。');
+  }
+  async function requestReview() {
+    const reviews = global.shopify && global.shopify.reviews;
+    if (!reviews || typeof reviews.request !== 'function') {
+      notice = reviewMessage('unavailable');
+      render();
+      return;
+    }
+    let result;
+    try { result = await reviews.request(); }
+    catch (_) { result = { success: false }; }
+    notice = result && result.success ? t('Review window opened in Shopify. Thank you for your feedback.', '已在 Shopify 打开评价窗口，感谢你的反馈。') : reviewMessage(result && result.code);
+    render();
+  }
+  function maybeAskReview() {
+    if (reviewAsked) return;
+    const reviews = global.shopify && global.shopify.reviews;
+    if (!reviews || typeof reviews.request !== 'function') return;
+    reviewAsked = true;
+    Promise.resolve(reviews.request()).catch(function () {});
   }
 
   function errorMessage() {
@@ -321,6 +386,7 @@
       article: t('Blog article', '博客文章'), page: t('Landing page', '落地页') };
     document.documentElement.lang = zh ? 'zh-CN' : 'en';
     root.setAttribute('aria-busy', 'false');
+    const settingsUrl = session?.shop ? admin() + 'settings/apps/app_installations/app/guixin-connector' : 'https://admin.shopify.com/';
     root.innerHTML = '<header class="row"><div class="mark" aria-hidden="true">G</div><div class="grow"><h1>Guixin Connector</h1>' +
       '<small>' + esc(session?.shop) + '</small></div>' + btn('language', zh ? 'English' : '中文') + '</header>' +
       (active ? '<nav class="row">' + Object.keys(tabs).map(id => btn(id, tabs[id], id === tab ? 'current' : '')).join('') + '</nav>' : '') +
@@ -328,10 +394,15 @@
       (session && issue && issue !== 'SHOPIFY_SCOPES_MISSING' ? msg(errorMessage(), 'warn') : notice ? msg(notice) : '') + '</div>' +
       (active ? tab === 'overview' ? overview() : editor() : gate()) +
       (!active || tab === 'overview' ? privacyPanel() : '') +
-      '<footer class="row">' + [['support', t('Get help', '获取帮助')], ['privacy', t('Privacy', '隐私')], ['terms', t('Terms', '条款')]]
-        .map(([path, label]) => '<a target="_blank" rel="noopener noreferrer" href="/' + path + '">' + label + '</a>').join('') + '</footer>';
+      '<footer class="row"><div class="row">' + [['support', t('Get help', '获取帮助')], ['privacy', t('Privacy', '隐私')], ['terms', t('Terms', '条款')]]
+        .map(([path, label]) => '<a target="_blank" rel="noopener noreferrer" href="/' + path + '">' + label + '</a>').join('') + '</div>' +
+      '<div class="row">' + btn('reviewApp', t('Review this app', '评价此应用')) +
+      '<a target="_blank" rel="noopener noreferrer" href="' + esc(settingsUrl) + '">' + t('Manage or uninstall in Shopify', '在 Shopify 管理或卸载') + '</a>' +
+      '</div></footer>';
     bind('language', () => { zh = !zh; notice = ''; render(); });
     bind('plan', () => openAdmin(session.billing.planSelectionUrl));
+    bind('cancelPlan', () => openAdmin(session.billing.planSelectionUrl));
+    bind('reviewApp', requestReview);
     bind('retry', () => run(connect));
     bind('privacyRequests', () => run(async () => {
       privacy = (await api('shopify/compliance/requests')).requests;
@@ -344,7 +415,14 @@
       bind('sync', () => run(sync));
       bind('moreProducts', () => { productLimit += 20; render(); });
       bind('moreOrders', () => { orderLimit += 20; render(); });
-      data.products.slice(0, productLimit).forEach((p, i) => {
+      bind('toggleLiked', () => { likedOnly = !likedOnly; productLimit = 10; render(); });
+      shownProducts().slice(0, productLimit).forEach((p, i) => {
+        bind('like-' + i, () => run(async () => {
+          const id = String(p.shopifyProductId);
+          const result = await api('shopify/app/likes', { productId: id, liked: !likes.includes(id) });
+          likes = Array.isArray(result.ids) ? result.ids : likes;
+          notice = result.liked ? t('Saved to liked products.', '已加入喜欢。') : t('Removed from liked products.', '已取消喜欢。');
+        }));
         bind('item-' + i, () => openAdmin(admin() + 'products/' + p.shopifyProductId));
         bind('use-' + i, () => {
           const current = editing.article || drafts.article?.output;

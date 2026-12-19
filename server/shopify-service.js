@@ -186,6 +186,7 @@ function ingestWebhook(owner, input) {
     if (owner === auth.shopifyOwnerFor(shopDomain)) auth.revokeUserSessions(owner);
     require('./shopify-embedded-store').remove(shopDomain);
     require('./shopify-billing').uninstall(owner, shopDomain);
+    require('./shopify-app-likes').removeShop(shopDomain);
     action = 'uninstalled';
   }
   recordLog(d, owner, 'webhook:' + topic, true, { eventId, action, shopDomain });

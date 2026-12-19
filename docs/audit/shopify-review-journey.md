@@ -52,6 +52,16 @@
 - **最终完整同步**：额外核对生产全部受版本控制文件，补齐缺失的最新文档、`shopify-connector/shopify.app.toml`、`AGENTS.md`、`CONTEXT.md` 及最新 `server/store.js`/测试文件；备份 `deploy-backups/pre-final-files-20261220060541-code.tgz`。共 582 个受版本控制文件哈希与生产一致（排除运行时 data 目录与 `agents/data` 生产台账，不用本地数据覆盖生产数据）。服务重启后 `/health`、`/shopify/app`、`/css/embedded.css`、`/js/embedded.js`、`/terms`、`/privacy`、`/support`、`/ai.json`、`/demo/guixin-connector-demo.webm` 全部 200，Partner 环境变量在生产进程生效。
 - **边界更新**：真实开发店的卸载→重装 UI 未在本轮完成（相关逻辑已由 HTTP 测试覆盖）；Shopify 官方审核结果、PCD 最终审批、旧 GLOBAL 门户金库删除与全平台非 Shopify 服务仍属外部边界，不冒充完成。
 
+## App Store 政策功能补充（Like / 订阅 / 取消 / 评价 / 安装 / 卸载与订阅政策）
+
+- **试用起止日期**：`shopify-partner.js` 从 Admin `currentAppInstallation.activeSubscriptions.createdAt` 读取订阅创建日期并与 Partner API `activeSubscription` 的 `trialEndsAt` 组合，`shopify-billing.js` 返回 `trialStartedAt`、`trialEndsAt`、`currentPeriodEnd`、`cancelAtEndOfCycle`、`pendingChange`；App Home 展示试用开始、试用结束、下个账期/可用截止、套餐状态。
+- **订阅/取消订阅**：未订阅时按钮 `Subscribe in Shopify` 打开 Shopify App Pricing 托管套餐页；已订阅时同时提供 `Manage subscription in Shopify` 与 `Unsubscribe / cancel in Shopify`，均在 Shopify 托管页处理，不在应用内扣费；页面保留周期末取消权益与 Partner 失败不引导重复购买。
+- **清晰订阅政策**：Gate 与 Overview 均写明 USD $5.00 / 30 天、30 天免费试用起止、自动续费、取消需在试用/周期结束前于 Shopify 操作、已安排取消保留至周期末、卸载取消订阅、价格不含适用税费及其他费用、账单/退款由 Shopify App Pricing 处理；Terms 第 5 节与 Support FAQ 同步。
+- **评价（Review）**：遵循 App Bridge Reviews API，新增 `Review this app` 按钮与草稿成功后的非阻塞提示（每会话最多一次），不提供奖励、不将核心功能与评价绑定；对 `recently-installed`、`already-reviewed`、`cooldown-period`、`merchant-ineligible` 等降级代码展示友好说明。
+- **喜欢（Like）**：新增 `server/shopify-app-likes.js` 与受订阅门禁保护的 `/api/shopify/app/likes`（仅保存本店商品数字 ID，不写 Shopify、不含客户个人资料）；Overview 商品支持 ♥ 喜欢/取消喜欢与“Only liked / 只看已喜欢”筛选；卸载与 shop/redact 清理收藏数据。
+- **安装/卸载入口**：App Home footer 增加 `Manage or uninstall in Shopify` 直达本店 Shopify 应用安装详情页；安装仍由 Shopify App Store/Admin 发起，卸载由商家在 Shopify 确认，`app/uninstalled` Webhook 清理令牌、会话、订阅、收藏与相关数据。
+- **验收**：嵌入界面静态与 mini DOM 测试覆盖试用起止、订阅/取消按钮、评价 API、喜欢过滤、卸载链接；新增 HTTP 收藏接口读写/校验/卸载清理测试；全量回归以最终 `npm test` 结果为准。
+
 ## 官方依据
 
 - [App Store requirements — 1.1.1 / 1.2 / 2.2.3 / 2.3 / 3.1–3.2 / 4](https://shopify.dev/docs/apps/launch/shopify-app-store/app-store-requirements)

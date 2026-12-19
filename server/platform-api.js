@@ -57,6 +57,7 @@ const shopifyCompliance = require('./shopify-compliance');
 const shopifyIdToken = require('./shopify-id-token');
 const shopifyEmbeddedStore = require('./shopify-embedded-store');
 const shopifyBilling = require('./shopify-billing');
+const shopifyAppLikes = require('./shopify-app-likes');
 const shopifyEmbeddedPage = require('./shopify-embedded-page');
 const themePackages = require('./theme-packages');
 const landingPages = require('./landing-pages');
@@ -565,7 +566,7 @@ async function doWrite(req, res, url, spec) {
 const SHOPIFY_HOME_PATHS = new Set([
   '/api/stores/overview', '/api/listing/list', '/api/shopify/reconcile',
   '/api/copy/drafts', '/api/copy/push-draft', '/api/landing/templates',
-  '/api/landing/pages', '/api/landing/pages/publish-shopify'
+  '/api/landing/pages', '/api/landing/pages/publish-shopify', '/api/shopify/app/likes'
 ]);
 const SHOPIFY_BOOT_PATHS = new Set([
   '/api/shopify/app/session', '/api/shopify/app/billing/status', '/api/shopify/app/billing/subscribe',
@@ -1805,6 +1806,15 @@ const requestHandler = async (req, res) => {
         catch (e) { out = { ok: false, code: 'BILLING_GRAPHQL_FAILED', msg: '无法生成 Shopify 套餐选择链接' }; }
         if (out.ok) obs.log('info', 'shopify.billing.plan_select', { shop: shopForBilling, source: 'shopify-app-pricing' });
         return send(res, out.ok ? 200 : statusFor(out), out);
+      }
+      if (p === '/api/shopify/app/likes') {
+        if (req.method === 'GET') return send(res, 200, { ok: true, ids: shopifyAppLikes.list(ctxBase.owner, shopForBilling) });
+        if (req.method === 'POST') {
+          if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shopForBilling)) return send(res, 400, { ok: false, code: 'SHOPIFY_APP_SESSION_REQUIRED', msg: '缺少 Shopify 店铺会话' });
+          const b = await readBody(req);
+          const out = shopifyAppLikes.set(ctxBase.owner, shopForBilling, b && b.productId, !(b && b.liked === false));
+          return send(res, out.ok ? 200 : statusFor(out), out);
+        }
       }
     }
 

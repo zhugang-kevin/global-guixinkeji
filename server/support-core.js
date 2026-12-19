@@ -1087,6 +1087,12 @@ const SCRIPTS = {
   THEME_PACKAGE_EMPTY: { scene: '主题包目录为空', reply: '主题包目录存在但没有可写入的文件，系统没有改动主题。请检查 layout、templates、sections 等目录是否完整，再重新安装。', steps: ['检查主题包文件', '重新部署主题包', '重新安装'], escalate: true },
   THEME_DUPLICATE_FAILED: { scene: '复制主题失败', reply: 'Shopify 没有返回复制后的主题编号，系统无法继续写入文件。线上主题没有被改动；请稍后重试，仍失败就到 Shopify 后台手动复制主题。', steps: ['稍后重试', '检查 write_themes 权限', '仍失败请手动复制主题'], escalate: true },
   THEME_PACKAGE_PARTIAL: { scene: '完整主题写入中断', reply: '完整主题只写入了一部分文件就中断了，副本仍是未发布状态，线上主题没有被覆盖。可以重新执行安装，系统会继续写同一个副本。', steps: ['不要发布这个副本', '重新执行完整主题安装', '检查失败文件与权限'], escalate: true },
+  INVALID_PRODUCT_ID: {
+    scene: '喜欢收藏的商品编号无效',
+    reply: '商品编号格式不正确，系统没有改变喜欢状态。请刷新工作台后重新打开商品。',
+    steps: ['刷新工作台', '重新打开商品再试'],
+    escalate: false
+  },
   ACCESS_TOKEN_REQUIRED: {
     scene: '保存 Shopify 安装令牌时缺少访问令牌',
     reply: '没有拿到 Shopify access token，系统没有保存连接。请从 Shopify 后台重新打开应用完成授权。',
@@ -1672,6 +1678,7 @@ const SCRIPT_LABELS = {
   THEME_PACKAGE_EMPTY: '主题包目录为空',
   THEME_DUPLICATE_FAILED: '复制主题失败',
   THEME_PACKAGE_PARTIAL: '完整主题写入中断',
+  INVALID_PRODUCT_ID: '喜欢收藏的商品编号无效',
   ACCESS_TOKEN_REQUIRED: '缺少 Shopify 访问令牌',
   SHOPIFY_APP_CLIENT_SECRET_MISSING: '未配置 Shopify App Client Secret',
   SHOPIFY_APP_CLIENT_ID_MISSING: '未配置 Shopify App Client ID',
