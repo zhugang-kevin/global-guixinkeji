@@ -16,7 +16,7 @@ function render(indexHtml, opts) {
     '<script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>';
   if (/<head[^>]*>/i.test(html)) html = html.replace(/<head([^>]*)>/i, '<head$1>' + headTags);
   else html = headTags + html;
-  const embeddedTag = '<script src="/js/embedded.js?v=' + escapeAttr(o.version || '20261220shopify4') + '"></script>\n';
+  const embeddedTag = '<script src="/js/embedded.js?v=' + escapeAttr(o.version || '20261220shopify6') + '"></script>\n';
   if (/<script[^>]+src=["'](?:\.\/|\/)?js\/app\.js[^"']*["'][^>]*><\/script>/i.test(html)) {
     html = html.replace(/(<script[^>]+src=["'](?:\.\/|\/)?js\/app\.js[^"']*["'][^>]*><\/script>)/i, embeddedTag + '$1');
   } else {

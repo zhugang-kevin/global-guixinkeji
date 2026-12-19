@@ -779,7 +779,7 @@ const requestHandler = async (req, res) => {
         try {
           const cfg = shopifyOAuth.config();
           const indexPath = path.join(APP_DIR, 'index.html');
-          const html = shopifyEmbeddedPage.render(fs.readFileSync(indexPath, 'utf8'), { apiKey: cfg.clientId, version: '20261220shopify4' });
+          const html = shopifyEmbeddedPage.render(fs.readFileSync(indexPath, 'utf8'), { apiKey: cfg.clientId, version: '20261220shopify6' });
           res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
             'Content-Security-Policy': shopifyEmbeddedPage.csp(), 'X-Content-Type-Options': 'nosniff'

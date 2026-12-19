@@ -25,9 +25,18 @@
     if (document.getElementById('embedded-style')) return;
     var st = document.createElement('style');
     st.id = 'embedded-style';
-    st.textContent = '.shopify-embedded #btn_logout_top,.shopify-embedded #user_chip,.shopify-embedded .statusbar nav{display:none!important}' +
+    st.textContent = '.shopify-embedded #btn_logout_top,.shopify-embedded #user_chip,.shopify-embedded .statusbar,.shopify-embedded .nav-foot [data-act="logout"]{display:none!important}' +
+      '.shopify-embedded .main{grid-template-rows:var(--topbar-h) 1fr}' +
+      '.shopify-embedded .content{padding-bottom:72px}' +
       '.shopify-embedded .topbar .sub{display:none!important}' +
-      '.shopify-embedded .statusbar{white-space:nowrap}' +
+      '.shopify-embedded .topbar{gap:10px;padding:0 12px;min-width:0;flex-wrap:nowrap}' +
+      '.shopify-embedded .topbar .title{flex:0 0 auto;max-width:190px}' +
+      '.shopify-embedded .topbar .spacer{flex:1 1 0;min-width:0}' +
+      '.shopify-embedded .topbar .omni{flex:1 1 180px;min-width:0;max-width:360px}' +
+      '.shopify-embedded .topbar .omni .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.shopify-embedded .topbar .conn{flex:0 0 auto;white-space:nowrap}' +
+      '.shopify-embedded .embedded-badge{max-width:300px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}' +
+      '@media (max-width:1100px){.shopify-embedded .topbar .omni{display:none}.shopify-embedded .topbar .title{max-width:140px}}' +
       '.embedded-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:#e6f4f1;color:#0e6f66;font-weight:700;white-space:nowrap}' +
       '.embedded-gate{max-width:760px;margin:24px auto;padding:0 4px}' +
       '.embedded-gate .card{background:#fff;border:1px solid #dfe6e9;border-radius:16px;padding:26px;box-shadow:0 10px 30px rgba(16,24,40,.06)}' +
@@ -167,13 +176,17 @@
   function afterBoot() {
     if (!state.embedded) return;
     if (document.body.classList.contains('embedded-paywall')) document.body.classList.remove('embedded-paywall');
+    var brand = document.querySelector('.nav-brand .txt b');
+    if (brand) brand.textContent = 'Guixin Connector';
+    var brandSub = document.querySelector('.nav-brand .txt span');
+    if (brandSub) brandSub.textContent = 'Guixin Technology';
     var top = document.querySelector('.topbar');
     if (top && !document.getElementById('embedded_badge')) {
       var badge = document.createElement('span');
       badge.id = 'embedded_badge';
       badge.className = 'embedded-badge';
       var b = state.billing || {};
-      badge.textContent = (b.entitled ? (b.status === 'ACTIVE' ? 'Shopify 订阅已生效 · $5/月' : 'Shopify 订阅') : 'Shopify') + ' · ' + (state.shop || '');
+      badge.textContent = (b.entitled ? (b.status === 'ACTIVE' ? 'Shopify active · $5/month' : 'Shopify subscription') : 'Shopify') + ' · ' + (state.shop || '');
       var spacer = top.querySelector('.spacer');
       if (spacer) top.insertBefore(badge, spacer.nextSibling); else top.appendChild(badge);
     }

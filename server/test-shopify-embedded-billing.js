@@ -143,6 +143,9 @@ function signJwt(payload, secret) {
   ok(embeddedUi.includes('planSelectionUrl') && embeddedUi.includes("global.open(url, '_top')") && !embeddedUi.includes('/api/shopify/app/billing/subscribe'),
     '嵌入前端通过 App Bridge 顶层跳转 Shopify 托管套餐页，不再请求代码内创建订阅');
   ok(embeddedUi.includes("referrerPolicy: 'no-referrer'"), '嵌入会话请求不发送 Referer，避免 id_token 进入访问日志');
+  ok(embeddedUi.includes('grid-template-rows:var(--topbar-h) 1fr') && embeddedUi.includes('[data-act="logout"]') &&
+    embeddedUi.includes('padding-bottom:72px') && embeddedUi.includes('Guixin Connector'),
+    '嵌入模式隐藏状态栏与退出按钮、避免顶栏竖排并预留 Sidekick 底部空间');
 
   // End-to-end HTTP: App Home session -> billing subscribe/paywall -> active -> cancel webhook
   process.env.SHOPIFY_APP_CLIENT_ID = process.env.SHOPIFY_APP_CLIENT_ID || CLIENT_ID;

@@ -121,8 +121,11 @@
     if (!host) return;
     var b = OPC.brand ? OPC.brand() : { mark: '贸', title: '外贸系统', logo: '/assets/logo-300.png', subtitle: '国际贸易独立站' };
     var co = OPC.company ? OPC.company() : '规芯科技';
+    var embedded = !!(global.OPCEmbedded && OPCEmbedded.state && OPCEmbedded.state.embedded);
+    var brandTitle = embedded ? 'Guixin Connector' : b.title;
+    var brandSub = embedded ? 'Guixin Technology' : co;
     var html = '<div class="nav-brand"><div class="mark"><img data-brand-logo src="' + OPC.esc(b.logo || '/assets/logo-300.png') + '" alt=""></div><div class="txt">' +
-      '<b>' + OPC.esc(b.title) + '</b><span data-company-name>' + OPC.esc(co) + '</span></div></div>';
+      '<b>' + OPC.esc(brandTitle) + '</b><span data-company-name>' + OPC.esc(brandSub) + '</span></div></div>';
     html += '<div class="nav-scroll">';
     var nu = OPC.session.user();
     VIEWS.forEach(function (g) {
