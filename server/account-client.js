@@ -6,6 +6,7 @@ const CACHE = new Map();
 const TTL = 60 * 1000;
 
 function cacheKeyOf(email, system, provider) { return String(email || '').trim().toLowerCase() + ':' + system + ':' + provider; }
+function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '')); }
 function clearCache(owner) {
   if (owner === undefined) { CACHE.clear(); return; }
   const prefix = String(owner || '').trim().toLowerCase() + ':';
@@ -33,7 +34,7 @@ async function postIdentity(pathname, body) {
 
 async function resolveCollection(owner, system, provider) {
   const email = String(owner || '').trim().toLowerCase();
-  if (!email || !SSO_SECRET) return null;
+  if (!validEmail(email) || !SSO_SECRET) return null;
   const cacheKey = cacheKeyOf(email, system, provider);
   const hit = CACHE.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL) return hit.account;
@@ -54,7 +55,7 @@ async function resolveCollection(owner, system, provider) {
 
 async function importCollection(owner, system, provider, fields, opts) {
   const email = String(owner || '').trim().toLowerCase();
-  if (!email) return { ok: false, code: 'INVALID', msg: '缺少当前账号邮箱' };
+  if (!email || !validEmail(email)) return { ok: false, code: 'IDENTITY_EMAIL_REQUIRED', msg: '当前账号未绑定有效邮箱，无法保存到门户收款账户；请先绑定邮箱或登录规芯门户处理' };
   const out = await postIdentity('/api/collections/import', {
     email, system, provider, fields: fields || {},
     overwrite: !!(opts && opts.overwrite),
@@ -68,7 +69,7 @@ async function importCollection(owner, system, provider, fields, opts) {
 
 async function verifyCollection(owner, system, provider, opts) {
   const email = String(owner || '').trim().toLowerCase();
-  if (!email) return { ok: false, code: 'INVALID', msg: '缺少当前账号邮箱' };
+  if (!email || !validEmail(email)) return { ok: false, code: 'IDENTITY_EMAIL_REQUIRED', msg: '当前账号未绑定有效邮箱，无法同步门户收款账户状态；请先绑定邮箱或登录规芯门户处理' };
   const body = { email, system, provider };
   if (opts && opts.clientId) body.clientId = opts.clientId;
   const out = await postIdentity('/api/collections/verify', body);

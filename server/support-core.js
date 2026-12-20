@@ -971,6 +971,12 @@ const SCRIPTS = {
     steps: ['联系平台负责人检查门户服务地址与内部通信密钥是否已配置', '期间可继续使用对账单导入和人工录入官方回执', '不要反复提交同一份凭证'],
     escalate: true
   },
+  IDENTITY_EMAIL_REQUIRED: {
+    scene: '当前账号未绑定有效邮箱，无法使用门户收款账户金库',
+    reply: '当前登录账号没有绑定有效邮箱，系统无法把凭证保存到规芯门户收款账户金库，本次没有保存或发送任何凭证。请先在账号设置中绑定邮箱，或使用已绑定邮箱的账号登录后再试。',
+    steps: ['到账号设置绑定并确认邮箱', '或使用已注册门户的邮箱账号登录 GLOBAL', '绑定后重新保存 PingPong 开放平台凭证'],
+    escalate: false
+  },
   IDENTITY_UNAVAILABLE: {
     scene: '规芯门户服务暂时连不上',
     reply: '当前连不上规芯门户服务，本次没有完成收款账户保存或状态同步，也没有伪造验证结果。请稍后重试。',
@@ -1730,6 +1736,7 @@ const SCRIPT_LABELS = {
   PINGPONG_RATE_LIMITED: 'PingPong 请求限流',
   PINGPONG_UNAVAILABLE: 'PingPong 服务不可用',
   IDENTITY_NOT_CONFIGURED: '门户服务尚未配置',
+  IDENTITY_EMAIL_REQUIRED: '账号未绑定有效邮箱',
   IDENTITY_UNAVAILABLE: '门户服务暂时不可用',
   IDENTITY_ERROR: '门户服务返回错误',
   YUNEXPRESS_AUTH_FAILED: '云途凭证或签名验证失败',

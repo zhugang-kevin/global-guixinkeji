@@ -227,6 +227,10 @@ async function main() {
     ok(hAccAfterSave.status === 200 && hAccAfterSave.body.configured === true && hAccAfterSave.body.verified === true && hAccAfterSave.body.clientId === 'client-save' && JSON.stringify(hAccAfterSave.body).indexOf('secret-ok') < 0, '保存后读取凭证状态为已验证且仅显示脱敏信息');
     const hAccWrong = await request(PORT, 'POST', '/api/settlement/pingpong/account', { environment: 'sandbox', appId: 'app-ok', appSecret: 'wrong-secret' }, saveToken);
     ok(hAccWrong.status === 400 && hAccWrong.body.code === 'PINGPONG_AUTH_FAILED' && hAccWrong.body.saved === true && JSON.stringify(hAccWrong.body).indexOf('wrong-secret') < 0, '错误密钥保存后官方验证失败且不泄露密钥');
+    const accountClient = require('./account-client');
+    const noEmailImp = await accountClient.importCollection('local-user-only', 'global', 'pingpong', { environment: 'sandbox', appId: 'app-ok', appSecret: 'secret-ok' });
+    const noEmailVer = await accountClient.verifyCollection('local-user-only', 'global', 'pingpong', {});
+    ok(!noEmailImp.ok && noEmailImp.code === 'IDENTITY_EMAIL_REQUIRED' && !noEmailVer.ok && noEmailVer.code === 'IDENTITY_EMAIL_REQUIRED' && !JSON.stringify(noEmailImp).includes('secret-ok'), '未绑定有效邮箱的账号保存/同步门户凭证给出明确提示且不发送密钥');
     const hSyncOk = await request(PORT, 'POST', '/api/settlement/pingpong/sync', {}, okToken);
     ok(hSyncOk.status === 400 && hSyncOk.body.code === 'NOT_IMPLEMENTED' && hSyncOk.body.authVerified === true, 'HTTP 同步在凭证验证后仍明确返回 NOT_IMPLEMENTED（CSV 兜底）', hSyncOk.status + ':' + hSyncOk.body.code);
     const hSyncBad = await request(PORT, 'POST', '/api/settlement/pingpong/sync', {}, badToken);
