@@ -1,0 +1,51 @@
+{%- assign first_variant = product.selected_or_first_available_variant -%}
+<article class="c3-product-card" data-reveal>
+  <a class="c3-product-media" href="{{ product.url }}" aria-label="{{ product.title | escape }}">
+    {% if product.featured_image %}
+      <img src="{{ product.featured_image | image_url: width: 900 }}" srcset="{{ product.featured_image | image_url: width: 450 }} 450w, {{ product.featured_image | image_url: width: 700 }} 700w, {{ product.featured_image | image_url: width: 900 }} 900w" sizes="(min-width: 900px) 33vw, (min-width: 600px) 50vw, 100vw" alt="{{ product.featured_image.alt | default: product.title | escape }}" loading="lazy" width="{{ product.featured_image.width }}" height="{{ product.featured_image.height }}">
+      {% if product.images.size > 1 and show_second_image != false %}
+        <img class="c3-product-hover" src="{{ product.images[1] | image_url: width: 900 }}" alt="" loading="lazy" width="{{ product.images[1].width }}" height="{{ product.images[1].height }}" aria-hidden="true">
+      {% endif %}
+    {% else %}
+      <span class="c3-product-placeholder" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="46" height="46" fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="14" width="44" height="36" rx="8"/><path d="M22 22h20M22 30h14"/></svg>
+      </span>
+    {% endif %}
+    {% unless product.available %}<span class="c3-badge c3-badge-muted">Sold out</span>{% endunless %}
+    {% if product.compare_at_price > product.price %}<span class="c3-badge">Sale</span>{% endif %}
+  </a>
+  <div class="c3-product-body">
+    <div class="c3-product-meta">
+      {% if show_vendor != false and product.vendor != blank %}<span>{{ product.vendor | escape }}</span>{% endif %}
+      {% if show_type != false and product.type != blank %}<span>{{ product.type | escape }}</span>{% endif %}
+      {% if product.available %}<span class="c3-stock c3-stock-in">In stock</span>{% else %}<span class="c3-stock">Sold out</span>{% endif %}
+    </div>
+    <h3><a href="{{ product.url }}">{{ product.title | escape }}</a></h3>
+    {% if show_desc == true and product.description != blank %}
+      <p class="c3-small c3-product-desc-short">{{ product.description | strip_html | truncate: 110 | escape }}</p>
+    {% endif %}
+    <div class="c3-product-foot">
+      <span class="c3-price">
+        {{ product.price | money }}
+        {% if product.compare_at_price > product.price %}<span class="c3-price-compare">{{ product.compare_at_price | money }}</span>{% endif %}
+      </span>
+      <a class="c3-product-link" href="{{ product.url }}">View details <span aria-hidden="true">→</span></a>
+    </div>
+    {% if product.available %}
+      {% if show_quick_add != false %}
+        {% if product.variants.size == 1 %}
+          {% form 'product', product, class: 'c3-quick-add-form' %}
+            <input type="hidden" name="id" value="{{ first_variant.id }}">
+            <button class="c3-quick-add" type="submit" name="add" data-c3-quick-add>Add to cart</button>
+          {% endform %}
+        {% else %}
+          <a class="c3-quick-add" href="{{ product.url }}">Choose options</a>
+        {% endif %}
+      {% else %}
+        <a class="c3-quick-add" href="{{ product.url }}">View details</a>
+      {% endif %}
+    {% else %}
+      <span class="c3-quick-add" aria-disabled="true">Sold out</span>
+    {% endif %}
+  </div>
+</article>

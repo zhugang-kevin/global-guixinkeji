@@ -1,0 +1,80 @@
+<footer class="c3-footer">
+  <div class="c3-wrap c3-footer-top">
+    <div class="c3-footer-brand">
+      <a class="c3-brand c3-brand-footer" href="{{ routes.root_url }}">
+        <span class="c3-brand-mark">{{ settings.brand_mark | default: '3' }}</span>
+        <span class="c3-brand-name">{{ settings.brand_name | default: shop.name | escape }}</span>
+      </a>
+      <p class="c3-footer-desc">{{ settings.footer_text | default: 'Product facts, certifications and prices are provided by the merchant. Unverified claims are not displayed.' | escape }}</p>
+      <div class="c3-footer-trust">
+        <span>{{ section.settings.trust_1 | default: 'Merchant-supplied specs' | escape }}</span>
+        <span>{{ section.settings.trust_2 | default: 'Shopify checkout' | escape }}</span>
+        <span>{{ section.settings.trust_3 | default: 'Published store policies' | escape }}</span>
+      </div>
+    </div>
+    <div class="c3-footer-col">
+      <h2>Explore</h2>
+      {%- assign footer_menu = section.settings.menu -%}
+      {%- if footer_menu == blank -%}{%- assign footer_menu = linklists['footer'] -%}{%- endif -%}
+      <ul>
+        {%- if footer_menu != blank and footer_menu.links.size > 0 -%}
+          {%- for link in footer_menu.links -%}
+            <li><a href="{{ link.url }}">{{ link.title | escape }}</a></li>
+          {%- endfor -%}
+        {%- else -%}
+          <li><a href="{{ routes.all_products_collection_url }}">All products</a></li>
+          <li><a href="/pages/about">About</a></li>
+          <li><a href="/pages/faq">FAQ</a></li>
+          <li><a href="/pages/contact">Contact</a></li>
+        {%- endif -%}
+      </ul>
+    </div>
+    <div class="c3-footer-col">
+      <h2>Help</h2>
+      <ul>
+        <li><a href="/policies/shipping-policy">Shipping policy</a></li>
+        <li><a href="/policies/refund-policy">Refund &amp; returns</a></li>
+        <li><a href="/policies/privacy-policy">Privacy policy</a></li>
+        <li><a href="/policies/terms-of-service">Terms of service</a></li>
+      </ul>
+    </div>
+    {%- if section.settings.show_newsletter -%}
+    <div class="c3-footer-col c3-footer-signup">
+      <h2>{{ section.settings.newsletter_heading | default: 'Stay in the loop' | escape }}</h2>
+      <p>{{ section.settings.newsletter_text | default: 'New products and practical buying guides, sent occasionally.' | escape }}</p>
+      {% form 'customer', class: 'c3-signup-form' %}
+        <input type="hidden" name="contact[tags]" value="newsletter">
+        <label class="c3-visually-hidden" for="C3FooterEmail">Email address</label>
+        <input id="C3FooterEmail" type="email" name="contact[email]" value="{{ form.email }}" placeholder="you@example.com" autocomplete="email" required>
+        <button type="submit">{{ section.settings.newsletter_button | default: 'Subscribe' | escape }}</button>
+        {% if form.posted_successfully? %}<p class="c3-form-note" role="status">Subscribed. Thank you.</p>{% endif %}
+        {% if form.errors %}<p class="c3-form-note c3-form-note-error" role="alert">Please check the email address and try again.</p>{% endif %}
+      {% endform %}
+    </div>
+    {%- endif -%}
+  </div>
+  <div class="c3-wrap c3-footer-bottom">
+    <span>© {{ 'now' | date: '%Y' }} {{ shop.name | escape }}. {{ settings.footer_note | default: 'Storefront theme V1 by Guixin Technology platform template' | escape }}</span>
+    <span class="c3-footer-bottom-links">
+      {% if shop.privacy_policy != blank %}<a href="{{ shop.privacy_policy.url }}">Privacy</a>{% endif %}
+      {% if shop.refund_policy != blank %}<a href="{{ shop.refund_policy.url }}">Refunds</a>{% endif %}
+      {% if shop.terms_of_service != blank %}<a href="{{ shop.terms_of_service.url }}">Terms</a>{% endif %}
+    </span>
+  </div>
+</footer>
+
+{% schema %}
+{
+  "name": "Footer / 页脚",
+  "settings": [
+    { "type": "link_list", "id": "menu", "label": "页脚菜单 / Footer menu", "default": "footer" },
+    { "type": "text", "id": "trust_1", "label": "信任说明 1 / Trust item 1", "default": "Merchant-supplied specs" },
+    { "type": "text", "id": "trust_2", "label": "信任说明 2 / Trust item 2", "default": "Shopify checkout" },
+    { "type": "text", "id": "trust_3", "label": "信任说明 3 / Trust item 3", "default": "Published store policies" },
+    { "type": "checkbox", "id": "show_newsletter", "label": "显示订阅表单 / Show newsletter signup", "default": true },
+    { "type": "text", "id": "newsletter_heading", "label": "订阅标题 / Newsletter heading", "default": "Stay in the loop" },
+    { "type": "textarea", "id": "newsletter_text", "label": "订阅说明 / Newsletter text", "default": "New products and practical buying guides, sent occasionally." },
+    { "type": "text", "id": "newsletter_button", "label": "订阅按钮文字 / Newsletter button", "default": "Subscribe" }
+  ]
+}
+{% endschema %}

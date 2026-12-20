@@ -406,3 +406,25 @@ test('商家界面：PingPong 开放平台凭证弹窗、CEB603 查看、CEB604 
   assert.match(summaryText, /7117190000/);
   assert.match(summaryText, /USD/);
 });
+
+test('平台后台：建店交付展示多行业主题画廊与 UI/UX 增值服务选择', async () => {
+  const sa = await api('POST', '/api/auth/login', { username: 'superadmin', password: process.env.SUPERADMIN_PWD });
+  assert.equal(sa.status, 200);
+  const page = loadPage({ opc_token: sa.body.token, opc_user: JSON.stringify(sa.body.user) });
+  pages.push(page);
+  page.w.OPC.toastOk = () => {};
+  page.w.OPC.toastErr = () => {};
+  page.w.OPC.toastWarn = () => {};
+  page.w.OPCShell.navigate('delivery');
+  await until(() => page.doc.querySelectorAll('[data-theme-card]').length >= 6 && page.doc.getElementById('dlv_design_service'), '主题画廊与设计服务选择');
+  const cards = Array.from(page.doc.querySelectorAll('[data-theme-card]')).map(x => x.getAttribute('data-theme-card'));
+  ['3c-v1', 'home-living-v1', 'apparel-jewelry-v1', 'outdoor-pet-v1', 'handmade-art-v1', 'b2b-factory-v1'].forEach(id => assert.ok(cards.includes(id), '缺少主题卡片 ' + id));
+  assert.match(page.doc.getElementById('dlv_theme_gallery').textContent, /家居木作/);
+  assert.match(page.doc.getElementById('dlv_theme_gallery').textContent, /工厂精品 B2B/);
+  page.doc.querySelector('[data-theme-card="home-living-v1"]').click();
+  assert.equal(page.doc.getElementById('dlv_theme_package').value, 'home-living-v1');
+  assert.equal(page.doc.querySelector('[data-theme-card="home-living-v1"]').getAttribute('aria-pressed'), 'true');
+  const options = Array.from(page.doc.getElementById('dlv_design_service').querySelectorAll('option')).map(x => x.value);
+  assert.deepEqual(options, ['not_sure', 'theme_only', 'brand_visual', 'ux_plus']);
+  assert.match(page.doc.getElementById('dlv_design_service').textContent, /高级 UI\/UX 陪跑/);
+});

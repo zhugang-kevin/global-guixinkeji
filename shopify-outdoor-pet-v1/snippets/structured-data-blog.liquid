@@ -1,0 +1,11 @@
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Blog",
+  "@id": {{ shop.url | append: blog.url | append: '#blog' | json }},
+  "name": {{ blog.title | json }},
+  "url": {{ shop.url | append: blog.url | json }},
+  "description": {{ blog.description | default: '' | strip_html | truncate: 300 | json }},
+  "publisher": { "@id": {{ shop.url | append: '/#organization' | json }} }
+}
+</script>

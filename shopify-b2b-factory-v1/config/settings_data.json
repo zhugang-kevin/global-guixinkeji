@@ -1,0 +1,17 @@
+{
+  "current": {
+    "brand_name": "Your Factory Brand",
+    "brand_mark": "F",
+    "announcement": "Factory direct B2B and wholesale. MOQ, lead time and certifications are shown when supplied.",
+    "accent_color": "#2563eb",
+    "background_color": "#f2f6fb",
+    "surface_color": "#ffffff",
+    "text_color": "#101b2d",
+    "muted_color": "#5f6e84",
+    "border_color": "#d5deea",
+    "night_color": "#0b1526",
+    "heading_font": "humanist",
+    "corner_radius": 8,
+    "content_width": 1280
+  }
+}

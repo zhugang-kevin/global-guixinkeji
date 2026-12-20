@@ -1,10 +1,12 @@
 <section class="c3-wrap c3-product" data-c3-product>
+  {%- if section.settings.show_breadcrumb -%}
   <nav class="c3-breadcrumb" aria-label="Breadcrumb">
-    <a href="{{ routes.root_url }}">Home</a><span aria-hidden="true">/</span>
+    <a href="{{ routes.root_url }}">{{ section.settings.home_label | default: 'Home' | escape }}</a><span aria-hidden="true">/</span>
     {% if collection != blank %}<a href="{{ collection.url }}">{{ collection.title | escape }}</a><span aria-hidden="true">/</span>{% endif %}
     <span>{{ product.title | escape }}</span>
   </nav>
-  <div class="c3-product-grid">
+  {%- endif -%}
+  <div class="c3-product-grid{% if section.settings.gallery_layout == 'wide' %} c3-product-grid-wide{% endif %}">
     <div class="c3-gallery" data-c3-gallery>
       {% if product.images.size > 0 %}
         <figure class="c3-gallery-item is-main">
@@ -18,7 +20,7 @@
             height="{{ product.images[0].height }}"
           >
         </figure>
-        {% if product.images.size > 1 %}
+        {% if product.images.size > 1 and section.settings.show_thumbnails %}
           <div class="c3-gallery-thumbs" role="list" aria-label="Product images">
             {% for image in product.images limit: 8 %}
               <button class="c3-gallery-thumb" type="button" data-c3-gallery-thumb data-full="{{ image | image_url: width: 1400 }}" data-alt="{{ image.alt | default: product.title | escape }}" aria-label="Show image {{ forloop.index }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">
@@ -34,57 +36,85 @@
       {% endif %}
     </div>
     <div class="c3-product-info">
-      <span class="c3-kicker">{{ product.type | default: '3C ACCESSORY' | escape }}</span>
+      <span class="c3-kicker">{{ section.settings.eyebrow_override | default: product.type | default: 'PRODUCT' | escape }}</span>
       <h1>{{ product.title | escape }}</h1>
+      {%- if section.settings.show_vendor and product.vendor != blank -%}
+        <p class="c3-product-vendor">{{ section.settings.vendor_label | default: 'Brand' | escape }}: {{ product.vendor | escape }}</p>
+      {%- endif -%}
       <div class="c3-price-row">
         <span class="c3-price">{{ product.price | money }}</span>
-        {% if product.available %}<span class="c3-stock c3-stock-in">In stock</span>{% else %}<span class="c3-stock">Sold out</span>{% endif %}
+        {% if product.available %}<span class="c3-stock c3-stock-in">{{ section.settings.in_stock_label | default: 'In stock' | escape }}</span>{% else %}<span class="c3-stock">{{ section.settings.sold_out_label | default: 'Sold out' | escape }}</span>{% endif %}
       </div>
+      {%- if section.settings.show_sku and product.selected_or_first_available_variant.sku != blank -%}
+        <p class="c3-small c3-product-sku">{{ section.settings.sku_label | default: 'SKU' | escape }}: {{ product.selected_or_first_available_variant.sku | escape }}</p>
+      {%- endif -%}
+      {%- if section.settings.show_highlights -%}
       {% assign c_from = product.metafields.c3_specs.connectorFrom.value %}
       {% assign c_to = product.metafields.c3_specs.connectorTo.value %}
       {% assign power = product.metafields.c3_specs.powerW.value %}
       {% assign rate = product.metafields.c3_specs.dataRateGbps.value %}
       {% assign video = product.metafields.c3_specs.videoResolution.value %}
       <div class="c3-product-highlights">
-        <div class="c3-highlight"><span>Connector</span><strong>{% if c_from or c_to %}{{ c_from | default: '?' }} → {{ c_to | default: '?' }}{% else %}Not provided{% endif %}</strong></div>
-        <div class="c3-highlight"><span>Max power</span><strong>{% if power != blank %}{{ power }} W{% else %}Not provided{% endif %}</strong></div>
-        <div class="c3-highlight"><span>Data / video</span><strong>{% if rate != blank %}{{ rate }} Gbps{% elsif video != blank %}{{ video }}{% else %}Not provided{% endif %}</strong></div>
+        <div class="c3-highlight"><span>{{ section.settings.highlight_1_label | default: 'Connector' | escape }}</span><strong>{% if c_from or c_to %}{{ c_from | default: '?' }} → {{ c_to | default: '?' }}{% else %}Not provided{% endif %}</strong></div>
+        <div class="c3-highlight"><span>{{ section.settings.highlight_2_label | default: 'Max power' | escape }}</span><strong>{% if power != blank %}{{ power }} W{% else %}Not provided{% endif %}</strong></div>
+        <div class="c3-highlight"><span>{{ section.settings.highlight_3_label | default: 'Data / video' | escape }}</span><strong>{% if rate != blank %}{{ rate }} Gbps{% elsif video != blank %}{{ video }}{% else %}Not provided{% endif %}</strong></div>
       </div>
-      {% if product.description != blank %}
+      {%- endif -%}
+      {%- if section.settings.show_description and product.description != blank -%}
+        {%- if section.settings.description_heading != blank -%}<h2 class="c3-product-subhead">{{ section.settings.description_heading | escape }}</h2>{%- endif -%}
         <div class="c3-product-desc">{{ product.description }}</div>
-      {% endif %}
+      {%- endif -%}
       {% form 'product', product, class: 'c3-product-form' %}
         {% if product.variants.size > 1 %}
-          <label class="c3-field-label" for="C3Variant-{{ product.id }}">Variant</label>
+          <label class="c3-field-label" for="C3Variant-{{ product.id }}">{{ section.settings.variant_label | default: 'Variant' | escape }}</label>
           <select id="C3Variant-{{ product.id }}" name="id" class="c3-select">
             {% for variant in product.variants %}
-              <option value="{{ variant.id }}" {% if variant.available == false %}disabled{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} (Sold out){% endunless %}</option>
+              <option value="{{ variant.id }}" {% if variant.available == false %}disabled{% endif %}>{{ variant.title | escape }} — {{ variant.price | money }}{% unless variant.available %} ({{ section.settings.sold_out_label | default: 'Sold out' | escape }}){% endunless %}</option>
             {% endfor %}
           </select>
         {% else %}
           <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
         {% endif %}
         <div class="c3-buy-row" data-c3-buy-row>
-          <label class="c3-visually-hidden" for="C3Qty-{{ product.id }}">Quantity</label>
+          {%- if section.settings.show_quantity -%}
+          <label class="c3-visually-hidden" for="C3Qty-{{ product.id }}">{{ section.settings.quantity_label | default: 'Quantity' | escape }}</label>
           <input id="C3Qty-{{ product.id }}" class="c3-qty" type="number" name="quantity" value="1" min="1" inputmode="numeric">
-          <button class="c3-btn c3-btn-primary c3-btn-block" type="submit" name="add" {% unless product.available %}disabled{% endunless %}>{% if product.available %}Add to cart{% else %}Sold out{% endif %}</button>
+          {%- else -%}
+          <input type="hidden" name="quantity" value="1">
+          {%- endif -%}
+          <button class="c3-btn c3-btn-primary c3-btn-block" type="submit" name="add" {% unless product.available %}disabled{% endunless %}>{% if product.available %}{{ section.settings.add_to_cart_label | default: 'Add to cart' | escape }}{% else %}{{ section.settings.sold_out_label | default: 'Sold out' | escape }}{% endif %}</button>
         </div>
       {% endform %}
+      {%- if section.settings.show_assurances -%}
       <ul class="c3-product-assurances">
-        <li>Specifications are shown only from merchant-supplied attributes; missing values read “Not provided”.</li>
-        <li>Check <a href="/pages/compatibility">compatibility</a> against your device type before ordering.</li>
-        <li>Review the published <a href="/policies/shipping-policy">shipping</a> and <a href="/policies/refund-policy">return</a> policies before checkout.</li>
+        {%- if section.blocks.size > 0 -%}
+          {%- for block in section.blocks -%}
+            {%- if block.type == 'assurance' and block.settings.text != blank -%}<li {{ block.shopify_attributes }}>{{ block.settings.text }}</li>{%- endif -%}
+          {%- endfor -%}
+        {%- else -%}
+          <li>{{ section.settings.assurance_1 | default: 'Specifications are shown only from merchant-supplied attributes; missing values read “Not provided”.' | escape }}</li>
+          <li>{{ section.settings.assurance_2 | default: 'Review the published shipping, return and privacy policies before checkout.' | escape }}</li>
+        {%- endif -%}
       </ul>
+      {%- endif -%}
+      {%- if section.settings.show_specifications -%}
       <details class="c3-spec-details" open>
-        <summary>Specifications &amp; compatibility</summary>
-        {% render 'spec-table', product: product %}
+        <summary>{{ section.settings.specs_heading | default: 'Specifications & compatibility' | escape }}</summary>
+        {%- if section.settings.show_spec_table -%}
+          {% render 'spec-table', product: product, show_compatibility: section.settings.show_compatibility %}
+        {%- else -%}
+          <p class="c3-small">{{ section.settings.specs_fallback | default: 'Product specifications are provided by the merchant. Contact us if you need a specific data sheet.' | escape }}</p>
+        {%- endif -%}
       </details>
+      {%- endif -%}
     </div>
   </div>
+  {%- if section.settings.show_sticky_atc -%}
   <div class="c3-sticky-atc" data-sticky-atc hidden>
     <div><span class="c3-sticky-atc-title">{{ product.title | escape }}</span><span class="c3-sticky-atc-price">{{ product.price | money }}</span></div>
-    <button class="c3-btn c3-btn-primary" type="button" data-sticky-atc-button {% unless product.available %}disabled{% endunless %}>{% if product.available %}Add to cart{% else %}Sold out{% endif %}</button>
+    <button class="c3-btn c3-btn-primary" type="button" data-sticky-atc-button {% unless product.available %}disabled{% endunless %}>{% if product.available %}{{ section.settings.add_to_cart_label | default: 'Add to cart' | escape }}{% else %}{{ section.settings.sold_out_label | default: 'Sold out' | escape }}{% endif %}</button>
   </div>
+  {%- endif -%}
 </section>
 <script type="application/ld+json">
 {
@@ -107,5 +137,53 @@
 }
 </script>
 {% schema %}
-{ "name": "Product specs", "settings": [], "presets": [{ "name": "Product specs" }] }
+{
+  "name": "Product specs / 商品页",
+  "settings": [
+    { "type": "checkbox", "id": "show_breadcrumb", "label": "显示面包屑 / Show breadcrumb", "default": true },
+    { "type": "text", "id": "home_label", "label": "首页文字 / Home label", "default": "Home" },
+    { "type": "text", "id": "eyebrow_override", "label": "自定义眉题（留空用商品类型）/ Eyebrow override" },
+    { "type": "checkbox", "id": "show_vendor", "label": "显示品牌 / Show vendor", "default": true },
+    { "type": "text", "id": "vendor_label", "label": "品牌标签 / Vendor label", "default": "Brand" },
+    { "type": "checkbox", "id": "show_sku", "label": "显示 SKU / Show SKU", "default": true },
+    { "type": "text", "id": "sku_label", "label": "SKU 标签 / SKU label", "default": "SKU" },
+    { "type": "select", "id": "gallery_layout", "label": "图库布局 / Gallery layout", "options": [
+      { "value": "standard", "label": "标准 / Standard" },
+      { "value": "wide", "label": "宽图 / Wide" }
+    ], "default": "standard" },
+    { "type": "checkbox", "id": "show_thumbnails", "label": "显示缩略图 / Show thumbnails", "default": true },
+    { "type": "checkbox", "id": "show_highlights", "label": "显示三项规格亮点 / Show 3 spec highlights", "default": true },
+    { "type": "text", "id": "highlight_1_label", "label": "亮点 1 标签 / Highlight 1 label", "default": "Connector" },
+    { "type": "text", "id": "highlight_2_label", "label": "亮点 2 标签 / Highlight 2 label", "default": "Max power" },
+    { "type": "text", "id": "highlight_3_label", "label": "亮点 3 标签 / Highlight 3 label", "default": "Data / video" },
+    { "type": "checkbox", "id": "show_description", "label": "显示商品描述 / Show description", "default": true },
+    { "type": "text", "id": "description_heading", "label": "描述标题（可空）/ Description heading" },
+    { "type": "text", "id": "in_stock_label", "label": "有货文字 / In stock label", "default": "In stock" },
+    { "type": "text", "id": "sold_out_label", "label": "售罄文字 / Sold out label", "default": "Sold out" },
+    { "type": "text", "id": "variant_label", "label": "规格标签 / Variant label", "default": "Variant" },
+    { "type": "text", "id": "quantity_label", "label": "数量标签 / Quantity label", "default": "Quantity" },
+    { "type": "checkbox", "id": "show_quantity", "label": "显示数量输入 / Show quantity", "default": true },
+    { "type": "text", "id": "add_to_cart_label", "label": "加购按钮 / Add to cart label", "default": "Add to cart" },
+    { "type": "checkbox", "id": "show_assurances", "label": "显示购买说明 / Show assurances", "default": true },
+    { "type": "textarea", "id": "assurance_1", "label": "购买说明 1（无区块时生效）/ Assurance 1", "default": "Specifications are shown only from merchant-supplied attributes; missing values read “Not provided”." },
+    { "type": "textarea", "id": "assurance_2", "label": "购买说明 2（无区块时生效）/ Assurance 2", "default": "Review the published shipping, return and privacy policies before checkout." },
+    { "type": "checkbox", "id": "show_specifications", "label": "显示规格区 / Show specifications", "default": true },
+    { "type": "text", "id": "specs_heading", "label": "规格区标题 / Specs heading", "default": "Specifications & compatibility" },
+    { "type": "checkbox", "id": "show_spec_table", "label": "显示内置规格表 / Show built-in spec table", "default": true },
+    { "type": "checkbox", "id": "show_compatibility", "label": "显示设备兼容检查（3C）/ Show compatibility checker", "default": true },
+    { "type": "textarea", "id": "specs_fallback", "label": "不显示规格表时的说明 / Spec fallback text", "default": "Product specifications are provided by the merchant. Contact us if you need a specific data sheet." },
+    { "type": "checkbox", "id": "show_sticky_atc", "label": "移动端吸底加购 / Show sticky add-to-cart", "default": true }
+  ],
+  "blocks": [
+    {
+      "type": "assurance",
+      "name": "购买说明 / Assurance",
+      "settings": [
+        { "type": "textarea", "id": "text", "label": "文字 / Text", "default": "Specifications are shown only from merchant-supplied attributes." }
+      ]
+    }
+  ],
+  "max_blocks": 6,
+  "presets": [{ "name": "Product specs / 商品页" }]
+}
 {% endschema %}

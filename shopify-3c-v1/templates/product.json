@@ -1,6 +1,37 @@
 {
   "sections": {
-    "main": { "type": "product-specs", "settings": {} }
+    "main": {
+      "type": "product-specs",
+      "settings": {
+        "show_breadcrumb": true,
+        "show_vendor": true,
+        "show_sku": true,
+        "gallery_layout": "standard",
+        "show_thumbnails": true,
+        "show_highlights": true,
+        "show_description": true,
+        "show_assurances": true,
+        "show_specifications": true,
+        "show_spec_table": true,
+        "show_compatibility": true,
+        "show_sticky_atc": true
+      },
+      "blocks": {
+        "b1": { "type": "assurance", "settings": { "text": "Specifications are shown only from merchant-supplied attributes; missing values read “Not provided”." } },
+        "b2": { "type": "assurance", "settings": { "text": "Check compatibility against your device type before ordering." } },
+        "b3": { "type": "assurance", "settings": { "text": "Review the published shipping and return policies before checkout." } }
+      },
+      "block_order": ["b1", "b2", "b3"]
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": { "eyebrow": "PRODUCT FAQ", "heading": "Questions before you buy" },
+      "blocks": {
+        "q1": { "type": "qa", "settings": { "question": "How do I check whether a product fits my device?", "answer": "Review the merchant-supplied connector, power and data specifications on this page. Values not supplied are shown as not provided." } },
+        "q2": { "type": "qa", "settings": { "question": "Where can I read shipping and returns policies?", "answer": "The published store policies linked in the footer describe shipping, returns, privacy and terms." } }
+      },
+      "block_order": ["q1", "q2"]
+    }
   },
-  "order": ["main"]
+  "order": ["main", "faq"]
 }

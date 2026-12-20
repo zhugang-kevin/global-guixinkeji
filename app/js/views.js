@@ -3638,6 +3638,7 @@
       var body = {
         clientName: OPC.value('dlv_client'), market: OPC.value('dlv_market'),
         category: OPC.value('dlv_category'), shopDomain: OPC.value('dlv_shop'), themePackage: OPC.value('dlv_theme_package'),
+        designService: OPC.value('dlv_design_service'),
         supportEmail: OPC.value('dlv_email'), returnDays: OPC.value('dlv_days'),
         notes: OPC.value('dlv_notes')
       };
@@ -6053,10 +6054,12 @@
       field('品类', input('dlv_category', '例如：3C 配件')) +
       field('Shopify 域名', input('dlv_shop', 'xxx.myshopify.com')) +
       field('主题包', '<select id="dlv_theme_package"></select>') +
+      field('UI/UX 增值服务', '<select id="dlv_design_service"><option value="not_sure">先看方案再定服务</option><option value="theme_only">标准主题包（自助配置）</option><option value="brand_visual">品牌视觉定制（主题与视觉代调）</option><option value="ux_plus">高级 UI/UX 陪跑（页面动线与转化优化）</option></select>') +
       field('客服邮箱', input('dlv_email', 'support@example.com')) +
       field('退货天数', input('dlv_days', '例如：7（没有就留空）', 'number')) +
       field('备注', input('dlv_notes', '发货方式、支付主体、特殊要求')) +
       '</div>' +
+      '<div id="dlv_theme_gallery" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px"></div>' +
       '<div style="margin-top:10px">' + btn('创建交付项目', 'act.delivery.create', 'primary') + '</div>');
 
     h += card('交付项目（' + rows.length + '）', '点开看清单与下一步',
@@ -6066,7 +6069,7 @@
         return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px">' +
           '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
           '<div><b>' + OPC.esc(r.clientName) + '</b> ' + (r.owner === S.delivery.intakeOwner ? '<span class="pill info">公开需求 · 待认领</span> ' : '') + dlvProjectStatus(r.status) +
-          '<div class="hint">' + OPC.esc(r.shopDomain || '未填 Shopify 域名') + ' · ' + OPC.esc(r.market || '未填市场') + ' · 自动项 ' + passed + '/' + auto.length + (r.contactEmail ? ' · ' + OPC.esc(r.contactEmail) : '') + '</div></div>' +
+          '<div class="hint">' + OPC.esc(r.shopDomain || '未填 Shopify 域名') + ' · ' + OPC.esc(r.market || '未填市场') + ' · 主题包 ' + OPC.esc(dlvThemeName(r.themePackage)) + ' · 设计服务 ' + OPC.esc(dlvDesignLabel(r.designService)) + ' · 自动项 ' + passed + '/' + auto.length + (r.contactEmail ? ' · ' + OPC.esc(r.contactEmail) : '') + '</div></div>' +
           '<div>' + (r.owner === S.delivery.intakeOwner ? btn('认领', 'act.delivery.claim', 'primary sm', r.id) : '') + btn('查看', 'act.delivery.open', 'ghost sm', r.id) +
           dlvRealStoreButton('自动检查', 'act.delivery.check', r.id) +
           dlvRealStoreButton('生成页面', 'act.delivery.pages', r.id) +
@@ -6142,13 +6145,52 @@
     }
     box.innerHTML = h;
     var tp = document.getElementById('dlv_theme_package');
+    var gallery = document.getElementById('dlv_theme_gallery');
+    var pkgs = (S.delivery.themePackages || []).filter(function (x) { return !x.legacy; });
     if (tp) {
-      var pkgs = S.delivery.themePackages || [];
       if (pkgs.length) {
-        tp.innerHTML = pkgs.map(function (x) { return '<option value="' + OPC.esc(x.id) + '">' + OPC.esc(x.name + (x.legacy ? '（历史兼容）' : '')) + '</option>'; }).join('');
+        tp.innerHTML = pkgs.map(function (x) { return '<option value="' + OPC.esc(x.id) + '">' + OPC.esc(x.name) + '</option>'; }).join('');
         tp.value = pkgs.some(function (x) { return x.id === '3c-v1'; }) ? '3c-v1' : pkgs[0].id;
       } else tp.innerHTML = '<option value="">暂无主题包</option>';
     }
+    function pickTheme(id) {
+      if (tp && Array.from(tp.options).some(function (o) { return o.value === id; })) tp.value = id;
+      if (gallery) gallery.querySelectorAll('[data-theme-card]').forEach(function (c) {
+        var on = c.getAttribute('data-theme-card') === id;
+        c.style.borderColor = on ? 'var(--teal, #0E8F7A)' : 'var(--line, #d9e0da)';
+        c.style.boxShadow = on ? '0 0 0 2px color-mix(in srgb, var(--teal, #0E8F7A) 18%, transparent)' : 'none';
+        c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    if (gallery) {
+      gallery.innerHTML = pkgs.map(function (x) {
+        var pal = x.palette || {};
+        return '<button type="button" data-theme-card="' + OPC.esc(x.id) + '" aria-pressed="false" style="text-align:left;border:1px solid var(--line,#d9e0da);border-radius:10px;padding:10px;background:var(--card,#fff);cursor:pointer">' +
+          '<div style="display:flex;gap:6px;margin-bottom:6px">' +
+          '<span style="width:18px;height:18px;border-radius:50%;background:' + OPC.esc(pal.accent || '#0E8F7A') + ';display:inline-block"></span>' +
+          '<span style="width:18px;height:18px;border-radius:50%;background:' + OPC.esc(pal.background || '#f4f7f5') + ';display:inline-block;border:1px solid #ccc"></span>' +
+          '<span style="width:18px;height:18px;border-radius:50%;background:' + OPC.esc(pal.night || '#06100f') + ';display:inline-block"></span></div>' +
+          '<b style="font-size:13px">' + OPC.esc(x.name) + '</b>' +
+          '<div class="hint" style="margin-top:4px">' + OPC.esc(x.industry || '') + ' · ' + OPC.esc(x.style || '') + '</div>' +
+          '<div class="hint" style="margin-top:4px">适合：' + OPC.esc(x.bestFor || '') + '</div></button>';
+      }).join('');
+      gallery.querySelectorAll('[data-theme-card]').forEach(function (card) {
+        card.addEventListener('click', function () { pickTheme(card.getAttribute('data-theme-card')); });
+      });
+      if (tp) pickTheme(tp.value);
+    }
+    var ds = document.getElementById('dlv_design_service');
+    if (ds && !ds.getAttribute('data-bound')) {
+      ds.setAttribute('data-bound', '1');
+    }
+  }
+  function dlvThemeName(id) {
+    var hit = (S.delivery.themePackages || []).filter(function (x) { return x.id === id; })[0];
+    return hit ? hit.name : (id || '未选择');
+  }
+  function dlvDesignLabel(key) {
+    var map = { theme_only: '标准主题包（自助配置）', brand_visual: '品牌视觉定制（主题与视觉代调）', ux_plus: '高级 UI/UX 陪跑（页面动线与转化优化）', not_sure: '先看方案再定服务' };
+    return map[key] || '先看方案再定服务';
   }
   function loadDelivery() {
     var packagesP = OPC.apiGet('/api/theme-packages').then(function (tp) {

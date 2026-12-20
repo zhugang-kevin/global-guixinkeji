@@ -1,0 +1,19 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-page",
+      "settings": { "show_breadcrumb": true, "show_title": true, "width": "narrow", "tone": "paper", "padding_top": 8, "padding_bottom": 0 }
+    },
+    "values": {
+      "type": "value-props",
+      "settings": { "eyebrow": "BEFORE YOU WRITE", "heading": "What to include in your message", "intro": "Adding these details helps us reply faster." },
+      "blocks": {
+        "b1": { "type": "item", "settings": { "title": "Order number", "text": "If your question is about an order, include the order number." } },
+        "b2": { "type": "item", "settings": { "title": "Product link", "text": "Include the product name or link when asking about specifications." } },
+        "b3": { "type": "item", "settings": { "title": "Shipping destination", "text": "Tell us the destination country or region for delivery questions." } }
+      },
+      "block_order": ["b1", "b2", "b3"]
+    }
+  },
+  "order": ["main", "values"]
+}

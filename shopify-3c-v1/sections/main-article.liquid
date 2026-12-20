@@ -1,28 +1,44 @@
 <article class="c3-wrap c3-page c3-content-page c3-article-page">
+  {%- if section.settings.show_breadcrumb -%}
   <nav class="c3-breadcrumb" aria-label="Breadcrumb">
-    <a href="{{ routes.root_url }}">Home</a><span aria-hidden="true">/</span>
+    <a href="{{ routes.root_url }}">{{ section.settings.home_label | default: 'Home' | escape }}</a><span aria-hidden="true">/</span>
     {% if blog != blank %}<a href="{{ blog.url }}">{{ blog.title | escape }}</a><span aria-hidden="true">/</span>{% endif %}
     <span>{{ article.title | escape }}</span>
   </nav>
+  {%- endif -%}
   <header class="c3-page-head c3-article-head">
-    <span class="c3-kicker">ARTICLE</span>
+    <span class="c3-kicker">{{ section.settings.eyebrow | default: 'ARTICLE' | escape }}</span>
     <h1>{{ article.title | escape }}</h1>
+    {%- if section.settings.show_author or section.settings.show_date -%}
     <p class="c3-article-meta">
-      <span>{{ article.author | escape }}</span>
-      <span aria-hidden="true">·</span>
-      <time datetime="{{ article.published_at | date: '%Y-%m-%d' }}">{{ article.published_at | date: '%b %d, %Y' }}</time>
+      {% if section.settings.show_author %}<span>{{ article.author | escape }}</span>{% endif %}
+      {% if section.settings.show_author and section.settings.show_date %}<span aria-hidden="true">·</span>{% endif %}
+      {% if section.settings.show_date %}<time datetime="{{ article.published_at | date: '%Y-%m-%d' }}">{{ article.published_at | date: '%b %d, %Y' }}</time>{% endif %}
     </p>
+    {%- endif -%}
   </header>
-  {% if article.image != blank %}
+  {% if article.image != blank and section.settings.show_featured_image %}
     <figure class="c3-article-hero">
       <img src="{{ article.image | image_url: width: 1400 }}" alt="{{ article.image.alt | default: article.title | escape }}" width="{{ article.image.width }}" height="{{ article.image.height }}">
     </figure>
   {% endif %}
   <div class="c3-page-body">{{ article.content }}</div>
-  {% if article.tags.size > 0 %}
+  {% if article.tags.size > 0 and section.settings.show_tags %}
     <footer class="c3-article-tags">{% for tag in article.tags %}<span class="c3-tag">{{ tag | escape }}</span>{% endfor %}</footer>
   {% endif %}
 </article>
 {% schema %}
-{ "name": "Main article", "settings": [], "presets": [{ "name": "Main article" }] }
+{
+  "name": "Main article / 文章详情",
+  "settings": [
+    { "type": "checkbox", "id": "show_breadcrumb", "label": "显示面包屑 / Show breadcrumb", "default": true },
+    { "type": "text", "id": "home_label", "label": "首页文字 / Home label", "default": "Home" },
+    { "type": "text", "id": "eyebrow", "label": "眉题 / Eyebrow", "default": "ARTICLE" },
+    { "type": "checkbox", "id": "show_author", "label": "显示作者 / Show author", "default": true },
+    { "type": "checkbox", "id": "show_date", "label": "显示日期 / Show date", "default": true },
+    { "type": "checkbox", "id": "show_featured_image", "label": "显示封面图 / Show featured image", "default": true },
+    { "type": "checkbox", "id": "show_tags", "label": "显示标签 / Show tags", "default": true }
+  ],
+  "presets": [{ "name": "Main article / 文章详情" }]
+}
 {% endschema %}

@@ -1,0 +1,64 @@
+{
+  "sections": {
+    "main": {
+      "type": "collection-grid",
+      "settings": {
+        "show_breadcrumb": true,
+        "eyebrow": "COLLECTION",
+        "show_count": true,
+        "show_filters": true,
+        "show_sort": true,
+        "columns": 3,
+        "products_per_page": 24,
+        "card_show_vendor": true,
+        "card_show_type": true,
+        "card_show_desc": false,
+        "card_show_quick_add": true,
+        "card_show_second_image": true
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "BUILT FOR OUTSIDE",
+        "heading": "From city walks to weekend trails.",
+        "body": "<p>Use this section to explain your materials, durability details and how to choose the right size for people or pets.</p>",
+        "tone": "paper",
+        "reverse": false,
+        "fallback_title": "Outdoor ready",
+        "fallback_label": "SPECS · SIZING · CARE",
+        "link_label": "Read size guide",
+        "link_url": "/pages/faq"
+      },
+      "blocks": {
+        "p1": {
+          "type": "point",
+          "settings": {
+            "text": "Product facts come from your real specs."
+          }
+        },
+        "p2": {
+          "type": "point",
+          "settings": {
+            "text": "Size and weight guidance is easy to find."
+          }
+        },
+        "p3": {
+          "type": "point",
+          "settings": {
+            "text": "Published policies are visible before checkout."
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "story"
+  ]
+}

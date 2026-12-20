@@ -1,0 +1,17 @@
+{
+  "current": {
+    "brand_name": "Your Studio",
+    "brand_mark": "S",
+    "announcement": "Small-batch craft and cultural goods. Materials and provenance are supplied by the studio.",
+    "accent_color": "#b8892d",
+    "background_color": "#f8f4ec",
+    "surface_color": "#fffdf9",
+    "text_color": "#231c15",
+    "muted_color": "#786b5e",
+    "border_color": "#e6dccb",
+    "night_color": "#1b1610",
+    "heading_font": "serif",
+    "corner_radius": 18,
+    "content_width": 1220
+  }
+}

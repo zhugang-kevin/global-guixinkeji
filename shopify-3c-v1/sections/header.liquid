@@ -1,5 +1,5 @@
-<header class="c3-header" data-header>
-  {% if settings.announcement != blank %}<div class="c3-announce">{{ settings.announcement | escape }}</div>{% endif %}
+<header class="c3-header{% unless section.settings.sticky %} c3-header-static{% endunless %}" data-header>
+  {% if section.settings.show_announcement and settings.announcement != blank %}<div class="c3-announce">{{ settings.announcement | escape }}</div>{% endif %}
   <div class="c3-wrap c3-header-in">
     <button class="c3-menu-toggle" type="button" aria-expanded="false" aria-controls="C3MobileMenu" data-menu-toggle>
       <span class="c3-visually-hidden">Open menu</span>
@@ -13,7 +13,8 @@
       {%- endif -%}
       <span class="c3-brand-name">{{ settings.brand_name | default: shop.name | escape }}</span>
     </a>
-    {%- assign main_menu = linklists['main-menu'] -%}
+    {%- assign main_menu = section.settings.menu -%}
+    {%- if main_menu == blank -%}{%- assign main_menu = linklists['main-menu'] -%}{%- endif -%}
     <nav class="c3-nav" aria-label="Primary">
       {%- if main_menu != blank and main_menu.links.size > 0 -%}
         <ul class="c3-nav-list">
@@ -40,10 +41,12 @@
       {%- endif -%}
     </nav>
     <div class="c3-header-actions">
+      {%- if section.settings.show_search -%}
       <button class="c3-icon-btn" type="button" aria-label="Search" aria-controls="C3SearchModal" aria-expanded="false" data-search-open>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
       </button>
-      {%- if shop.customer_accounts_enabled -%}
+      {%- endif -%}
+      {%- if shop.customer_accounts_enabled and section.settings.show_account -%}
         <a class="c3-icon-btn c3-account-link" href="{{ routes.account_url }}" aria-label="Account">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>
         </a>
@@ -115,3 +118,16 @@
   </div>
 </div>
 <div class="c3-mobile-overlay" data-menu-overlay hidden></div>
+
+{% schema %}
+{
+  "name": "Header / 页头",
+  "settings": [
+    { "type": "link_list", "id": "menu", "label": "主导航菜单 / Main menu", "default": "main-menu" },
+    { "type": "checkbox", "id": "sticky", "label": "滚动时固定在顶部 / Sticky header", "default": true },
+    { "type": "checkbox", "id": "show_announcement", "label": "显示公告栏 / Show announcement", "default": true },
+    { "type": "checkbox", "id": "show_search", "label": "显示搜索入口 / Show search", "default": true },
+    { "type": "checkbox", "id": "show_account", "label": "显示账号入口 / Show account", "default": true }
+  ]
+}
+{% endschema %}

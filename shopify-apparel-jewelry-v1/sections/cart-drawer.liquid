@@ -1,0 +1,42 @@
+<div class="c3-cart-drawer" id="C3CartDrawer" data-cart-drawer hidden>
+  <div class="c3-drawer-backdrop" data-cart-close></div>
+  <aside class="c3-drawer-panel" role="dialog" aria-modal="true" aria-label="Shopping cart">
+    <div class="c3-drawer-head">
+      <span class="c3-kicker">Your cart</span>
+      <button class="c3-drawer-close" type="button" aria-label="Close cart" data-cart-close>×</button>
+    </div>
+    <div class="c3-drawer-items" data-cart-items>
+      {% if cart.item_count == 0 %}
+        <p class="c3-empty-cart">Your cart is empty.</p>
+      {% else %}
+        {% for item in cart.items %}
+          <div class="c3-cart-line" data-cart-line="{{ item.key }}">
+            {% if item.image != blank %}
+              <img src="{{ item.image | image_url: width: 180 }}" alt="{{ item.image.alt | default: item.product.title | escape }}" loading="lazy" width="{{ item.image.width }}" height="{{ item.image.height }}">
+            {% endif %}
+            <div>
+              <h3><a href="{{ item.url }}">{{ item.product.title | escape }}</a></h3>
+              {% unless item.variant.title contains 'Default' %}<p class="c3-small">{{ item.variant.title | escape }}</p>{% endunless %}
+              <p class="c3-small">Qty {{ item.quantity }}</p>
+              <div class="c3-cart-line-meta">
+                <span class="c3-cart-line-price">{{ item.final_line_price | money }}</span>
+                <button class="c3-cart-remove" type="button" data-cart-remove="{{ item.key }}">Remove</button>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <div class="c3-drawer-foot">
+      <div class="c3-drawer-subtotal"><span>Subtotal</span><strong data-cart-subtotal>{{ cart.total_price | money }}</strong></div>
+      <p class="c3-small">Taxes and shipping are calculated at checkout.</p>
+      <form action="{{ routes.cart_url }}" method="post">
+        <button class="c3-btn c3-btn-primary c3-btn-block" type="submit" name="checkout">Check out</button>
+      </form>
+      <a class="c3-text-link" href="{{ routes.cart_url }}">View full cart</a>
+    </div>
+  </aside>
+</div>
+{% schema %}
+{ "name": "Cart drawer", "settings": [] }
+{% endschema %}

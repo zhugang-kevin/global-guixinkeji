@@ -33,26 +33,26 @@
 {
   "name": "Editorial story",
   "settings": [
-    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "ENGINEERED FOR EVERY DAY" },
-    { "type": "text", "id": "heading", "label": "Heading", "default": "Built to be understood, not just unboxed." },
-    { "type": "richtext", "id": "body", "label": "Body", "default": "<p>Every product page starts with the facts that decide whether a cable fits your device: connector, power, data rate and video. Missing details stay visible as not provided instead of being filled with guesswork.</p>" },
-    { "type": "select", "id": "tone", "label": "Tone", "options": [
+    { "type": "text", "id": "eyebrow", "label": "眉题 / Eyebrow", "default": "ENGINEERED FOR EVERY DAY" },
+    { "type": "text", "id": "heading", "label": "标题 / Heading", "default": "Built to be understood, not just unboxed." },
+    { "type": "richtext", "id": "body", "label": "正文 / Body", "default": "<p>Every product page starts with the facts that decide whether a cable fits your device: connector, power, data rate and video. Missing details stay visible as not provided instead of being filled with guesswork.</p>" },
+    { "type": "select", "id": "tone", "label": "色调 / Tone", "options": [
       { "value": "night", "label": "Dark field" },
       { "value": "paper", "label": "Paper field" }
     ], "default": "night" },
-    { "type": "checkbox", "id": "reverse", "label": "Place image on the left", "default": false },
-    { "type": "image_picker", "id": "image", "label": "Editorial image" },
-    { "type": "text", "id": "fallback_title", "label": "Fallback title when no image", "default": "Fewer promises. More evidence." },
-    { "type": "text", "id": "fallback_label", "label": "Fallback label", "default": "SPEC SHEET · COMPATIBILITY · POLICIES" },
-    { "type": "text", "id": "link_label", "label": "Link label", "default": "See how compatibility works" },
-    { "type": "url", "id": "link_url", "label": "Link URL" }
+    { "type": "checkbox", "id": "reverse", "label": "图片放左侧 / Image left", "default": false },
+    { "type": "image_picker", "id": "image", "label": "叙事图片 / Editorial image" },
+    { "type": "text", "id": "fallback_title", "label": "无图时标题 / Fallback title", "default": "Fewer promises. More evidence." },
+    { "type": "text", "id": "fallback_label", "label": "无图时标签 / Fallback label", "default": "SPEC SHEET · COMPATIBILITY · POLICIES" },
+    { "type": "text", "id": "link_label", "label": "链接文字 / Link label", "default": "See how compatibility works" },
+    { "type": "url", "id": "link_url", "label": "链接地址 / Link URL" }
   ],
   "blocks": [
     {
       "type": "point",
       "name": "Point",
       "settings": [
-        { "type": "textarea", "id": "text", "label": "Text", "default": "Specifications are shown only when supplied by the merchant." }
+        { "type": "textarea", "id": "text", "label": "文字 / Text", "default": "Specifications are shown only when supplied by the merchant." }
       ]
     }
   ],

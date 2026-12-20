@@ -1,0 +1,202 @@
+{
+  "sections": {
+    "hero": {
+      "type": "main-hero",
+      "settings": {
+        "featured_product": "",
+        "hero_image": "",
+        "primary_url": "/collections/all",
+        "secondary_url": "/pages/about",
+        "show_stats": true,
+        "eyebrow": "STUDIO CRAFT · SMALL BATCH",
+        "heading": "Made by hand,",
+        "heading_accent": "made to be kept.",
+        "subheading": "Handcrafted objects and cultural goods with clear materials, dimensions and maker notes.",
+        "primary_label": "Explore the studio",
+        "secondary_label": "Our craft story",
+        "card_chip": "STUDIO EDITION",
+        "card_chip_soft": "SMALL BATCH",
+        "spec_1_label": "Material",
+        "spec_1_value": "Supplied by studio",
+        "spec_2_label": "Size",
+        "spec_2_value": "Shown when provided",
+        "float_1_title": "Handmade",
+        "float_1_text": "in small batches",
+        "float_2_title": "Story",
+        "float_2_text": "of the maker",
+        "stat_1_value": "Craft",
+        "stat_1_label": "Craft focus",
+        "stat_2_value": "Materials",
+        "stat_2_label": "Facts source",
+        "stat_3_value": "Care guide",
+        "stat_3_label": "After purchase"
+      }
+    },
+    "values": {
+      "type": "value-props",
+      "settings": {
+        "eyebrow": "WHY SHOP HERE",
+        "heading": "Slow made. Clearly described.",
+        "intro": "Every material, size and care note is shown from the studio product data."
+      },
+      "blocks": {
+        "b1": {
+          "type": "item",
+          "settings": {
+            "title": "Maker notes",
+            "text": "Each piece explains what it is made from and how it should be cared for."
+          }
+        },
+        "b2": {
+          "type": "item",
+          "settings": {
+            "title": "Honest details",
+            "text": "Natural variations and small-batch differences are described honestly."
+          }
+        },
+        "b3": {
+          "type": "item",
+          "settings": {
+            "title": "Secure checkout",
+            "text": "Published shipping and return policies are linked before checkout."
+          }
+        }
+      },
+      "block_order": [
+        "b1",
+        "b2",
+        "b3"
+      ]
+    },
+    "featured": {
+      "type": "featured-collection",
+      "settings": {
+        "eyebrow": "SHOP",
+        "heading": "Popular right now",
+        "limit": 6,
+        "columns": 2,
+        "show_vendor": true,
+        "show_type": true,
+        "show_desc": false,
+        "show_quick_add": true,
+        "show_second_image": true
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "THE STUDIO",
+        "heading": "Objects with a sense of place.",
+        "body": "<p>Tell the story of your craft, the materials you work with and the people who make each piece. Share only facts you can verify.</p>",
+        "tone": "paper",
+        "reverse": true,
+        "fallback_title": "Studio journal",
+        "fallback_label": "HANDMADE · CULTURE · CRAFT",
+        "link_label": "Read the studio story",
+        "link_url": "/pages/about"
+      },
+      "blocks": {
+        "p1": {
+          "type": "point",
+          "settings": {
+            "text": "Materials and dimensions come from real product data."
+          }
+        },
+        "p2": {
+          "type": "point",
+          "settings": {
+            "text": "Natural variation and care notes are stated clearly."
+          }
+        },
+        "p3": {
+          "type": "point",
+          "settings": {
+            "text": "Shipping and return policies are easy to find."
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    },
+    "collections": {
+      "type": "collection-showcase",
+      "settings": {
+        "eyebrow": "SHOP THE STUDIO",
+        "heading": "Explore handcrafted editions.",
+        "intro": "Use filters to explore by craft, material or collection."
+      },
+      "blocks": {
+        "c1": {
+          "type": "tile",
+          "settings": {
+            "title": "Shop all pieces",
+            "text": "Browse every studio piece with materials and dimensions.",
+            "link": "/collections/all",
+            "link_label": "Explore"
+          }
+        },
+        "c2": {
+          "type": "tile",
+          "settings": {
+            "title": "About the studio",
+            "text": "Share the makers, methods and materials behind your work.",
+            "link": "/pages/about",
+            "link_label": "Explore"
+          }
+        },
+        "c3": {
+          "type": "tile",
+          "settings": {
+            "title": "Care & FAQ",
+            "text": "Answers about care, variation, delivery and returns.",
+            "link": "/pages/faq",
+            "link_label": "Explore"
+          }
+        }
+      },
+      "block_order": [
+        "c1",
+        "c2",
+        "c3"
+      ]
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": {
+        "eyebrow": "FAQ",
+        "heading": "Frequently asked questions"
+      },
+      "blocks": {
+        "q1": {
+          "type": "qa",
+          "settings": {
+            "question": "Are handmade items identical?",
+            "answer": "Small-batch handmade pieces may vary slightly in color, grain or finish. Specific materials and dimensions are listed on each product page."
+          }
+        },
+        "q2": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I care for my piece?",
+            "answer": "Care notes are supplied on the product page. Follow them for cleaning, storage and handling."
+          }
+        }
+      },
+      "block_order": [
+        "q1",
+        "q2"
+      ]
+    }
+  },
+  "order": [
+    "hero",
+    "values",
+    "featured",
+    "story",
+    "collections",
+    "faq"
+  ]
+}

@@ -1,6 +1,40 @@
 {
   "sections": {
-    "main": { "type": "collection-grid", "settings": {} }
+    "main": {
+      "type": "collection-grid",
+      "settings": {
+        "show_breadcrumb": true,
+        "eyebrow": "COLLECTION",
+        "show_count": true,
+        "show_filters": true,
+        "show_sort": true,
+        "columns": 3,
+        "products_per_page": 24,
+        "card_show_vendor": true,
+        "card_show_type": true,
+        "card_show_desc": false,
+        "card_show_quick_add": true,
+        "card_show_second_image": true
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "SHOP BY NEED",
+        "heading": "Find the right connection for the job.",
+        "body": "<p>Use the filters to narrow by connector, power or use case. Product facts are provided by the merchant; missing fields stay visible as not provided.</p>",
+        "tone": "paper",
+        "reverse": false,
+        "link_label": "Open compatibility center",
+        "link_url": "/pages/compatibility"
+      },
+      "blocks": {
+        "p1": { "type": "point", "settings": { "text": "Filter by the facts that matter: connector, power, data rate and device type." } },
+        "p2": { "type": "point", "settings": { "text": "Compare product specs side by side before you order." } },
+        "p3": { "type": "point", "settings": { "text": "Policies are linked in the footer before checkout." } }
+      },
+      "block_order": ["p1", "p2", "p3"]
+    }
   },
-  "order": ["main"]
+  "order": ["main", "story"]
 }

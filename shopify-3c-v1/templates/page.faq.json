@@ -1,0 +1,19 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-page",
+      "settings": { "show_breadcrumb": true, "show_title": true, "width": "narrow", "tone": "paper", "padding_top": 8, "padding_bottom": 0 }
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": { "eyebrow": "FAQ", "heading": "Frequently asked questions" },
+      "blocks": {
+        "q1": { "type": "qa", "settings": { "question": "How long does shipping take?", "answer": "Shipping times depend on destination and carrier. See the published shipping policy and the delivery information shown at checkout." } },
+        "q2": { "type": "qa", "settings": { "question": "What is your return policy?", "answer": "The published refund and return policy in the footer explains eligibility, timing and how to contact support." } },
+        "q3": { "type": "qa", "settings": { "question": "How do I contact support?", "answer": "Use the contact details on the contact page or the support link in the footer." } }
+      },
+      "block_order": ["q1", "q2", "q3"]
+    }
+  },
+  "order": ["main", "faq"]
+}

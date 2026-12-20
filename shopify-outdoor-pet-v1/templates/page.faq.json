@@ -1,0 +1,46 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-page",
+      "settings": {
+        "show_breadcrumb": true,
+        "show_title": true,
+        "width": "narrow",
+        "tone": "paper",
+        "padding_top": 8,
+        "padding_bottom": 0
+      }
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": {
+        "eyebrow": "FAQ",
+        "heading": "Frequently asked questions"
+      },
+      "blocks": {
+        "q1": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I choose the right size?",
+            "answer": "Use the size and dimension details supplied on each product page. For pet items, measure before ordering and contact us if unsure."
+          }
+        },
+        "q2": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I clean and store the gear?",
+            "answer": "Care and storage instructions are shown in the product description when provided by the brand."
+          }
+        }
+      },
+      "block_order": [
+        "q1",
+        "q2"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "faq"
+  ]
+}

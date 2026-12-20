@@ -493,6 +493,28 @@ function createCdp(wsUrl) {
     await evaluate(`(()=>{ const b=document.querySelector('.modal-back .modal .x'); if(b) b.click(); return 1; })()`);
     await sleep(150);
 
+    // 建店交付：多行业主题画廊与 UI/UX 增值服务选择（真实 DOM + 真点击）
+    await click('.nav-item[data-view="delivery"]');
+    await sleep(700);
+    for (let i = 0; i < 25; i++) {
+      if (await evaluate("document.querySelectorAll('[data-theme-card]').length >= 6")) break;
+      await sleep(150);
+    }
+    const gallery = await evaluate(`(()=>{
+      const cards=Array.from(document.querySelectorAll('[data-theme-card]')).map(x=>x.getAttribute('data-theme-card'));
+      const ds=document.getElementById('dlv_design_service');
+      return { count: cards.length, cards, ds: ds ? Array.from(ds.options).map(o=>o.value) : [] };
+    })()`);
+    ok('建店交付页真实渲染行业主题画廊（含 6 个行业主题）与 UI/UX 服务选项',
+      gallery.count >= 6 && ['3c-v1','home-living-v1','apparel-jewelry-v1','outdoor-pet-v1','handmade-art-v1','b2b-factory-v1'].every(id => gallery.cards.includes(id)) &&
+      ['theme_only','brand_visual','ux_plus'].every(id => gallery.ds.includes(id)),
+      JSON.stringify(gallery).slice(0, 220));
+    await evaluate(`(()=>{ const c=document.querySelector('[data-theme-card="home-living-v1"]'); if(c){ c.click(); } return 1; })()`);
+    const picked = await evaluate(`({ value: document.getElementById('dlv_theme_package').value, pressed: document.querySelector('[data-theme-card="home-living-v1"]').getAttribute('aria-pressed') })`);
+    ok('点击行业主题卡片会选中对应主题包', picked.value === 'home-living-v1' && picked.pressed === 'true', JSON.stringify(picked));
+    await click('.nav-item[data-view="admin"]');
+    await sleep(300);
+
     // 商家收款页：用临时商家账号切换真实会话，验证 PingPong 开放平台凭证卡片与配置弹窗
     const merSetup = await evaluate(`(async()=>{
       try {

@@ -1,0 +1,64 @@
+{
+  "sections": {
+    "main": {
+      "type": "collection-grid",
+      "settings": {
+        "show_breadcrumb": true,
+        "eyebrow": "COLLECTION",
+        "show_count": true,
+        "show_filters": true,
+        "show_sort": true,
+        "columns": 2,
+        "products_per_page": 24,
+        "card_show_vendor": true,
+        "card_show_type": true,
+        "card_show_desc": true,
+        "card_show_quick_add": true,
+        "card_show_second_image": true
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "THE STUDIO",
+        "heading": "Objects with a sense of place.",
+        "body": "<p>Tell the story of your craft, the materials you work with and the people who make each piece. Share only facts you can verify.</p>",
+        "tone": "paper",
+        "reverse": false,
+        "fallback_title": "Studio journal",
+        "fallback_label": "HANDMADE · CULTURE · CRAFT",
+        "link_label": "Read the studio story",
+        "link_url": "/pages/about"
+      },
+      "blocks": {
+        "p1": {
+          "type": "point",
+          "settings": {
+            "text": "Materials and dimensions come from real product data."
+          }
+        },
+        "p2": {
+          "type": "point",
+          "settings": {
+            "text": "Natural variation and care notes are stated clearly."
+          }
+        },
+        "p3": {
+          "type": "point",
+          "settings": {
+            "text": "Shipping and return policies are easy to find."
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "story"
+  ]
+}

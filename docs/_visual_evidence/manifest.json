@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T14:25:43.173Z",
+  "generatedAt": "2026-12-20T23:44:38.909Z",
   "tool": "tools/verify-browser.js",
   "node": "v24.16.0",
   "viewportChecks": [
@@ -108,20 +108,20 @@
     },
     {
       "name": "02-dashboard-1440x900.png",
-      "bytes": 163186,
-      "sha256": "5150a1d04b7b334b63bc6a6d1b15d8c17e9867b6fa229fa0e76fdd71a551c899",
+      "bytes": 164001,
+      "sha256": "5693486d9aba878663d502e6bb49c05ba9c8ed2afdf71c01d8bf1d0a8b1c911c",
       "png": true
     },
     {
       "name": "03-business-view-1440x900.png",
-      "bytes": 163564,
-      "sha256": "b4db2295ddbbe36a754ddae073692e3344179cf22d3d142b4a30902276b5aaea",
+      "bytes": 158023,
+      "sha256": "a1c337f36a2bf2ee91d0e2a0fa76fed00dc7138fa29743adf32923966719fbc1",
       "png": true
     },
     {
       "name": "04-dashboard-1024x768.png",
-      "bytes": 118684,
-      "sha256": "5639f5837347e2474b0241c8b4480e42f7338aa0ffecbe70691b24dbaeb4818e",
+      "bytes": 118515,
+      "sha256": "e9173e29a007bf739d663504a281c476796e9d372a94f1c6e20fd5f5bec0dd49",
       "png": true
     }
   ],
@@ -130,7 +130,7 @@
       "view": "delivery",
       "label": "◫建店交付",
       "title": "建店交付",
-      "contentLen": 217,
+      "contentLen": 801,
       "active": 1,
       "ok": true
     },
@@ -152,7 +152,7 @@
     }
   ],
   "checks": {
-    "pass": 71,
+    "pass": 73,
     "fail": 0,
     "failures": []
   },

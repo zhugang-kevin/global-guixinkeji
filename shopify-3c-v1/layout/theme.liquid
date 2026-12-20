@@ -15,10 +15,27 @@
   <meta property="og:locale" content="{{ request.locale.iso_code | default: 'en' }}">
   {{ 'theme.css' | asset_url | stylesheet_tag }}
   {{ content_for_header }}
+  {%- case settings.heading_font -%}
+    {%- when 'serif' -%}{%- assign c3_display_font = '"Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", serif' -%}
+    {%- when 'humanist' -%}{%- assign c3_display_font = '"Avenir Next", "Gill Sans", "Trebuchet MS", "PingFang SC", "Microsoft YaHei", sans-serif' -%}
+    {%- else -%}{%- assign c3_display_font = '"Avenir Next", "Helvetica Neue", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif' -%}
+  {%- endcase -%}
   <style>
     :root{
       --c3-accent: {{ settings.accent_color | default: '#39e5d0' }};
       --c3-bg: {{ settings.background_color | default: '#f4f7f5' }};
+      --c3-surface: {{ settings.surface_color | default: '#ffffff' }};
+      --c3-ink: {{ settings.text_color | default: '#0b1514' }};
+      --c3-ink-2: {{ settings.text_color | default: '#0b1514' }};
+      --c3-muted: {{ settings.muted_color | default: '#62736f' }};
+      --c3-line: {{ settings.border_color | default: '#d9e2de' }};
+      --c3-line-strong: {{ settings.border_color | default: '#d9e2de' }};
+      --c3-night: {{ settings.night_color | default: '#06100f' }};
+      --c3-paper: {{ settings.background_color | default: '#f4f7f5' }};
+      --c3-font-display: {{ c3_display_font }};
+      --c3-radius: {{ settings.corner_radius | default: 10 }}px;
+      --c3-radius-lg: {{ settings.corner_radius | default: 10 | plus: 8 }}px;
+      --c3-wrap: {{ settings.content_width | default: 1260 }}px;
     }
   </style>
   {% render 'structured-data-global' %}

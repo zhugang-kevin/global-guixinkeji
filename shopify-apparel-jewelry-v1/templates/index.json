@@ -1,0 +1,202 @@
+{
+  "sections": {
+    "hero": {
+      "type": "main-hero",
+      "settings": {
+        "featured_product": "",
+        "hero_image": "",
+        "primary_url": "/collections/all",
+        "secondary_url": "/pages/about",
+        "show_stats": true,
+        "eyebrow": "ATELIER COLLECTION",
+        "heading": "Considered pieces,",
+        "heading_accent": "made for every day.",
+        "subheading": "Apparel and jewelry with clear size charts, materials and care guidance.",
+        "primary_label": "Shop collection",
+        "secondary_label": "Size & care",
+        "card_chip": "ATELIER EDIT",
+        "card_chip_soft": "FIT & FABRIC",
+        "spec_1_label": "Fit",
+        "spec_1_value": "See size guide",
+        "spec_2_label": "Material",
+        "spec_2_value": "Shown when provided",
+        "float_1_title": "Fabric",
+        "float_1_text": "clear details",
+        "float_2_title": "Fit",
+        "float_2_text": "size guide",
+        "stat_1_value": "Size guide",
+        "stat_1_label": "Fit focus",
+        "stat_2_value": "Materials",
+        "stat_2_label": "Facts source",
+        "stat_3_value": "Care",
+        "stat_3_label": "After purchase"
+      }
+    },
+    "values": {
+      "type": "value-props",
+      "settings": {
+        "eyebrow": "WHY SHOP HERE",
+        "heading": "Style that comes with real details.",
+        "intro": "Size, material and care facts are shown from your product data."
+      },
+      "blocks": {
+        "b1": {
+          "type": "item",
+          "settings": {
+            "title": "Know the fit",
+            "text": "Size charts and measurements are shown when supplied by the brand."
+          }
+        },
+        "b2": {
+          "type": "item",
+          "settings": {
+            "title": "Know the fabric",
+            "text": "Material composition and care notes stay easy to find."
+          }
+        },
+        "b3": {
+          "type": "item",
+          "settings": {
+            "title": "Easy returns",
+            "text": "Published shipping and return policies are linked before checkout."
+          }
+        }
+      },
+      "block_order": [
+        "b1",
+        "b2",
+        "b3"
+      ]
+    },
+    "featured": {
+      "type": "featured-collection",
+      "settings": {
+        "eyebrow": "SHOP",
+        "heading": "Popular right now",
+        "limit": 6,
+        "columns": 4,
+        "show_vendor": true,
+        "show_type": true,
+        "show_desc": false,
+        "show_quick_add": true,
+        "show_second_image": true
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "THE ATELIER",
+        "heading": "Fewer pieces. Better considered.",
+        "body": "<p>Tell the story behind your collection: design approach, fabric sourcing and how to choose the right size. Keep claims specific and verifiable.</p>",
+        "tone": "night",
+        "reverse": false,
+        "fallback_title": "Inside the atelier",
+        "fallback_label": "FIT · FABRIC · FINISH",
+        "link_label": "Size & care guide",
+        "link_url": "/pages/faq"
+      },
+      "blocks": {
+        "p1": {
+          "type": "point",
+          "settings": {
+            "text": "Size and fabric details come from your actual product data."
+          }
+        },
+        "p2": {
+          "type": "point",
+          "settings": {
+            "text": "Lookbook imagery should show the product accurately."
+          }
+        },
+        "p3": {
+          "type": "point",
+          "settings": {
+            "text": "Policy links are shown before checkout."
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    },
+    "collections": {
+      "type": "collection-showcase",
+      "settings": {
+        "eyebrow": "SHOP THE EDIT",
+        "heading": "Build your everyday wardrobe.",
+        "intro": "Switch between apparel and jewelry; use filters to find size, material and color."
+      },
+      "blocks": {
+        "c1": {
+          "type": "tile",
+          "settings": {
+            "title": "Shop all pieces",
+            "text": "Browse the full collection with supplied size and material details.",
+            "link": "/collections/all",
+            "link_label": "Explore"
+          }
+        },
+        "c2": {
+          "type": "tile",
+          "settings": {
+            "title": "About the atelier",
+            "text": "Share the design principles behind your label.",
+            "link": "/pages/about",
+            "link_label": "Explore"
+          }
+        },
+        "c3": {
+          "type": "tile",
+          "settings": {
+            "title": "Size & care FAQ",
+            "text": "Help customers choose the right fit and care for each piece.",
+            "link": "/pages/faq",
+            "link_label": "Explore"
+          }
+        }
+      },
+      "block_order": [
+        "c1",
+        "c2",
+        "c3"
+      ]
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": {
+        "eyebrow": "FAQ",
+        "heading": "Frequently asked questions"
+      },
+      "blocks": {
+        "q1": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I choose the right size?",
+            "answer": "Check the size chart and product measurements supplied on each product page. If you are between sizes, contact us before ordering."
+          }
+        },
+        "q2": {
+          "type": "qa",
+          "settings": {
+            "question": "How should I care for my piece?",
+            "answer": "Care instructions are shown in the product description and care page for each fabric or material."
+          }
+        }
+      },
+      "block_order": [
+        "q1",
+        "q2"
+      ]
+    }
+  },
+  "order": [
+    "hero",
+    "values",
+    "featured",
+    "story",
+    "collections",
+    "faq"
+  ]
+}

@@ -12,6 +12,18 @@ const fs = require("fs");
 const path = require("path");
 const store = require("./store");
 const themePackages = require('./theme-packages');
+
+const DESIGN_SERVICES = {
+  theme_only: "标准主题包（自助配置）",
+  brand_visual: "品牌视觉定制（主题与视觉代调）",
+  ux_plus: "高级 UI/UX 陪跑（页面动线与转化优化）",
+  not_sure: "先看方案再定服务"
+};
+function normalizeDesignService(v, fallback) {
+  const key = txt(v);
+  if (!key) return fallback === undefined ? "not_sure" : fallback;
+  return Object.prototype.hasOwnProperty.call(DESIGN_SERVICES, key) ? key : null;
+}
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const shopifyCore = require("./shopify-core");
@@ -304,6 +316,8 @@ function createUnlocked(owner, input) {
   } else {
     themePackage = themePackages.defaultId();
   }
+  const designService = normalizeDesignService(b.designService, "not_sure");
+  if (designService === null) return { ok: false, code: "DESIGN_SERVICE_INVALID", msg: "请选择有效的 UI/UX 设计服务类型" };
   const ownerKey = owner || "unknown";
   const arr = loadAll();
   const dup = arr.find(r => r.owner === ownerKey && r.clientName === clientName && r.status !== "archived");
@@ -325,6 +339,7 @@ function createUnlocked(owner, input) {
     returnDays: Number(b.returnDays) > 0 ? Math.min(365, Math.floor(Number(b.returnDays))) : 0,
     notes: txt(b.notes).slice(0, 2000),
     themePackage,
+    designService,
     status: "draft",
     checks: {},
     pages: { appliedAt: null, ids: {}, published: false },
@@ -358,6 +373,14 @@ function updateUnlocked(id, owner, patch) {
       rec.themePackage = tp.id;
       rec.theme = Object.assign({}, rec.theme || {}, { appliedAt: null, themeId: null, verified: false });
       revokeAuthorization(rec, "主题包已变更，需要重新完成验收");
+    }
+  }
+  if (b.designService !== undefined) {
+    const ds = normalizeDesignService(b.designService, "");
+    if (ds === null) return { ok: false, code: "DESIGN_SERVICE_INVALID", msg: "请选择有效的 UI/UX 设计服务类型" };
+    if (rec.designService !== ds) {
+      rec.designService = ds;
+      rec.designServiceUpdatedAt = now();
     }
   }
   if (b.shopDomain !== undefined) {
@@ -1782,7 +1805,7 @@ function update(id, owner, patch) { return store.withFileLock(FILE, () => update
 function markManual(id, owner, key, done, note) { return store.withFileLock(FILE, () => markManualUnlocked(id, owner, key, done, note)); }
 
 module.exports = {
-  FILE, CHECKLIST, PAGE_HANDLES, REQUIRED_SCOPES, OPTIONAL_SCOPES, INTAKE_OWNER,
+  DESIGN_SERVICES, FILE, CHECKLIST, PAGE_HANDLES, REQUIRED_SCOPES, OPTIONAL_SCOPES, INTAKE_OWNER,
   list, listFor, get, create, update, check, applyPages, applyNavigation, buildSeoPack, installThemeSection, installThemePackage, installStructuredData, auditStoreSeo, markManual, claim, intake, checkDue, dueProjects,
   authorizeRealStore, revokeRealStore, authorizationView, realStoreAllowed,
   runCheck, checklistView, overall, publicRec,

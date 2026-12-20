@@ -1,0 +1,64 @@
+{
+  "sections": {
+    "main": {
+      "type": "collection-grid",
+      "settings": {
+        "show_breadcrumb": true,
+        "eyebrow": "COLLECTION",
+        "show_count": true,
+        "show_filters": true,
+        "show_sort": true,
+        "columns": 4,
+        "products_per_page": 24,
+        "card_show_vendor": true,
+        "card_show_type": true,
+        "card_show_desc": false,
+        "card_show_quick_add": true,
+        "card_show_second_image": true
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "THE ATELIER",
+        "heading": "Fewer pieces. Better considered.",
+        "body": "<p>Tell the story behind your collection: design approach, fabric sourcing and how to choose the right size. Keep claims specific and verifiable.</p>",
+        "tone": "paper",
+        "reverse": false,
+        "fallback_title": "Inside the atelier",
+        "fallback_label": "FIT · FABRIC · FINISH",
+        "link_label": "Size & care guide",
+        "link_url": "/pages/faq"
+      },
+      "blocks": {
+        "p1": {
+          "type": "point",
+          "settings": {
+            "text": "Size and fabric details come from your actual product data."
+          }
+        },
+        "p2": {
+          "type": "point",
+          "settings": {
+            "text": "Lookbook imagery should show the product accurately."
+          }
+        },
+        "p3": {
+          "type": "point",
+          "settings": {
+            "text": "Policy links are shown before checkout."
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "story"
+  ]
+}

@@ -8,12 +8,17 @@
         <span class="c3-kicker">{{ section.settings.eyebrow | default: 'SHOP' | escape }}</span>
         <h2>{{ section.settings.heading | default: featured.title | default: 'Featured products' | escape }}</h2>
       </div>
-      {% if featured != blank %}<a class="c3-btn c3-btn-ghost" href="{{ featured.url }}">View all products</a>{% endif %}
+      {% if featured != blank %}<a class="c3-btn c3-btn-ghost" href="{{ featured.url }}">{{ section.settings.view_all_label | default: 'View all products' | escape }}</a>{% endif %}
     </div>
-    <div class="c3-grid c3-grid-3">
+    <div class="c3-grid c3-grid-{{ section.settings.columns }}">
       {%- if featured != blank and featured.products_count > 0 -%}
         {% for product in featured.products limit: section.settings.limit %}
-          {% render 'product-card', product: product %}
+          {% render 'product-card', product: product,
+            show_vendor: section.settings.show_vendor,
+            show_type: section.settings.show_type,
+            show_desc: section.settings.show_desc,
+            show_quick_add: section.settings.show_quick_add,
+            show_second_image: section.settings.show_second_image %}
         {% endfor %}
       {%- else -%}
         <div class="c3-empty"><p>Products added to the store will appear here.</p></div>
@@ -23,13 +28,20 @@
 </section>
 {% schema %}
 {
-  "name": "Featured collection",
+  "name": "精选集合 / Featured",
   "settings": [
-    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "SHOP" },
-    { "type": "text", "id": "heading", "label": "Heading", "default": "Featured products" },
-    { "type": "collection", "id": "collection", "label": "Collection" },
-    { "type": "range", "id": "limit", "label": "Products to show", "min": 2, "max": 12, "step": 2, "default": 6 }
+    { "type": "text", "id": "eyebrow", "label": "眉题 / Eyebrow", "default": "SHOP" },
+    { "type": "text", "id": "heading", "label": "标题 / Heading", "default": "Featured products" },
+    { "type": "collection", "id": "collection", "label": "集合 / Collection" },
+    { "type": "text", "id": "view_all_label", "label": "查看全部按钮 / View all label", "default": "View all products" },
+    { "type": "range", "id": "limit", "label": "显示商品数 / Products to show", "min": 2, "max": 12, "step": 2, "default": 6 },
+    { "type": "range", "id": "columns", "label": "每行列数 / Columns", "min": 2, "max": 4, "step": 1, "default": 3 },
+    { "type": "checkbox", "id": "show_vendor", "label": "显示品牌 / Show vendor", "default": true },
+    { "type": "checkbox", "id": "show_type", "label": "显示类型 / Show product type", "default": true },
+    { "type": "checkbox", "id": "show_desc", "label": "显示摘要 / Show short description", "default": false },
+    { "type": "checkbox", "id": "show_quick_add", "label": "显示快速加购 / Show quick add", "default": true },
+    { "type": "checkbox", "id": "show_second_image", "label": "悬停第二图 / Show second image", "default": true }
   ],
-  "presets": [{ "name": "Featured collection" }]
+  "presets": [{ "name": "精选集合 / Featured" }]
 }
 {% endschema %}

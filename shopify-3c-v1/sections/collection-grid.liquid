@@ -1,21 +1,30 @@
 <section class="c3-page c3-collection-page">
   <div class="c3-wrap">
+    {%- if section.settings.show_breadcrumb -%}
     <nav class="c3-breadcrumb" aria-label="Breadcrumb">
-      <a href="{{ routes.root_url }}">Home</a><span aria-hidden="true">/</span><span>{{ collection.title | escape }}</span>
+      <a href="{{ routes.root_url }}">{{ section.settings.home_label | default: 'Home' | escape }}</a><span aria-hidden="true">/</span><span>{{ collection.title | escape }}</span>
     </nav>
+    {%- endif -%}
     <header class="c3-page-head c3-collection-head">
       <div>
-        <span class="c3-kicker">COLLECTION</span>
-        <h1>{{ collection.title | escape }}</h1>
-        {% if collection.description != blank %}<p class="c3-page-sub">{{ collection.description | escape }}</p>{% endif %}
+        <span class="c3-kicker">{{ section.settings.eyebrow | default: 'COLLECTION' | escape }}</span>
+        <h1>{{ section.settings.heading_override | default: collection.title | escape }}</h1>
+        {%- if section.settings.description_override != blank -%}
+          <p class="c3-page-sub">{{ section.settings.description_override | escape }}</p>
+        {%- elsif collection.description != blank -%}
+          <p class="c3-page-sub">{{ collection.description | escape }}</p>
+        {%- endif -%}
       </div>
+      {%- if section.settings.show_count -%}
       <span class="c3-count">{{ collection.products_count }} {% if collection.products_count == 1 %}product{% else %}products{% endif %}</span>
+      {%- endif -%}
     </header>
     <form class="c3-collection-layout c3-filter-form" action="{{ collection.url }}" method="get" data-c3-filter-form>
+      {%- if section.settings.show_filters -%}
       <aside class="c3-filter-panel" id="C3FilterPanel" data-c3-filter-panel>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-          <span class="c3-filter-title" style="margin:0">Filters</span>
-          {% if collection.filters.size > 0 %}<a class="c3-small" href="{{ collection.url }}">Clear all</a>{% endif %}
+          <span class="c3-filter-title" style="margin:0">{{ section.settings.filters_heading | default: 'Filters' | escape }}</span>
+          {% if collection.filters.size > 0 %}<a class="c3-small" href="{{ collection.url }}">{{ section.settings.clear_label | default: 'Clear all' | escape }}</a>{% endif %}
         </div>
         {% for filter in collection.filters %}
           <fieldset class="c3-filter-group">
@@ -40,28 +49,40 @@
             {% endcase %}
           </fieldset>
         {% endfor %}
-        {% if collection.filters.size > 0 %}<button class="c3-btn c3-btn-primary c3-btn-block" type="submit">Apply filters</button>{% endif %}
+        {% if collection.filters.size > 0 %}<button class="c3-btn c3-btn-primary c3-btn-block" type="submit">{{ section.settings.apply_label | default: 'Apply filters' | escape }}</button>{% endif %}
       </aside>
+      {%- endif -%}
       <div class="c3-collection-main">
+        {%- if section.settings.show_filters or section.settings.show_sort -%}
         <div class="c3-sort-row">
-          <button class="c3-btn c3-btn-ghost c3-filter-toggle" type="button" aria-expanded="false" aria-controls="C3FilterPanel" data-c3-filter-toggle>Filters</button>
-          <label>Sort by
+          {%- if section.settings.show_filters -%}
+          <button class="c3-btn c3-btn-ghost c3-filter-toggle" type="button" aria-expanded="false" aria-controls="C3FilterPanel" data-c3-filter-toggle>{{ section.settings.filter_toggle_label | default: 'Filters' | escape }}</button>
+          {%- endif -%}
+          {%- if section.settings.show_sort -%}
+          <label>{{ section.settings.sort_label | default: 'Sort by' | escape }}
             <select name="sort_by" data-c3-sort>
               {% for option in collection.sort_options %}
                 <option value="{{ option.value }}" {% if option.value == collection.sort_by %}selected{% endif %}>{{ option.name }}</option>
               {% endfor %}
             </select>
           </label>
+          {%- endif -%}
         </div>
-        {% paginate collection.products by 24 %}
-          <div class="c3-grid c3-grid-3">
+        {%- endif -%}
+        {% paginate collection.products by section.settings.products_per_page %}
+          <div class="c3-grid c3-grid-{{ section.settings.columns }}">
             {% for product in collection.products %}
-              {% render 'product-card', product: product %}
+              {% render 'product-card', product: product,
+                show_vendor: section.settings.card_show_vendor,
+                show_type: section.settings.card_show_type,
+                show_desc: section.settings.card_show_desc,
+                show_quick_add: section.settings.card_show_quick_add,
+                show_second_image: section.settings.card_show_second_image %}
             {% else %}
               <div class="c3-empty">
-                <h2>No products in this collection yet</h2>
-                <p>New products added to this collection will appear here.</p>
-                <a class="c3-btn c3-btn-primary" href="{{ routes.all_products_collection_url }}">Browse all products</a>
+                <h2>{{ section.settings.empty_heading | default: 'No products in this collection yet' | escape }}</h2>
+                <p>{{ section.settings.empty_text | default: 'New products added to this collection will appear here.' | escape }}</p>
+                <a class="c3-btn c3-btn-primary" href="{{ routes.all_products_collection_url }}">{{ section.settings.empty_button | default: 'Browse all products' | escape }}</a>
               </div>
             {% endfor %}
           </div>
@@ -74,5 +95,33 @@
   </div>
 </section>
 {% schema %}
-{ "name": "Collection grid", "settings": [], "presets": [{ "name": "Collection grid" }] }
+{
+  "name": "Collection grid / 集合页",
+  "settings": [
+    { "type": "checkbox", "id": "show_breadcrumb", "label": "显示面包屑 / Show breadcrumb", "default": true },
+    { "type": "text", "id": "home_label", "label": "首页文字 / Home label", "default": "Home" },
+    { "type": "text", "id": "eyebrow", "label": "眉题 / Eyebrow", "default": "COLLECTION" },
+    { "type": "text", "id": "heading_override", "label": "自定义标题（留空用集合标题）/ Heading override" },
+    { "type": "textarea", "id": "description_override", "label": "自定义集合描述（留空用集合描述）/ Description override" },
+    { "type": "checkbox", "id": "show_count", "label": "显示商品数量 / Show product count", "default": true },
+    { "type": "checkbox", "id": "show_filters", "label": "显示筛选 / Show filters", "default": true },
+    { "type": "text", "id": "filters_heading", "label": "筛选标题 / Filters heading", "default": "Filters" },
+    { "type": "text", "id": "clear_label", "label": "清除筛选文字 / Clear label", "default": "Clear all" },
+    { "type": "text", "id": "apply_label", "label": "应用筛选按钮 / Apply label", "default": "Apply filters" },
+    { "type": "text", "id": "filter_toggle_label", "label": "移动筛选按钮 / Filter toggle label", "default": "Filters" },
+    { "type": "checkbox", "id": "show_sort", "label": "显示排序 / Show sort", "default": true },
+    { "type": "text", "id": "sort_label", "label": "排序文字 / Sort label", "default": "Sort by" },
+    { "type": "range", "id": "columns", "label": "每行商品列数 / Products per row", "min": 2, "max": 4, "step": 1, "default": 3 },
+    { "type": "range", "id": "products_per_page", "label": "每页商品数 / Products per page", "min": 12, "max": 48, "step": 12, "default": 24 },
+    { "type": "checkbox", "id": "card_show_vendor", "label": "商品卡显示品牌 / Show vendor", "default": true },
+    { "type": "checkbox", "id": "card_show_type", "label": "商品卡显示类型 / Show product type", "default": true },
+    { "type": "checkbox", "id": "card_show_desc", "label": "商品卡显示摘要 / Show short description", "default": false },
+    { "type": "checkbox", "id": "card_show_quick_add", "label": "商品卡显示快速加购 / Show quick add", "default": true },
+    { "type": "checkbox", "id": "card_show_second_image", "label": "商品卡悬停第二图 / Show second image on hover", "default": true },
+    { "type": "text", "id": "empty_heading", "label": "空集合标题 / Empty heading", "default": "No products in this collection yet" },
+    { "type": "textarea", "id": "empty_text", "label": "空集合说明 / Empty text", "default": "New products added to this collection will appear here." },
+    { "type": "text", "id": "empty_button", "label": "空集合按钮 / Empty button label", "default": "Browse all products" }
+  ],
+  "presets": [{ "name": "Collection grid / 集合页" }]
+}
 {% endschema %}

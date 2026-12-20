@@ -1,0 +1,46 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-page",
+      "settings": {
+        "show_breadcrumb": true,
+        "show_title": true,
+        "width": "narrow",
+        "tone": "paper",
+        "padding_top": 8,
+        "padding_bottom": 0
+      }
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": {
+        "eyebrow": "FAQ",
+        "heading": "Frequently asked questions"
+      },
+      "blocks": {
+        "q1": {
+          "type": "qa",
+          "settings": {
+            "question": "Are handmade items identical?",
+            "answer": "Small-batch handmade pieces may vary slightly in color, grain or finish. Specific materials and dimensions are listed on each product page."
+          }
+        },
+        "q2": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I care for my piece?",
+            "answer": "Care notes are supplied on the product page. Follow them for cleaning, storage and handling."
+          }
+        }
+      },
+      "block_order": [
+        "q1",
+        "q2"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "faq"
+  ]
+}

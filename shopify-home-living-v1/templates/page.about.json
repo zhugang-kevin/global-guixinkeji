@@ -1,0 +1,89 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-page",
+      "settings": {
+        "show_breadcrumb": true,
+        "show_title": true,
+        "eyebrow_override": "ABOUT US",
+        "width": "narrow",
+        "tone": "paper",
+        "padding_top": 8,
+        "padding_bottom": 0
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "OUR APPROACH",
+        "heading": "A calmer way to furnish everyday life.",
+        "body": "<p>Replace this text with your workshop story, materials, production methods and verified facts. Do not add certifications or origin claims you cannot support.</p>",
+        "tone": "night",
+        "reverse": false,
+        "fallback_title": "Brand story",
+        "fallback_label": "FACTS · QUALITY · SERVICE",
+        "link_label": "Browse products",
+        "link_url": "/collections/all"
+      },
+      "blocks": {
+        "p1": {
+          "type": "point",
+          "settings": {
+            "text": "Only verified product facts and certifications are displayed."
+          }
+        },
+        "p2": {
+          "type": "point",
+          "settings": {
+            "text": "Policies and support contacts are published before checkout."
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2"
+      ]
+    },
+    "values": {
+      "type": "value-props",
+      "settings": {
+        "eyebrow": "WHY BUY FROM US",
+        "heading": "What you can expect",
+        "intro": "Replace these points with your own verified commitments."
+      },
+      "blocks": {
+        "b1": {
+          "type": "item",
+          "settings": {
+            "title": "Verified descriptions",
+            "text": "Specifications and materials are supplied by our team and updated when they change."
+          }
+        },
+        "b2": {
+          "type": "item",
+          "settings": {
+            "title": "Clear shipping and returns",
+            "text": "Read the published policies in the footer before ordering."
+          }
+        },
+        "b3": {
+          "type": "item",
+          "settings": {
+            "title": "Responsive support",
+            "text": "Contact us with product or order questions."
+          }
+        }
+      },
+      "block_order": [
+        "b1",
+        "b2",
+        "b3"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "story",
+    "values"
+  ]
+}

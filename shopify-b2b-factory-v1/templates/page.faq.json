@@ -1,0 +1,46 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-page",
+      "settings": {
+        "show_breadcrumb": true,
+        "show_title": true,
+        "width": "narrow",
+        "tone": "paper",
+        "padding_top": 8,
+        "padding_bottom": 0
+      }
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": {
+        "eyebrow": "FAQ",
+        "heading": "Frequently asked questions"
+      },
+      "blocks": {
+        "q1": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I request samples or a quote?",
+            "answer": "Use the contact page to send your target product, quantity and destination market. We will reply with sample and quotation details."
+          }
+        },
+        "q2": {
+          "type": "qa",
+          "settings": {
+            "question": "Can you support OEM or ODM?",
+            "answer": "Tell us the product specification, packaging needs and target quantity. We confirm scope and lead time based on your requirements."
+          }
+        }
+      },
+      "block_order": [
+        "q1",
+        "q2"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "faq"
+  ]
+}

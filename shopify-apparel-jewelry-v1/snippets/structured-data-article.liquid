@@ -1,0 +1,17 @@
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "@id": {{ shop.url | append: article.url | append: '#article' | json }},
+  "headline": {{ article.title | json }},
+  "description": {{ article.excerpt_or_content | strip_html | truncate: 300 | json }},
+  "url": {{ shop.url | append: article.url | json }},
+  "mainEntityOfPage": {{ shop.url | append: article.url | json }},
+  "author": { "@type": "Person", "name": {{ article.author | default: shop.name | json }} },
+  "publisher": { "@id": {{ shop.url | append: '/#organization' | json }} }{% if article.published_at != blank %},
+  "datePublished": {{ article.published_at | date: '%Y-%m-%dT%H:%M:%S%z' | json }}{% endif %}{% if article.updated_at != blank %},
+  "dateModified": {{ article.updated_at | date: '%Y-%m-%dT%H:%M:%S%z' | json }}{% endif %}{% if article.image != blank %},
+  "image": [{{ article.image | image_url: width: 1200 | prepend: 'https:' | json }}]{% endif %}{% if article.tags.size > 0 %},
+  "keywords": {{ article.tags | join: ', ' | json }}{% endif %}
+}
+</script>

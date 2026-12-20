@@ -1,0 +1,43 @@
+<section class="c3-wrap c3-page c3-content-page c3-page--{{ section.settings.width | default: 'standard' }} c3-page--{{ section.settings.tone | default: 'paper' }}" style="padding-top: {{ section.settings.padding_top | default: 0 }}px; padding-bottom: {{ section.settings.padding_bottom | default: 0 }}px;">
+  {%- if section.settings.show_breadcrumb -%}
+  <nav class="c3-breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ routes.root_url }}">{{ section.settings.home_label | default: 'Home' | escape }}</a><span aria-hidden="true">/</span><span>{{ page.title | escape }}</span>
+  </nav>
+  {%- endif -%}
+  {%- if section.settings.show_title -%}
+  <header class="c3-page-head">
+    <span class="c3-kicker">{{ section.settings.eyebrow_override | default: page.title | escape }}</span>
+    <h1>{{ page.title | escape }}</h1>
+  </header>
+  {%- endif -%}
+  <div class="c3-page-body">{{ page.content }}</div>
+  {%- if section.settings.cta_label != blank -%}
+    <p style="margin-top:24px"><a class="c3-btn c3-btn-primary" href="{{ section.settings.cta_url | default: routes.all_products_collection_url }}">{{ section.settings.cta_label | escape }}</a></p>
+  {%- endif -%}
+</section>
+{% schema %}
+{
+  "name": "Main page / 页面",
+  "settings": [
+    { "type": "checkbox", "id": "show_breadcrumb", "label": "显示面包屑 / Show breadcrumb", "default": true },
+    { "type": "text", "id": "home_label", "label": "首页文字 / Home label", "default": "Home" },
+    { "type": "checkbox", "id": "show_title", "label": "显示页面标题 / Show page title", "default": true },
+    { "type": "text", "id": "eyebrow_override", "label": "自定义眉题（留空用页面标题）/ Eyebrow override" },
+    { "type": "select", "id": "width", "label": "内容宽度 / Content width", "options": [
+      { "value": "narrow", "label": "窄版 / Narrow" },
+      { "value": "standard", "label": "标准 / Standard" },
+      { "value": "wide", "label": "宽版 / Wide" }
+    ], "default": "standard" },
+    { "type": "select", "id": "tone", "label": "区域底色 / Section tone", "options": [
+      { "value": "paper", "label": "纸面 / Paper" },
+      { "value": "soft", "label": "浅强调 / Soft" },
+      { "value": "night", "label": "深色 / Dark" }
+    ], "default": "paper" },
+    { "type": "range", "id": "padding_top", "label": "顶部留白 / Padding top", "min": 0, "max": 96, "step": 8, "default": 0, "unit": "px" },
+    { "type": "range", "id": "padding_bottom", "label": "底部留白 / Padding bottom", "min": 0, "max": 96, "step": 8, "default": 0, "unit": "px" },
+    { "type": "text", "id": "cta_label", "label": "页尾按钮文字（可空）/ CTA label" },
+    { "type": "url", "id": "cta_url", "label": "页尾按钮链接 / CTA link" }
+  ],
+  "presets": [{ "name": "Main page / 页面" }]
+}
+{% endschema %}

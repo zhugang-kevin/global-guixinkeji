@@ -1,0 +1,202 @@
+{
+  "sections": {
+    "hero": {
+      "type": "main-hero",
+      "settings": {
+        "featured_product": "",
+        "hero_image": "",
+        "primary_url": "/collections/all",
+        "secondary_url": "/pages/about",
+        "show_stats": true,
+        "eyebrow": "WARM CRAFT · EVERYDAY HOME",
+        "heading": "Objects that make",
+        "heading_accent": "a house feel like home.",
+        "subheading": "Timber, textile and handmade home goods with clear materials, dimensions and care notes from the maker.",
+        "primary_label": "Shop the collection",
+        "secondary_label": "Our workshop",
+        "card_chip": "WARM CRAFT",
+        "card_chip_soft": "MADE FOR LIVING",
+        "spec_1_label": "Material",
+        "spec_1_value": "Supplied by maker",
+        "spec_2_label": "Care",
+        "spec_2_value": "Shown when provided",
+        "float_1_title": "Handmade",
+        "float_1_text": "small batch",
+        "float_2_title": "Natural",
+        "float_2_text": "materials",
+        "stat_1_value": "Wood",
+        "stat_1_label": "Craft focus",
+        "stat_2_value": "Materials",
+        "stat_2_label": "Facts source",
+        "stat_3_value": "Care guide",
+        "stat_3_label": "After purchase"
+      }
+    },
+    "values": {
+      "type": "value-props",
+      "settings": {
+        "eyebrow": "WHY SHOP HERE",
+        "heading": "Made slowly. Described honestly.",
+        "intro": "Every material, size and care note comes from the maker."
+      },
+      "blocks": {
+        "b1": {
+          "type": "item",
+          "settings": {
+            "title": "Real materials",
+            "text": "Wood species, finish and dimensions are listed only when supplied by the maker."
+          }
+        },
+        "b2": {
+          "type": "item",
+          "settings": {
+            "title": "Small-batch craft",
+            "text": "Each piece is described as it is; no invented certification or origin claims."
+          }
+        },
+        "b3": {
+          "type": "item",
+          "settings": {
+            "title": "Clear care & shipping",
+            "text": "Care notes and published policies help you buy with confidence."
+          }
+        }
+      },
+      "block_order": [
+        "b1",
+        "b2",
+        "b3"
+      ]
+    },
+    "featured": {
+      "type": "featured-collection",
+      "settings": {
+        "eyebrow": "SHOP",
+        "heading": "Popular right now",
+        "limit": 6,
+        "columns": 3,
+        "show_vendor": true,
+        "show_type": true,
+        "show_desc": false,
+        "show_quick_add": true,
+        "show_second_image": true
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "THE WORKSHOP",
+        "heading": "A calmer way to furnish everyday life.",
+        "body": "<p>Warm materials, practical forms and honest descriptions. Use this section to tell your workshop story, show how each piece is made and link to your care guide.</p>",
+        "tone": "paper",
+        "reverse": true,
+        "fallback_title": "From the workshop",
+        "fallback_label": "TIMBER · TEXTILE · HOME",
+        "link_label": "Read our story",
+        "link_url": "/pages/about"
+      },
+      "blocks": {
+        "p1": {
+          "type": "point",
+          "settings": {
+            "text": "Materials and finishes are listed from actual product data."
+          }
+        },
+        "p2": {
+          "type": "point",
+          "settings": {
+            "text": "Dimensions and care instructions stay easy to find."
+          }
+        },
+        "p3": {
+          "type": "point",
+          "settings": {
+            "text": "Shipping and return policies are published before checkout."
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    },
+    "collections": {
+      "type": "collection-showcase",
+      "settings": {
+        "eyebrow": "SHOP BY ROOM",
+        "heading": "Find pieces for the way you live.",
+        "intro": "Browse by room or material. Missing product details remain visible as not provided."
+      },
+      "blocks": {
+        "c1": {
+          "type": "tile",
+          "settings": {
+            "title": "Shop all home goods",
+            "text": "Browse every piece with supplied materials, dimensions and care notes.",
+            "link": "/collections/all",
+            "link_label": "Explore"
+          }
+        },
+        "c2": {
+          "type": "tile",
+          "settings": {
+            "title": "About the workshop",
+            "text": "Learn how our small-batch pieces are made and cared for.",
+            "link": "/pages/about",
+            "link_label": "Explore"
+          }
+        },
+        "c3": {
+          "type": "tile",
+          "settings": {
+            "title": "Care & FAQ",
+            "text": "Answers about materials, cleaning, delivery and returns.",
+            "link": "/pages/faq",
+            "link_label": "Explore"
+          }
+        }
+      },
+      "block_order": [
+        "c1",
+        "c2",
+        "c3"
+      ]
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": {
+        "eyebrow": "FAQ",
+        "heading": "Frequently asked questions"
+      },
+      "blocks": {
+        "q1": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I care for wooden and textile items?",
+            "answer": "Care instructions are located in the product description and the care page. Follow the instructions supplied for each material."
+          }
+        },
+        "q2": {
+          "type": "qa",
+          "settings": {
+            "question": "Are dimensions exact?",
+            "answer": "Dimensions are supplied by the maker. Small handmade variations may occur; message us if you need exact measurements."
+          }
+        }
+      },
+      "block_order": [
+        "q1",
+        "q2"
+      ]
+    }
+  },
+  "order": [
+    "hero",
+    "values",
+    "featured",
+    "story",
+    "collections",
+    "faq"
+  ]
+}

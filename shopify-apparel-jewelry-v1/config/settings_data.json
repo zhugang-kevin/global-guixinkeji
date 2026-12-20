@@ -1,0 +1,17 @@
+{
+  "current": {
+    "brand_name": "Your Atelier",
+    "brand_mark": "A",
+    "announcement": "Atelier apparel and jewelry. Size, material and care details are supplied by the brand.",
+    "accent_color": "#b3536e",
+    "background_color": "#f8f3f4",
+    "surface_color": "#ffffff",
+    "text_color": "#2a1820",
+    "muted_color": "#7c6670",
+    "border_color": "#ead8de",
+    "night_color": "#201017",
+    "heading_font": "serif",
+    "corner_radius": 6,
+    "content_width": 1240
+  }
+}

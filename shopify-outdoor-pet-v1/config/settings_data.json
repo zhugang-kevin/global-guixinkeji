@@ -1,0 +1,17 @@
+{
+  "current": {
+    "brand_name": "Your Outdoor Brand",
+    "brand_mark": "T",
+    "announcement": "Outdoor and pet gear for real adventures. Specs and sizing are supplied by the brand.",
+    "accent_color": "#c96a16",
+    "background_color": "#f4f7f1",
+    "surface_color": "#ffffff",
+    "text_color": "#15211a",
+    "muted_color": "#5f6f63",
+    "border_color": "#d8e0d4",
+    "night_color": "#0c1a13",
+    "heading_font": "humanist",
+    "corner_radius": 12,
+    "content_width": 1260
+  }
+}

@@ -1,8 +1,8 @@
 [
   {
     "name": "theme_info",
-    "theme_name": "3C Specs V1 Skeleton",
-    "theme_version": "0.4.0",
+    "theme_name": "3C Specs V1 · Signal Grid",
+    "theme_version": "1.1.0",
     "theme_author": "Guixin Technology Platform",
     "theme_documentation_url": "https://global.guixinkeji.cn/lp/electronics",
     "theme_support_url": "https://global.guixinkeji.cn/support"
@@ -56,6 +56,76 @@
         "id": "footer_note",
         "label": "Footer bottom note",
         "default": "Storefront theme V1 by Guixin Technology platform template"
+      },
+      {
+        "type": "color",
+        "id": "surface_color",
+        "label": "卡片底色 / Card surface",
+        "default": "#ffffff"
+      },
+      {
+        "type": "color",
+        "id": "text_color",
+        "label": "正文文字色 / Body text",
+        "default": "#0b1514"
+      },
+      {
+        "type": "color",
+        "id": "muted_color",
+        "label": "辅助文字色 / Muted text",
+        "default": "#62736f"
+      },
+      {
+        "type": "color",
+        "id": "border_color",
+        "label": "边框线色 / Border",
+        "default": "#d9e2de"
+      },
+      {
+        "type": "color",
+        "id": "night_color",
+        "label": "深色场背景 / Dark field",
+        "default": "#06100f"
+      },
+      {
+        "type": "select",
+        "id": "heading_font",
+        "label": "标题字体风格 / Heading font",
+        "options": [
+          {
+            "value": "sans",
+            "label": "现代无衬线 / Modern sans"
+          },
+          {
+            "value": "serif",
+            "label": "杂志衬线 / Editorial serif"
+          },
+          {
+            "value": "humanist",
+            "label": "人文无衬线 / Humanist"
+          }
+        ],
+        "default": "sans"
+      },
+      {
+        "type": "range",
+        "id": "corner_radius",
+        "label": "圆角大小 / Corner radius",
+        "min": 0,
+        "max": 24,
+        "step": 2,
+        "default": 10,
+        "unit": "px"
+      },
+      {
+        "type": "range",
+        "id": "content_width",
+        "label": "页面内容宽度 / Content width",
+        "min": 1100,
+        "max": 1440,
+        "step": 20,
+        "default": 1260,
+        "unit": "px"
       }
     ]
   }

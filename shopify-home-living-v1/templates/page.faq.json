@@ -1,0 +1,46 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-page",
+      "settings": {
+        "show_breadcrumb": true,
+        "show_title": true,
+        "width": "narrow",
+        "tone": "paper",
+        "padding_top": 8,
+        "padding_bottom": 0
+      }
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": {
+        "eyebrow": "FAQ",
+        "heading": "Frequently asked questions"
+      },
+      "blocks": {
+        "q1": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I care for wooden and textile items?",
+            "answer": "Care instructions are located in the product description and the care page. Follow the instructions supplied for each material."
+          }
+        },
+        "q2": {
+          "type": "qa",
+          "settings": {
+            "question": "Are dimensions exact?",
+            "answer": "Dimensions are supplied by the maker. Small handmade variations may occur; message us if you need exact measurements."
+          }
+        }
+      },
+      "block_order": [
+        "q1",
+        "q2"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "faq"
+  ]
+}

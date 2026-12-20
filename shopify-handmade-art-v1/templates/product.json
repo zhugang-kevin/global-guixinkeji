@@ -1,0 +1,81 @@
+{
+  "sections": {
+    "main": {
+      "type": "product-specs",
+      "settings": {
+        "show_breadcrumb": true,
+        "show_vendor": true,
+        "show_sku": true,
+        "gallery_layout": "standard",
+        "show_thumbnails": true,
+        "show_highlights": false,
+        "show_description": true,
+        "show_assurances": true,
+        "show_specifications": true,
+        "show_spec_table": false,
+        "show_compatibility": false,
+        "show_sticky_atc": true,
+        "eyebrow_override": "",
+        "specs_heading": "Product specifications",
+        "specs_fallback": "Detailed product specifications are supplied by the merchant. Contact us if you need a full data sheet.",
+        "add_to_cart_label": "Add to cart"
+      },
+      "blocks": {
+        "b1": {
+          "type": "assurance",
+          "settings": {
+            "text": "Materials, dimensions and handmade variation notes come from the studio."
+          }
+        },
+        "b2": {
+          "type": "assurance",
+          "settings": {
+            "text": "Review the published shipping and return policies before ordering."
+          }
+        },
+        "b3": {
+          "type": "assurance",
+          "settings": {
+            "text": "Questions? Contact us before ordering."
+          }
+        }
+      },
+      "block_order": [
+        "b1",
+        "b2",
+        "b3"
+      ]
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": {
+        "eyebrow": "PRODUCT FAQ",
+        "heading": "Questions before you buy"
+      },
+      "blocks": {
+        "q1": {
+          "type": "qa",
+          "settings": {
+            "question": "Are handmade items identical?",
+            "answer": "Small-batch handmade pieces may vary slightly in color, grain or finish. Specific materials and dimensions are listed on each product page."
+          }
+        },
+        "q2": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I care for my piece?",
+            "answer": "Care notes are supplied on the product page. Follow them for cleaning, storage and handling."
+          }
+        }
+      },
+      "block_order": [
+        "q1",
+        "q2"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "faq"
+  ]
+}

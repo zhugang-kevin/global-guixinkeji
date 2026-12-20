@@ -4,6 +4,14 @@
     "brand_mark": "3",
     "announcement": "Specs-first USB-C accessories. Compatibility shown only from verified product attributes.",
     "accent_color": "#39e5d0",
-    "background_color": "#f4f7f5"
+    "background_color": "#f4f7f5",
+    "surface_color": "#ffffff",
+    "text_color": "#0b1514",
+    "muted_color": "#62736f",
+    "border_color": "#d9e2de",
+    "night_color": "#06100f",
+    "heading_font": "sans",
+    "corner_radius": 10,
+    "content_width": 1260
   }
 }

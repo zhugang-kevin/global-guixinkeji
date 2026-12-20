@@ -1,0 +1,202 @@
+{
+  "sections": {
+    "hero": {
+      "type": "main-hero",
+      "settings": {
+        "featured_product": "",
+        "hero_image": "",
+        "primary_url": "/collections/all",
+        "secondary_url": "/pages/about",
+        "show_stats": true,
+        "eyebrow": "TRAIL & PAWS",
+        "heading": "Gear for the road,",
+        "heading_accent": "the trail and the tail.",
+        "subheading": "Durable outdoor and pet essentials with clear materials, sizes and usage notes.",
+        "primary_label": "Shop outdoor gear",
+        "secondary_label": "Size & usage",
+        "card_chip": "TRAIL SERIES",
+        "card_chip_soft": "FIELD TESTED FACTS",
+        "spec_1_label": "Best for",
+        "spec_1_value": "See product details",
+        "spec_2_label": "Material",
+        "spec_2_value": "Shown when provided",
+        "float_1_title": "Trail",
+        "float_1_text": "ready",
+        "float_2_title": "Pet",
+        "float_2_text": "friendly",
+        "stat_1_value": "Outdoor",
+        "stat_1_label": "Use focus",
+        "stat_2_value": "Materials",
+        "stat_2_label": "Facts source",
+        "stat_3_value": "Care guide",
+        "stat_3_label": "After purchase"
+      }
+    },
+    "values": {
+      "type": "value-props",
+      "settings": {
+        "eyebrow": "WHY SHOP HERE",
+        "heading": "Built for real use, described clearly.",
+        "intro": "Materials, sizing and usage details come from your actual product data."
+      },
+      "blocks": {
+        "b1": {
+          "type": "item",
+          "settings": {
+            "title": "Real specs",
+            "text": "Dimensions, weight, material and pet sizing are shown when supplied."
+          }
+        },
+        "b2": {
+          "type": "item",
+          "settings": {
+            "title": "Useful guidance",
+            "text": "Product pages explain how to use, clean and store each item."
+          }
+        },
+        "b3": {
+          "type": "item",
+          "settings": {
+            "title": "Published policies",
+            "text": "Shipping, returns and privacy policies are linked before checkout."
+          }
+        }
+      },
+      "block_order": [
+        "b1",
+        "b2",
+        "b3"
+      ]
+    },
+    "featured": {
+      "type": "featured-collection",
+      "settings": {
+        "eyebrow": "SHOP",
+        "heading": "Popular right now",
+        "limit": 6,
+        "columns": 3,
+        "show_vendor": true,
+        "show_type": true,
+        "show_desc": false,
+        "show_quick_add": true,
+        "show_second_image": true
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "BUILT FOR OUTSIDE",
+        "heading": "From city walks to weekend trails.",
+        "body": "<p>Use this section to explain your materials, durability details and how to choose the right size for people or pets.</p>",
+        "tone": "night",
+        "reverse": false,
+        "fallback_title": "Outdoor ready",
+        "fallback_label": "SPECS · SIZING · CARE",
+        "link_label": "Read size guide",
+        "link_url": "/pages/faq"
+      },
+      "blocks": {
+        "p1": {
+          "type": "point",
+          "settings": {
+            "text": "Product facts come from your real specs."
+          }
+        },
+        "p2": {
+          "type": "point",
+          "settings": {
+            "text": "Size and weight guidance is easy to find."
+          }
+        },
+        "p3": {
+          "type": "point",
+          "settings": {
+            "text": "Published policies are visible before checkout."
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    },
+    "collections": {
+      "type": "collection-showcase",
+      "settings": {
+        "eyebrow": "SHOP BY ADVENTURE",
+        "heading": "Find gear for every outing.",
+        "intro": "Filter by use, size or material to find the right item for your trip or your pet."
+      },
+      "blocks": {
+        "c1": {
+          "type": "tile",
+          "settings": {
+            "title": "Shop all gear",
+            "text": "Browse every outdoor and pet product with supplied details.",
+            "link": "/collections/all",
+            "link_label": "Explore"
+          }
+        },
+        "c2": {
+          "type": "tile",
+          "settings": {
+            "title": "About our gear",
+            "text": "Explain your materials and design approach with verified facts.",
+            "link": "/pages/about",
+            "link_label": "Explore"
+          }
+        },
+        "c3": {
+          "type": "tile",
+          "settings": {
+            "title": "Size & usage FAQ",
+            "text": "Answer common questions about fit, care and delivery.",
+            "link": "/pages/faq",
+            "link_label": "Explore"
+          }
+        }
+      },
+      "block_order": [
+        "c1",
+        "c2",
+        "c3"
+      ]
+    },
+    "faq": {
+      "type": "faq-accordion",
+      "settings": {
+        "eyebrow": "FAQ",
+        "heading": "Frequently asked questions"
+      },
+      "blocks": {
+        "q1": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I choose the right size?",
+            "answer": "Use the size and dimension details supplied on each product page. For pet items, measure before ordering and contact us if unsure."
+          }
+        },
+        "q2": {
+          "type": "qa",
+          "settings": {
+            "question": "How do I clean and store the gear?",
+            "answer": "Care and storage instructions are shown in the product description when provided by the brand."
+          }
+        }
+      },
+      "block_order": [
+        "q1",
+        "q2"
+      ]
+    }
+  },
+  "order": [
+    "hero",
+    "values",
+    "featured",
+    "story",
+    "collections",
+    "faq"
+  ]
+}

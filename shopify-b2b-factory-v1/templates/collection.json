@@ -1,0 +1,64 @@
+{
+  "sections": {
+    "main": {
+      "type": "collection-grid",
+      "settings": {
+        "show_breadcrumb": true,
+        "eyebrow": "COLLECTION",
+        "show_count": true,
+        "show_filters": true,
+        "show_sort": true,
+        "columns": 4,
+        "products_per_page": 24,
+        "card_show_vendor": true,
+        "card_show_type": true,
+        "card_show_desc": false,
+        "card_show_quick_add": true,
+        "card_show_second_image": true
+      }
+    },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "FACTORY PROFILE",
+        "heading": "From production line to your brand.",
+        "body": "<p>Use this section for your factory profile: location, workshop size, production lines, quality process and verified certifications. Keep every claim factual.</p>",
+        "tone": "paper",
+        "reverse": false,
+        "fallback_title": "Inside the factory",
+        "fallback_label": "CAPACITY · QUALITY · DELIVERY",
+        "link_label": "View factory profile",
+        "link_url": "/pages/about"
+      },
+      "blocks": {
+        "p1": {
+          "type": "point",
+          "settings": {
+            "text": "Production facts and certifications are supplied by the factory."
+          }
+        },
+        "p2": {
+          "type": "point",
+          "settings": {
+            "text": "MOQ and lead times are answered per product or inquiry."
+          }
+        },
+        "p3": {
+          "type": "point",
+          "settings": {
+            "text": "Shipping and return terms are confirmed before order."
+          }
+        }
+      },
+      "block_order": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    }
+  },
+  "order": [
+    "main",
+    "story"
+  ]
+}

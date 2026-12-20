@@ -1,0 +1,132 @@
+[
+  {
+    "name": "theme_info",
+    "theme_name": "家居木作 · Warm Craft",
+    "theme_version": "1.0.0",
+    "theme_author": "Guixin Technology Platform",
+    "theme_documentation_url": "https://global.guixinkeji.cn/",
+    "theme_support_url": "https://global.guixinkeji.cn/support"
+  },
+  {
+    "name": "品牌设置",
+    "settings": [
+      {
+        "type": "text",
+        "id": "brand_name",
+        "label": "Brand name",
+        "default": "Your Home Brand"
+      },
+      {
+        "type": "text",
+        "id": "brand_mark",
+        "label": "Brand mark letter",
+        "default": "H"
+      },
+      {
+        "type": "color",
+        "id": "accent_color",
+        "label": "Accent color",
+        "default": "#b4532a"
+      },
+      {
+        "type": "color",
+        "id": "background_color",
+        "label": "Page background",
+        "default": "#f7f2e8"
+      },
+      {
+        "type": "textarea",
+        "id": "announcement",
+        "label": "Announcement (only verified facts)",
+        "default": "Handmade home and wood craft essentials. Product facts are supplied by the merchant."
+      },
+      {
+        "type": "image_picker",
+        "id": "brand_logo",
+        "label": "Brand logo"
+      },
+      {
+        "type": "textarea",
+        "id": "footer_text",
+        "label": "Footer text",
+        "default": "Product facts, materials and prices are provided by the merchant. Unverified claims are not displayed."
+      },
+      {
+        "type": "text",
+        "id": "footer_note",
+        "label": "Footer bottom note",
+        "default": "Storefront theme V1 by Guixin Technology platform template"
+      },
+      {
+        "type": "color",
+        "id": "surface_color",
+        "label": "卡片底色 / Card surface",
+        "default": "#fffdf8"
+      },
+      {
+        "type": "color",
+        "id": "text_color",
+        "label": "正文文字色 / Body text",
+        "default": "#2a1e16"
+      },
+      {
+        "type": "color",
+        "id": "muted_color",
+        "label": "辅助文字色 / Muted text",
+        "default": "#7a685c"
+      },
+      {
+        "type": "color",
+        "id": "border_color",
+        "label": "边框线色 / Border",
+        "default": "#e4d8c8"
+      },
+      {
+        "type": "color",
+        "id": "night_color",
+        "label": "深色场背景 / Dark field",
+        "default": "#231812"
+      },
+      {
+        "type": "select",
+        "id": "heading_font",
+        "label": "标题字体风格 / Heading font",
+        "options": [
+          {
+            "value": "sans",
+            "label": "现代无衬线 / Modern sans"
+          },
+          {
+            "value": "serif",
+            "label": "杂志衬线 / Editorial serif"
+          },
+          {
+            "value": "humanist",
+            "label": "人文无衬线 / Humanist"
+          }
+        ],
+        "default": "serif"
+      },
+      {
+        "type": "range",
+        "id": "corner_radius",
+        "label": "圆角大小 / Corner radius",
+        "min": 0,
+        "max": 24,
+        "step": 2,
+        "default": 14,
+        "unit": "px"
+      },
+      {
+        "type": "range",
+        "id": "content_width",
+        "label": "页面内容宽度 / Content width",
+        "min": 1100,
+        "max": 1440,
+        "step": 20,
+        "default": 1240,
+        "unit": "px"
+      }
+    ]
+  }
+]

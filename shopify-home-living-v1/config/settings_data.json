@@ -1,0 +1,17 @@
+{
+  "current": {
+    "brand_name": "Your Home Brand",
+    "brand_mark": "H",
+    "announcement": "Handmade home and wood craft essentials. Product facts are supplied by the merchant.",
+    "accent_color": "#b4532a",
+    "background_color": "#f7f2e8",
+    "surface_color": "#fffdf8",
+    "text_color": "#2a1e16",
+    "muted_color": "#7a685c",
+    "border_color": "#e4d8c8",
+    "night_color": "#231812",
+    "heading_font": "serif",
+    "corner_radius": 14,
+    "content_width": 1240
+  }
+}

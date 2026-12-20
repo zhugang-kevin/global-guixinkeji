@@ -1,0 +1,6 @@
+{
+  "sections": {
+    "main": { "type": "compatibility-center", "settings": {} }
+  },
+  "order": ["main"]
+}

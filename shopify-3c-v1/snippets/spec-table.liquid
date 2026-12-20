@@ -27,6 +27,7 @@
     {% if certs != blank %}<tr><th>Certifications supplied</th><td>{{ certs | join: ', ' }}</td></tr>{% endif %}
   </tbody>
 </table>
+{% unless show_compatibility == false %}
 <div class="c3-compat" data-c3-compat data-from="{{ c_from | escape }}" data-to="{{ c_to | escape }}" data-power="{{ power | default: '' }}" data-rate="{{ rate | default: '' }}" data-video="{{ video | escape }}">
   <label>Device type
     <select data-c3-device>
@@ -42,3 +43,5 @@
   </label>
   <p data-c3-result class="c3-small">Compatibility is calculated only from supplied specs; missing specs stay unknown.</p>
 </div>
+
+{% endunless %}
