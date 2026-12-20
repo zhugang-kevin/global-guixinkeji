@@ -1,5 +1,7 @@
 # Guixin Connector · Shopify 上架前交付核对
 
+> **当前结论见 [connector10 生产交付与 Shopify 上架核对](shopify-connector10-release.md)。** GLOBAL 运行版 `23b8cd4` 已部署，生产配置和开发店只读复验通过，Shopify `published=false`。以下为历次记录；旧分支的未发布、配置门禁、套餐按钮和素材状态不适用于本次交付。
+
 **范围**：基于 `2b2441e` 的独立修复分支，只改 GLOBAL，不代替 Shopify 审核团队作决定。上一轮部署、开发店批准测试套餐和重新提交是历史证据，不是此次分支已在线的证明。历史记录最后为 `Submitted / We're assigning a reviewer to your submission`，此次桌面连接未建立，未看到实时状态或拒审原文。下面是核实到的工程问题，不是对拒审原因的猜测。
 
 ## 实测问题与变更

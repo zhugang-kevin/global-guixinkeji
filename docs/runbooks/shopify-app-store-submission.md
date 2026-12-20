@@ -1,6 +1,6 @@
 # Guixin Connector · Shopify App Store 审核整改与提交清单
 
-> **独立分支交付请先看 [Shopify 上架前交付核对](../audit/shopify-review-journey.md)**。下文保留历史部署与提交记录，并不代表新分支已部署或获批。发布前须完成部署清单、Partner 计费、开发店与界面复验。
+> **先看 [connector10 生产交付与 Shopify 上架核对](../audit/shopify-connector10-release.md)。** GLOBAL 代码 `23b8cd4` 已上线；Shopify 只读查询 `published=false`，非公开上架。第 1–3 节是历史记录，不作为当前权限、计费或审核状态。另有 [英文测试说明和候选素材](../shopify-review/README.md)，尚未替换已提交内容。
 
 本清单依据 Shopify 官方文档与当前代码对照整理，并记录 2026-12-20 已在浏览器/CLI/生产服务器完成的外部动作。审核结果仍由 Shopify 官方决定，不能把提交等同于通过。
 
@@ -20,7 +20,7 @@
 | 4.5：提交需完整 Listing、英文/英文字幕 screencast、测试凭据/测试说明、应急联系人 | 仓库无法验证 Dev Dashboard 字段 | 应急联系人已添加；Listing 已更新并保存，测试说明改为嵌入式安装/套餐选择流程；screencast 仍为既有演示链接 |
 | 1.1.1/隐私：卸载、数据删除、GDPR Webhooks | 旧卸载只标记本地连接，令牌仍在外部金库；嵌入式新租户无外部金库删除 | 嵌入式令牌保存在 AES-256-GCM 本地加密库；`app/uninstalled` 立即删除本地令牌、取消订阅、停用连接；外部遗留门户金库删除仍由门户接口处理 |
 
-## 2. 当前代码已经实现并在真实开发店铺验证的内容
+## 2. 初次安装与开发店验证（历史版本）
 
 - **嵌入式入口**：`GET /shopify/app` 返回注入 App Bridge 的应用壳，CSP 仅允许 Shopify Admin 作为 iframe 祖先，并带 `meta referrer=no-referrer`；`app/js/embedded.js` 用 `shopify.idToken()` 调 `/api/shopify/app/session`，不依赖 sessionStorage/localStorage 作为认证来源。
 - **Session Token 校验**：`server/shopify-id-token.js` 严格检查三段 compact JWS、HS256 签名、Client Secret 非空、`exp`/`nbf`/`aud`/`iss`/`dest`，并校验店铺域名。
@@ -47,13 +47,13 @@
 8. **开发店铺实测**：`guixin-connector-qa.myshopify.com` 已创建并安装 Guixin Connector；测试套餐已批准；13 个 Webhook 已注册且 `webhooksReady=true`。部分 Shopify Admin 新路由在本自动化浏览器触发 Cloudflare 人工验证，未绕过验证码；这不属于 App 自身故障。
 9. **重新提交**：Embedded app checks 已完成并显示 `Ready to submit`；已点击 `Submit for review`，Partner Dashboard 显示 **Submitted / We're assigning a reviewer to your submission**，并提示 `Success! We received your submission.`（通知邮箱 `cutetalkers@gmail.com`）。审核期间不得伪造修改 Listing/配置；后续按审核邮件处理。
 
-## 4. 订阅政策、评价与安装卸载功能（2026-12-20 补充）
+## 4. 订阅政策、评价与安装卸载功能（connector10）
 
-- **订阅与取消**：App Home 未订阅时显示 `Subscribe in Shopify`；已订阅显示 `Manage subscription in Shopify` 与 `Unsubscribe / cancel in Shopify`，均在 Shopify App Pricing 托管页处理，不在应用内收费。页面展示 `Trial start`、`Trial end`、`Next billing / access end`、`cancelAtEndOfCycle`、`pendingChange` 与 `Plan status`；托管页由 Shopify 确认资格与准确试用日期。
-- **清晰政策文案**：明确 USD $5.00 / 30 天、30 天免费试用起止日期、试用结束自动续费、试用/周期结束前在 Shopify 取消、已安排取消保留权限至周期末、卸载取消订阅、价格不含适用税费及其他费用、所有账单/退款仅由 Shopify App Pricing 处理。Terms 第 5 节、Support FAQ、App Home 同步。
+- **订阅与取消**：无套餐时 `Subscribe in Shopify` 打开 Shopify App Pricing；已开通时 `Manage subscription in Shopify` 用于套餐管理，`How to unsubscribe` 展开取消说明，`Open Shopify app settings` 打开本店 Settings → Apps。取消必须在 Shopify 确认。已安排取消时显示截止状态与重新选购入口，不重复展示取消操作。
+- **计费说明**：USD $5.00 / 30 天，不含适用税费及其他费用。符合资格时最多试用 30 天，过去 180 天内开始的套餐已使用的试用天数由 Shopify 折算，重装不重置。未取消时自动续费；只显示 Shopify 提供并匹配到该笔订阅的日期。扣款争议或退款请求联系支持，卸载不自动退还历史费用。
 - **评价合规**：使用 Shopify App Bridge Reviews API（`shopify.reviews.request()`），不出售/不奖励评价、不以评价解锁功能、对 Shopify 的 rate limit/eligibility 拒绝码给出清晰说明；草稿创建成功后非阻塞触发，每会话最多一次。
 - **喜欢/收藏**：商品支持本地 ♥ 喜欢/取消喜欢与只看已喜欢筛选；收藏只存本店商品数字 ID，不写 Shopify、不含客户个人资料，卸载/店铺删除时清理。
-- **安装/卸载**：安装从 Shopify App Store/Admin 发起并自动绑定当前店铺；App Home footer 的 `Manage or uninstall in Shopify` 打开本店 Shopify 应用安装详情，卸载由商家在 Shopify 确认，`app/uninstalled` Webhook 吊销会话、清理加密令牌、订阅、收藏与相关数据。
+- **安装/卸载**：安装从 Shopify App Store/Admin 发起并自动绑定当前店铺；App Home footer 的 `Manage or uninstall in Shopify` 打开本店 Shopify 应用设置，卸载由商家在 Shopify 确认，`app/uninstalled` Webhook 吊销会话、清理加密令牌、订阅、收藏与相关数据。
 
 ## 5. 尚未由代码单独解决的真实边界
 
@@ -64,7 +64,7 @@
 - **真实商业能力与外部服务**：真实商户订单/退款/履约投递、承运商查价/轨迹、9610 单一窗口回执、PingPong 自动对账仍依赖 PCD 最终批准、真实商户店铺与第三方官方接口；不能伪造。
 - **历史日志中的令牌**：本轮修复前，生产 Nginx 访问日志曾因嵌入 URL Referer 记录过 `id_token`；现已阻止新增泄漏，并已将 `/var/log/nginx/access.log` 中所有 `id_token` 值就地脱敏为 `[redacted]`，复查所有 nginx access 日志无原始 JWT 参数（`files_with_raw_jwt=0`）。
 
-## 5. 官方依据
+## 6. 官方依据
 
 - App Store requirements: https://shopify.dev/docs/apps/launch/shopify-app-store/app-store-requirements
 - Pass app review: https://shopify.dev/docs/apps/launch/app-store-review/pass-app-review

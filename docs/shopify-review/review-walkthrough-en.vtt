@@ -1,0 +1,53 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.000
+Open the app in Shopify admin
+Install from Shopify, approve the requested permissions and open Apps → Guixin Connector. There is no separate login.
+
+00:00:07.000 --> 00:00:14.000
+Check the plan in Shopify
+Select Subscribe in Shopify to review eligibility and charges. For testing, use only a no-charge development store.
+
+00:00:14.000 --> 00:00:20.000
+Return after approval
+The hosted checkout is not shown. If your plan has not appeared yet, check again rather than subscribing twice.
+
+00:00:20.000 --> 00:00:26.000
+Check store setup
+Check the connection and last sync. Select Sync now to refresh products and orders. Incomplete syncs show a warning.
+
+00:00:26.000 --> 00:00:32.000
+Keep a short list of products
+Select Like, then Liked only. These choices stay in your workspace and do not change the store catalog.
+
+00:00:32.000 --> 00:00:39.000
+Build an article from a product
+Use for article copies product facts into the editor. Edit the text, choose an existing blog by handle and enter tags.
+
+00:00:39.000 --> 00:00:46.000
+Prepare a product draft
+Enter verified product details. Choose your own photo or a public image link. The original file is not saved with the text.
+
+00:00:46.000 --> 00:00:53.000
+Check the search preview
+Fill from facts uses the title and description. You can edit either field. Completeness tracks missing details, not rankings.
+
+00:00:53.000 --> 00:00:58.000
+Keep work private
+Save draft keeps the text in the workspace. It does not create a product in Shopify.
+
+00:00:58.000 --> 00:01:06.000
+Send a draft for review
+Add your photo, then choose Send unpublished draft. Review media, price and stock in Shopify. This example stops before sending.
+
+00:01:06.000 --> 00:01:13.000
+Prepare a hidden page
+Enter the brand, page title and copy. Review the button and image links. Review the hidden page in Shopify before publishing.
+
+00:01:13.000 --> 00:01:20.000
+Find cancellation instructions
+Check the dates shown for the store. Use How to unsubscribe to find app settings. Only Shopify can confirm cancellation.
+
+00:01:20.000 --> 00:01:27.000
+Get support or manage data
+Open Get help for support. Use View requests only for verified privacy requests. No changes were made to a live store.

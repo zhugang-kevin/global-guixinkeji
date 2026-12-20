@@ -27,9 +27,9 @@ async function check(page, name) {
   layouts++;
 }
 
-async function exercise(browser, width) {
+async function createDemo(browser, width, deviceScaleFactor = 1) {
   const ctx = await browser.newContext({ viewport: { width, height: width > 640 ? 900 : 844 },
-    locale: 'en-US', timezoneId: 'Asia/Shanghai', serviceWorkers: 'block' });
+    deviceScaleFactor, locale: 'en-US', timezoneId: 'Asia/Shanghai', serviceWorkers: 'block' });
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
   page.on('pageerror', () => problems.push('page error'));
@@ -86,10 +86,16 @@ async function exercise(browser, width) {
     state = mode;
     return page.goto(origin + '/shopify/app?shop=' + shop, { waitUntil: 'domcontentloaded' });
   };
+  return { ctx, page, visit, problems, setMode: mode => { state = mode; } };
+}
+
+async function exercise(browser, width) {
+  const { ctx, page, visit, setMode } = await createDemo(browser, width);
+  const planSelectionUrl = 'https://admin.shopify.com/store/sample-shop/charges/guixin-connector/pricing_plans';
   await visit('outage');
   await page.waitForSelector('#retry');
   assert.equal(await page.locator('#plan').count(), 0);
-  state = 'none';
+  setMode('none');
   await page.click('#retry');
   await page.waitForSelector('#plan');
   assert.equal(await page.innerText('.price'), '$5.00 USD every 30 days');
@@ -100,7 +106,7 @@ async function exercise(browser, width) {
   await check(page, width + '-plan');
   await page.click('#plan');
   assert.deepEqual(await page.evaluate(() => window.lastNav), { url: planSelectionUrl, target: '_top' });
-  state = 'trial';
+  setMode('trial');
   await page.click('#retry');
   await page.waitForSelector('#subscriptionPolicy');
   assert.match(await page.innerText('main'), /KWD 1\.124/);
@@ -165,4 +171,5 @@ async function main() {
     console.log(JSON.stringify({ browser: browser.version(), widths, layouts, problems, externalServices: 'fixtures' }));
   } finally { await browser.close(); }
 }
-main().catch(error => { console.error(error.message); process.exitCode = 1; });
+module.exports = { createDemo };
+if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
