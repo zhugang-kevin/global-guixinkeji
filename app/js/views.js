@@ -1411,11 +1411,19 @@
 
     host.appendChild(el('div', '<div class="card"><header><h2>③ 回款记录</h2></header><div class="body tight" id="se_tbl"></div></div>'));
 
+    host.appendChild(el('div', '<div class="card" id="pp_verify_card"><header><h2>PingPong 官方凭证验证</h2>' +
+      '<span class="desc">验证你在规芯门户登记的 PingPong 开放平台凭证</span></header><div class="body">' +
+      '<div class="hint" style="margin-bottom:8px">系统使用当前账号在规芯门户「收款账户 → PingPong」登记的 appId/appSecret，向 PingPong 官方做授权验证；通过后显示环境与授权有效期，不显示密钥。' +
+      '官方公开文档未提供批量对账单下载，对账仍以表格导入为准，不会伪造交易或回款数据。</div>' +
+      '<div class="row">' + btn('验证 PingPong 凭证', 'act.pp.verify', 'teal') + '</div>' +
+      '<div id="pp_verify_out" class="hidden" style="margin-top:10px"></div>' +
+      '</div></div>'));
+
     host.appendChild(el('div', '<div class="card" id="pp_card"><header><h2>批量导入回款（从收款商后台导出）</h2>' +
       '<span class="desc">粘贴表格 → 先看一遍 → 确认再导入</span></header><div class="body">' +
       '<div class="hint" style="margin-bottom:8px">从收款商后台把对账单导出来（存成表格文件），粘贴到下面。需要这几列：交易时间、交易类型、交易币种、交易金额、手续费、入账金额、备注。' +
       '先点「先看一遍」只是检查格式、不会写进系统；确认没问题再点「确认导入」。<b>示例内容是演示流水，直接导入会被拒绝</b>，一定要换成你自己的账单。' +
-      '导入后记为人工录入的回款，系统没连收款商，也不会替你核对流水真假，请你自己跟后台账单对一遍。</div>' +
+      '导入后记为人工录入的回款，系统不会替你核对流水真假，请你自己跟后台账单对一遍。</div>' +
       '<div class="form-grid c2">' +
       field('换人民币的汇率', input('pp_fx', '7.2')) +
       field('算到哪个平台', '<select id="pp_plat">' + storePlatformOptions('') + '</select>') +
@@ -3518,6 +3526,23 @@
     });
 
     /* 批量导入回款 */
+    A('act.pp.verify', function () {
+      var out = document.getElementById('pp_verify_out');
+      OPC.apiPost('/api/settlement/pingpong/verify', {}).then(function (res) {
+        if (!res || !res.ok) return;
+        if (out) {
+          out.classList.remove('hidden');
+          out.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>PingPong 凭证已通过官方授权验证</b>　环境：' +
+            OPC.esc(res.environment || '—') + '；授权有效期约 ' + OPC.esc(String(res.expiresIn || '—')) + ' 秒。' +
+            OPC.esc(res.note || '') + '</div></div>';
+        }
+        OPC.toastOk('PingPong 凭证已通过官方授权验证');
+      }).catch(function (e) {
+        var msg = OPC.explain(e && e.code, e && e.msg);
+        if (out) { out.classList.remove('hidden'); out.innerHTML = '<div class="alert warn" style="margin:0">' + OPC.esc(msg) + '</div>'; }
+        OPC.toastErr(msg);
+      });
+    });
     A('act.pp.template', function () {
       OPC.guard(OPC.apiGet('/api/settlement/pingpong/template')).then(function (r) {
         if (!r) return;

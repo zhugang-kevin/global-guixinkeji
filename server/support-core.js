@@ -935,6 +935,24 @@ const SCRIPTS = {
     steps: ['直接提交外部申报', '或导出清单交报关行', '收到官方回执后人工录入回执号'],
     escalate: false
   },
+  PINGPONG_AUTH_FAILED: {
+    scene: 'PingPong 官方授权验证失败',
+    reply: 'PingPong 官方授权验证没有认可当前 appId/appSecret，系统没有继续请求任何对账数据，也没有保存或回显密钥。请到规芯门户「收款账户」核对 PingPong 凭证与环境后重新验证。',
+    steps: ['登录规芯门户 → 收款账户 → 选择 PingPong', '核对生产/沙箱/测试环境、appId 与 appSecret', '保存后重新验证，通过后再同步或导入对账单'],
+    escalate: false
+  },
+  PINGPONG_RATE_LIMITED: {
+    scene: 'PingPong 官方服务限流',
+    reply: 'PingPong 开放平台返回请求过于频繁，本次没有取得授权。请稍等片刻再重试，不要连续点击。',
+    steps: ['等待一段时间后再点验证', '仍被限流时联系 PingPong 客户经理确认调用额度', '期间可使用表格导入对账'],
+    escalate: false
+  },
+  PINGPONG_UNAVAILABLE: {
+    scene: 'PingPong 开放平台连不上或响应异常',
+    reply: '当前连不上 PingPong 官方服务，或返回格式异常，本次没有完成凭证验证。系统没有伪造任何授权或回款数据。',
+    steps: ['稍后重试凭证验证', '检查服务器出网与 PingPong 环境地址', '持续不可用时联系 PingPong 技术支持'],
+    escalate: true
+  },
   CEB_FIELDS_MISSING: {
     scene: '9610 出口清单 CEB603 必填资料不完整',
     reply: '海关出口清单 CEB603 要求的抬头代码或商品编码还不完整，系统没有向外部通道发送任何报文，也没有生成申报记录。请按提示补齐后再提交。',
@@ -1652,6 +1670,9 @@ const SCRIPT_LABELS = {
   NO_FAILED_ATTEMPT: '没有可重试的失败申报记录',
   INVALID_RESPONSE_BODY: '外部响应格式无法识别',
   CEB_FIELDS_MISSING: '9610 清单必填资料不完整',
+  PINGPONG_AUTH_FAILED: 'PingPong 授权验证失败',
+  PINGPONG_RATE_LIMITED: 'PingPong 请求限流',
+  PINGPONG_UNAVAILABLE: 'PingPong 服务不可用',
   CEB_RECEIPT_PENDING: '回执尚未到达海关入库状态',
   CEB_SIGNATURE_FAILED: '电子签名未完成',
   RECEIPT_NO_MISSING: '外部响应缺少官方回执号',

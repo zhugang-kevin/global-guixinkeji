@@ -473,7 +473,8 @@ function statusFor(r) {
   if (['LANDING_SLUG_TAKEN', 'SHOPIFY_SHOP_ALREADY_BOUND', 'MISSION_PLAN_NOT_PENDING'].includes(code)) return 409;
   if (code === 'NO_SESSION' || code === 'EXPIRED' || code === 'NOT_AUTHORIZED') return 401;
   if (code === 'RATE_LIMITED') return 429;
-  if (['EXTERNAL_FAILED', 'EXTERNAL_RECEIPT_INVALID', 'CEB_SIGNATURE_FAILED'].includes(code)) return 502;
+  if (['EXTERNAL_FAILED', 'EXTERNAL_RECEIPT_INVALID', 'CEB_SIGNATURE_FAILED', 'PINGPONG_UNAVAILABLE'].includes(code)) return 502;
+  if (code === 'PINGPONG_RATE_LIMITED') return 429;
   if (code === 'CEB_RECEIPT_PENDING') return 202;
   if (code === 'NO_CREDENTIAL') return 412;          // 本地前置条件（未配置外部凭证）未满足，不是服务端故障，不能报 5xx
   if (code === 'LOCKED' || code === 'BAD_TRANSITION') return 409;
@@ -3034,6 +3035,10 @@ const requestHandler = async (req, res) => {
       const r = await pingpongApi.fetchStatements({ from: b.from, to: b.to, owner: ctxBase.owner });
       // 统一走 statusFor：NO_CREDENTIAL 等「前置条件未满足」是 412，不是 502 Bad Gateway。
       // 旧写法把未配置凭证当成上游网关故障报 5xx，会让监控误判服务本身坏了。
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/verify') {
+      const r = await pingpongApi.verifyAccount(ctxBase.owner);
       return send(res, r.ok ? 200 : statusFor(r), r);
     }
 

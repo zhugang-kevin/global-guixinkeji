@@ -117,6 +117,11 @@ module.exports = {
     reason: 'PingPong 外部对账单同步：缺少凭证明确降级，不伪造回款；写回走结算模块校验',
     tests: ['test-integrations.js', 'test-platform-evidence.js']
   },
+  '/api/settlement/pingpong/verify': {
+    category: 'finance-external', auth: 'paid-session',
+    reason: '按 PingPong 开放平台公开 token 接口验证当前商家自己的 appId/appSecret；只返回验证状态，不返回/不落盘 token',
+    tests: ['test-pingpong-api.js']
+  },
   '/api/copy/generate': {
     category: 'content-generation', auth: 'paid-session-nonviewer',
     reason: '内容候选稿生成：不写店铺；模型调用走 BYOK/规则降级并记录用量与审计',

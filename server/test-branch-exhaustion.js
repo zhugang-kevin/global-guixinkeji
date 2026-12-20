@@ -132,6 +132,10 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
       let b = {};
       try { b = JSON.parse(raw || '{}'); } catch (e) { b = {}; }
       const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+      if (req.url.startsWith('/v2/token/get')) {
+        if (req.url.includes('app_id=stub-app')) return out(200, { code: 0, message: 'ok', data: { access_token: 'stub-token', expires_in: 7200 } });
+        return out(401, { code: 401, message: 'invalid credentials' });
+      }
       if (b.email === 'crash@example.com') { try { req.socket.destroy(); } catch (e) { /* ignore */ } return; }
       if (req.url.startsWith('/api/keys/resolve')) {
         if (b.email === 'key@example.com') return out(200, { ok: true, config: { provider: 'deepseek', baseUrl: 'https://example.com', model: 'stub-model', apiKey: 'stub-key' } });
@@ -151,6 +155,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   });
   await new Promise((r) => identityStub.listen(0, '127.0.0.1', r));
   process.env.IDENTITY_URL = 'http://127.0.0.1:' + identityStub.address().port;
+  process.env.PINGPONG_API_BASE = process.env.IDENTITY_URL;
   const { server } = require('./platform-api');
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
 
@@ -412,6 +417,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('GET', '/api/settlement/pingpong/template', null);
   setValid('POST', '/api/settlement/pingpong/import', { csv: '', fxRate: 7.2, dryRun: true });
   setValid('POST', '/api/settlement/pingpong/sync', {});
+  setValid('POST', '/api/settlement/pingpong/verify', {});
   setValid('POST', '/api/customs/add', { items: [{ nameCn: '羊毛包', nameEn: 'wool bag', qty: 1, weightKg: 0.5, amountUsd: 30 }] });
   setValid('POST', '/api/shopify/app/session', {});
   setValid('GET', '/api/shopify/app/billing/status', null);
@@ -1516,6 +1522,21 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
       cfgB.configured && cfgB.format === 'xml' && cfgS.configured && cfgS.signatureMode === 'signer_http' &&
       cfgM.mode === 'manual' && !cfgM.configured && !cfgBad.configured &&
       ca.adapterStatus({ env: {} }).mode === 'manual');
+  }
+  {
+    const pp = require('./pingpong-api');
+    pp.clearTokenCache();
+    const fakeFetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ code: 0, message: 'ok', data: { access_token: 'branch-token', expires_in: 7200 } }) });
+    const acc = { fields: { environment: 'sandbox', appId: 'branch-app', appSecret: 'branch-secret' } };
+    const t1 = await pp.getAccessToken(acc, { fetchImpl: fakeFetch, now: () => Date.now() });
+    const t2 = await pp.getAccessToken(acc, { fetchImpl: fakeFetch, now: () => Date.now() });
+    const badHttp = async () => ({ ok: false, status: 401, text: async () => '{"code":401,"message":"bad"}' });
+    const tBad = await pp.getAccessToken({ fields: { environment: 'sandbox', appId: 'branch-bad', appSecret: 'x' } }, { fetchImpl: badHttp });
+    const tNo = await pp.getAccessToken({ fields: {} }, { fetchImpl: fakeFetch });
+    pp.clearTokenCache();
+    ok('PingPong 官方认证适配器分支实测',
+      t1.ok && t2.ok && t2.cached === true && !tBad.ok && tBad.code === 'PINGPONG_AUTH_FAILED' && !tNo.ok && tNo.code === 'NO_CREDENTIAL' &&
+      pp.endpointFor('production', {}) === 'https://gateway.pingpongx.com' && pp.endpointFor('test', {}) === 'https://test-gateway.pingpongx.com');
   }
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();
