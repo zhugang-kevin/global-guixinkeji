@@ -1762,8 +1762,82 @@
      ========================================================= */
   function viewLogistics(host) {
     host.innerHTML = pageHead('发货与物流',
-      '算运费、建运单、记下货到哪了。系统没有连货代的实时系统，取不到真实运费时它会直说，不会编一个数字给你。',
+      '算运费、建运单、记物流进度。云途官方服务可以用你自己的凭证直连；其他货代与人工记录会如实标明来源，不会编造运费或轨迹。',
       btn('刷新', 'act.logistics.reload', 'ghost'));
+
+    host.appendChild(el('div', '<div class="card" id="yx_card"><header><h2>云途物流官方连接</h2>' +
+      '<span class="desc">用商家自己的云途开放平台凭证直连官方服务；密钥加密保存，不回显</span></header><div class="body">' +
+      '<div id="yx_status" class="hint" style="margin-bottom:10px">正在读取云途凭证…</div>' +
+      '<div class="row" style="margin-bottom:10px">' + btn('配置云途凭证', 'act.yx.config', 'ghost') + btn('验证云途授权', 'act.yx.verify', 'teal') + btn('刷新云途状态', 'act.yx.reload', 'ghost') + '</div>' +
+      '<div id="yx_msg" class="hidden" style="margin-bottom:10px"></div>' +
+      '<div class="hint" style="margin-bottom:10px">使用流程：先在云途开放平台注册开发者并申请沙盒应用，用沙盒凭证联调通过后，再到云途用户中心申请生产应用编号与密钥；沙盒与生产环境地址和凭证互相独立，不能混用。密钥只加密保存在系统里，页面不会显示明文。</div>' +
+      '<h3>① 查询物流产品与官方运费试算</h3>' +
+      '<div class="form-grid c4">' +
+      field('目的国家（二字码）', input('yx_country', '例如 US')) +
+      field('重量（kg）', input('yx_weight', '0.5')) +
+      field('重量单位', '<select id="yx_wunit"><option value="KG">KG（千克）</option><option value="G">G（克）</option><option value="LBS">LBS（磅）</option></select>') +
+      field('包裹类型', '<select id="yx_ptype"><option value="C">普货</option><option value="E">带电</option><option value="F">特货</option></select>') +
+      field('邮编（可空）', input('yx_postal', '例如 90001')) +
+      field('产品组（可空）', input('yx_pgroup', '例如 SP')) +
+      field('长/宽/高（cm，可空）', '<div class="row"><input id="yx_len" placeholder="长"><input id="yx_wid" placeholder="宽"><input id="yx_hgt" placeholder="高"></div>') +
+      field('件数（可空）', input('yx_pieces', '1')) +
+      '</div>' +
+      '<div class="row" style="margin-top:10px">' + btn('查询云途物流产品', 'act.yx.products', 'ghost') + btn('云途官方运费试算', 'act.yx.price', 'teal') + '</div>' +
+      '<div id="yx_products_out" class="hidden" style="margin-top:10px"></div>' +
+      '<div id="yx_price_out" class="hidden" style="margin-top:10px"></div>' +
+      '<h3 style="margin-top:16px">② 通过云途官方创建运单</h3>' +
+      '<div class="form-grid c3">' +
+      field('物流产品编码', input('yx_product_code', '例如 THPHR')) +
+      field('客户订单号（可空）', input('yx_cust_order', '例如 SHOP-1001')) +
+      field('面单格式', '<select id="yx_label_type"><option value="PDF">PDF</option><option value="PNG">PNG</option><option value="ZPL">ZPL</option></select>') +
+      field('收件人名字', input('yx_r_first', 'John')) +
+      field('收件人姓氏（可空）', input('yx_r_last', '')) +
+      field('收件国家（二字码）', input('yx_r_country', '例如 US')) +
+      field('省/州（可空）', input('yx_r_province', '')) +
+      field('城市', input('yx_r_city', '')) +
+      field('邮编', input('yx_r_postal', '')) +
+      field('联系电话', input('yx_r_phone', '')) +
+      field('邮箱（可空）', input('yx_r_email', '')) +
+      field('公司（可空）', input('yx_r_company', '')) +
+      field('收件地址（每行一段，最多 3 行）', '<textarea id="yx_r_addr" rows="2" placeholder="街道地址"></textarea>', '', 2) +
+      field('包裹重量（kg）', input('yx_pkg_w', '0.5')) +
+      field('包裹长/宽/高（cm）', '<div class="row"><input id="yx_pkg_l" value="1" placeholder="长"><input id="yx_pkg_wd" value="1" placeholder="宽"><input id="yx_pkg_h" value="1" placeholder="高"></div>') +
+      field('货物类型', '<select id="yx_sensitive"><option value="W">包裹</option><option value="D">文件</option><option value="F">分单</option><option value="L">信封</option></select>') +
+      field('申报英文品名', input('yx_d_name_en', '例如 Incense')) +
+      field('申报中文品名（可空）', input('yx_d_name_local', '')) +
+      field('货号（SKU，可空；多包裹必填）', input('yx_d_sku', '填写货号，例如 SKU-001')) +
+      field('申报数量', input('yx_d_qty', '1')) +
+      field('申报单价', input('yx_d_price', '10')) +
+      field('申报单重（kg）', input('yx_d_weight', '0.5')) +
+      field('申报币种', input('yx_d_currency', 'USD')) +
+      field('海关商品编码（HS，可空）', input('yx_d_hs', '')) +
+      '</div>' +
+      '<div class="hint" style="margin-top:6px">下单时会自动使用「配置云途凭证」里保存的默认发件人资料；如果默认发件人没有保存，云途可能拒绝收件。</div>' +
+      '<div class="row" style="margin-top:10px">' + btn('提交云途官方下单', 'act.yx.order', 'teal') + '</div>' +
+      '<div id="yx_order_out" class="hidden" style="margin-top:10px"></div>' +
+      '<h3 style="margin-top:16px">③ 查询运单、轨迹、面单与撤销</h3>' +
+      '<div class="form-grid c3">' +
+      field('运单号 / 客户订单号 / 跟踪号', input('yx_lookup', '例如 YT2231431267000001')) +
+      field('轨迹范围', '<select id="yx_track_full"><option value="0">当前轨迹</option><option value="1">全程轨迹</option></select>') +
+      '</div>' +
+      '<div class="row" style="margin-top:10px">' + btn('查运单详情', 'act.yx.orderinfo', 'ghost') + btn('查官方轨迹', 'act.yx.track', 'teal') + btn('获取面单', 'act.yx.label', 'ghost') + btn('撤销运单', 'act.yx.cancel', 'danger') + '</div>' +
+      '<div class="hint" style="margin-top:6px">撤销运单请填写云途运单号；撤销前会再次确认。获取面单只显示官方返回的链接或字符流，不会把面单写入其他位置。</div>' +
+      '<div id="yx_lookup_out" class="hidden" style="margin-top:10px"></div>' +
+      '<h3 style="margin-top:16px">④ 轨迹订阅关系</h3>' +
+      '<div class="form-grid c3">' +
+      field('运单号（多个用英文逗号隔开，最多 50 个）', input('yx_sub_waybills', '例如 YT2231431267000001')) +
+      field('订阅模式', '<select id="yx_sub_type"><option value="A">全程轨迹</option><option value="F">头程轨迹（国内）</option><option value="L">末端轨迹（国外派送）</option><option value="N">隐藏轨迹</option><option value="EL">电子预报加末端轨迹</option><option value="ANC">全程轨迹（不含下单）</option></select>') +
+      field('可查询号码类型（C 订单号 / Y 运单号 / T 跟踪号，逗号分隔）', input('yx_sub_query', 'Y')) +
+      field('物流产品编码', input('yx_sub_product', '例如 THPHR')) +
+      field('产品订阅国家（可空，逗号分隔二字码）', input('yx_sub_countries', '例如 US,CA')) +
+      '</div>' +
+      '<div class="row" style="margin-top:10px">' +
+      btn('按运单号订阅', 'act.yx.suborder', 'teal') + btn('取消运单订阅', 'act.yx.unsuborder', 'ghost') + btn('查询运单订阅', 'act.yx.getsuborder', 'ghost') +
+      btn('按产品订阅', 'act.yx.subship', 'teal') + btn('取消产品订阅', 'act.yx.unsubship', 'ghost') + btn('查询产品订阅', 'act.yx.getsubship', 'ghost') +
+      '</div>' +
+      '<div class="hint" style="margin-top:6px">这里只登记或查询云途官方的轨迹订阅关系；实际轨迹请用上方「查官方轨迹」读取。系统不会把订阅配置冒充成轨迹明细。</div>' +
+      '<div id="yx_sub_out" class="hidden" style="margin-top:10px"></div>' +
+      '</div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>① 算一下运费</h2><span id="rc_badge" class="pill">正在读取运价…</span></header><div class="body">' +
       '<div class="form-grid c4">' +
@@ -1809,8 +1883,28 @@
       '<div id="rc_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
 
     showAdminCards();
+    loadYunexpress();
     loadRatecard();
     loadLogistics();
+  }
+
+  var yunCreds = { configured: false };
+  function loadYunexpress() {
+    var box = document.getElementById('yx_status');
+    if (!box) return;
+    OPC.apiGet('/api/logistics/yunexpress/credentials').then(function (c) {
+      yunCreds = c || { configured: false };
+      if (c && c.configured) {
+        box.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>云途凭证已配置</b>　环境：' +
+          OPC.esc(c.environment === 'production' ? '生产' : '沙盒') + '；应用编号：' + OPC.esc(c.appId || '') +
+          '；来源标识：' + OPC.esc(c.sourceKeyMasked || '已保存') + '；应用密钥：已加密保存（不显示）' +
+          (c.defaultSender ? '；默认发件人：' + OPC.esc([c.defaultSender.first_name, c.defaultSender.last_name].filter(Boolean).join(' ') || '已保存') : '；尚未保存默认发件人') + '</div></div>';
+      } else {
+        box.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>还没有配置云途凭证</b>　点击「配置云途凭证」填写沙盒或生产环境的应用编号、应用密钥与来源标识；密钥只加密保存，不会在页面显示。</div></div>';
+      }
+    }).catch(function (e) {
+      box.innerHTML = '<div class="alert warn" style="margin:0">云途凭证读取失败：' + OPC.esc(OPC.explain(e && e.code, e && e.msg)) + '</div>';
+    });
   }
 
   function loadRatecard() {
@@ -1850,13 +1944,13 @@
         columns: [
           { key: 'id', label: '运单编号', render: function (r) { return '<span class="mono">' + OPC.esc(r.id) + '</span>'; } },
           { key: 'carrier', label: '物流 / 服务', render: function (r) { return OPC.esc(r.carrier) + ' / ' + OPC.esc(r.service || '—'); } },
-          { key: 'trackingNo', label: '运单号', render: function (r) { return '<span class="mono">' + OPC.esc(r.trackingNo || '—') + '</span>'; } },
+          { key: 'trackingNo', label: '运单号', render: function (r) { return '<span class="mono">' + OPC.esc(r.trackingNo || '—') + '</span>' + (r.trackingSource === 'yunexpress-api' ? '<div class="hint">云途官方回执</div>' : ''); } },
           { key: 'weightKg', label: '重量 kg', align: 'num' },
           { key: 'toCountry', label: '寄到' },
-          { key: 'costCny', label: '运费（元）', align: 'num', render: function (r) { return '¥' + OPC.esc(r.costCny); } },
+          { key: 'costCny', label: '运费（元）', align: 'num', render: function (r) { return (typeof r.costCny === 'number' && Number.isFinite(r.costCny)) ? '¥' + OPC.esc(r.costCny) : '以官方账单为准'; } },
           {
             key: 'status', label: '状态', render: function (r) {
-              var m = { created: ['warn', '待交寄'], in_transit: ['info', '在路上'], delivered: ['ok', '已签收'], exception: ['no', '出问题'] };
+              var m = { created: ['warn', '待交寄'], in_transit: ['info', '在路上'], delivered: ['ok', '已签收'], exception: ['no', '出问题'], cancelled: ['', '已撤销'] };
               var x = m[r.status] || ['', r.status];
               return '<span class="pill ' + x[0] + '">' + OPC.esc(x[1]) + '</span>';
             }
@@ -4000,6 +4094,282 @@
         OPC.toastOk('已保存 ' + res.imported + ' 条报价（你自己录的，请跟货代报价单对一遍）' + (res.errors && res.errors.length ? ('；有 ' + res.errors.length + ' 行没读出来') : ''));
         loadRatecard();
       });
+    });
+
+    /* 云途物流官方连接 */
+    function yxCsv(v) { return String(v || '').split(/[,，\s]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+    function yxNum(v) { var s = String(v === undefined || v === null ? '' : v).trim(); return s === '' ? undefined : Number(s); }
+    function yxShow(id, kind, html) {
+      var box = document.getElementById(id);
+      if (!box) return;
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="alert ' + kind + '" style="margin:0">' + html + '</div>';
+    }
+    function yxFail(id, e) {
+      var msg = OPC.explain(e && e.code, e && e.msg);
+      if (id) yxShow(id, 'warn', OPC.esc(msg));
+      OPC.toastErr(msg);
+    }
+    A('act.yx.reload', loadYunexpress);
+    A('act.yx.config', function () {
+      var c = yunCreds || {};
+      var s = c.defaultSender || {};
+      OPC.openModal({
+        title: '配置云途开放平台凭证', wide: true,
+        body: '<div class="hint" style="margin-bottom:10px">官方凭证分沙盒与生产两套，切换环境时必须重新填写该环境的应用编号与应用密钥，不能沿用另一环境的密钥。应用密钥与来源标识只加密保存，不回显。</div>' +
+          '<div class="form-grid c2">' +
+          field('环境', '<select id="yx_c_env"><option value="sandbox"' + ((c.environment || 'sandbox') === 'sandbox' ? ' selected' : '') + '>沙盒（先联调）</option><option value="production"' + (c.environment === 'production' ? ' selected' : '') + '>生产（正式使用）</option></select>') +
+          field('应用编号 appId', '<input id="yx_c_app" value="' + OPC.esc(c.appId || '') + '" placeholder="开放平台应用编号">') +
+          field('应用密钥 appSecret', '<input id="yx_c_secret" type="password" autocomplete="new-password" placeholder="' + (c.configured ? '留空表示保持原密钥（不回显）' : '只加密保存，不回显') + '">') +
+          field('来源标识 sourceKey', '<input id="yx_c_source" type="password" autocomplete="new-password" placeholder="' + (c.configured ? '已保存（' + OPC.esc(c.sourceKeyMasked || '') + '），留空保持' : '请填写来源标识') + '">') +
+          '</div><div class="hint" style="margin:12px 0 6px">默认发件人（下单时自动带入）</div>' +
+          '<div class="form-grid c3">' +
+          field('发件人名字', '<input id="yx_c_sf" value="' + OPC.esc(s.first_name || '') + '">') +
+          field('发件人姓氏', '<input id="yx_c_sl" value="' + OPC.esc(s.last_name || '') + '">') +
+          field('公司', '<input id="yx_c_sc" value="' + OPC.esc(s.company || '') + '">') +
+          field('国家（二字码）', '<input id="yx_c_sco" value="' + OPC.esc(s.country_code || 'CN') + '">') +
+          field('省/州', '<input id="yx_c_sp" value="' + OPC.esc(s.province || '') + '">') +
+          field('城市', '<input id="yx_c_scity" value="' + OPC.esc(s.city || '') + '">') +
+          field('邮编', '<input id="yx_c_spost" value="' + OPC.esc(s.postal_code || '') + '">') +
+          field('电话', '<input id="yx_c_sphone" value="' + OPC.esc(s.phone_number || '') + '">') +
+          field('邮箱', '<input id="yx_c_semail" value="' + OPC.esc(s.email || '') + '">') +
+          field('统一社会信用代码', '<input id="yx_c_susci" value="' + OPC.esc(s.usci_code || '') + '">') +
+          field('发件地址（每行一段，最多 3 行）', '<textarea id="yx_c_saddr" rows="2">' + OPC.esc((s.address_lines || []).join('\n')) + '</textarea>', '', 3) +
+          '</div><div id="yx_c_err" class="alert" style="display:none;margin-top:10px"></div>',
+        actions: [
+          { label: '取消', kind: 'ghost' },
+          { label: '保存云途凭证', kind: 'primary', onClick: function (h) {
+            var sender = {};
+            var map = { first_name: 'yx_c_sf', last_name: 'yx_c_sl', company: 'yx_c_sc', country_code: 'yx_c_sco', province: 'yx_c_sp', city: 'yx_c_scity', postal_code: 'yx_c_spost', phone_number: 'yx_c_sphone', email: 'yx_c_semail', usci_code: 'yx_c_susci' };
+            Object.keys(map).forEach(function (k) { var v = OPC.value(map[k]); if (v) sender[k] = v; });
+            var addr = OPC.value('yx_c_saddr').split(/[\r\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+            if (addr.length) sender.address_lines = addr;
+            var body = {
+              environment: OPC.value('yx_c_env'), appId: OPC.value('yx_c_app'), appSecret: OPC.value('yx_c_secret'), sourceKey: OPC.value('yx_c_source'),
+              defaultSender: Object.keys(sender).length ? sender : null
+            };
+            OPC.apiPostCtx('/api/logistics/yunexpress/credentials', body, '保存云途开放平台凭证').then(function (res) {
+              if (!res || !res.ok) return;
+              h.close(); OPC.toastOk('云途凭证已加密保存'); loadYunexpress();
+            }).catch(function (e) {
+              var box = document.getElementById('yx_c_err');
+              if (box) { box.style.display = 'block'; box.className = 'alert danger'; box.textContent = OPC.explain(e && e.code, e && e.msg); }
+            });
+          } }
+        ]
+      });
+    });
+    A('act.yx.verify', function () {
+      var out = document.getElementById('yx_msg');
+      if (out) { out.classList.remove('hidden'); out.innerHTML = '<div class="alert info" style="margin:0">正在向云途官方验证当前商家凭证…</div>'; }
+      OPC.apiPost('/api/logistics/yunexpress/verify', {}).then(function (r) {
+        if (!r || !r.ok) return;
+        if (out) out.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>云途授权验证通过</b>　环境：' + OPC.esc(r.environment === 'production' ? '生产' : '沙盒') + '；官方地址：' + OPC.esc(r.baseHost || '') + '；有效期：' + OPC.esc(r.expiresIn || '') + ' 秒。' + OPC.esc(r.note || '') + '</div></div>';
+        OPC.toastOk('云途授权验证通过');
+      }).catch(function (e) {
+        if (out) out.innerHTML = '<div class="alert warn" style="margin:0">' + OPC.esc(OPC.explain(e && e.code, e && e.msg)) + '</div>';
+        OPC.toastErr(OPC.explain(e && e.code, e && e.msg));
+      });
+    });
+    A('act.yx.products', function () {
+      var body = { country_code: OPC.value('yx_country').trim().toUpperCase() };
+      OPC.apiPost('/api/logistics/yunexpress/products', body).then(function (r) {
+        if (!r || !r.ok) return;
+        var rows = (r.products || []).map(function (p) {
+          return '<tr><td><span class="mono">' + OPC.esc(p.product_code || '') + '</span></td><td>' + OPC.esc(p.product_name || '') + '</td></tr>';
+        }).join('');
+        yxShow('yx_products_out', 'info', '<b>云途官方物流产品（' + OPC.esc(r.count || 0) + ' 个）</b>' +
+          (rows ? '<div class="table-wrap" style="margin-top:8px"><table class="dt"><thead><tr><th>物流产品编码</th><th>产品名称</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '　没有查到可用的物流产品'));
+      }).catch(function (e) { yxFail('yx_products_out', e); });
+    });
+    A('act.yx.price', function () {
+      var w = yxNum(OPC.value('yx_weight'));
+      if (w === undefined || !Number.isFinite(w)) { OPC.toastWarn('请填写重量（kg），要填数字'); return; }
+      var body = {
+        country_code: OPC.value('yx_country').trim().toUpperCase(), weight: w,
+        weight_unit: OPC.value('yx_wunit'), package_type: OPC.value('yx_ptype')
+      };
+      var postal = OPC.value('yx_postal').trim(); if (postal) body.postal_code = postal;
+      var pg = OPC.value('yx_pgroup').trim(); if (pg) body.product_group_code = pg.toUpperCase();
+      var len = yxNum(OPC.value('yx_len')), wid = yxNum(OPC.value('yx_wid')), hgt = yxNum(OPC.value('yx_hgt'));
+      if (len !== undefined) body.length = len; if (wid !== undefined) body.width = wid; if (hgt !== undefined) body.height = hgt;
+      var pieces = yxNum(OPC.value('yx_pieces')); if (pieces !== undefined) body.pieces = pieces;
+      body.size_unit = 'CM';
+      OPC.apiPost('/api/logistics/yunexpress/price', body).then(function (r) {
+        if (!r || !r.ok) return;
+        var rows = (r.quotes || []).map(function (q) {
+          return '<tr><td><span class="mono">' + OPC.esc(q.product_code || '') + '</span><div class="hint">' + OPC.esc(q.product_name || '') + '</div></td>' +
+            '<td>' + OPC.esc(q.fee_name || '') + '</td><td class="num">' + OPC.esc(q.calculate_amount !== undefined ? q.calculate_amount : '') + ' ' + OPC.esc(q.currency || '') + '</td>' +
+            '<td class="num">' + OPC.esc(q.convert_amount !== undefined ? q.convert_amount : '') + ' ' + OPC.esc(q.convert_currency || '') + '</td>' +
+            '<td>' + OPC.esc(q.interval_day || '') + '</td><td>' + OPC.esc(q.price_name || q.price_type || '') + '</td></tr>';
+        }).join('');
+        yxShow('yx_price_out', 'ok', '<b>云途官方运费试算（' + OPC.esc(r.count || 0) + ' 条）</b>　金额与币种以云途官方返回为准。' +
+          (rows ? '<div class="table-wrap" style="margin-top:8px"><table class="dt"><thead><tr><th>物流产品</th><th>费用项</th><th class="num">试算金额</th><th class="num">换算金额</th><th>派送时效</th><th>价格类型</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '　没有查到可用试算结果'));
+      }).catch(function (e) { yxFail('yx_price_out', e); });
+    });
+    A('act.yx.order', function () {
+      var addr = OPC.value('yx_r_addr').split(/[\r\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      var pkgW = yxNum(OPC.value('yx_pkg_w'));
+      var pkgL = yxNum(OPC.value('yx_pkg_l')), pkgWd = yxNum(OPC.value('yx_pkg_wd')), pkgH = yxNum(OPC.value('yx_pkg_h'));
+      var qty = yxNum(OPC.value('yx_d_qty')), price = yxNum(OPC.value('yx_d_price')), dW = yxNum(OPC.value('yx_d_weight'));
+      var recv = {
+        first_name: OPC.value('yx_r_first').trim(), last_name: OPC.value('yx_r_last').trim(),
+        country_code: OPC.value('yx_r_country').trim().toUpperCase(), province: OPC.value('yx_r_province').trim(),
+        city: OPC.value('yx_r_city').trim(), address_lines: addr, postal_code: OPC.value('yx_r_postal').trim(),
+        phone_number: OPC.value('yx_r_phone').trim()
+      };
+      if (recv.last_name === '') delete recv.last_name; if (recv.province === '') delete recv.province;
+      if (OPC.value('yx_r_company').trim()) recv.company = OPC.value('yx_r_company').trim();
+      if (OPC.value('yx_r_email').trim()) recv.email = OPC.value('yx_r_email').trim();
+      var decl = {
+        name_en: OPC.value('yx_d_name_en').trim(), name_local: OPC.value('yx_d_name_local').trim(),
+        sku_code: OPC.value('yx_d_sku').trim(), quantity: qty, unit_price: price, unit_weight: dW,
+        currency: OPC.value('yx_d_currency').trim().toUpperCase() || 'USD', hs_code: OPC.value('yx_d_hs').trim()
+      };
+      if (!decl.name_local) delete decl.name_local; if (!decl.sku_code) delete decl.sku_code; if (!decl.hs_code) delete decl.hs_code;
+      var body = {
+        product_code: OPC.value('yx_product_code').trim(), receiver: recv,
+        packages: [{ weight: pkgW, length: pkgL === undefined ? 1 : pkgL, width: pkgWd === undefined ? 1 : pkgWd, height: pkgH === undefined ? 1 : pkgH }],
+        declaration_info: [decl], label_type: OPC.value('yx_label_type'), sensitive_type: OPC.value('yx_sensitive'),
+        weight_unit: 'KG', size_unit: 'CM'
+      };
+      var cust = OPC.value('yx_cust_order').trim(); if (cust) body.customer_order_number = cust;
+      OPC.apiPostCtx('/api/logistics/yunexpress/order', body, '提交云途官方下单').then(function (r) {
+        if (!r || !r.ok) return;
+        yxShow('yx_order_out', 'ok', '<b>云途官方已受理下单</b>　运单号：<span class="mono">' + OPC.esc(r.waybillNumber || '待分配') + '</span>；跟踪号：<span class="mono">' + OPC.esc(r.trackingNumber || '待更新') +
+          '</span>；客户订单号：<span class="mono">' + OPC.esc(r.customerOrderNumber || '—') + '</span>' + (r.remoteArea ? '；偏远标记：' + OPC.esc(r.remoteArea) : '') + '<div class="hint">' + OPC.esc(r.note || '') + '</div>');
+        OPC.toastOk('云途官方运单已创建：' + (r.waybillNumber || r.customerOrderNumber || ''));
+        loadLogistics();
+      }).catch(function (e) { yxFail('yx_order_out', e); });
+    });
+    A('act.yx.orderinfo', function () {
+      var on = OPC.value('yx_lookup').trim();
+      if (!on) { OPC.toastWarn('请先填写运单号、客户订单号或跟踪号'); return; }
+      OPC.apiPost('/api/logistics/yunexpress/order-info', { order_number: on }).then(function (r) {
+        if (!r || !r.ok) return;
+        var o = r.order || {};
+        yxShow('yx_lookup_out', 'info', '<b>云途官方运单详情</b><div style="margin-top:6px">运单号：' + OPC.esc(o.waybill_number || '—') + '；跟踪号：' + OPC.esc(o.tracking_number || '—') +
+          '；客户订单号：' + OPC.esc(o.customer_order_number || '—') + '；物流产品：' + OPC.esc(o.product_code || '—') + '；官方状态：' + OPC.esc(o.status || '—') +
+          '；件数：' + OPC.esc(o.pieces === undefined ? '—' : o.pieces) + '；计费重：' + OPC.esc(o.chargeWeight === undefined ? '—' : o.chargeWeight) + ' ' + OPC.esc(o.weight_unit || '') + '</div>');
+      }).catch(function (e) { yxFail('yx_lookup_out', e); });
+    });
+    A('act.yx.track', function () {
+      var on = OPC.value('yx_lookup').trim();
+      if (!on) { OPC.toastWarn('请先填写运单号、客户订单号或跟踪号'); return; }
+      OPC.apiPost('/api/logistics/yunexpress/track', { order_number: on, full: OPC.value('yx_track_full') === '1' }).then(function (r) {
+        if (!r || !r.ok) return;
+        var stMap = { N: '未找到订单', F: '电子预报信息接收', T: '运输中', D: '成功投递', E: '可能异常', R: '包裹退回', C: '订单取消' };
+        var info = r.trackInfo || {};
+        var evs = (r.events || []).map(function (e) {
+          return '<tr><td>' + OPC.esc(e.ts || '') + '</td><td>' + OPC.esc(e.location || '') + '</td><td>' + OPC.esc(e.note || '') + '</td></tr>';
+        }).join('');
+        yxShow('yx_lookup_out', 'ok', '<b>云途官方轨迹</b>　单号：' + OPC.esc(r.orderNumber || '') + '；包裹状态：' + OPC.esc(stMap[r.packageStatus] || r.packageStatus || '未知') +
+          (info.last_mile_name ? '；末端服务商：' + OPC.esc(info.last_mile_name) : '') +
+          (evs ? '<div class="table-wrap" style="margin-top:8px"><table class="dt"><thead><tr><th>时间</th><th>地点</th><th>轨迹内容</th></tr></thead><tbody>' + evs + '</tbody></table></div>' : '　官方暂无轨迹节点') +
+          (r.shipment ? '<div class="hint">已同步到本账号的本地运单记录。</div>' : '<div class="hint">本账号没有匹配的本地运单，已仅展示官方返回结果。</div>'));
+        loadLogistics();
+      }).catch(function (e) { yxFail('yx_lookup_out', e); });
+    });
+    A('act.yx.label', function () {
+      var on = OPC.value('yx_lookup').trim();
+      if (!on) { OPC.toastWarn('请先填写运单号、客户订单号或跟踪号'); return; }
+      OPC.apiPost('/api/logistics/yunexpress/label', { order_number: on }).then(function (r) {
+        if (!r || !r.ok) return;
+        var html = '<b>云途官方运单标签</b>　单号：' + OPC.esc(r.orderNumber || '') + '；格式：' + OPC.esc(r.labelType || '—');
+        if (/^https?:\/\//i.test(r.url || '')) html += '<div style="margin-top:6px">标签下载地址：<a href="' + OPC.esc(r.url) + '" target="_blank" rel="noopener noreferrer">打开官方标签</a></div>';
+        else if (r.url) html += '<div style="margin-top:6px">标签地址：<span class="mono">' + OPC.esc(r.url) + '</span></div>';
+        if (r.labelString) html += '<pre class="code" style="max-height:260px;overflow:auto;margin-top:8px">' + OPC.esc(r.labelString) + '</pre>';
+        if (!r.url && !r.labelString) html += '<div class="hint">云途没有返回标签链接或字符流。</div>';
+        yxShow('yx_lookup_out', 'info', html);
+      }).catch(function (e) { yxFail('yx_lookup_out', e); });
+    });
+    A('act.yx.cancel', function () {
+      var wn = OPC.value('yx_lookup').trim();
+      if (!wn) { OPC.toastWarn('请先填写要撤销的云途运单号'); return; }
+      OPC.openModal({
+        title: '撤销云途运单 ' + wn,
+        body: '<div class="hint">将向云途官方提交撤销运单请求，已交寄或已签收的运单可能被官方拒绝。确认继续吗？</div>',
+        actions: [
+          { label: '不撤销', kind: 'ghost' },
+          { label: '确认撤销', kind: 'danger', onClick: function (h) {
+            OPC.apiPostCtx('/api/logistics/yunexpress/cancel', { waybill_number: wn }, '撤销云途运单').then(function (r) {
+              if (!r || !r.ok) return;
+              h.close(); OPC.toastOk('云途已受理撤销：' + wn);
+              yxShow('yx_lookup_out', 'ok', '<b>云途官方已受理撤销</b>　运单号：' + OPC.esc(r.waybillNumber || wn) + (r.shipment ? '；本账号本地运单状态已同步为已撤销' : '；本账号没有匹配的本地运单'));
+              loadLogistics();
+            }).catch(function (e) { yxFail('yx_lookup_out', e); });
+          } }
+        ]
+      });
+    });
+    function yxSubOutput(kind, text) { yxShow('yx_sub_out', kind, text); }
+    A('act.yx.suborder', function () {
+      var ids = yxCsv(OPC.value('yx_sub_waybills'));
+      if (!ids.length) { OPC.toastWarn('请先填写要订阅的运单号'); return; }
+      var qs = yxCsv(OPC.value('yx_sub_query')).map(function (x) { return x.toUpperCase(); });
+      var body = { waybill_numbers: ids, subscribe_type: OPC.value('yx_sub_type') };
+      if (qs.length) body.query_type = qs;
+      OPC.apiPostCtx('/api/logistics/yunexpress/subscribe/order', body, '订阅云途运单轨迹').then(function (r) {
+        if (!r || !r.ok) return;
+        yxSubOutput('ok', '<b>已向云途提交运单轨迹订阅</b>　提交 ' + OPC.esc((r.accepted || []).length) + ' 个；失败 ' + OPC.esc((r.failWaybillNumbers || []).length) + ' 个' + (r.failWaybillNumbers && r.failWaybillNumbers.length ? '：' + OPC.esc(r.failWaybillNumbers.join('、')) : ''));
+      }).catch(function (e) { yxFail('yx_sub_out', e); });
+    });
+    A('act.yx.unsuborder', function () {
+      var ids = yxCsv(OPC.value('yx_sub_waybills'));
+      if (!ids.length) { OPC.toastWarn('请先填写要取消订阅的运单号'); return; }
+      OPC.apiPostCtx('/api/logistics/yunexpress/unsubscribe/order', { waybill_numbers: ids }, '取消云途运单轨迹订阅').then(function (r) {
+        if (!r || !r.ok) return;
+        yxSubOutput('ok', '<b>已向云途提交取消运单轨迹订阅</b>　提交 ' + OPC.esc((r.removed || []).length) + ' 个；失败 ' + OPC.esc((r.failWaybillNumbers || []).length) + ' 个' + (r.failWaybillNumbers && r.failWaybillNumbers.length ? '：' + OPC.esc(r.failWaybillNumbers.join('、')) : ''));
+      }).catch(function (e) { yxFail('yx_sub_out', e); });
+    });
+    A('act.yx.getsuborder', function () {
+      var ids = yxCsv(OPC.value('yx_sub_waybills'));
+      if (!ids.length) { OPC.toastWarn('请先填写要查询订阅关系的运单号'); return; }
+      OPC.apiPost('/api/logistics/yunexpress/subscription/order', { waybill_numbers: ids.join(',') }).then(function (r) {
+        if (!r || !r.ok) return;
+        var list = r.subscriptions || [];
+        var html = '<b>云途运单订阅关系（' + OPC.esc(r.count || 0) + ' 条）</b>';
+        if (list.length) html += '<div class="table-wrap" style="margin-top:8px"><table class="dt"><thead><tr><th>运单号</th><th>客户订单号</th><th>跟踪号</th><th>订阅模式</th><th>可查类型</th><th>订阅时间</th></tr></thead><tbody>' +
+          list.map(function (s) { return '<tr><td class="mono">' + OPC.esc(s.waybill_number || '') + '</td><td>' + OPC.esc(s.customer_order_id || '') + '</td><td>' + OPC.esc(s.tracking_number || '') + '</td><td>' + OPC.esc(s.subscribe_type || '') + '</td><td>' + OPC.esc(Array.isArray(s.query_type) ? s.query_type.join(',') : (s.query_type || '')) + '</td><td>' + OPC.esc(s.subscribe_time || '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        else html += '　云途没有返回订阅关系';
+        yxSubOutput('info', html);
+      }).catch(function (e) { yxFail('yx_sub_out', e); });
+    });
+    A('act.yx.subship', function () {
+      var pc = OPC.value('yx_sub_product').trim();
+      if (!pc) { OPC.toastWarn('请先填写物流产品编码'); return; }
+      var cs = yxCsv(OPC.value('yx_sub_countries')).map(function (x) { return x.toUpperCase(); });
+      var qs = yxCsv(OPC.value('yx_sub_query')).map(function (x) { return x.toUpperCase(); });
+      var item = { product_code: pc }; if (cs.length) item.country_codes = cs;
+      var body = { subscribe_products: [item], subscribe_type: OPC.value('yx_sub_type') };
+      if (qs.length) body.query_type = qs;
+      OPC.apiPostCtx('/api/logistics/yunexpress/subscribe/shipping', body, '订阅云途物流产品轨迹').then(function (r) {
+        if (!r || !r.ok) return;
+        yxSubOutput('ok', '<b>已向云途提交物流产品轨迹订阅</b>　产品：' + OPC.esc(pc) + '；失败产品 ' + OPC.esc((r.failProductCodes || []).length) + ' 个' + (r.failProductCodes && r.failProductCodes.length ? '：' + OPC.esc(r.failProductCodes.join('、')) : ''));
+      }).catch(function (e) { yxFail('yx_sub_out', e); });
+    });
+    A('act.yx.unsubship', function () {
+      var pc = OPC.value('yx_sub_product').trim();
+      if (!pc) { OPC.toastWarn('请先填写物流产品编码'); return; }
+      var cs = yxCsv(OPC.value('yx_sub_countries')).map(function (x) { return x.toUpperCase(); });
+      var item = { product_code: pc }; if (cs.length) item.country_codes = cs;
+      OPC.apiPostCtx('/api/logistics/yunexpress/unsubscribe/shipping', { subscribe_products: [item] }, '取消云途物流产品轨迹订阅').then(function (r) {
+        if (!r || !r.ok) return;
+        yxSubOutput('ok', '<b>已向云途提交取消物流产品轨迹订阅</b>　产品：' + OPC.esc(pc) + '；失败产品 ' + OPC.esc((r.failProductCodes || []).length) + ' 个' + (r.failProductCodes && r.failProductCodes.length ? '：' + OPC.esc(r.failProductCodes.join('、')) : ''));
+      }).catch(function (e) { yxFail('yx_sub_out', e); });
+    });
+    A('act.yx.getsubship', function () {
+      var pc = OPC.value('yx_sub_product').trim();
+      if (!pc) { OPC.toastWarn('请先填写物流产品编码'); return; }
+      OPC.apiPost('/api/logistics/yunexpress/subscription/shipping', { product_code: pc }).then(function (r) {
+        if (!r || !r.ok) return;
+        var list = r.subscriptions || [];
+        var html = '<b>云途物流产品订阅关系（' + OPC.esc(r.count || 0) + ' 条）</b>';
+        if (list.length) html += '<div class="table-wrap" style="margin-top:8px"><table class="dt"><thead><tr><th>物流产品编码</th><th>国家</th><th>订阅模式</th><th>可查类型</th><th>订阅时间</th></tr></thead><tbody>' +
+          list.map(function (s) { return '<tr><td class="mono">' + OPC.esc(s.product_code || '') + '</td><td>' + OPC.esc(Array.isArray(s.country_codes) ? s.country_codes.join(',') : (s.country_codes || '')) + '</td><td>' + OPC.esc(s.subscribe_type || '') + '</td><td>' + OPC.esc(Array.isArray(s.query_type) ? s.query_type.join(',') : (s.query_type || '')) + '</td><td>' + OPC.esc(s.subscribe_time || '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        else html += '　云途没有返回订阅关系';
+        yxSubOutput('info', html);
+      }).catch(function (e) { yxFail('yx_sub_out', e); });
     });
 
     /* 平台管理 */

@@ -965,6 +965,30 @@ const SCRIPTS = {
     steps: ['稍后重试凭证验证', '检查服务器出网与 PingPong 环境地址', '持续不可用时联系 PingPong 技术支持'],
     escalate: true
   },
+  YUNEXPRESS_AUTH_FAILED: {
+    scene: '云途开放平台凭证或请求签名验证失败',
+    reply: '云途没有认可当前商家保存的 appId / appSecret / sourceKey，或请求签名未通过。系统没有拿到业务结果，也没有保存或回显访问令牌。请核对环境、凭证以及服务器时间是否准确。',
+    steps: ['进入发货与物流 → 云途官方连接，核对环境、appId、appSecret、sourceKey 是否同一应用', '确认沙盒凭证只用于沙盒环境、生产凭证只用于生产环境', '检查服务器时间同步与 IP 白名单；仍失败时联系云途技术支持'],
+    escalate: true
+  },
+  YUNEXPRESS_RATE_LIMITED: {
+    scene: '云途开放平台请求过于频繁',
+    reply: '云途开放平台返回请求次数过多，本次没有取得结果。请稍后再试，不要连续重复提交下单。',
+    steps: ['稍等片刻后重试查询', '如持续被限流请联系云途确认接口调用额度', '不要通过重复点击重复下单'],
+    escalate: false
+  },
+  YUNEXPRESS_UNAVAILABLE: {
+    scene: '云途开放平台连不上或返回异常',
+    reply: '当前连不上云途官方服务，或返回内容无法解析，本次没有取得业务结果。系统没有伪造运单、轨迹或运费数据。',
+    steps: ['稍后重试', '检查服务器出网与当前环境地址（沙盒或生产）', '下单前先用查询运单确认上一笔是否已受理，避免重复下单'],
+    escalate: true
+  },
+  YUNEXPRESS_API_ERROR: {
+    scene: '云途开放平台返回业务错误或拒绝访问',
+    reply: '云途官方服务返回了业务错误，系统没有伪造运单、轨迹或报价。请按返回的错误码与说明检查资料、权限或 IP 白名单。',
+    steps: ['核对物流产品编码、收件人、申报信息与包装资料', '到云途控制台检查应用 IP 白名单与接口权限，必要时提交工单申请', '按官方错误说明修正后重试'],
+    escalate: false
+  },
   CEB_FIELDS_MISSING: {
     scene: '9610 出口清单 CEB603 必填资料不完整',
     reply: '海关出口清单 CEB603 要求的抬头代码或商品编码还不完整，系统没有向外部通道发送任何报文，也没有生成申报记录。请按提示补齐后再提交。',
@@ -1687,6 +1711,10 @@ const SCRIPT_LABELS = {
   PINGPONG_API_ERROR: 'PingPong 终端接口返回业务错误',
   PINGPONG_RATE_LIMITED: 'PingPong 请求限流',
   PINGPONG_UNAVAILABLE: 'PingPong 服务不可用',
+  YUNEXPRESS_AUTH_FAILED: '云途凭证或签名验证失败',
+  YUNEXPRESS_RATE_LIMITED: '云途请求过于频繁',
+  YUNEXPRESS_UNAVAILABLE: '云途服务暂时不可用',
+  YUNEXPRESS_API_ERROR: '云途服务返回业务错误',
   CEB_RECEIPT_PENDING: '回执尚未到达海关入库状态',
   CEB_SIGNATURE_FAILED: '电子签名未完成',
   RECEIPT_NO_MISSING: '外部响应缺少官方回执号',

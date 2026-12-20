@@ -1,0 +1,1375 @@
+{
+  "source": "https://open.yunexpress.cn/openapi/api/openapi-api/document/detail",
+  "fetchedAt": "2026-12-20",
+  "interfaces": {
+    "products": {
+      "id": "1658747700095188994",
+      "name": "查询物流产品",
+      "method": "GET",
+      "path": "/v1/basic-data/products/getlist",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [
+        {
+          "required": "0",
+          "name": " country_code",
+          "desc": "国家/地区二字简码,未填写代表查询所有物流产品",
+          "example": "US",
+          "constraint": "长度：0,2       (<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1651110891086958594'>国家二字码</a>)",
+          "type": "string"
+        }
+      ],
+      "body": {}
+    },
+    "priceTrial": {
+      "id": "1658756304147808257",
+      "name": "试算物流运费",
+      "method": "GET",
+      "path": "/v1/price-trial/get",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [
+        {
+          "name": "country_code",
+          "required": "1",
+          "desc": "目的国家/地区二字简码",
+          "example": "US",
+          "defaultValue": "",
+          "constraint": "长度：2   (<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1651110891086958594'>国家二字码</a>)",
+          "type": "string"
+        },
+        {
+          "name": "weight",
+          "required": "1",
+          "desc": "试算包裹重量",
+          "example": "1.299",
+          "defaultValue": "",
+          "constraint": "数字：0.001~1000.000",
+          "type": "number"
+        },
+        {
+          "name": "weight_unit",
+          "required": "0",
+          "desc": "试算包裹重量单位",
+          "example": "LB",
+          "defaultValue": "WG",
+          "constraint": "枚举:KG 千克 G 克 LBS 磅  长度：0-5",
+          "type": "string"
+        },
+        {
+          "name": "package_type",
+          "required": "0",
+          "desc": "包裹类型 ",
+          "example": "E",
+          "defaultValue": "E",
+          "constraint": "枚举：C:普货 E:带电 F:特货",
+          "type": "string"
+        },
+        {
+          "name": "postal_code",
+          "required": "0",
+          "desc": "邮编",
+          "example": "518000",
+          "defaultValue": "",
+          "constraint": "长度：0~20",
+          "type": "string"
+        },
+        {
+          "name": "product_group_code",
+          "required": "0",
+          "desc": "物流产品组代码",
+          "example": "DH",
+          "defaultValue": "",
+          "constraint": "枚举： DH：快速-快递；EM：平邮-经济（邮政）；FB：FBA；MA：标准-挂号；PY：平邮-优先（商业）；UP：标准-EUB；SP：快速-专线；A：空运；RT：退件标准产品；EP：深圳机场快运",
+          "type": "string"
+        },
+        {
+          "name": "pieces",
+          "required": "0",
+          "desc": "件数",
+          "example": "2",
+          "defaultValue": "",
+          "constraint": "数值：0~1000",
+          "type": "number"
+        },
+        {
+          "name": "length",
+          "required": "0",
+          "desc": "包裹长度,默认1",
+          "example": "1.364",
+          "defaultValue": "1",
+          "constraint": "数值：0-10000.000",
+          "type": "number"
+        },
+        {
+          "name": "width",
+          "required": "0",
+          "desc": "包裹宽度,默认1",
+          "example": "4.224",
+          "defaultValue": "1",
+          "constraint": "数值：0-10000.000",
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "required": "0",
+          "desc": "包裹高度,默认1",
+          "example": "2.457",
+          "defaultValue": "1",
+          "constraint": "数值：0-10000.000",
+          "type": "number"
+        },
+        {
+          "name": "size_unit",
+          "required": "0",
+          "desc": "包裹尺寸单位",
+          "example": "cm",
+          "defaultValue": "cm",
+          "constraint": "枚举:CM 厘米 INCH 英寸",
+          "type": "string"
+        },
+        {
+          "name": "origin",
+          "required": "0",
+          "desc": "计费地点(云途默认:YT-SZ ）",
+          "example": "YT-SZ",
+          "defaultValue": "YT-SZ",
+          "constraint": "长度：1-20",
+          "type": "string"
+        }
+      ],
+      "body": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object",
+        "properties": {},
+        "defaultValue": ""
+      }
+    },
+    "orderCreate": {
+      "id": "1659033029213650946",
+      "name": "单票寄件",
+      "method": "POST",
+      "path": "/v1/order/package/create",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [],
+      "body": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object",
+        "properties": {
+          "product_code": {
+            "type": "string",
+            "description": "物流产品编码",
+            "minLength": 1,
+            "maxLength": 50,
+            "example": "THPHR",
+            "constraint": "长度：1-50 (<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1661203567127715841'>物流产品编码</a>)"
+          },
+          "receiver": {
+            "type": "object",
+            "properties": {
+              "first_name": {
+                "type": "string",
+                "description": "收件人名",
+                "minLength": 1,
+                "maxLength": 50,
+                "example": "Mihatla",
+                "constraint": "长度：1-50"
+              },
+              "last_name": {
+                "type": "string",
+                "description": "收件人姓",
+                "example": " Hxistea",
+                "constraint": "长度：0-50"
+              },
+              "country_code": {
+                "type": "string",
+                "description": "国家/地区二字简码",
+                "minLength": 1,
+                "maxLength": 2,
+                "example": "DE",
+                "constraint": "长度：2 (<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1651110891086958594'>国家二字码</a>)"
+              },
+              "province": {
+                "type": "string",
+                "description": "省州",
+                "minLength": 0,
+                "maxLength": 50,
+                "example": "Germania",
+                "constraint": "长度：0-50"
+              },
+              "city": {
+                "type": "string",
+                "description": "城市",
+                "minLength": 0,
+                "maxLength": 50,
+                "example": "Bad Bentheim",
+                "constraint": "长度：0-50"
+              },
+              "address_lines": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "地址段",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "example": "",
+                  "constraint": ""
+                },
+                "description": "地址段，1-3行",
+                "minItems": 1,
+                "maxItems": 3,
+                "example": "\"Schuttorfer Str. 17   net, App. net\"",
+                "constraint": "最小数量: 1最大数量: 3 item 类型: string 单个长度：1-200"
+              },
+              "postal_code": {
+                "type": "string",
+                "description": "邮编",
+                "minLength": 1,
+                "maxLength": 20,
+                "example": "48455",
+                "constraint": "长度：1-20"
+              },
+              "phone_number": {
+                "type": "string",
+                "description": "联系电话",
+                "minLength": 1,
+                "maxLength": 50,
+                "example": "491771417870",
+                "constraint": "长度：1-50"
+              },
+              "company": {
+                "type": "string",
+                "description": "公司名",
+                "minLength": 0,
+                "maxLength": 50,
+                "example": "damaiwang Ltd.",
+                "constraint": "长度：0-50"
+              },
+              "email": {
+                "type": "string",
+                "description": "邮箱地址",
+                "minLength": 0,
+                "maxLength": 100,
+                "example": "oms@yunexpress.com",
+                "constraint": "format: email 长度：0-100"
+              },
+              "certificate_code": {
+                "type": "string",
+                "description": "证件信息值",
+                "minLength": 0,
+                "maxLength": 100,
+                "example": "S6EFCQKAVFDYCMT9",
+                "constraint": "长度：0-50"
+              },
+              "certificate_type": {
+                "type": "string",
+                "description": "证件类型",
+                "minLength": 0,
+                "maxLength": 20,
+                "example": "ID",
+                "constraint": "长度：0-3"
+              },
+              "short_address": {
+                "type": "string",
+                "title": "",
+                "description": "短地址",
+                "constraint": "最大长度200,沙特国家最大长度为8，并且必填"
+              },
+              "house_number": {
+                "type": "string",
+                "title": "",
+                "description": "门牌号",
+                "constraint": "长度：0-50"
+              }
+            },
+            "required": [
+              "country_code",
+              "city",
+              "address_lines",
+              "postal_code",
+              "first_name"
+            ],
+            "description": "订单收件人"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "type": "number",
+                  "description": "包裹重量",
+                  "minimum": 0.001,
+                  "maximum": 10000,
+                  "constraint": "数值：0.001-10000.000",
+                  "example": "6.789"
+                },
+                "length": {
+                  "type": "number",
+                  "description": "包裹长度 默认1",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "constraint": "数值：0-10000.000",
+                  "example": "1.240",
+                  "defaultValue": "1"
+                },
+                "width": {
+                  "type": "number",
+                  "description": "包裹宽度 默认1",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "constraint": "数值：0-10000.000",
+                  "example": "2.280",
+                  "defaultValue": "1"
+                },
+                "height": {
+                  "type": "number",
+                  "description": "包裹高度 默认1",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "constraint": "数值：0-10000.000",
+                  "example": "5.080",
+                  "defaultValue": "1"
+                }
+              },
+              "required": [
+                "weight"
+              ],
+              "description": "订单包裹信息"
+            },
+            "description": "订单包裹信息",
+            "example": ""
+          },
+          "declaration_info": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "quantity": {
+                  "type": "integer",
+                  "description": "申报信息数量",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "constraint": "数值：1-10000",
+                  "example": "12"
+                },
+                "unit_price": {
+                  "type": "number",
+                  "description": "申报价格(FOB价),用于目的国进口清关",
+                  "minimum": 1,
+                  "maximum": 1000000,
+                  "constraint": "数值：0.01-1000000.00",
+                  "example": "1.67"
+                },
+                "unit_weight": {
+                  "type": "number",
+                  "description": "申报信息单重",
+                  "minimum": 1,
+                  "maximum": 1000000,
+                  "constraint": "数值：0.001-1000000.000",
+                  "example": "1.456"
+                },
+                "name_local": {
+                  "type": "string",
+                  "description": "申报信息名称(进口）",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "example": "旅行包",
+                  "constraint": "长度：0-50"
+                },
+                "sku_code": {
+                  "type": "string",
+                  "description": "申报信息代码(sku号)，当存在多个包裹信息时，该字段必填",
+                  "minLength": 0,
+                  "maxLength": 100,
+                  "example": "2-1-ZL0720-026-L-black",
+                  "constraint": "长度：0-50 有值时需满足唯一性"
+                },
+                "name_en": {
+                  "type": "string",
+                  "description": "申报信息名称(出口)",
+                  "minLength": 0,
+                  "maxLength": 50,
+                  "example": "Travel Bags",
+                  "constraint": "长度：1-50",
+                  "defaultValue": ""
+                },
+                "hs_code": {
+                  "type": "string",
+                  "description": "hs海关编码",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "example": "4202210000",
+                  "constraint": "长度：0-50"
+                },
+                "sales_url": {
+                  "type": "string",
+                  "description": "销售url 产品地址 http(https)://",
+                  "minLength": 0,
+                  "maxLength": 200,
+                  "example": "http://www.yunexpress.cn",
+                  "constraint": "长度：0-200"
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "币种 默认USD",
+                  "minLength": 0,
+                  "maxLength": 3,
+                  "example": "USD",
+                  "constraint": "长度：0-3",
+                  "defaultValue": "USD"
+                },
+                "material": {
+                  "type": "string",
+                  "description": "材质",
+                  "minLength": 0,
+                  "maxLength": 50,
+                  "example": "Glass",
+                  "constraint": "长度：0-50"
+                },
+                "purpose": {
+                  "type": "string",
+                  "description": "用途",
+                  "minLength": 0,
+                  "maxLength": 50,
+                  "example": "Daily use",
+                  "constraint": "长度：0-50"
+                },
+                "brand": {
+                  "type": "string",
+                  "description": "品牌",
+                  "minLength": 0,
+                  "maxLength": 50,
+                  "example": "Nike",
+                  "constraint": "长度：0-50"
+                },
+                "spec": {
+                  "type": "string",
+                  "description": "规格",
+                  "minLength": 0,
+                  "maxLength": 50,
+                  "example": "34×24×12",
+                  "constraint": "长度：0-50"
+                },
+                "model": {
+                  "type": "string",
+                  "description": "型号",
+                  "minLength": 0,
+                  "maxLength": 50,
+                  "example": "iPhone 14 128G",
+                  "constraint": "长度：0-50"
+                },
+                "remark": {
+                  "type": "string",
+                  "description": "备注",
+                  "minLength": 0,
+                  "maxLength": 100,
+                  "example": "remark",
+                  "constraint": "长度：0-100"
+                },
+                "manufacturer_id": {
+                  "type": "string",
+                  "title": "",
+                  "description": "制造商ID;生产商标识;",
+                  "constraint": "长度：0-50"
+                },
+                "manufacturer_name": {
+                  "type": "string",
+                  "title": "",
+                  "description": "制造商公司名称"
+                },
+                "manufacturer_address": {
+                  "type": "string",
+                  "title": "",
+                  "description": "制造商公司街道地址"
+                },
+                "manufacturer_city": {
+                  "type": "string",
+                  "title": "",
+                  "description": "制造商公司城市"
+                },
+                "manufacturer_province": {
+                  "type": "string",
+                  "title": "",
+                  "description": "制造商公司省州"
+                },
+                "manufacturer_country": {
+                  "type": "string",
+                  "title": "",
+                  "description": "制造商公司国家"
+                },
+                "manufacturer_postalcode": {
+                  "type": "string",
+                  "title": "",
+                  "description": "制造商公司邮编"
+                },
+                "fabric_creation_method": {
+                  "type": "string",
+                  "title": "",
+                  "description": "织造方式 K:针织,W:梭织"
+                },
+                "selling_price": {
+                  "type": "number",
+                  "defaultValue": "",
+                  "description": "成交价,用于出口报关"
+                },
+                "origin_country": {
+                  "type": "string",
+                  "title": "",
+                  "description": "原产国"
+                },
+                "mpid": {
+                  "type": "string",
+                  "title": "",
+                  "description": "商家产品标识码 用英文逗号“,”分隔，单个标识码长度不能超过 70",
+                  "constraint": "长度：0-2350"
+                },
+                "nspid": {
+                  "type": "string",
+                  "title": "",
+                  "description": "非标准化制造商产品标识码 用英文逗号“,”分隔，单个标识码长度不能超过 70",
+                  "constraint": "长度：0-2350"
+                },
+                "spid": {
+                  "type": "string",
+                  "title": "",
+                  "description": "标准化制造商产品标识码 用英文逗号“,”分隔，单个标识码长度不能超过 70",
+                  "constraint": "长度：0-2350"
+                },
+                "is_cspc": {
+                  "type": "boolean",
+                  "description": "是否cspc监管货",
+                  "constraint": ""
+                },
+                "cpsc_certifier_id": {
+                  "type": "string",
+                  "title": "",
+                  "description": "进口商识别码(CPSC)",
+                  "constraint": "长度：0-200"
+                },
+                "cpsc_product_id": {
+                  "type": "string",
+                  "title": "",
+                  "description": "产品识别码(CPSC)",
+                  "constraint": "长度：0-200"
+                },
+                "cpsc_version_id": {
+                  "type": "string",
+                  "title": "",
+                  "description": "证书版本标识(CPSC)",
+                  "constraint": "长度：0-200"
+                },
+                "cpsc_intended_use_code": {
+                  "type": "string",
+                  "title": "",
+                  "description": "用途代码(CPSC)",
+                  "constraint": "长度：0-200"
+                },
+                "is_eudr": {
+                  "type": "boolean",
+                  "description": "是否属于EUDR监管产品"
+                },
+                "eudr_code": {
+                  "type": "string",
+                  "title": "",
+                  "description": "EUDR编号,多个用英文逗号\",\"隔开",
+                  "constraint": "长度：0-1000",
+                  "example": ""
+                }
+              },
+              "required": [
+                "quantity",
+                "unit_price",
+                "unit_weight",
+                "name_en"
+              ],
+              "description": "申报信息"
+            },
+            "description": "申报信息",
+            "minItems": 1,
+            "constraint": "最小数量: 1 item 类型: object"
+          },
+          "customer_order_number": {
+            "type": "string",
+            "description": "客户唯一订单号，为空时系统自动按规则生成",
+            "minLength": 0,
+            "maxLength": 50,
+            "example": "LZ6XM4N1ML",
+            "defaultValue": "",
+            "constraint": "长度：0-50"
+          },
+          "extra_services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "extra_code": {
+                  "type": "string",
+                  "description": "订单附加服务代码",
+                  "minLength": 0,
+                  "maxLength": 20,
+                  "defaultValue": "",
+                  "example": "A0",
+                  "constraint": "长度：0-20 (<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1651110943536730113'>订单附加服务表</a>)"
+                },
+                "extra_value": {
+                  "type": "string",
+                  "description": "订单附加服务代码对应值",
+                  "minLength": 0,
+                  "maxLength": 128,
+                  "example": "请见订单附加服务表",
+                  "constraint": "长度：0-128"
+                },
+                "extra_cost": {
+                  "type": "number",
+                  "description": "额外服务金额"
+                }
+              },
+              "required": [
+                "extra_code"
+              ],
+              "description": "订单附加服务",
+              "constraint": ""
+            },
+            "description": "订单附加服务",
+            "constraint": "最小数量:0 item 类型: object"
+          },
+          "order_numbers": {
+            "type": "object",
+            "properties": {
+              "waybill_number": {
+                "type": "string",
+                "description": "运单号 为空时系统自动分配 ，不为空需要满足云途单号规则",
+                "minLength": 0,
+                "maxLength": 50,
+                "constraint": "长度：0-50",
+                "example": "YT2229521272164446"
+              },
+              "platform_order_number": {
+                "type": "string",
+                "description": "平台单号，非平台客户可忽略该值 ",
+                "minLength": 0,
+                "maxLength": 50,
+                "constraint": "长度：0-50",
+                "example": "JOOM-LZ6XM4N1ML"
+              },
+              "tracking_number": {
+                "type": "string",
+                "description": "包裹跟踪号 ，若不使用末端运输的订单需要提供该号码",
+                "minLength": 0,
+                "maxLength": 50,
+                "constraint": "长度：0-50",
+                "example": "LB3689756215684"
+              },
+              "reference_numbers": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "引用单号",
+                  "minLength": 0,
+                  "maxLength": 50
+                },
+                "description": "引用单号，需要定位该订单的其它引用单号",
+                "minItems": 0,
+                "maxItems": 5,
+                "constraint": "item 最小数量: 0，最大数量：5 单个字串长度：0-50",
+                "example": "2245695610"
+              }
+            },
+            "description": "订单号码集合",
+            "required": [],
+            "example": ""
+          },
+          "sender": {
+            "type": "object",
+            "properties": {
+              "first_name": {
+                "type": "string",
+                "description": "发件人名",
+                "minLength": 1,
+                "maxLength": 50,
+                "defaultValue": "",
+                "example": "Mihatla",
+                "constraint": "长度：1-50"
+              },
+              "last_name": {
+                "type": "string",
+                "description": "发件人姓",
+                "example": "Hxistea",
+                "constraint": "长度：0-50"
+              },
+              "country_code": {
+                "type": "string",
+                "description": "国家/地区二字简码",
+                "minLength": 1,
+                "maxLength": 2,
+                "example": "DE",
+                "constraint": "长度：2 (<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1651110891086958594'>国家二字码</a>)"
+              },
+              "province": {
+                "type": "string",
+                "description": "省州",
+                "minLength": 0,
+                "maxLength": 50,
+                "example": "Germania",
+                "constraint": "长度：0-50"
+              },
+              "city": {
+                "type": "string",
+                "description": "城市",
+                "minLength": 0,
+                "maxLength": 50,
+                "example": "Bad Bentheim",
+                "constraint": "长度：0-50"
+              },
+              "address_lines": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "地址段",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "example": "",
+                  "constraint": ""
+                },
+                "description": "地址段，1-3行",
+                "minItems": 1,
+                "maxItems": 3,
+                "example": "Schuttorfer Str. 17   net, App. net",
+                "constraint": "最小数量: 1最大数量: 3 item 类型: string 单个长度：1-200"
+              },
+              "postal_code": {
+                "type": "string",
+                "description": "邮编",
+                "minLength": 1,
+                "maxLength": 20,
+                "example": "48455",
+                "constraint": "长度：1-20"
+              },
+              "phone_number": {
+                "type": "string",
+                "description": "联系电话",
+                "minLength": 1,
+                "maxLength": 50,
+                "example": "491771417870",
+                "constraint": "长度：1-50"
+              },
+              "company": {
+                "type": "string",
+                "description": "公司名",
+                "minLength": 0,
+                "maxLength": 50,
+                "example": "damaiwang Ltd.",
+                "constraint": "长度：0-50"
+              },
+              "email": {
+                "type": "string",
+                "description": "邮箱地址",
+                "minLength": 0,
+                "maxLength": 100,
+                "example": "oms@yunexpress.com",
+                "constraint": "format: email 长度：0-100"
+              },
+              "certificate_code": {
+                "type": "string",
+                "description": "证件信息值",
+                "minLength": 0,
+                "maxLength": 100,
+                "example": "S6EFCQKAVFDYCMT9",
+                "constraint": "长度：0-50"
+              },
+              "certificate_type": {
+                "type": "string",
+                "description": "证件类型",
+                "minLength": 0,
+                "maxLength": 20,
+                "example": "ID",
+                "constraint": "长度：0-3"
+              },
+              "usci_code": {
+                "type": "string",
+                "title": "",
+                "description": "营业执照上的统一社会信用代码",
+                "constraint": "长度：1-50"
+              },
+              "house_number": {
+                "type": "string",
+                "title": "",
+                "description": "门牌号",
+                "constraint": "长度：0-50"
+              }
+            },
+            "required": [
+              "country_code",
+              "province",
+              "city",
+              "address_lines",
+              "postal_code",
+              "phone_number",
+              "first_name"
+            ],
+            "description": "订单发件人"
+          },
+          "customs_number": {
+            "type": "object",
+            "properties": {
+              "tax_number": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 100,
+                "description": "增值税号",
+                "example": "FRCN921108981",
+                "constraint": "长度：0-100"
+              },
+              "ioss_code": {
+                "type": "string",
+                "description": "欧盟IOSS 税号代码，需前置申请生成代码",
+                "minLength": 0,
+                "maxLength": 128,
+                "example": "IOSS211761639150000199776",
+                "constraint": "长度：0-100"
+              },
+              "vat_code": {
+                "type": "string",
+                "description": "VAT 税号代码，需前置申请生成代码",
+                "minLength": 0,
+                "maxLength": 128,
+                "example": "VAT211761239150000199776",
+                "constraint": "长度：0-100"
+              },
+              "eori_number": {
+                "type": "string",
+                "description": "欧盟税号",
+                "minLength": 0,
+                "maxLength": 100,
+                "example": "QWGZNXLYNZQYCCRG",
+                "constraint": "长度：0-100"
+              }
+            },
+            "description": "清关税号，提供目标国家对应的清关税号",
+            "required": []
+          },
+          "platform_account_code": {
+            "type": "string",
+            "description": "平台子帐号代码(平台真实客户代码),为空时结算帐号为平台",
+            "minLength": 0,
+            "maxLength": 20,
+            "example": "CN00001",
+            "constraint": "长度：0-20"
+          },
+          "source_code": {
+            "type": "string",
+            "description": "订单来源代码，只有ERP或者平台客户需要明确该字段",
+            "minLength": 0,
+            "maxLength": 25,
+            "defaultValue": "",
+            "example": "YT",
+            "constraint": "长度：0-10"
+          },
+          "sensitive_type": {
+            "type": "string",
+            "description": "特殊货品类型  1枚举: W 包裹,D 文件,F 分单,L 信封",
+            "enum": [
+              "W 包裹",
+              "D 文件",
+              "F 分单",
+              "L 信封"
+            ],
+            "minLength": 0,
+            "maxLength": 1,
+            "constraint": "枚举: W 包裹,D 文件,F 分单,L 信封",
+            "example": "W",
+            "defaultValue": "W"
+          },
+          "label_type": {
+            "type": "string",
+            "description": "期望的标签类型 PDF、ZPL、PNG",
+            "maxLength": 5,
+            "minLength": 0,
+            "constraint": "枚举:PDF、ZPL、PNG",
+            "defaultValue": "",
+            "example": "PDF"
+          },
+          "weight_unit": {
+            "type": "string",
+            "description": "包裹重量单位 默认KG(KG、G)",
+            "minLength": 0,
+            "maxLength": 5,
+            "constraint": "枚举:KG 千克  G 克  LBS 磅",
+            "defaultValue": "KG",
+            "example": "KG"
+          },
+          "size_unit": {
+            "type": "string",
+            "description": "包裹尺寸单位 默认CM(CM|INCH)",
+            "minLength": 0,
+            "maxLength": 5,
+            "constraint": "枚举:CM 厘米 INCH 英寸",
+            "defaultValue": "CM",
+            "example": "CM"
+          },
+          "dangerous_goods_type": {
+            "type": "string",
+            "title": "",
+            "defaultValue": "",
+            "example": "",
+            "description": "货物涉及危险品需申报危险品类型，例 如：810，参考【危险品代码表】",
+            "constraint": "长度：0-30  (<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1768558696987316225'>危险产品代码表</a>)"
+          },
+          "platform": {
+            "type": "object",
+            "properties": {
+              "platform_name": {
+                "type": "string",
+                "title": "",
+                "description": "平台名称",
+                "constraint": "长度：1-50"
+              },
+              "province": {
+                "type": "string",
+                "title": "",
+                "description": "洲省",
+                "constraint": "长度：1-50"
+              },
+              "address": {
+                "type": "string",
+                "title": "",
+                "description": "地址",
+                "constraint": "长度：1-200"
+              },
+              "postal_code": {
+                "type": "string",
+                "title": "",
+                "description": "邮编",
+                "constraint": "长度：1-20"
+              },
+              "phone_number": {
+                "type": "string",
+                "title": "",
+                "description": "联系电话",
+                "constraint": "长度：1-50"
+              },
+              "email": {
+                "type": "string",
+                "title": "",
+                "description": "邮箱",
+                "constraint": "长度：1-100"
+              },
+              "sale_platform_url": {
+                "type": "string",
+                "title": "",
+                "description": "平台链接"
+              },
+              "goods_type": {
+                "type": "string",
+                "title": "",
+                "description": "货物类型 W:网购货物,F:FS货物,O:其他货物"
+              },
+              "platform_code": {
+                "type": "string",
+                "title": "",
+                "description": "平台代码",
+                "constraint": "长度：1-50"
+              }
+            },
+            "description": "平台信息"
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "pay_platform": {
+                "type": "string",
+                "title": "",
+                "description": "支付平台"
+              },
+              "pay_account": {
+                "type": "string",
+                "title": "",
+                "description": "支付平台账号"
+              },
+              "pay_transaction": {
+                "type": "string",
+                "title": "",
+                "description": "支付交易号"
+              }
+            },
+            "description": "支付信息"
+          },
+          "point_relais_num": {
+            "type": "string",
+            "title": "",
+            "description": "自提点编码",
+            "constraint": "最大长度：1000 由自提点编码和渠道代码加密然后base64组成"
+          },
+          "manufacture_sales_name": {
+            "type": "string",
+            "title": "",
+            "constraint": "长度：1-255",
+            "description": "生产销售单位"
+          },
+          "credit_code": {
+            "type": "string",
+            "title": "",
+            "description": "统一社会信用代码",
+            "constraint": "长度：1-40"
+          },
+          "customer_label": {
+            "type": "string",
+            "title": "",
+            "description": "客户自传面单链接",
+            "constraint": "长度：0-500"
+          }
+        },
+        "required": [
+          "product_code",
+          "packages",
+          "declaration_info",
+          "receiver"
+        ]
+      }
+    },
+    "orderInfo": {
+      "id": "1659006512874094594",
+      "name": "查询运单详情",
+      "method": "GET",
+      "path": "/v1/order/info/get",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [
+        {
+          "required": "1",
+          "name": "order_number",
+          "desc": "单号（支持运单号、客户单号、跟踪号）",
+          "example": "YT2231431267000001",
+          "constraint": "长度：1-50",
+          "type": "string"
+        }
+      ],
+      "body": {}
+    },
+    "label": {
+      "id": "1659094586882752513",
+      "name": "获取运单标签",
+      "method": "GET",
+      "path": "/v1/order/label/get",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [
+        {
+          "required": "1",
+          "name": "order_number",
+          "desc": "单号（支持运单号、客户单号、跟踪号）",
+          "example": "YT2231431267000001",
+          "constraint": "最大数量：1 ",
+          "type": "string"
+        }
+      ],
+      "body": {}
+    },
+    "cancel": {
+      "id": "1659088998631178242",
+      "name": "撤销运单",
+      "method": "POST",
+      "path": "/v1/order/cancel",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [],
+      "body": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object",
+        "properties": {
+          "waybill_number": {
+            "type": "string",
+            "description": "运单号",
+            "minLength": 1,
+            "maxLength": 50,
+            "constraint": "长度：1-50",
+            "example": "YT2229521272164446"
+          }
+        },
+        "required": [
+          "waybill_number"
+        ]
+      }
+    },
+    "trackInfo": {
+      "id": "1659096723134054402",
+      "name": "查询运单轨迹",
+      "method": "GET",
+      "path": "/v1/track-service/info/get",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [
+        {
+          "required": "1",
+          "name": "order_number",
+          "desc": "单号（支持运单号、客户单号、跟踪号三者之一），不支持模糊搜索",
+          "example": "YT2231431267000001",
+          "constraint": "长度：1-50",
+          "type": "string"
+        }
+      ],
+      "body": {}
+    },
+    "trackAll": {
+      "id": "1860940741086253121",
+      "name": "查询运单轨迹（查询全程轨迹）",
+      "method": "GET",
+      "path": "/v1/track-service/getAllForOPenApi",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [
+        {
+          "required": "1",
+          "name": "order_number",
+          "desc": "单号--支持运单号、客户单号、跟踪单号",
+          "example": ""
+        }
+      ],
+      "body": {}
+    },
+    "subscribeOrder": {
+      "id": "1659101004897681410",
+      "name": "按运单号订阅轨迹",
+      "method": "POST",
+      "path": "/v1/track-service/subscribe-by-order",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [],
+      "body": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object",
+        "properties": {
+          "waybill_numbers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "",
+              "example": "",
+              "constraint": ""
+            },
+            "description": "运单号集合,以英文逗号隔开",
+            "example": "[\"YT2229521272164446\",\"YT2229521272164447\"]",
+            "constraint": "云途运单号数量最大支持50"
+          },
+          "subscribe_type": {
+            "type": "string",
+            "description": "轨迹订阅模式",
+            "defaultValue": "",
+            "example": "F",
+            "constraint": "枚举： A：全程轨迹  F：头程轨迹(国内轨迹)  L：末端轨迹(国外派送轨迹) N：隐藏轨迹(不显示任何轨迹)  EL：电子预报信息+末端轨迹 ANC：全程轨迹(不含下单轨迹)"
+          },
+          "query_type": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "",
+              "defaultValue": "",
+              "example": ""
+            },
+            "description": "单号订阅查询模式",
+            "example": "Y",
+            "defaultValue": "全部",
+            "constraint": "枚举： C：订单号 Y：运单号 T：跟踪号"
+          }
+        },
+        "required": [
+          "waybill_numbers",
+          "subscribe_type"
+        ],
+        "description": ""
+      }
+    },
+    "unsubscribeOrder": {
+      "id": "1659103817333702657",
+      "name": "按运单号取消轨迹订阅",
+      "method": "POST",
+      "path": "/v1/track-service/unsubscribe-by-order",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [],
+      "body": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object",
+        "properties": {
+          "waybill_numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "云途运单号集合，运单号数量最大支持50",
+            "example": "[\"YT2229521272164446\",\"YT2229521272164447\"]",
+            "constraint": "运单号数量最大支持50"
+          }
+        },
+        "required": [
+          "waybill_numbers"
+        ]
+      }
+    },
+    "getSubscribeOrder": {
+      "id": "1659104884893122562",
+      "name": "获取按运单号轨迹订阅的数据",
+      "method": "GET",
+      "path": "/v1/track-service/subscribe-by-order/get",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [
+        {
+          "name": "waybill_numbers",
+          "required": "1",
+          "desc": "运单号集合，以英文逗号隔开",
+          "example": "[\"YT2229521272164446\",\"YT2229521272164447\"]",
+          "defaultValue": "",
+          "constraint": "运单号数量最大支持50",
+          "type": "string"
+        }
+      ],
+      "body": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "subscribeShipping": {
+      "id": "1659152846092468226",
+      "name": "按物流产品订阅轨迹",
+      "method": "POST",
+      "path": "/v1/track-service/subscribe-by-shipping",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [],
+      "body": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object",
+        "properties": {
+          "subscribe_products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_code": {
+                  "type": "string",
+                  "description": "物流产品编码",
+                  "constraint": "长度：1-50",
+                  "defaultValue": "",
+                  "example": "THPHR"
+                },
+                "country_codes": {
+                  "type": "array",
+                  "description": "国家/地区二字简码集合",
+                  "items": {
+                    "type": "string"
+                  },
+                  "constraint": "空默认所有国家/地区(<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1651110891086958594'>国家二字码</a>)",
+                  "defaultValue": "",
+                  "example": ""
+                }
+              },
+              "required": [
+                "product_code"
+              ]
+            },
+            "description": "物流产品集合",
+            "example": "",
+            "constraint": "最大支持50"
+          },
+          "subscribe_type": {
+            "type": "string",
+            "description": "轨迹订阅模式",
+            "constraint": "枚举： A：全程轨迹  F：头程轨迹(国内轨迹)  L：末端轨迹(国外派送轨迹) N：隐藏轨迹(不显示任何轨迹)  EL：电子预报信息+末端轨迹 ANC：全程轨迹(不含下单轨迹)",
+            "example": "F"
+          },
+          "query_type": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "单号查询模式",
+              "constraint": ""
+            },
+            "description": "单号查询模式",
+            "constraint": "枚举： C：订单号 Y：运单号 T：跟踪号",
+            "example": "Y",
+            "defaultValue": "全部"
+          }
+        },
+        "required": [
+          "subscribe_products",
+          "subscribe_type"
+        ]
+      }
+    },
+    "unsubscribeShipping": {
+      "id": "1659364516941234178",
+      "name": "按物流产品取消轨迹订阅",
+      "method": "POST",
+      "path": "/v1/track-service/unsubscribe-by-shipping",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [],
+      "body": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object",
+        "properties": {
+          "subscribe_products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_code": {
+                  "type": "string",
+                  "description": "物流产品编码",
+                  "constraint": "长度：1-50",
+                  "example": "VNZX0001"
+                },
+                "country_codes": {
+                  "type": "array",
+                  "description": "国家或地区二字编码集合",
+                  "items": {
+                    "type": "string"
+                  },
+                  "constraint": "空默认所有国家/地区(<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1651110891086958594'>国家二字码</a>)",
+                  "example": "[\"CN\"]"
+                }
+              },
+              "required": [
+                "product_code"
+              ]
+            },
+            "description": "物流产品集合",
+            "constraint": "最大支持50",
+            "example": ""
+          }
+        },
+        "required": [
+          "subscribe_products"
+        ]
+      }
+    },
+    "getSubscribeShipping": {
+      "id": "1661202427904417794",
+      "name": "获取物流产品订阅轨迹的数据",
+      "method": "GET",
+      "path": "/v1/track-service/subscribe-by-shipping/get",
+      "sbxUrl": "https://openapi-sbx.yunexpress.cn",
+      "prodUrl": "https://openapi.yunexpress.cn",
+      "query": [
+        {
+          "name": "product_code",
+          "required": "1",
+          "desc": "物流产品编码",
+          "example": "THPHR",
+          "defaultValue": "",
+          "constraint": "长度: 1-50(<a href='https://open.yunexpress.cn/openApi/doc?type=article&mid=1651108581694787586&pid=1651110196908675073&id=1661203567127715841'>物流产品编码</a>)",
+          "type": "string"
+        }
+      ],
+      "body": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object",
+        "properties": {}
+      }
+    }
+  }
+}

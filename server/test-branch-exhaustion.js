@@ -459,6 +459,22 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/logistics/ratecard/import', { csv: '' });
   setValid('POST', '/api/logistics/ratecard', {});
   setValid('POST', '/api/logistics/freight/quote', { weightKg: 1, toCountry: 'US' });
+  setValid('GET', '/api/logistics/yunexpress/credentials', null);
+  setValid('POST', '/api/logistics/yunexpress/credentials', { environment: 'branch-invalid-env', appId: 'branch-app', appSecret: 'branch-secret', sourceKey: 'branch-src' });
+  setValid('POST', '/api/logistics/yunexpress/verify', {});
+  setValid('POST', '/api/logistics/yunexpress/products', { country_code: 'US' });
+  setValid('POST', '/api/logistics/yunexpress/price', { country_code: 'US', weight: 1 });
+  setValid('POST', '/api/logistics/yunexpress/order', { product_code: 'BRANCH', receiver: {}, packages: [{}], declaration_info: [{}] });
+  setValid('POST', '/api/logistics/yunexpress/order-info', { order_number: 'BRANCH-NO-SUCH' });
+  setValid('POST', '/api/logistics/yunexpress/label', { order_number: 'BRANCH-NO-SUCH' });
+  setValid('POST', '/api/logistics/yunexpress/cancel', { waybill_number: 'BRANCH-NO-SUCH' });
+  setValid('POST', '/api/logistics/yunexpress/track', { order_number: 'BRANCH-NO-SUCH' });
+  setValid('POST', '/api/logistics/yunexpress/subscribe/order', { waybill_numbers: ['BRANCH-NO-SUCH'], subscribe_type: 'F' });
+  setValid('POST', '/api/logistics/yunexpress/unsubscribe/order', { waybill_numbers: ['BRANCH-NO-SUCH'] });
+  setValid('POST', '/api/logistics/yunexpress/subscription/order', { waybill_numbers: 'BRANCH-NO-SUCH' });
+  setValid('POST', '/api/logistics/yunexpress/subscribe/shipping', { subscribe_products: [{ product_code: 'BRANCH' }], subscribe_type: 'N' });
+  setValid('POST', '/api/logistics/yunexpress/unsubscribe/shipping', { subscribe_products: [{ product_code: 'BRANCH' }] });
+  setValid('POST', '/api/logistics/yunexpress/subscription/shipping', { product_code: 'BRANCH-NO-SUCH' });
   setValid('GET', '/api/changes', null);
   setValid('POST', '/api/changes', { title: '分支变更', why: '回归', impact: '无', author: 'superadmin' });
   setValid('GET', '/api/changes/trace', null);
@@ -1662,6 +1678,134 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     ok('PingPong 官方认证适配器分支实测',
       t1.ok && t2.ok && t2.cached === true && !tBad.ok && tBad.code === 'PINGPONG_AUTH_FAILED' && !tNo.ok && tNo.code === 'NO_CREDENTIAL' &&
       pp.endpointFor('production', {}) === 'https://gateway.pingpongx.com' && pp.endpointFor('test', {}) === 'https://test-gateway.pingpongx.com');
+  }
+  {
+    // 云途物流官方适配器：纯函数 + 签名 fetch 替身覆盖主链路与异常分支
+    const yx = require('./yunexpress-api');
+    const yxv = require('./yunexpress-vault');
+    const yxOwner = 'yx-branch@example.test';
+    const yxCreds = { environment: 'sandbox', appId: 'BR-APP', appSecret: 'BR-SECRET', sourceKey: 'BR-SRC', defaultSender: { first_name: 'Branch', last_name: 'Sender', country_code: 'CN', province: 'Guangdong', city: 'Shenzhen', address_lines: ['Branch Road'], postal_code: '518000', phone_number: '13800000009' } };
+    ok('云途凭证加密库保存与解析分支实测', yxv.save(yxOwner, yxCreds).ok && yxv.getMasked(yxOwner).configured && yxv.resolve(yxOwner).appSecret === 'BR-SECRET' &&
+      !yxv.save('yx-branch-bad@example.test', { environment: 'sandbox', appId: 'BR-APP', appSecret: 'X', sourceKey: 'BR-SRC' }).ok &&
+      !yxv.save('yx-branch-other@example.test', { environment: 'sandbox', appId: 'BR-APP', appSecret: 'X', sourceKey: 'BR-SRC' }).ok && yxv.getMasked('yx-branch-none@example.test').configured === false);
+    const yxEnv = { YUNEXPRESS_API_BASE: 'http://127.0.0.1:1' };
+    const yxFixed = { env: yxEnv, now: () => Date.now() };
+    ok('云途签名/查询串/常量分支实测', yx.signContent('1', 'POST', '/a', '{}') === 'body={}&date=1&method=POST&uri=/a' &&
+      yx.signContent('1', 'GET', '/a?b=1') === 'date=1&method=GET&uri=/a?b=1' &&
+      yx.signRequest('s', '1', 'POST', '/a', '{}') === require('crypto').createHmac('sha256', 's').update('body={}&date=1&method=POST&uri=/a', 'utf8').digest('base64') &&
+      yx.buildQueryString({ b: '2', a: '1', z: '' }) === 'a=1&b=2' &&
+      yx.getBase({ environment: 'sandbox' }, {}) === 'https://openapi-sbx.yunexpress.cn' &&
+      yx.getBase({ environment: 'production' }, {}) === 'https://openapi.yunexpress.cn' &&
+      yx.getBase({ environment: 'sandbox' }, { YUNEXPRESS_API_BASE: 'http://x/' }) === 'http://x');
+    const yxMode = { mode: 'ok', tokenCalls: 0 };
+    const yxResp = (url, init) => {
+      if (String(url).indexOf('/openapi/oauth2/token') >= 0) {
+        yxMode.tokenCalls++;
+        if (yxMode.mode === 'tok401') return { ok: false, status: 401, text: async () => '{"code":"0200412002","message":"bad"}' };
+        if (yxMode.mode === 'tok429') return { ok: false, status: 429, text: async () => '{"code":"0200429001","message":"rate"}' };
+        if (yxMode.mode === 'tok500') return { ok: false, status: 503, text: async () => '{"code":"0200503000","message":"down"}' };
+        if (yxMode.mode === 'tokBadJson') return { ok: true, status: 200, text: async () => 'not-json' };
+        if (yxMode.mode === 'tokEmpty') return { ok: true, status: 200, text: async () => '{"expiresIn":7200}' };
+        if (yxMode.mode === 'tokThrow') throw new Error('network');
+        return { ok: true, status: 200, text: async () => JSON.stringify({ accessToken: 'BR-TK-' + yxMode.tokenCalls, expiresIn: 7200 }) };
+      }
+      if (yxMode.mode === 'throw') throw new Error('net');
+      if (yxMode.mode === '429') return { ok: false, status: 429, text: async () => '{"code":"0200429001","message":"rate"}' };
+      if (yxMode.mode === '500') return { ok: false, status: 500, text: async () => '{"code":"0200503000","message":"down"}' };
+      if (yxMode.mode === 'auth') return { ok: false, status: 401, text: async () => '{"code":"0200401102","message":"sign"}' };
+      if (yxMode.mode === 'ip') return { ok: false, status: 403, text: async () => '{"code":"0200403001","message":"ip"}' };
+      if (yxMode.mode === 'perm') return { ok: false, status: 403, text: async () => '{"code":"0200403101","message":"perm"}' };
+      if (yxMode.mode === 'biz') return { ok: true, status: 200, text: async () => '{"success":false,"code":"101001","message":"Device not config"}' };
+      if (yxMode.mode === 'badjson') return { ok: true, status: 200, text: async () => 'not-json' };
+      if (yxMode.mode === 'expireonce') {
+        yxMode.mode = 'ok';
+        return { ok: false, status: 401, text: async () => '{"code":"0200401002","message":"token expired"}' };
+      }
+      const u = new URL(url);
+      if (u.pathname === yx.PATHS.orderCreate) {
+        const b = JSON.parse(init.body);
+        return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, t: 1, request_id: 'BR-REQ', result: { customer_order_number: b.customer_order_number || 'BR-AUTO', track_type: 'Y', waybill_number: 'YT-BR-1', tracking_number: 'LM-BR-1', bar_codes: 'B1', remote_area: 'N' } }) };
+      }
+      if (u.pathname === yx.PATHS.products) return { ok: true, status: 200, text: async () => '{"success":true,"detail":[{"product_code":"BRP","product_name":"Branch Product"}]}' };
+      if (u.pathname === yx.PATHS.priceTrial) return { ok: true, status: 200, text: async () => '{"success":true,"result":[{"product_code":"BRP","calculate_amount":1.5,"currency":"USD"}]}' };
+      if (u.pathname === yx.PATHS.orderInfo) return { ok: true, status: 200, text: async () => '{"success":true,"result":{"waybill_number":"YT-BR-1","customer_order_number":"BR-1","product_code":"BRP","tracking_number":"LM-BR-1","status":"已出库","pieces":1,"weight_unit":"KG","chargeWeight":0.5}}' };
+      if (u.pathname === yx.PATHS.label) return { ok: true, status: 200, text: async () => '{"success":true,"result":{"order_number":"YT-BR-1","url":"https://label.example.test/br.pdf","label_type":"PDF"}}' };
+      if (u.pathname === yx.PATHS.cancel) return { ok: true, status: 200, text: async () => '{"success":true,"result":null}' };
+      if (u.pathname === yx.PATHS.trackInfo || u.pathname === yx.PATHS.trackAll) return { ok: true, status: 200, text: async () => '{"success":true,"result":{"order_number":"YT-BR-1","package_status":"T","track_Info":{"waybill_number":"YT-BR-1","tracking_number":"LM-BR-1","customer_order_number":"BR-1","last_mile_name":"USPS","track_events":[{"process_time":"2026-12-20T00:00:00Z","process_content":"In transit","process_location":"SZ","track_node_code":"T1"}]}}}' };
+      if (u.pathname === yx.PATHS.subscribeOrder || u.pathname === yx.PATHS.unsubscribeOrder) return { ok: true, status: 200, text: async () => '{"success":true,"result":{"fail_waybill_numbers":[]}}' };
+      if (u.pathname === yx.PATHS.getSubscribeOrder) return { ok: true, status: 200, text: async () => '{"success":true,"result":{"order_subscribe_info":[{"waybill_number":"YT-BR-1","subscribe_type":"F"}]}}' };
+      if (u.pathname === yx.PATHS.subscribeShipping || u.pathname === yx.PATHS.unsubscribeShipping) return { ok: true, status: 200, text: async () => '{"success":true,"result":{"fail_product_codes":[]}}' };
+      if (u.pathname === yx.PATHS.getSubscribeShipping) return { ok: true, status: 200, text: async () => '{"success":true,"result":{"product_subscribe_info":[{"product_code":"BRP","subscribe_type":"N"}]}}' };
+      return { ok: false, status: 404, text: async () => '{}' };
+    };
+    const yxOpts = Object.assign({ fetchImpl: yxResp }, yxFixed);
+    yx.clearTokenCache();
+    const yxSample = { product_code: 'BRP', customer_order_number: 'BR-1', packages: [{ weight: 0.5, length: 10, width: 10, height: 10 }], receiver: { first_name: 'A', country_code: 'US', city: 'LA', address_lines: ['Line'], postal_code: '90001', phone_number: '1' }, declaration_info: [{ name_en: 'Item', quantity: 1, unit_price: 1, unit_weight: 0.1 }], label_type: 'PDF', sensitive_type: 'W' };
+    ok('云途官方 schema 分支实测', yx.validateBody('orderCreate', yxSample).ok && !yx.validateBody('orderCreate', {}).ok &&
+      !yx.validateBody('orderCreate', Object.assign({}, yxSample, { receiver: Object.assign({}, yxSample.receiver, { email: 'bad' }) })).ok &&
+      !yx.validateQuery('priceTrial', { country_code: 'US', weight: 0 }).ok &&
+      yx.validateQuery('priceTrial', { country_code: 'us', weight: '1.2', weight_unit: 'lb', size_unit: 'cm' }).ok &&
+      !yx.validateBody('subscribeOrder', { waybill_numbers: ['YT1'], subscribe_type: 'Z' }).ok &&
+      !yx.validateBody('subscribeShipping', { subscribe_products: [{ product_code: 'P', country_codes: ['BAD'] }], subscribe_type: 'N' }).ok);
+    const yxSchemaBad = [
+      yx.validateBody('orderCreate', Object.assign({}, yxSample, { packages: 'x' })),
+      yx.validateBody('orderCreate', Object.assign({}, yxSample, { packages: [{ weight: '0.5' }] })),
+      yx.validateBody('orderCreate', Object.assign({}, yxSample, { declaration_info: [{ name_en: 'A', quantity: 1.5, unit_price: 1, unit_weight: 0.1 }] })),
+      yx.validateBody('orderCreate', Object.assign({}, yxSample, { declaration_info: [{ name_en: 'A', quantity: 1, unit_price: 0, unit_weight: 0.1 }] })),
+      yx.validateBody('orderCreate', Object.assign({}, yxSample, { receiver: Object.assign({}, yxSample.receiver, { address_lines: [] }) })),
+      yx.validateBody('orderCreate', Object.assign({}, yxSample, { receiver: Object.assign({}, yxSample.receiver, { first_name: 'A\u0001' }) })),
+      yx.validateBody('orderCreate', Object.assign({}, yxSample, { declaration_info: [{ name_en: 'A', quantity: 1, unit_price: 1, unit_weight: 0.1, is_cspc: 'yes' }] })),
+      yx.validateBody('orderCreate', Object.assign({}, yxSample, { declaration_info: [{ name_en: 'A', quantity: 1, unit_price: 1, unit_weight: 0.1, fabric_creation_method: 'X' }] })),
+      yx.validateBody('orderCreate', Object.assign({}, yxSample, { weight_unit: 'TON', size_unit: 'M' })),
+      yx.validateBody('subscribeShipping', { subscribe_products: [{ product_code: 'P', country_codes: ['US'] }], subscribe_type: 'N', query_type: ['X'] }),
+      yx.validateBody('subscribeOrder', { waybill_numbers: 'YT1', subscribe_type: 'F' }),
+      yx.validateBody('unsubscribeShipping', { subscribe_products: 'x' }),
+      yx.validateQuery('priceTrial', { country_code: 'US', weight: 1, package_type: 'X' }),
+      yx.validateQuery('priceTrial', { country_code: 'USA', weight: 1 }),
+      yx.validateQuery('getSubscribeOrder', {}),
+      yx.validateQuery('getSubscribeShipping', {}),
+      yx.validateQuery('label', { order_number: 'x'.repeat(51) }),
+      yx.validateBody('cancel', { waybill_number: 'x'.repeat(51) })
+    ];
+    ok('云途 schema 错误分支覆盖', yxSchemaBad.every(r => !r.ok), yxSchemaBad.map(r => r.ok).join(','));
+    const yxVa = await yx.verifyAccount(yxOwner, yxOpts);
+    ok('云途授权验证分支实测', yxVa.ok && yxVa.verified === true && yxVa.environment === 'sandbox');
+    yx.clearTokenCache(); yxMode.mode = 'tok401';
+    ok('云途令牌 401 分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_AUTH_FAILED');
+    yxMode.mode = 'tok429'; ok('云途令牌 429 分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_RATE_LIMITED');
+    yxMode.mode = 'tok500'; ok('云途令牌 503 分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_UNAVAILABLE');
+    yxMode.mode = 'tokBadJson'; ok('云途令牌坏响应分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_UNAVAILABLE');
+    yxMode.mode = 'tokEmpty'; ok('云途令牌缺 accessToken 分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_AUTH_FAILED');
+    yxMode.mode = 'tokThrow'; ok('云途令牌网络异常分支', (await yx.getAccessToken({ environment: 'sandbox', appId: 'A', appSecret: 'B', sourceKey: 'C' }, Object.assign({}, yxOpts, { force: true }))).code === 'YUNEXPRESS_UNAVAILABLE');
+    yxMode.mode = 'ok'; yx.clearTokenCache();
+    const yxP = await yx.listProducts(yxOwner, { country_code: 'US' }, yxOpts);
+    const yxPr = await yx.trialFreight(yxOwner, { country_code: 'US', weight: 1 }, yxOpts);
+    const yxCr = await yx.createOrder(yxOwner, yxSample, yxOpts);
+    const yxInf = await yx.getOrderInfo(yxOwner, { order_number: 'YT-BR-1' }, yxOpts);
+    const yxLb = await yx.getLabel(yxOwner, { order_number: 'YT-BR-1' }, yxOpts);
+    const yxTr = await yx.queryTracking(yxOwner, { order_number: 'YT-BR-1' }, yxOpts);
+    const yxSo = await yx.subscribeOrder(yxOwner, { waybill_numbers: ['YT-BR-1'], subscribe_type: 'F' }, yxOpts);
+    const yxUo = await yx.unsubscribeOrder(yxOwner, { waybill_numbers: ['YT-BR-1'] }, yxOpts);
+    const yxGo = await yx.getOrderSubscription(yxOwner, { waybill_numbers: 'YT-BR-1' }, yxOpts);
+    const yxSs = await yx.subscribeShipping(yxOwner, { subscribe_products: [{ product_code: 'BRP', country_codes: ['US'] }], subscribe_type: 'N' }, yxOpts);
+    const yxUs = await yx.unsubscribeShipping(yxOwner, { subscribe_products: [{ product_code: 'BRP' }] }, yxOpts);
+    const yxGs = await yx.getShippingSubscription(yxOwner, { product_code: 'BRP' }, yxOpts);
+    const yxCc = await yx.cancelOrder(yxOwner, { waybill_number: 'YT-BR-1' }, yxOpts);
+    ok('云途完整官方业务主链路分支实测', yxP.ok && yxPr.ok && yxCr.ok && yxInf.ok && yxLb.ok && yxTr.ok && yxSo.ok && yxUo.ok && yxGo.ok && yxSs.ok && yxUs.ok && yxGs.ok && yxCc.ok &&
+      yxCr.shipment && yxTr.shipment && yxCc.shipment && yxCc.shipment.status === 'cancelled');
+    const yxNoCred = await yx.listProducts('yx-branch-none@example.test', {}, yxOpts);
+    ok('云途无凭证分支', yxNoCred.code === 'NO_CREDENTIAL' && (await yx.verifyAccount('yx-branch-none@example.test', yxOpts)).code === 'NO_CREDENTIAL');
+    for (const [mode, code] of [['throw', 'YUNEXPRESS_UNAVAILABLE'], ['429', 'YUNEXPRESS_RATE_LIMITED'], ['500', 'YUNEXPRESS_UNAVAILABLE'], ['auth', 'YUNEXPRESS_AUTH_FAILED'], ['ip', 'YUNEXPRESS_API_ERROR'], ['perm', 'YUNEXPRESS_API_ERROR'], ['biz', 'YUNEXPRESS_API_ERROR'], ['badjson', 'YUNEXPRESS_UNAVAILABLE']]) {
+      yxMode.mode = mode;
+      const r = await yx.listProducts(yxOwner, {}, yxOpts);
+      ok('云途异常映射 ' + mode, !r.ok && r.code === code, r && r.code);
+    }
+    yxMode.mode = 'expireonce';
+    const yxRetry = await yx.listProducts(yxOwner, {}, yxOpts);
+    ok('云途令牌过期刷新一次分支', yxRetry.ok);
+    yxMode.mode = 'ok';
+    const yxBadPrice = await yx.trialFreight(yxOwner, { country_code: 'US', weight: 0 }, yxOpts);
+    ok('云途非法试算拒绝分支', yxBadPrice.code === 'INVALID');
   }
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();

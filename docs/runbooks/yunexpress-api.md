@@ -1,0 +1,157 @@
+# 云途物流（YunExpress）开放平台对接说明
+
+本系统按云途开放平台公开官方文档接入物流产品、运费试算、单票寄件、运单详情、面单、撤销、轨迹查询与轨迹订阅关系。
+
+官方公开渠道（核对日期：2026-12-20）：
+
+- 开放平台：`https://open.yunexpress.cn/`
+- 文档中心接口字典（前端调用）：`https://open.yunexpress.cn/openapi/api/openapi-api/document/api/dictionary`
+- 公共文档：`https://open.yunexpress.cn/openapi/api/openapi-api/document/commonConfig`
+- 接口详情：`https://open.yunexpress.cn/openapi/api/openapi-api/document/detail?interfaceId=<接口ID>`
+- 云途用户中心：`https://www.yunexpress.cn/`
+
+> 请求上述文档数据时需带 `locale-language: zh-CN` 与 `businessLineCode: yt`。官方接口字段 schema 已固化到 `server/yunexpress-schemas.json`，字段名、必填、长度、数值范围与枚举均来自官方接口详情。
+
+## 1. 账号注册、沙盒与生产密钥（外部步骤）
+
+以下步骤需要商家本人操作云途账号，系统不代替注册、不代填验证码、不保存明文浏览器密钥：
+
+1. 在 `open.yunexpress.cn` 右上角注册，角色选择「开发者」，完成邮箱验证。
+2. 登录控制台 →「沙盒应用」→「申请沙盒应用」，系统会生成沙盒应用凭证；在「用户中心 → 用户信息」可查看该开放平台账号的 `sourceKey`。
+3. 使用沙盒凭证在「沙盒测试 → 调试」联调；如需默认权限外的服务或接口，在「我的工单」说明原因申请。
+4. 沙盒联调通过后，登录云途用户中心（`www.yunexpress.cn`）→「API」→ 输入开放平台账户的 `sourceKey` →「申请 API 密钥」，获得生产环境专用 `APPID` 与 `API 密钥`。
+5. 沙盒与生产环境除 `sourceKey` 相同外，`APPID` 与应用密钥相互独立；沙盒凭证只能配沙盒环境，生产凭证只能配生产环境。系统凭证库在切换环境时强制要求重新填写该环境的 `appId` 与 `appSecret`，不会把另一环境密钥沿用过去。
+6. 在系统「发货与物流 → 云途物流官方连接 → 配置云途凭证」中填写：环境、`appId`、`appSecret`、`sourceKey`，以及默认发件人（下单未传发件人时自动带入）。保存后点击「验证云途授权」确认令牌可换取。
+
+## 2. 环境地址与认证
+
+| 环境 | 基础地址 |
+|---|---|
+| 沙盒 `sandbox` | `https://openapi-sbx.yunexpress.cn` |
+| 生产 `production` | `https://openapi.yunexpress.cn` |
+
+测试可用环境变量 `YUNEXPRESS_API_BASE` 指向本地签名桩；生产默认不使用该覆盖。
+
+### 2.1 换取访问令牌
+
+`POST /openapi/oauth2/token`，`Content-Type: application/json`：
+
+```json
+{
+  "grantType": "client_credentials",
+  "appId": "应用编号",
+  "appSecret": "应用密钥",
+  "sourceKey": "来源标识"
+}
+```
+
+成功响应示例：
+
+```json
+{ "accessToken": "......", "expiresIn": 7200 }
+```
+
+- 令牌仅保存在服务进程内存中，按 `基础地址 + appId + sourceKey + 应用密钥摘要` 分商家隔离缓存；到期前 60 秒失效。
+- 令牌不返回给前端、不写日志、不落盘。
+- 若业务请求返回 `0200401001`（缺少访问令牌）或 `0200401002`（访问令牌无效或过期），系统只刷新令牌并重试一次；其它 401/签名错误不盲目重试，避免重复下单。
+
+### 2.2 公共请求头
+
+| 头 | 说明 |
+|---|---|
+| `token` | 上一步获得的访问令牌 |
+| `date` | 当前请求时间戳，精确到毫秒的 13 位数字；官方要求时钟偏差 300 秒内，服务器需保持 NTP 同步 |
+| `sign` | 请求签名 |
+| `Content-Type` | `application/json;charset=utf-8` |
+| `Accept-Language` | `zh-CN` |
+
+### 2.3 签名算法（与官方签名文档一致）
+
+1. 参与签名字段：`date`、`method`、`uri`；有请求体时再加 `body`（请求体原文，紧凑 JSON）；GET 无请求体时不加 `body`。
+2. 按字段名正序排序并用 `&` 连接：
+   - POST 有请求体：`body={...}&date=13位毫秒&method=POST&uri=/v1/order/package/create`
+   - GET 无请求体：`date=13位毫秒&method=GET&uri=/v1/basic-data/products/getlist?country_code=US`
+3. 使用 `appSecret` 作为密钥对上述字符串做 HMAC-SHA256，结果 Base64（官方 Python / Java / PHP 示例一致）。
+4. 实际发送的 URL（含查询串）与请求体字符串必须与签名时使用的完全一致。查询串按键名排序并标准 URL 编码。
+
+## 3. 已接入的官方服务
+
+| 能力 | 官方方法/路径 | 本系统入口 |
+|---|---|---|
+| 换取令牌/验证凭证 | `POST /openapi/oauth2/token` | `POST /api/logistics/yunexpress/verify` |
+| 查询物流产品 | `GET /v1/basic-data/products/getlist` | `POST /api/logistics/yunexpress/products` |
+| 运费试算 | `GET /v1/price-trial/get` | `POST /api/logistics/yunexpress/price`、`POST /api/logistics/freight/quote`（provider=云途） |
+| 单票寄件 | `POST /v1/order/package/create` | `POST /api/logistics/yunexpress/order` |
+| 查询运单详情 | `GET /v1/order/info/get` | `POST /api/logistics/yunexpress/order-info` |
+| 获取运单标签 | `GET /v1/order/label/get` | `POST /api/logistics/yunexpress/label` |
+| 撤销运单 | `POST /v1/order/cancel` | `POST /api/logistics/yunexpress/cancel` |
+| 查询运单轨迹 | `GET /v1/track-service/info/get` | `POST /api/logistics/yunexpress/track` |
+| 查询全程轨迹 | `GET /v1/track-service/getAllForOPenApi` | `POST /api/logistics/yunexpress/track`（`full: true`） |
+| 按运单号订阅 | `POST /v1/track-service/subscribe-by-order` | `POST /api/logistics/yunexpress/subscribe/order` |
+| 按运单号取消订阅 | `POST /v1/track-service/unsubscribe-by-order` | `POST /api/logistics/yunexpress/unsubscribe/order` |
+| 查询运单订阅关系 | `GET /v1/track-service/subscribe-by-order/get` | `POST /api/logistics/yunexpress/subscription/order` |
+| 按物流产品订阅 | `POST /v1/track-service/subscribe-by-shipping` | `POST /api/logistics/yunexpress/subscribe/shipping` |
+| 按物流产品取消订阅 | `POST /v1/track-service/unsubscribe-by-shipping` | `POST /api/logistics/yunexpress/unsubscribe/shipping` |
+| 查询物流产品订阅关系 | `GET /v1/track-service/subscribe-by-shipping/get` | `POST /api/logistics/yunexpress/subscription/shipping` |
+
+凭证管理：
+
+- `GET /api/logistics/yunexpress/credentials`：返回脱敏配置（环境、`appId`、脱敏 `sourceKey`、是否已保存密钥、默认发件人），不返回 `appSecret` / `sourceKey` 明文。
+- `POST /api/logistics/yunexpress/credentials`：保存/更新当前商家凭证；`appSecret`、`sourceKey`、默认发件人 JSON 使用 AES-256-GCM 加密落盘（`pii-crypto.js`，密钥来自 `OPC_DATA_KEY` / `SSO_SECRET`；生产使用 `NODE_ENV=production` 时必须有 `OPC_DATA_KEY`）。
+
+## 4. 校验规则与官方文档差异处理
+
+- 请求体：按 `server/yunexpress-schemas.json` 中的官方 JSON schema 递归校验对象/数组/必填/类型/长度/数值范围/枚举，未在官方 schema 中的多余项会被剔除后再发送。
+- 查询：按官方 `reqQuery` 校验必填、类型、国家二字码、重量范围、枚举、件数整数与 50 个上限。
+- 官方文档内部不一致的处理（已在代码与测试注明）：
+  1. `declaration_info.unit_price` / `unit_weight` 的 schema `minimum` 写成 1，但同一文档的 constraint 与说明写 0.01 / 0.001；按说明的精度范围执行（`unit_price >= 0.01`、`unit_weight >= 0.001`）。
+  2. `sensitive_type` 的 schema 枚举带中文说明（如 `W 包裹`），实际示例值为 `W/D`；系统按官方说明接受 `W/D/F/L` 并规范大写。
+  3. `label_type`、`weight_unit`、`size_unit`、`fabric_creation_method` 在官方 schema 中只有文字约束枚举，系统按文档枚举补足本地校验（`PDF/ZPL/PNG`、`KG/G/LBS`、`CM/INCH`、`K/W`）。
+  4. 运费试算 `weight_unit` 文档示例出现 `LB`、枚举写 `LBS`，系统两者都接受并统一发送 `LBS`；`size_unit` 示例小写 `cm`，系统规范为 `CM`。
+- 业务补充规则：官方说明多个包裹时 `declaration_info[].sku_code` 必填，系统在本地强制校验；`packages` 至少 1 项；运单订阅单次最多 50 个、产品订阅最多 50 个；订阅模式枚举 `A/F/L/N/EL/ANC`，可查询类型 `C/Y/T`。
+- 下单未传 `sender` 时，自动带入当前商家保存的默认发件人；显式传入 `sender` 时以传入为准。
+
+## 5. 本地运单与官方回执联动
+
+- 云途官方下单成功后，把官方回执写入当前商家自己的本地运单（`logistics.json`）：
+  - `carrier=云途`、`service=product_code`、`orderNo=customer_order_number`、`waybillNumber`、`trackingNumber`、`trackingNo=运单号`、`source=yunexpress-api`、`carrierApiSynced=true`。
+  - 运费不估算，`costCny=null`，界面显示“以官方账单为准”；`summarize` 将 `null` 按 0 计入汇总而不报错。
+  - 事件带 `source: 'yunexpress-api'`、`carrierApiSynced: true`，与人工轨迹（`source: 'manual'`）严格区分。
+- 同一客户订单/运单重复创建时按运单号或客户订单号幂等更新本地记录，不重复建单、不重复追加相同事件。
+- 运单详情只更新当前商家自己匹配的本地运单的官方状态/计费重，不修改其他商家；轨迹查询把官方 `package_status` 映射为本地状态：`N/F → created`、`T → in_transit`、`D → delivered`、`E/R → exception`、`C → cancelled`。
+- 本地已签收/已撤销终态不会被后续在途/初始状态回退，被忽略状态记录到 `lastIgnoredCarrierStatus`。
+- 轨迹事件按 `ts + location + note + status` 去重，保留人工事件与官方事件各自来源。
+- 撤销运单成功后本地状态置为 `cancelled` 并追加官方撤销事件；若本地没有该运单，仍返回官方结果但明确 `shipment:null`，不伪造本地记录。
+- 查询/撤销非本账号创建的运单时只返回官方读取结果，不写入任何其他商家的本地记录。
+
+## 6. 轨迹订阅说明（不曲解官方能力）
+
+- 官方 `subscribe-by-order/get` 与 `subscribe-by-shipping/get` 返回的是**订阅关系配置**（运单号/产品、国家、订阅模式、查询类型、订阅时间），不是轨迹明细；本系统如实命名为订阅关系，不把它冒充成轨迹。
+- 实际轨迹通过 `GET /v1/track-service/info/get`（当前轨迹）或 `GET /v1/track-service/getAllForOPenApi`（全程轨迹）主动查询；系统未假设存在被动推送轨迹接口。
+- 官方控制台的“事件订阅/Encrypt Key 加密推送”属于另一套事件能力，本次未接入回调接收；如需事件推送可后续按其官方文档单独实现。
+
+## 7. 错误映射与安全边界
+
+| 上游/本地情况 | 本系统 code | HTTP |
+|---|---|---|
+| 上游 429 或 `0200429001` | `YUNEXPRESS_RATE_LIMITED` | 429 |
+| 上游 5xx / `02005...` / 超时 / 断连 / 非 JSON | `YUNEXPRESS_UNAVAILABLE` | 502 |
+| 凭证/令牌/签名失败（401/412 或 `0200401001/1002/1101/1102` 等） | `YUNEXPRESS_AUTH_FAILED` | 400（通知类无） |
+| 403 IP 白名单（`0200403001`）、接口权限（`0200403101`）、其它业务错误 | `YUNEXPRESS_API_ERROR` | 400 |
+| 未配置云途凭证 | `NO_CREDENTIAL` | 412 |
+| 本地 schema/范围/状态校验失败 | `INVALID` | 400 |
+
+- 访问令牌与应用密钥不出现在任何前端响应、错误消息、测试输出或落盘明文文件。
+- 网络异常/5xx 对 POST 业务（如单票寄件）不自动重试，避免重复创建运单；只有明确的“访问令牌过期”才会刷新令牌并重试一次。下单前可先用 `order-info` 或 `track` 查询确认上一笔是否已受理。
+- 不内置任何云途测试或生产密钥；真实联调需要商家自己的沙盒/生产凭证。官方沙盒/生产账号注册、密钥申请、IP 白名单、接口权限工单属于外部步骤。
+
+## 8. 自动化与上线检查
+
+- `server/test-yunexpress.js`：**132 / 0**，覆盖官方常量、HMAC-SHA256 签名原文与结果、官方 schema 合法/非法校验、凭证加密隔离/防重复绑定/环境切换隔离、令牌认证/缓存/过期刷新一次/错误映射、产品/试算/下单/详情/面单/轨迹/订阅/取消订阅/撤销全链路、本地运单同步与幂等、终态保护、多租户隔离、HTTP 全链路与密钥零泄露。
+- `server/test-branch-exhaustion.js`：新增路由进入 266 条路由 × 1523 分支矩阵，并增加云途纯函数与签名桩业务分支实测；V8 块覆盖率保持 ≥ 60%。
+- 上线前确认：
+  1. 生产已注入 `OPC_DATA_KEY`（系统未回显值）。
+  2. `Nginx` 不缓存 `/api/logistics/yunexpress/*`；登录后商家可访问。
+  3. 用商家自己的沙盒凭证执行：保存凭证 → 验证授权 → 查询产品 → 官方试算 → 沙盒下单 → 查详情/轨迹 → 获取面单 → 撤销 → 订阅/取消订阅/查订阅 → 验证本地运单同步。
+  4. 沙盒通过后再切换到生产环境并重新填写生产 `appId`/`appSecret`（同一 `sourceKey` 可保留），重新验证授权。
+- 未纳入本次范围（不冒充已实现）：B2B 大货、退件服务、异常工单处理、费用账单明细、IOSS/VAT/CPSC 申报、事件订阅加密回调、官方标签文件下载代理。需要时按对应官方接口详情继续接入。

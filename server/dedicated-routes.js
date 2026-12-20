@@ -127,6 +127,41 @@ module.exports = {
     reason: 'PingPong 终端收单异步通知：无登录会话，只按对应商家自己的 accId/clientId 找到加密密钥并验证全报文签名后更新本地交易状态，成功返回 HTTP 200 JSON（非 FAIL）',
     tests: ['test-pingpong-instore.js']
   },
+  '/api/logistics/yunexpress/verify': {
+    category: 'logistics-external', auth: 'paid-session',
+    reason: '按云途开放平台公开令牌服务验证当前商家自己的 appId/appSecret/sourceKey；只返回验证状态，不返回或落盘访问令牌',
+    tests: ['test-yunexpress.js']
+  },
+  '/api/logistics/yunexpress/products': {
+    category: 'logistics-external', auth: 'paid-session',
+    reason: '只读查询云途官方物流产品列表，使用当前商家自己的加密凭证签名请求，不写业务数据',
+    tests: ['test-yunexpress.js']
+  },
+  '/api/logistics/yunexpress/price': {
+    category: 'logistics-external', auth: 'paid-session',
+    reason: '只读调用云途官方运费试算，金额与币种以官方返回为准，不写业务数据或估算汇率',
+    tests: ['test-yunexpress.js']
+  },
+  '/api/logistics/yunexpress/order-info': {
+    category: 'logistics-external', auth: 'paid-session',
+    reason: '只读查询云途官方运单详情，按当前商家凭证签名调用并按当前商家只读同步本地匹配运单',
+    tests: ['test-yunexpress.js']
+  },
+  '/api/logistics/yunexpress/label': {
+    category: 'logistics-external', auth: 'paid-session',
+    reason: '只读获取云途官方面单地址或字符流，不落盘面单文件，不修改业务订单',
+    tests: ['test-yunexpress.js']
+  },
+  '/api/logistics/yunexpress/subscription/order': {
+    category: 'logistics-external', auth: 'paid-session',
+    reason: '只读查询云途官方按运单号轨迹订阅关系（不是轨迹明细），不写业务数据',
+    tests: ['test-yunexpress.js']
+  },
+  '/api/logistics/yunexpress/subscription/shipping': {
+    category: 'logistics-external', auth: 'paid-session',
+    reason: '只读查询云途官方按物流产品轨迹订阅关系（不是轨迹明细），不写业务数据',
+    tests: ['test-yunexpress.js']
+  },
   '/api/copy/generate': {
     category: 'content-generation', auth: 'paid-session-nonviewer',
     reason: '内容候选稿生成：不写店铺；模型调用走 BYOK/规则降级并记录用量与审计',

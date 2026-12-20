@@ -34,11 +34,51 @@ function getCreds(provider) {
   return process.env[envKeyFor(provider)] || '';
 }
 
-// 真实查价：凭证就绪后在此实现签名 + HTTPS 调用；当前为诚实骨架。
-async function queryQuote({ provider, service, weightKg, toCountry }) {
+// 真实查价：云途已按官方 OpenAPI 实现（需当前商家自己的凭证）；
+// 4PX / 燕文仍保持诚实骨架，凭证就绪前明确返回 NO_CREDENTIAL / NOT_IMPLEMENTED。
+async function queryQuote({ provider, service, weightKg, toCountry, owner, postalCode, packageType, pieces, length, width, height }) {
   const pid = resolveProvider(provider);
   if (!pid) {
     return { ok: false, code: 'UNKNOWN_PROVIDER', msg: '未知承运商: ' + provider + '（支持: ' + Object.keys(PROVIDERS).join('/') + '）' };
+  }
+  if (pid === '云途') {
+    const vault = require('./yunexpress-vault');
+    const creds = owner ? vault.resolve(owner) : null;
+    if (!creds) {
+      return {
+        ok: false,
+        code: 'NO_CREDENTIAL',
+        msg: '未配置当前商家的云途开放平台凭证（请先在「发货与物流 → 云途官方连接」保存 environment / appId / appSecret / sourceKey）',
+        hint: '云途查价使用 openapi.yunexpress.cn / openapi-sbx.yunexpress.cn 官方运费试算服务；凭证按商家独立加密保存'
+      };
+    }
+    const api = require('./yunexpress-api');
+    const input = {
+      country_code: String(toCountry || '').trim().toUpperCase(),
+      weight: Number(weightKg),
+      weight_unit: 'KG'
+    };
+    if (postalCode) input.postal_code = String(postalCode).trim();
+    if (packageType) input.package_type = String(packageType).trim().toUpperCase();
+    if (pieces !== undefined && pieces !== null && pieces !== '') input.pieces = Number(pieces);
+    if (length !== undefined && length !== null && length !== '') input.length = Number(length);
+    if (width !== undefined && width !== null && width !== '') input.width = Number(width);
+    if (height !== undefined && height !== null && height !== '') input.height = Number(height);
+    const r = await api.trialFreight(owner, input);
+    if (!r.ok) return r;
+    let quotes = r.quotes || [];
+    const wanted = String(service || '').trim();
+    if (wanted) {
+      const exact = quotes.filter(q => q && (q.product_code === wanted || q.product_name === wanted));
+      if (exact.length) quotes = exact;
+    }
+    return {
+      ok: true, provider: '云途', carrier: '云途', official: true, environment: r.environment,
+      quotes, count: quotes.length, costCny: null,
+      currency: quotes[0] && quotes[0].currency ? quotes[0].currency : null,
+      note: '来自云途官方运费试算服务，金额与币种以官方返回为准；系统不做汇率换算，也不把试算价当成最终扣费。',
+      verified: true, placeholder: false
+    };
   }
   const key = getCreds(pid);
   if (!key) {

@@ -416,6 +416,65 @@ define({
   body: { rateCard: O(true) },
   response: { required: ['ok'] }
 });
+define({
+  id: 'logistics.yunexpress.credentials', method: 'POST', path: '/api/logistics/yunexpress/credentials', write: true, requireContext: true,
+  module: 'logistics', target: 'yunexpress_credentials', event: 'logistics.yunexpress.credentialsSaved',
+  desc: '保存当前商家自己的云途开放平台凭证（appSecret、sourceKey 加密保存，不回显）',
+  body: { environment: S(false), appId: S(false), appSecret: S(false), sourceKey: S(false), defaultSender: O(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.yunexpress.create', method: 'POST', path: '/api/logistics/yunexpress/order', write: true, requireContext: true,
+  module: 'logistics', target: 'logistics', event: 'logistics.yunexpress.orderCreated',
+  desc: '通过云途官方单票寄件服务创建运单预报，并把官方回执写入本地运单记录',
+  body: {
+    product_code: S(true), receiver: O(true), packages: A('object', true), declaration_info: A('object', true),
+    customer_order_number: S(false), order_numbers: O(false), sender: O(false), extra_services: A('object', false),
+    customs_number: O(false), platform_account_code: S(false), source_code: S(false), sensitive_type: S(false),
+    label_type: S(false), weight_unit: S(false), size_unit: S(false), dangerous_goods_type: S(false),
+    platform: O(false), payment: O(false), point_relais_num: S(false), manufacture_sales_name: S(false),
+    credit_code: S(false), customer_label: S(false)
+  },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.yunexpress.cancel', method: 'POST', path: '/api/logistics/yunexpress/cancel', write: true, requireContext: true,
+  module: 'logistics', target: 'logistics', event: 'logistics.yunexpress.cancelled',
+  desc: '通过云途官方服务撤销运单并同步本地运单状态',
+  body: { waybill_number: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.yunexpress.track', method: 'POST', path: '/api/logistics/yunexpress/track', write: true,
+  module: 'logistics', target: 'logistics', event: 'logistics.yunexpress.tracked',
+  desc: '通过云途官方轨迹服务查询运单轨迹并同步本地运单（仅当前商家自己的运单）',
+  body: { order_number: S(true), full: { type: 'bool' } }, response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.yunexpress.subscribeOrder', method: 'POST', path: '/api/logistics/yunexpress/subscribe/order', write: true, requireContext: true,
+  module: 'logistics', target: 'yunexpress_subscriptions', event: 'logistics.yunexpress.trackSubscribed',
+  desc: '按运单号向云途官方订阅轨迹（单次最多 50 个）',
+  body: { waybill_numbers: A('string', true), subscribe_type: S(true), query_type: A('string', false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.yunexpress.unsubscribeOrder', method: 'POST', path: '/api/logistics/yunexpress/unsubscribe/order', write: true, requireContext: true,
+  module: 'logistics', target: 'yunexpress_subscriptions', event: 'logistics.yunexpress.trackUnsubscribed',
+  desc: '按运单号向云途官方取消轨迹订阅（单次最多 50 个）',
+  body: { waybill_numbers: A('string', true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.yunexpress.subscribeShipping', method: 'POST', path: '/api/logistics/yunexpress/subscribe/shipping', write: true, requireContext: true,
+  module: 'logistics', target: 'yunexpress_subscriptions', event: 'logistics.yunexpress.shippingSubscribed',
+  desc: '按物流产品向云途官方订阅轨迹（单次最多 50 个产品）',
+  body: { subscribe_products: A('object', true), subscribe_type: S(true), query_type: A('string', false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'logistics.yunexpress.unsubscribeShipping', method: 'POST', path: '/api/logistics/yunexpress/unsubscribe/shipping', write: true, requireContext: true,
+  module: 'logistics', target: 'yunexpress_subscriptions', event: 'logistics.yunexpress.shippingUnsubscribed',
+  desc: '按物流产品向云途官方取消轨迹订阅（单次最多 50 个产品）',
+  body: { subscribe_products: A('object', true) }, response: { required: ['ok'] }
+});
 
 // ---------- 上中下游 ----------
 define({

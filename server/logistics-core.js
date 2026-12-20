@@ -204,7 +204,7 @@ function canAccess(rec, owner) {
 function list(owner) { return visible(owner); }
 function nextId() { return 'SHP-' + Date.now().toString(36); }
 
-const STATUSES = ['created', 'in_transit', 'delivered', 'exception'];
+const STATUSES = ['created', 'in_transit', 'delivered', 'exception', 'cancelled'];
 
 function addShipment(rec, owner) {
   rec = rec || {};
@@ -282,16 +282,169 @@ function remove(id, owner) {
   if (!canAccess(arr[i], owner)) return { ok: false, code: 'FORBIDDEN', msg: '无权删除他人运单' };
   arr.splice(i, 1); saveAll(arr); return { ok: true };
 }
+
+// ---- 外部承运商官方接口回执同步：只更新当前商家自己的运单，不伪造运费/轨迹 ----
+function matchKeysOf(rec) {
+  return [rec.waybillNumber, rec.trackingNumber, rec.trackingNo, rec.customerOrderNumber, rec.orderNo]
+    .concat(Array.isArray(rec.matchKeys) ? rec.matchKeys : [])
+    .concat(Array.isArray(rec.orderNumbers) ? rec.orderNumbers : [])
+    .map(x => String(x === undefined || x === null ? '' : x).trim()).filter(Boolean);
+}
+function matchExternalShipment(arr, owner, keys) {
+  if (!keys.length) return -1;
+  return arr.findIndex(x => x && x.owner === owner && x.carrier === '云途' && keys.some(k =>
+    x.id === k || x.orderNo === k || x.trackingNo === k || x.waybillNumber === k || x.trackingNumber === k ||
+    x.customerOrderNumber === k ||
+    (x.yunexpress && (x.yunexpress.waybill_number === k || x.yunexpress.tracking_number === k || x.yunexpress.customer_order_number === k))
+  ));
+}
+function pushEventUnique(s, ev) {
+  if (!ev) return;
+  s.events = Array.isArray(s.events) ? s.events : [];
+  const dup = s.events.some(x => x && x.source === 'yunexpress-api' && x.ts === ev.ts && x.note === ev.note && x.location === ev.location && x.status === ev.status);
+  if (!dup) s.events.push(ev);
+}
+function addExternalShipment(rec, owner) {
+  rec = rec || {};
+  const own = owner || 'unknown';
+  const arr = loadAll();
+  const keys = matchKeysOf(rec);
+  const idx = matchExternalShipment(arr, own, keys);
+  const now = rec.createdAt || new Date().toISOString();
+  const s = idx >= 0 ? arr[idx] : {
+    id: nextId(), owner: own, createdAt: now, events: [], status: 'created', costCny: null
+  };
+  const waybill = rec.waybillNumber || '';
+  const tracking = rec.trackingNumber || '';
+  s.orderNo = rec.orderNo || rec.customerOrderNumber || s.orderNo || '';
+  s.carrier = '云途';
+  s.service = rec.service || rec.productCode || s.service || '云途物流';
+  s.fromWh = rec.fromWh || s.fromWh || '';
+  s.destCountry = rec.destCountry || rec.toCountry || s.destCountry || '';
+  s.toCountry = rec.toCountry || rec.destCountry || s.toCountry || s.destCountry || '';
+  s.toName = rec.toName || s.toName || '';
+  s.weightKg = Number(rec.weightKg) || Number(s.weightKg) || 0;
+  s.waybillNumber = waybill || s.waybillNumber || '';
+  s.trackingNumber = tracking || s.trackingNumber || '';
+  s.customerOrderNumber = rec.customerOrderNumber || s.customerOrderNumber || '';
+  s.trackingNo = waybill || tracking || rec.trackingNo || s.trackingNo || '';
+  if (typeof rec.costCny === 'number' && Number.isFinite(rec.costCny)) s.costCny = rec.costCny;
+  else if (typeof s.costCny !== 'number') s.costCny = null;
+  s.source = 'yunexpress-api';
+  s.carrierApiSynced = true;
+  s.trackingSource = rec.trackingSource || s.trackingSource || 'yunexpress-order-create';
+  s.yunexpress = Object.assign({}, s.yunexpress || {}, rec.yunexpress || {}, {
+    environment: (rec.yunexpress && rec.yunexpress.environment) || (s.yunexpress && s.yunexpress.environment) || '',
+    product_code: rec.productCode || (s.yunexpress && s.yunexpress.product_code) || s.service,
+    waybill_number: waybill || (s.yunexpress && s.yunexpress.waybill_number) || '',
+    tracking_number: tracking || (s.yunexpress && s.yunexpress.tracking_number) || '',
+    customer_order_number: s.customerOrderNumber
+  });
+  if (rec.status && STATUSES.includes(rec.status)) s.status = rec.status;
+  pushEventUnique(s, rec.event);
+  s.updatedAt = new Date().toISOString();
+  if (idx >= 0) arr[idx] = s; else arr.push(s);
+  saveAll(arr);
+  return s;
+}
+function syncOrderInfo(owner, info) {
+  info = info || {};
+  const arr = loadAll();
+  const idx = matchExternalShipment(arr, owner, matchKeysOf(info));
+  if (idx < 0) return null;
+  const s = arr[idx];
+  const now = new Date().toISOString();
+  if (info.waybillNumber) { s.waybillNumber = info.waybillNumber; if (!s.trackingNo) s.trackingNo = info.waybillNumber; }
+  if (info.trackingNumber) s.trackingNumber = info.trackingNumber;
+  if (info.customerOrderNumber) { s.customerOrderNumber = info.customerOrderNumber; if (!s.orderNo) s.orderNo = info.customerOrderNumber; }
+  if (info.carrierStatus) {
+    const prev = s.yunexpress && s.yunexpress.carrier_status;
+    s.yunexpress = Object.assign({}, s.yunexpress || {}, { carrier_status: info.carrierStatus });
+    if (prev !== info.carrierStatus) {
+      pushEventUnique(s, { ts: now, status: s.status, location: '云途开放平台', note: '官方运单状态更新为 ' + info.carrierStatus, source: 'yunexpress-api', carrierApiSynced: true });
+    }
+  }
+  if (info.chargeWeight !== undefined && info.chargeWeight !== null) s.yunexpress = Object.assign({}, s.yunexpress || {}, { charge_weight: info.chargeWeight });
+  if (info.productCode) s.yunexpress = Object.assign({}, s.yunexpress || {}, { product_code: info.productCode });
+  s.carrierApiSynced = true;
+  s.updatedAt = now;
+  arr[idx] = s; saveAll(arr);
+  return s;
+}
+function markExternalCancelled(owner, waybillNumber, note, tsIso) {
+  const arr = loadAll();
+  const idx = matchExternalShipment(arr, owner, [waybillNumber]);
+  if (idx < 0) return null;
+  const s = arr[idx];
+  const now = tsIso || new Date().toISOString();
+  s.status = 'cancelled';
+  s.carrierApiSynced = true;
+  s.trackingSource = 'yunexpress-api';
+  s.yunexpress = Object.assign({}, s.yunexpress || {}, { cancelled_at: now, waybill_number: waybillNumber || s.waybillNumber || '' });
+  pushEventUnique(s, { ts: now, status: 'cancelled', location: '云途开放平台', note: note || '已通过云途官方服务撤销运单', source: 'yunexpress-api', carrierApiSynced: true });
+  s.updatedAt = now;
+  arr[idx] = s; saveAll(arr);
+  return s;
+}
+const STATUS_RANK = { created: 0, exception: 1, in_transit: 1, delivered: 2, cancelled: 2 };
+function syncExternalTracking(owner, data) {
+  data = data || {};
+  const arr = loadAll();
+  const idx = matchExternalShipment(arr, owner, matchKeysOf(data));
+  if (idx < 0) return null;
+  const s = arr[idx];
+  const now = data.checkedAt || new Date().toISOString();
+  if (data.waybillNumber) { s.waybillNumber = data.waybillNumber; s.trackingNo = s.trackingNo || data.waybillNumber; }
+  if (data.trackingNumber) s.trackingNumber = data.trackingNumber;
+  if (data.customerOrderNumber) { s.customerOrderNumber = data.customerOrderNumber; if (!s.orderNo) s.orderNo = data.customerOrderNumber; }
+  const incoming = STATUSES.includes(data.localStatus) ? data.localStatus : null;
+  if (incoming) {
+    const cur = s.status || 'created';
+    const blocked = (cur === 'delivered' || cur === 'cancelled') && (incoming === 'created' || incoming === 'in_transit');
+    if (!blocked) {
+      s.status = incoming;
+      if (incoming === 'in_transit' && !s.shippedAt) s.shippedAt = now;
+      if (incoming === 'delivered' && !s.deliveredAt) s.deliveredAt = now;
+    } else {
+      s.lastIgnoredCarrierStatus = incoming;
+    }
+  }
+  s.events = Array.isArray(s.events) ? s.events : [];
+  const evs = Array.isArray(data.events) ? data.events : [];
+  for (const e of evs) {
+    pushEventUnique(s, {
+      ts: e.ts || now, status: incoming || s.status || 'created', location: e.location || '',
+      note: e.note || '', nodeCode: e.nodeCode || '', nodeDescription: e.nodeDescription || '',
+      source: 'yunexpress-api', carrierApiSynced: true
+    });
+  }
+  s.trackingSource = 'yunexpress-api';
+  s.carrierApiSynced = true;
+  s.carrierPackageStatus = data.carrierPackageStatus || s.carrierPackageStatus || '';
+  s.lastMileName = data.lastMileName || s.lastMileName || '';
+  s.lastMileSite = data.lastMileSite || s.lastMileSite || '';
+  if (data.actualWeight !== undefined && data.actualWeight !== null) s.carrierActualWeight = data.actualWeight;
+  s.lastTrackedAt = now;
+  s.updatedAt = now;
+  s.yunexpress = Object.assign({}, s.yunexpress || {}, {
+    package_status: s.carrierPackageStatus,
+    tracking_number: s.trackingNumber || '',
+    waybill_number: s.waybillNumber || '',
+    customer_order_number: s.customerOrderNumber || ''
+  });
+  arr[idx] = s; saveAll(arr);
+  return s;
+}
 function summarize(owner) {
   const arr = visible(owner);
   const byCarrier = {}, byStatus = {};
   for (const s of arr) {
     byCarrier[s.carrier] = byCarrier[s.carrier] || { count: 0, costCny: 0 };
-    byCarrier[s.carrier].count++; byCarrier[s.carrier].costCny += s.costCny;
+    byCarrier[s.carrier].count++; byCarrier[s.carrier].costCny += Number(s.costCny) || 0;
     byStatus[s.status] = (byStatus[s.status] || 0) + 1;
   }
-  let totalCost = 0; for (const s of arr) totalCost += s.costCny;
+  let totalCost = 0; for (const s of arr) totalCost += Number(s.costCny) || 0;
   return { ok: true, total: arr.length, totalCostCny: Math.round(totalCost * 100) / 100, byCarrier, byStatus };
 }
 
-module.exports = { quote, getRateCard, getRateMeta, setRateCard, isPlaceholderRate, isExampleRateCsv, parseRateCardCsv, importRateCardCsv, addShipment, get, update, track, remove, summarize, list, STATUSES, DEFAULT_RATE, BUILTIN_RATE_META, RATE_TEMPLATE, RATE_TEMPLATE_SPEC, SHIP_FILE, RATE_FILE, RATE_META_FILE };
+module.exports = { quote, getRateCard, getRateMeta, setRateCard, isPlaceholderRate, isExampleRateCsv, parseRateCardCsv, importRateCardCsv, addShipment, addExternalShipment, syncOrderInfo, markExternalCancelled, syncExternalTracking, get, update, track, remove, summarize, list, STATUSES, DEFAULT_RATE, BUILTIN_RATE_META, RATE_TEMPLATE, RATE_TEMPLATE_SPEC, SHIP_FILE, RATE_FILE, RATE_META_FILE };

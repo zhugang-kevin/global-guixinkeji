@@ -23,6 +23,8 @@ const growth = require('./growth-service');
 const settlement = require('./settlement-core');
 const customs = require('./customs-core');
 const logistics = require('./logistics-core');
+const yunexpressApi = require('./yunexpress-api');
+const yunexpressVault = require('./yunexpress-vault');
 const listing = require('./listing-core');
 const catalogImport = require('./catalog-import');
 const review = require('./review-core');
@@ -474,8 +476,9 @@ function statusFor(r) {
   if (['LANDING_SLUG_TAKEN', 'SHOPIFY_SHOP_ALREADY_BOUND', 'MISSION_PLAN_NOT_PENDING'].includes(code)) return 409;
   if (code === 'NO_SESSION' || code === 'EXPIRED' || code === 'NOT_AUTHORIZED') return 401;
   if (code === 'RATE_LIMITED') return 429;
-  if (['EXTERNAL_FAILED', 'EXTERNAL_RECEIPT_INVALID', 'CEB_SIGNATURE_FAILED', 'PINGPONG_UNAVAILABLE', 'PINGPONG_SIGNATURE_INVALID'].includes(code)) return 502;
+  if (['EXTERNAL_FAILED', 'EXTERNAL_RECEIPT_INVALID', 'CEB_SIGNATURE_FAILED', 'PINGPONG_UNAVAILABLE', 'PINGPONG_SIGNATURE_INVALID', 'YUNEXPRESS_UNAVAILABLE'].includes(code)) return 502;
   if (code === 'PINGPONG_RATE_LIMITED') return 429;
+  if (code === 'YUNEXPRESS_RATE_LIMITED') return 429;
   if (code === 'CEB_RECEIPT_PENDING') return 202;
   if (code === 'NO_CREDENTIAL') return 412;          // 本地前置条件（未配置外部凭证）未满足，不是服务端故障，不能报 5xx
   if (code === 'LOCKED' || code === 'BAD_TRANSITION') return 409;
@@ -3278,6 +3281,127 @@ const requestHandler = async (req, res) => {
         }
       });
     }
+    // ---- 云途物流官方 OpenAPI ----
+    if (req.method === 'GET' && p === '/api/logistics/yunexpress/credentials') {
+      return send(res, 200, yunexpressVault.getMasked(ctxBase.owner));
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/credentials') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.yunexpress.credentials',
+        handler: (b) => {
+          const r = yunexpressVault.save(ctxBase.owner, b);
+          if (r.ok) yunexpressApi.clearTokenCache();
+          return r;
+        },
+        contextTitle: () => '保存云途开放平台凭证',
+        contextWhy: () => '商家在发货与物流页面保存自己的云途开放平台 environment / appId / appSecret / sourceKey（密钥加密保存）',
+        contextImpact: () => '仅影响当前商家自己的云途对接凭证，不修改其他商家或历史运单'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/verify') {
+      const r = await yunexpressApi.verifyAccount(ctxBase.owner);
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/products') {
+      const b = await readBody(req);
+      const r = await yunexpressApi.listProducts(ctxBase.owner, b);
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/price') {
+      const b = await readBody(req);
+      const r = await yunexpressApi.trialFreight(ctxBase.owner, b);
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/order') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.yunexpress.create',
+        handler: async (b) => {
+          const r = await yunexpressApi.createOrder(ctxBase.owner, b);
+          return r;
+        },
+        refOf: (r) => (r && (r.waybillNumber || (r.shipment && r.shipment.id) || null)),
+        contextTitle: (b) => '云途官方下单：' + (b && b.product_code ? b.product_code : ''),
+        contextWhy: (b) => '商家向云途官方提交单票寄件预报（' + (b && b.customer_order_number ? b.customer_order_number : '未填客户单号') + '）',
+        contextImpact: () => '在云途官方创建真实运单并把官方回执写入当前商家的本地运单记录'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/order-info') {
+      const b = await readBody(req);
+      const r = await yunexpressApi.getOrderInfo(ctxBase.owner, b);
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/label') {
+      const b = await readBody(req);
+      const r = await yunexpressApi.getLabel(ctxBase.owner, b);
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/cancel') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.yunexpress.cancel',
+        handler: (b) => yunexpressApi.cancelOrder(ctxBase.owner, b),
+        refOf: (r) => (r && r.waybillNumber ? r.waybillNumber : null),
+        contextTitle: (b) => '云途撤销运单：' + (b && b.waybill_number ? b.waybill_number : ''),
+        contextWhy: () => '商家向云途官方申请撤销未完成运单并同步本地状态',
+        contextImpact: () => '影响该运单在云途官方的状态；本地仅同步当前商家的运单记录'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/track') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.yunexpress.track',
+        handler: (b) => yunexpressApi.queryTracking(ctxBase.owner, { order_number: b.order_number }, { full: !!b.full }),
+        refOf: (r) => (r && r.orderNumber ? r.orderNumber : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/subscribe/order') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.yunexpress.subscribeOrder',
+        handler: (b) => yunexpressApi.subscribeOrder(ctxBase.owner, b),
+        refOf: (r) => (r && r.accepted && r.accepted.length ? r.accepted[0] : null),
+        contextTitle: (b) => '云途运单轨迹订阅：' + ((b && b.waybill_numbers && b.waybill_numbers.length) || 0) + ' 个',
+        contextWhy: () => '商家按运单号向云途官方订阅轨迹',
+        contextImpact: () => '在云途官方账户下登记运单轨迹订阅关系'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/unsubscribe/order') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.yunexpress.unsubscribeOrder',
+        handler: (b) => yunexpressApi.unsubscribeOrder(ctxBase.owner, b),
+        refOf: (r) => (r && r.removed && r.removed.length ? r.removed[0] : null),
+        contextTitle: (b) => '云途取消运单轨迹订阅：' + ((b && b.waybill_numbers && b.waybill_numbers.length) || 0) + ' 个',
+        contextWhy: () => '商家按运单号取消云途官方轨迹订阅',
+        contextImpact: () => '在云途官方账户下取消对应运单的轨迹订阅关系'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/subscription/order') {
+      const b = await readBody(req);
+      const r = await yunexpressApi.getOrderSubscription(ctxBase.owner, b);
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/subscribe/shipping') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.yunexpress.subscribeShipping',
+        handler: (b) => yunexpressApi.subscribeShipping(ctxBase.owner, b),
+        refOf: (r) => (r && r.accepted && r.accepted[0] ? r.accepted[0].product_code : null),
+        contextTitle: (b) => '云途物流产品轨迹订阅：' + ((b && b.subscribe_products && b.subscribe_products.length) || 0) + ' 个',
+        contextWhy: () => '商家按物流产品向云途官方订阅轨迹',
+        contextImpact: () => '在云途官方账户下登记物流产品轨迹订阅关系'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/unsubscribe/shipping') {
+      return doWrite(req, res, url, {
+        contractId: 'logistics.yunexpress.unsubscribeShipping',
+        handler: (b) => yunexpressApi.unsubscribeShipping(ctxBase.owner, b),
+        refOf: (r) => (r && r.removed && r.removed[0] ? r.removed[0].product_code : null),
+        contextTitle: (b) => '云途取消物流产品轨迹订阅：' + ((b && b.subscribe_products && b.subscribe_products.length) || 0) + ' 个',
+        contextWhy: () => '商家按物流产品取消云途官方轨迹订阅',
+        contextImpact: () => '在云途官方账户下取消对应物流产品的轨迹订阅关系'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/logistics/yunexpress/subscription/shipping') {
+      const b = await readBody(req);
+      const r = await yunexpressApi.getShippingSubscription(ctxBase.owner, b);
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
 
     // ============================================================
     // ④ 变更上下文（PR 上下文）
@@ -3628,7 +3752,7 @@ const requestHandler = async (req, res) => {
     // ============================================================
     if (req.method === 'POST' && p === '/api/logistics/freight/quote') {
       const b = await readBody(req);
-      const r = await freightApi.queryQuote(b);
+      const r = await freightApi.queryQuote(Object.assign({}, b, { owner: ctxBase.owner }));
       return send(res, r.ok ? 200 : statusFor(r), r);
     }
 
