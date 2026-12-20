@@ -3644,7 +3644,11 @@
         paymentNote: authorized ? '人工核对开通' : '已停用'
       };
       if (planEl && planEl.value) body.plan = planEl.value;
-      if (authorized && amtEl && amtEl.value.trim() !== '') body.paymentAmount = amtEl.value.trim();
+      if (authorized && amtEl && amtEl.value.trim() !== '') {
+        var amt = Number(amtEl.value.trim());
+        if (!Number.isFinite(amt) || amt < 0) { OPC.toastWarn('实收金额要填非负数字'); return; }
+        body.paymentAmount = amt;
+      }
       if (authorized) {
         var m = document.querySelector('[data-term="' + username + '"]');
         if (!m || !m.value) { OPC.toastWarn('请选择订阅周期'); return; }
@@ -3663,7 +3667,11 @@
       if (!m || !m.value) { OPC.toastWarn('请选择续期周期'); return; }
       var body = { username: username, months: Number(m.value) };
       if (planEl && planEl.value) body.plan = planEl.value;
-      if (amtEl && amtEl.value.trim() !== '') body.paymentAmount = amtEl.value.trim();
+      if (amtEl && amtEl.value.trim() !== '') {
+        var amt = Number(amtEl.value.trim());
+        if (!Number.isFinite(amt) || amt < 0) { OPC.toastWarn('实收金额要填非负数字'); return; }
+        body.paymentAmount = amt;
+      }
       OPC.guard(OPC.apiPostCtx('/api/admin/renew', body, '账号续期')).then(function (res) {
         if (!res) return;
         OPC.toastOk('已续期：' + username + '（服务到 ' + OPC.fmtDate(res.user.expiresAt) + '）');

@@ -240,3 +240,41 @@ test('进度加载失败可重试；复盘切换周期不丢草稿，提交失�
   assert.equal(ok, 0);
   assert.equal(get('retro_summary').value, '周草稿');
 });
+
+test('平台后台：填写实收金额后前端按数字契约提交并成功开通账号', async () => {
+  const email = 'admin-ui-authorize@example.test';
+  const reg = await api('POST', '/api/auth/register', { email, password: 'admin-ui-pass-1', displayName: '后台开通界面测试' });
+  assert.equal(reg.status, 200);
+  const sa = await api('POST', '/api/auth/login', { username: 'superadmin', password: process.env.SUPERADMIN_PWD });
+  assert.equal(sa.status, 200);
+  const page = loadPage({ opc_token: sa.body.token, opc_user: JSON.stringify(sa.body.user) });
+  pages.push(page);
+  page.w.OPC.toastOk = () => {};
+  page.w.OPC.toastErr = () => {};
+  page.w.OPC.toastWarn = () => {};
+  page.w.OPCShell.navigate('admin');
+  await until(() => {
+    const box = page.doc.getElementById('admin_users');
+    return box && box.querySelector('table') && box.textContent.includes(email);
+  }, '管理台用户表');
+  page.doc.querySelector('[data-pay="' + email + '"]').value = 'UI-PAY-20261220';
+  page.doc.querySelector('[data-amt="' + email + '"]').value = '1999';
+  page.doc.querySelector('[data-plan="' + email + '"]').value = 'starter';
+  page.doc.querySelector('[data-term="' + email + '"]').value = '12';
+  const btn = page.doc.querySelector('[data-act="act.admin.authorize"][data-arg="' + email + '|1"]');
+  assert.ok(btn, '开通按钮存在');
+  btn.click();
+  const users = await (async () => {
+    for (let i = 0; i < 200; i++) {
+      const list = await api('GET', '/api/admin/users', undefined, sa.body.token);
+      const hit = (list.body.users || []).find(u => u.username === email);
+      if (hit && hit.authorized) return hit;
+      await new Promise(r => setTimeout(r, 20));
+    }
+    return null;
+  })();
+  assert.ok(users && users.authorized, '填写金额后开通成功');
+  assert.equal(users.paymentAmount, 1999, '实收金额以数字保存');
+  assert.equal(users.paymentMethod, 'UI-PAY-20261220');
+  assert.ok(users.expiresAt, '服务到期日已生成');
+});

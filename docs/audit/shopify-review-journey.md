@@ -69,3 +69,44 @@
 - [Shopify App Pricing](https://shopify.dev/docs/apps/launch/billing/shopify-app-pricing)、[Partner activeSubscription](https://shopify.dev/docs/api/partner/latest/queries/activeSubscription)
 - [Shopify Order](https://shopify.dev/docs/api/admin-graphql/2026-10/objects/Order)、[stagedUploadsCreate](https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/stagedUploadsCreate)
 - [Access scopes](https://shopify.dev/docs/api/usage/access-scopes)、[protected customer data](https://shopify.dev/docs/apps/launch/protected-customer-data)、[privacy webhooks](https://shopify.dev/docs/apps/build/compliance/privacy-law-compliance)
+
+## 2026-12-20 最终上线前复核（Shopify 通用最佳实践 + 全流程 + 日志安全）
+
+### 1. 对照 Shopify Best practices for apps（General requirements）
+
+| 官方要求 | 本 App 的落地证据 | 结论 |
+|---|---|---|
+| 安装后立即授权，重装重新认证 | `embedded=true`；App Home 从 App Bridge 取得当次 ID token；`/api/shopify/app/session` 校验签名与 claims 后走 token exchange，自动绑定当前店铺，不要求 GLOBAL 注册或手填域名；伪造 ID token 返回 401。 | 已落实并由 HTTP/界面测试覆盖 |
+| 仅请求必要权限 | `shopify.app.toml`、`deploy-bundle/manifest.json`、运行时默认 scope 均为 `write_products,read_publications,read_orders,read_locations,write_content`；不申请 `read_themes/write_themes`；不写主题文件。 | 已对齐，5 项权限 |
+| 不使用弹出窗口完成关键功能 | 套餐管理使用 App Bridge 顶层跳转 `global.open(url, '_top')` 打开 Shopify App Pricing 托管页；OAuth 由 Shopify 安装流程发起。 | 已落实 |
+| 收费必须走 Shopify App Pricing / Billing | 单套餐 `Guixin Monthly`：USD $5.00 / 30 天、30 天免费试用；Partner API `activeSubscription` 为权威门禁；不调用 `appSubscriptionCreate`；取消/管理/退款均在 Shopify 托管页处理；查询失败提示重试而非重复购买。 | 已落实并在真实开发店实测 TRIAL |
+| 兼容 Chrome 无痕、SameSite 与 Cookie 限制 | 嵌入前端只把内部会话保存在内存，请求 `credentials: 'omit'`，不依赖第三方 Cookie 或 localStorage 作为认证来源；已在 Chrome 无痕桌面/移动视口验证。 | 已落实 |
+| 性能：不影响独立站速度 | App 不注入 storefront 脚本或主题扩展；嵌入页资源仅为自有 CSS/JS（`embedded.js` 36.9KB、`embedded.css` 4.4KB，gzip 后约 13.1KB + 1.7KB），无外部字体依赖；写入 Shopify 的内容仅创建未发布草稿。 | 对店面 Lighthouse 无直接脚本影响 |
+| 商店 Listing 内容准确 | 名称 `Guixin Connector`（品牌前置、16 字符）；Listing 已填写英文介绍、5 项功能、支持/隐私/条款、测试说明；外部 Listing 提交后处于审核状态，本轮未修改被锁定字段。 | 历史提交状态为 Submitted；结果由 Shopify 决定 |
+| 帮助与支持入口 | App Home 页脚提供 Get help `/support`、Privacy `/privacy`、Terms `/terms`；生产均为 200；支持页含订阅、取消、评价与卸载说明。 | 已落实 |
+| 隐私与数据最小化 | 3 个强制隐私 Webhook 保留；订单仅同步金额/退款/履约等必要字段；嵌入令牌 AES-GCM 加密，卸载清理令牌/会话/订阅/收藏；访问日志中的 `id_token` 现已脱敏。 | 已落实 |
+| 审核准备 / English screencast | 现有英文演示视频 1920×1080、1 分 28 秒；本轮 49 张最终界面截图与走查清单补齐政策功能证据，供审核补件或后续版本更新使用。 | 已有视频与证据；不伪称已重新提交 |
+
+### 2. 真实浏览器全流程与缺陷修复
+
+- 隔离环境启动真实服务与真实 Chrome，完成 **49 张前端截图**、**13 项自动校验通过**，页面脚本错误、控制台错误、非预期 HTTP 4xx/5xx 与失败请求均为 **0**。覆盖：登录入口、注册与生产邀请页、免登录样品体验、等待开通、未开通登录拦截、平台后台开通、商家首次登录、真实表单建店、24 个商家主要视图、平台运行台/操作记录/管理台、4 个公开页面、5 张 Shopify App Home（概览/喜欢与筛选/订阅试用/中文/移动端）、3 张移动端页面及生产真实注册页。
+- 本轮发现并修复真实契约缺陷：平台后台“开通/续期”把实收金额按字符串提交，而后端契约要求数字，填写金额会返回 400 `CONTRACT_VIOLATION`。已修复为显式数字转换并校验非负值，同时新增界面回归测试；真实浏览器开通返回 HTTP 200，状态 `authorized=true`、金额 1999、12 个月到期日落盘。
+- 完整测试结果：`cd server && npm test` 退出码 0；`verify-local` 107 / 0；`test-endpoint-coverage.js` 155 / 0（236 条路由全部引用）；`test-branch-exhaustion.js` 206 / 0（236 条路由 × 1346 个声明分支）；新增界面回归测试通过。
+
+### 3. 生产访问日志中的 id_token 泄漏修复
+
+- 复核发现 Shopify Admin 打开内嵌页时会把 `id_token` 放在初始 URL 查询串，Nginx 默认 combined 日志会记录完整查询串；`/var/log/nginx/access.log` 命中 73 行。页面自身 `no-referrer` 只阻止后续请求外带 Referer，不能覆盖入口请求行。
+- 修复：在 Nginx `http` 上下文增加 `map` 与 `log_format redacted`，对 `$request` 与 `$http_referer` 中的 `id_token` 参数值改写为 `[redacted]`；全局与 HTTPS 站点 access log 均使用脱敏格式；已通过 `nginx -t` 并重载 Nginx。使用测试参数请求 `/health?id_token=...` 验证日志落盘为 `id_token=[redacted]`。
+- 历史清理：对 `/var/log/nginx` 下全部明文日志就地脱敏，共替换 73 处；复查全部明文与 `.gz` 轮转日志，原始 `id_token` 命中数为 0；恢复 `access.log` 属主为 `www-data:adm`。
+
+### 4. 生产同步与交付物
+
+- 代码修复与缓存版本 `20261220connector9` 已部署到 `47.93.122.222:/opt/guixin-global`，备份 `deploy-backups/pre-admin-amount-fix-20261220-code.tgz`；本地与生产 `app/js/views.js`、`app/index.html` 哈希一致，生产 `/health` 200，服务 active，Nginx 配置测试通过。
+- 走查脚本：`tools/capture-e2e-presentation.js`；清单：`docs/presentations/e2e-run-manifest.json`；截图目录：`docs/presentations/screenshots/`（49 张）。
+- 交付演示文稿：`docs/presentations/规芯跨境系统_全流程走查报告_20261220.pptx`（25 页）、`docs/presentations/规芯跨境系统_市场推广介绍_20261220.pptx`（12 页）。
+
+### 5. 外部边界（不冒充完成）
+
+- Shopify App Store 官方复审结果、PCD 最终访问批准、App Store 公开上架状态只能由 Shopify 官方决定；本轮未伪造审核结果，也未改动审核中锁定 Listing/配置。
+- 现有英文演示视频仍是已提交版本；本轮新增最终界面证据可随审核补件或下一版本一并提交。
+- 旧的 GLOBAL 门户外部令牌金库删除、第三方货代/报关/收款商真实 API 对接仍属外部依赖；当前平台内按人工台账与演示数据明确标注。

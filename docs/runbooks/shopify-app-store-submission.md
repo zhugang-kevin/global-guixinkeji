@@ -58,8 +58,8 @@
 ## 5. 尚未由代码单独解决的真实边界
 
 - **审核结果与上架**：只能由 Shopify 官方审核团队决定；任何本地/开发店铺测试都不能保证通过。
-- **App Pricing 状态查询**：Shopify 官方推荐用 Partner API `activeSubscription` 做权威门禁（需 Partner API client 的 Manage apps token）；当前生产未配置该 token，使用 Admin API `currentAppInstallation.activeSubscriptions` 的 ACTIVE 状态与 `app_subscriptions/update` Webhook 组合。后续应在 Dev Dashboard 创建 Partner API client 并配置 `SHOPIFY_PARTNER_ORG_ID/SHOPIFY_PARTNER_API_ACCESS_TOKEN/SHOPIFY_APP_GID` 后切换，以准确处理周期末取消/降级等边界。
-- **App Store 全球英文 UI**：工作台主体界面仍以中文为主；若以英文 Listing 面向全球用户，需完成完整 i18n 翻译与验收，不能只靠浏览器翻译。
+- **App Pricing 状态查询**：Shopify 官方推荐用 Partner API `activeSubscription` 做权威门禁（需 Partner API client 的 Manage apps token）。生产已通过 systemd 安全注入 `SHOPIFY_PARTNER_ORG_ID/SHOPIFY_PARTNER_API_ACCESS_TOKEN/SHOPIFY_APP_GID`，并已用真实开发店铺实测 `TRIAL` 订阅； Partner API 查询失败时不会引导重复购买。最终审批与线上可用状态仍由 Shopify 外部决定。
+- **英文界面范围**：公开 Shopify App 的嵌入式 App Home 已提供英文默认界面与中文切换，覆盖安装后核心路径；GLOBAL 平台商家工作台属于内测运营系统（中文），不应作为 Shopify 公开 App 的界面能力进行宣传。若未来将 GLOBAL 工作台单独面向海外用户，需要另做完整 i18n 验收。
 - **遗留外部金库删除**：嵌入式新租户令牌已本地加密并在卸载时删除；旧的 GLOBAL 门户金库需门户侧提供删除/撤销接口。
 - **真实商业能力与外部服务**：真实商户订单/退款/履约投递、承运商查价/轨迹、9610 单一窗口回执、PingPong 自动对账仍依赖 PCD 最终批准、真实商户店铺与第三方官方接口；不能伪造。
 - **历史日志中的令牌**：本轮修复前，生产 Nginx 访问日志曾因嵌入 URL Referer 记录过 `id_token`；现已阻止新增泄漏，并已将 `/var/log/nginx/access.log` 中所有 `id_token` 值就地脱敏为 `[redacted]`，复查所有 nginx access 日志无原始 JWT 参数（`files_with_raw_jwt=0`）。
