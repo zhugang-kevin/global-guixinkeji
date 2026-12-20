@@ -255,3 +255,23 @@
   - 文档：新增 `docs/runbooks/theme-library.md`。
 - **验证结果**：6 个主题逐一执行 `npx shopify theme check --path <dir>` 全部 **37 files / 0 offenses**；`server/test-theme-library.js` **82 / 0**（主题目录/元数据、全局与页面 schema、模板结构、交付服务校验）；`test-3c-theme-skeleton.js` **79 / 0**；`test-shopify-embedded-billing.js` **127 / 0**；`test-new-views-ui.js` **7 / 0**（新增主题画廊与 UI/UX 选项）；完整 `cd server && npm test` 退出码 **0**；真实 Chrome `tools/verify-browser.js` **73 / 0**（新增建店交付主题画廊与卡片点击验收，无脚本/网络/控制台错误）。
 - **生产部署**：提交 `0111cda` 已推送；备份 `deploy-backups/pre-theme-library-20261221074551-existing.tgz`；252 个文件生产 SHA-256 全部一致（`HASH_OK=252`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220themes2`；生产 `/opt/guixin-global` 已存在 6 个行业主题目录（`3c-v1` 与 5 个新行业主题），主题安装仍受 G1–G4 真实店铺授权闸门保护，未自动替换任何线上 MAIN 主题。
+
+### 13. 跨平台交叉核验（2026-12-21，外部站点 + 生产配置 + 浏览器标签）
+
+- **清单与真实核验范围**：用户提供的 Copilot、ChatGPT、Google Search Console（`sc-domain:dorjea.com`）、云途开放平台个人中心、PingPong `loyalty/myZhiPlus`、Shopify App Store 搜索 `connector` 六个入口；同时交叉核对生产配置、公开 HTTP 页面、本仓库审核记录与浏览器已打开标签。桌面当前检测到 `LockApp.exe`（Windows 锁屏），按安全规则停止桌面输入；未伪造任何登录态或平台数据。
+- **云途开放平台（已发现并修复真实问题）**：
+  - 生产 `/opt/guixin-global/server/data/carrier_integrations.json` 中 `yunexpress` 配置原为 `configured=true, verified=false`，appId `85e338f10089`、环境 `sandbox`，sourceKey 脱敏为 `云途 ***T团队`，与此前用户提供的 `dgsr3qaq` 不一致。
+  - 使用生产进程环境解密后仅做布尔比对/官方授权测试（不输出密钥）：当前 sourceKey 调用官方 token 接口返回 `0200412101 应用id或应用秘钥错误`；将 sourceKey 改为 `dgsr3qaq` 后官方授权成功（`ok:true`）。
+  - 已先备份 `server/data/carrier_integrations.json.bak-pre-yunexpress-sourcekey-20261221075234`，再保存修正后的 sourceKey（继续加密，不落明文、不回显），调用官方 `verifyAccount` 成功并标记 `verifiedAt=2026-12-20T23:52:35.201Z`；复核脱敏状态：`configured=true, appId=85e338f10089, environment=sandbox, sourceKeyMasked=dgs***qaq, verified=true`。
+- **Shopify App Store（交叉核对公开结果与审核记录）**：
+  - 公网 `https://apps.shopify.com/search?q=connector&locale=zh-CN` 页面可访问（HTTP 200，约 1,073 个结果），未出现 Guixin Connector；`https://apps.shopify.com/guixin-connector` 返回 HTTP 404；`site:apps.shopify.com "Guixin Connector"` 无收录。
+  - 浏览器 CUTETALKERS Profile 已打开 Gmail 标签标题为“Guixin Connector withdrawn from review - cutetalkers@gmail.com”；与本仓库 `docs/runbooks/shopify-app-store-submission.md` 记录的“已按用户确认撤回当前审核至 Draft，保留 Listing 草稿与配置”一致，属于已知审核状态而非新故障。公开上架状态仍为 `published=false`，需修复/确认后再由有权限账号在 Shopify Partner 后台重新提交；本轮未伪造上架或审核结果。
+- **Google Search Console（DORJEA，第三方资产，只读核对）**：
+  - 浏览器已打开 `search.google.com/search-console?...resource_id=sc-domain:dorjea.com` 的 Overview 标签（DORJEA 专属，需按 Profile 8 规则独立处理）；因桌面锁屏未读取登录后 GSC 数据。
+  - 公开端交叉检查：`https://dorjea.com/robots.txt` 200（含 AI 爬虫规则）、`https://dorjea.com/sitemap.xml` 200（索引到 agentic/pages/collections/blogs 四个子 sitemap，共 21 个 URL）、首页 200；脚本快速访问四个 collection URL 时被站点/WAF 返回 HTTP 429（浏览器与 GSC 侧仍需解锁后在真实会话复核，不据此断言站点故障）。
+- **PingPong（登录态 + 外部审核依赖）**：
+  - `https://us.pingpongx.com/loyalty/myZhiPlus` 公网可达 HTTP 200；浏览器已打开 PingPong 账户页/消息页/`loyalty/myZhiPlus` 标签；桌面锁屏与浏览器连接器队列卡住，无法继续读取登录后的 KYC/等级/消息页面，因此不把该平台写成已核验通过。
+  - 生产 GLOBAL 尚未配置 PingPong SFTP 环境变量（等待官方审核、ClientId 与商户登录名）；`loyalty/myZhiPlus` 不等同于 SFTP 开通。
+- **Copilot / ChatGPT**：
+  - `https://copilot.com/chat?...` 未登录请求 302 跳转 `/login?...`；浏览器已打开 Copilot 与 ChatGPT 标签，但桌面锁屏无法操作；未读取或改写任何会话内容，不把聊天工具页当作产品事实来源。
+- **需要用户解锁桌面后继续的核验**：解锁 Windows 桌面并确认 Qoder Browser Connector 恢复后，可继续在真实浏览器中核对 Google Search Console 的索引/抓取/核心网页指标、PingPong 的 KYC/消息/智+权益、云途个人中心应用权限与 IP 白名单、以及 Shopify Partner 重新提交审核状态；这些登录态证据不能在锁屏状态下伪造或推断。 
