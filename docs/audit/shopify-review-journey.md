@@ -234,3 +234,24 @@
   - 已写入 `docs/runbooks/single-window-9610-onboarding.md`：单一窗口官方入口、海关注册登记/跨境电商备案、电子口岸 IC 卡/数字证书、dxpId/copCode/copName、报关行/单一窗口/签名服务三种通道所需材料、平台已具备能力与联调验收步骤；代码与测试已就绪，但真实自动申报仍必须等企业提供资质、卡介质/数字证书与正式网关/报关行地址令牌后，由平台负责人在「平台管理 → 平台报关服务 → 配置平台报关通道」保存。
 - **生产部署**：提交 `ceb2749` 已推送；备份 `deploy-backups/pre-sftp-pull-20261221072549-existing.tgz`；17 个文件生产 SHA-256 全部一致（`HASH_OK=17`）；`guixin-global` active，公网 `/health` 200，首页资源版本 `views.js?v=20261220sftpsync1`；生产 `server/data/customs_channel.json` 仍未创建（没有真实网关令牌，不填假值），PingPong SFTP 环境变量尚未配置（等待官方审核/账号与 ClientId）。
 - **真实边界（未冒充）**：PingPong 企业 KYC、SFTP 白名单、RSA 公钥与 ClientId 仍需官方审核；当前浏览器会话过期，需要您本人在真实 Chrome 登录 PingPong 后台或提供 ClientId/商户登录名，我们才能发送 SFTP 申请邮件并在获批后配置环境变量、跑真实测试与实际拉取。单一窗口自动申报仍需企业资质备案、电子口岸 IC 卡/数字证书、传输 ID 及正式网关/报关行地址令牌；在此之前系统继续使用 CEB603 导出、CEB604 回执导入与人工回执，不伪造任何官方回执。
+
+### 12. 多行业主题库、页面级定制与中文卖家体验升级（2026-12-21）
+
+- **问题盘点（对照 Shopify 主题规范与中文商家实际使用）**：
+  - 原平台只有 `3c-v1` 一个可用平台主题，无法覆盖家居、服饰珠宝、户外宠物、手工艺、工厂 B2B 等行业；
+  - 原 `collection-grid` / `product-specs` / `main-page` / `main-blog` / `main-article` 的 schema `settings` 为空，集合页、商品页、页面几乎无法在 Shopify Theme Editor 定制；`header` / `footer` 也没有 schema；
+  - 原集合/商品/页面模板过于单薄（各只有 1 个 section），缺少可增删内容区块与页面模板；
+  - 原主题编辑器 schema 标签几乎全是英文，中文运营人员难以独立配置；
+  - 原 GLOBAL 建店交付只有主题下拉框，没有行业主题卡片、没有 UI/UX 增值服务选择；嵌入式 App 首页缺少主题库与中国卖家出海清单。
+- **本次修复与新增**：
+  - 新增 5 个行业主题并保留 `3c-v1`，共 **6 个平台主题**：`3c-v1`（3C 数码 · Signal Grid）、`home-living-v1`（家居木作 · Warm Craft）、`apparel-jewelry-v1`（服饰珠宝 · Atelier）、`outdoor-pet-v1`（户外宠物 · Trail & Paws）、`handmade-art-v1`（手工艺文创 · Studio Craft）、`b2b-factory-v1`（工厂精品 B2B · Factory Direct）。由 `tools/build-industry-themes.js` 从通过校验的 OS 2.0 基础主题生成，各自拥有独立配色、字体、圆角、内容宽度、首页/集合/商品/页面默认内容。
+  - 全局定制：`accent_color / background_color / surface_color / text_color / muted_color / border_color / night_color / heading_font（无衬线/杂志衬线/人文无衬线）/ corner_radius / content_width`；`layout/theme.liquid` 输出 CSS 变量驱动全站。
+  - 集合页定制（`collection-grid.liquid`）：面包屑、眉题、标题/描述覆盖、商品计数、筛选显隐与文案、排序显隐与文案、每行列数 2/3/4、每页 12–48、商品卡品牌/类型/摘要/快速加购/悬停第二图、空集合文案；模板包含主区块 + 可编辑叙事区块。
+  - 商品页定制（`product-specs.liquid`）：面包屑/眉题、品牌/SKU、图库布局（标准/宽图）/缩略图、三项规格亮点及标签、描述与标题、库存/售罄/变体/数量/加购文案、可增删购买说明区块（最多 6 个）、规格表/兼容检查/吸底加购开关；商品模板包含主区块 + 可编辑 FAQ 区块。
+  - 页面/博客/文章定制：`main-page.liquid`（面包屑、标题、眉题覆盖、宽度窄/标准/宽、底色纸面/浅强调/深色、上下留白、页尾按钮）；`main-blog.liquid`（每页文章数、列数、封面/日期/摘要、阅读按钮、空态）；`main-article.liquid`（面包屑、作者/日期/封面/标签）；新增 `page.about.json`、`page.faq.json`、`page.contact.json`；`header` / `footer` 新增可配置菜单、吸顶、公告/搜索/账号开关、信任说明、订阅区文案与显隐。
+  - 关键 section schema 标签改为中文 / English 双语（如「每行列数 / Columns」「购买说明 / Assurance」），中文运营可直接在 Shopify 主题编辑器配置。
+  - GLOBAL「建店交付」新增行业主题**卡片画廊**（含行业、适合品类、风格、配色色块，点击选中并同步主题包选择）及 **UI/UX 增值服务**选择：`先看方案再定服务 / 标准主题包（自助配置）/ 品牌视觉定制（主题与视觉代调）/ 高级 UI/UX 陪跑（页面动线与转化优化）`，写入交付项目并校验非法值。
+  - 嵌入式 App「Guixin Connector」新增「主题库 / Theme library」面板（6 大行业主题与 UI/UX 增值服务说明、Shopify Theme Editor 定制提示）和「中国卖家出海清单 / China seller essentials」面板（收款结汇、物流与 9610 报关、多语言内容、税务与产品合规、隐私退货与客服、主题与页面体验，仅作清单不构成税务/法律意见）。
+  - 文档：新增 `docs/runbooks/theme-library.md`。
+- **验证结果**：6 个主题逐一执行 `npx shopify theme check --path <dir>` 全部 **37 files / 0 offenses**；`server/test-theme-library.js` **82 / 0**（主题目录/元数据、全局与页面 schema、模板结构、交付服务校验）；`test-3c-theme-skeleton.js` **79 / 0**；`test-shopify-embedded-billing.js` **127 / 0**；`test-new-views-ui.js` **7 / 0**（新增主题画廊与 UI/UX 选项）；完整 `cd server && npm test` 退出码 **0**；真实 Chrome `tools/verify-browser.js` **73 / 0**（新增建店交付主题画廊与卡片点击验收，无脚本/网络/控制台错误）。
+- **生产部署**：提交 `0111cda` 已推送；备份 `deploy-backups/pre-theme-library-20261221074551-existing.tgz`；252 个文件生产 SHA-256 全部一致（`HASH_OK=252`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220themes2`；生产 `/opt/guixin-global` 已存在 6 个行业主题目录（`3c-v1` 与 5 个新行业主题），主题安装仍受 G1–G4 真实店铺授权闸门保护，未自动替换任何线上 MAIN 主题。
