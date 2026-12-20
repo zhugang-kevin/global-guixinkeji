@@ -32,8 +32,9 @@
   - 返回 `{ok:true, verified:true, environment, expiresIn, portalSynced, note}`，不返回 access_token/appSecret
   - 未录入凭证返回 `NO_CREDENTIAL`
 - `saveAccount(owner, input)` / `GET /api/settlement/pingpong/account`：
-  - 商家可在 GLOBAL「收款与结汇 → PingPong 开放平台凭证」填写自己的 `environment/appId/appSecret/clientId`，不要求手工跳转门户
+  - 商家可在 GLOBAL「收款与结汇 → PingPong 开放平台凭证」填写自己的 `environment/appId/appSecret/clientId`，不要求手工跳转门户；当前账号必须绑定有效邮箱才可写入门户金库（未绑定返回 `IDENTITY_EMAIL_REQUIRED` 且不发送密钥）
   - 保存时通过 `account-client.importCollection` 写入门户 `/api/collections/import`（`overwrite:true`）加密金库，随即调用 `verifyAccount` 做官方 token 验证并同步门户验证状态；密钥与 access_token 均不回显、不落盘到 GLOBAL
+  - 门户 `/api/collections/import` 仅允许持有内部 `X-SSO-Secret` 的服务调用；即使该邮箱尚未注册门户登录账号也允许加密入库（之后注册/登录同邮箱门户即可看到并管理），不再返回 `USER_NOT_FOUND`；门户 PingPong 验证说明已同步更新为官方 SFTP 对账服务 + 表格导入兜底，不再误称“批量对账单公开 API 未提供”
   - `GET /api/settlement/pingpong/account` 只返回脱敏状态：是否已配置、环境、脱敏 appId、clientId、是否已验证、验证时间；不返回密钥
   - `POST /api/settlement/pingpong/account` 走 `settlement.pingpong.account` 契约写入与审计上下文（`pingpong_credentials`）；非法环境/缺失字段返回 400；验证失败返回 `saved:true` + 官方错误码，明确“已保存但未验证通过”
 - POST/GET `/api/settlement/pingpong/account` 与 `POST /api/settlement/pingpong/verify` 都只作用于当前商家自己的门户账户，普通商家不能指定或读取其他商家。
