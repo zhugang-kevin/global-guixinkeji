@@ -40,9 +40,12 @@
 - POST/GET `/api/settlement/pingpong/account` 与 `POST /api/settlement/pingpong/verify` 都只作用于当前商家自己的门户账户，普通商家不能指定或读取其他商家。
 - `GET /api/settlement/pingpong/reconciliation`：返回官方 SFTP 对账指南（申请邮箱、材料、地址、路径、周期、工作表、边界），并明确 `sftpConfigured:false` / `autoPullAvailable:false`，不冒充已开通自动对账。
 - 平台管理新增「平台支付与对账服务（PingPong）」卡片：读取 `GET /api/admin/services/overview`（仅平台负责人），显示已配置终端收款商家数、终端交易/退款汇总数量、官方服务目录状态（已接入/需申请/未接入）、SFTP 官方说明与官方入口；不展示商家密钥或订单明细。
-- `fetchStatements({owner,from,to})`：
+- `fetchStatements({owner,from,to,cycle,fxRate,platform,dryRun})`：
   - 先校验凭证存在、门户已验证、官方 token 验证成功
-  - 官方对账单通过 **SFTP 对账服务**提供（需先申请开通白名单、RSA 公钥与 ClientId）；当前系统尚未配置 SFTP 账号/私钥，因此验证成功后自动拉取仍如实返回 `NOT_IMPLEMENTED` + `authVerified:true` + `officialChannel:'sftp'`，并提示官方申请渠道；批量对账继续走商家从 PingPong 后台导出表格后在「收款与结汇 → 批量导入回款」导入（`/api/settlement/pingpong/import`；普通商家只能导入自己账号，平台负责人可指定账号），绝不编造下载结果或回款数据
+  - 官方对账单通过 **SFTP 对账服务**提供（需先申请开通白名单、RSA 公钥与 ClientId）。平台已实现 `pingpong-sftp.js`：使用系统 OpenSSH `sftp` 按官方目录规则（日 `YYYYMMDD` / 周 `YYYYMMDD-YYYYMMDD` / 月 `YYYYMM`）拉取官方 zip，解压读取 xlsx（`tools/xlsx-lite`），只把 `Purchase`/可入账流水转为结算单，退款/拒付/提现/保证金等表只统计不入账；同一文件按 owner + statementId 幂等跳过；支持 `dryRun`
+  - 未配置 SFTP 账号/私钥时仍如实返回 `NOT_IMPLEMENTED` + `authVerified:true` + `officialChannel:'sftp'` + `sftpStatus`，不伪造下载结果；配置完整后自动拉取，并需要传入 `fxRate`（缺失返回 `FX_RATE_REQUIRED`）；目录无文件时如实返回 0 文件、不生成结算单；zip/xlsx 无法解析返回 `SFTP_ARCHIVE_INVALID`；账号环境与 SFTP 环境不一致返回 `SFTP_ENVIRONMENT_MISMATCH`
+  - 批量对账继续保留商家从 PingPong 后台导出表格后在「收款与结汇 → 批量导入回款」导入（`/api/settlement/pingpong/import`；普通商家只能导入自己账号，平台负责人可指定账号），绝不编造下载结果或回款数据
+  - `POST /api/settlement/pingpong/sync` 支持 `from/to/cycle/fxRate/platform/dryRun/domesticAccount`；商家端新增「拉取官方 SFTP 对账单」弹窗入口，仅在平台 SFTP 配置完成后可用
 - HTTP 接口：`POST /api/settlement/pingpong/verify`、`GET/POST /api/settlement/pingpong/account`（`settlement.pingpong.account` 已登记契约与 dedicated-routes，登录且非只读成员可用）；只返回验证状态与脱敏信息，不返回或落盘密钥。
 
 ## 3. 前端 / 后台 / 服务商全链路
@@ -73,6 +76,13 @@
 - 生产/测试环境按商家在门户填写的 `environment` 自动选择官方域名，无需服务器变量。
 - 测试/联调可用 `PINGPONG_API_BASE` 覆盖地址（仅用于本地桩测试，生产不要设置）。
 - 门户凭证金库依赖 `IDENTITY_URL` 与 `SSO_SECRET`（生产已通过 systemd 安全注入，勿写入仓库/聊天/日志）。
+- PingPong 官方 SFTP（仅在完成官方申请并取得账号/私钥后注入；只写变量名，值由生产安全配置提供）：
+  - `PINGPONG_SFTP_ENVIRONMENT=test|production`（默认 test；`sandbox` 归一为 test）
+  - `PINGPONG_SFTP_HOST`（默认 `test-ppsftp.pingpongx.com` / `ppsftp.pingpongx.com`）、`PINGPONG_SFTP_PORT`（默认 22222）
+  - `PINGPONG_SFTP_USER`、`PINGPONG_SFTP_PRIVATE_KEY_PATH`（只读私钥文件，建议 `/etc/guixin/pingpong-sftp/id_rsa` 权限 600）
+  - `PINGPONG_SFTP_CLIENT_ID`、`PINGPONG_SFTP_REMOTE_ROOT`（默认 `clientId/登录名`）、`PINGPONG_SFTP_KNOWN_HOSTS`（建议固定主机指纹；未提供时首次接受新主机密钥并写入数据目录 known_hosts）
+  - `PINGPONG_SFTP_TIMEOUT_MS`（默认 60000）、`PINGPONG_SFTP_BIN`（默认系统 `sftp`）
+  - 管理员服务总览与 `GET /api/settlement/pingpong/reconciliation` 会返回脱敏 `sftpStatus`，不返回私钥或账号明文。
 
 ## 5. 后续如要接入交易明细/余额 API
 
@@ -88,6 +98,7 @@ PingPong 开放平台不同签约产品与账号权限对应的交易/余额/对
 ```bash
 cd server
 node test-pingpong-api.js
+node test-pingpong-sftp.js
 node test-fake-appearance.js
 node test-ux-language.js
 node test-branch-exhaustion.js

@@ -167,7 +167,7 @@ function syncToSettlement(csv, opts) {
 
   const fxRate = Number(opts.fxRate);
   if (!Number.isFinite(fxRate) || fxRate <= 0) {
-    return { ok: false, code: 'INVALID', msg: 'fxRate 必须为正数（结算结汇需汇率）' };
+    return { ok: false, code: 'FX_RATE_REQUIRED', msg: 'fxRate 必须为正数（结算结汇需汇率）' };
   }
 
   const statementId = opts.statementId || ('PP-' + crypto.createHash('md5').update(csv).digest('hex').slice(0, 10));
@@ -206,16 +206,22 @@ function syncToSettlement(csv, opts) {
       fxRate,
       fxFee: 0,
       domesticAccount: opts.domesticAccount || '',
-      note: 'PingPong 对账单自动导入' + (r.ref ? (' ref:' + r.ref) : '') + (r.type ? (' type:' + r.type) : '') + '（平台手续费请另行核对；人工 CSV 导入，未与收款商接口核验）'
+      note: (opts.notePrefix || 'PingPong 对账单自动导入') + (r.ref ? (' ref:' + r.ref) : '') + (r.type ? (' type:' + r.type) : '') +
+        (opts.source === 'pingpong-sftp'
+          ? '（来自官方 SFTP 对账单文件；平台手续费请另行核对）'
+          : '（平台手续费请另行核对；人工 CSV 导入，未与收款商接口核验）')
     }, opts.owner);
     if (rec.ok) settlements.push(rec.settlement);
     else errors.push({ row: r, err: rec });
   }
-  markImported(key, { importedAt: new Date().toISOString(), count: settlements.length, statementId, owner: opts.owner || 'unknown' });
+  const source = opts.source || 'manual-csv-import';
+  markImported(key, { importedAt: new Date().toISOString(), count: settlements.length, statementId, owner: opts.owner || 'unknown', source });
   return {
     ok: true, statementId, imported: settlements.length, settlements, errors, totalRows: parsed.rows.length,
-    source: 'manual-csv-import', verified: false,
-    note: '结算单由人工导入的对账单 CSV 生成，系统未连接收款商接口，无法核验流水真伪；请与收款商后台账单复核'
+    source, verified: source === 'pingpong-sftp',
+    note: source === 'pingpong-sftp'
+      ? '结算单由 PingPong 官方 SFTP 对账单文件解析生成；请与 PingPong 后台账单复核，平台手续费另行核对'
+      : '结算单由人工导入的对账单 CSV 生成，系统未连接收款商接口，无法核验流水真伪；请与收款商后台账单复核'
   };
 }
 

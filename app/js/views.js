@@ -1416,7 +1416,7 @@
       '<div id="pp_account_status" class="hint" style="margin-bottom:8px">正在读取 PingPong 开放平台凭证状态…</div>' +
       '<div class="hint" style="margin-bottom:8px">可在此填写应用编号与应用密钥，或继续使用规芯门户「收款账户 → PingPong」已登记的凭证。验证通过后会自动同步门户状态。' +
       '官方对账单通过 SFTP 对账服务提供（需向 PingPong 申请开通），当前自动拉取未开通时仍使用表格导入，不会伪造交易或回款数据。</div>' +
-      '<div class="row">' + btn('配置开放平台凭证', 'act.pp.accountConfig', 'teal') + btn('验证 PingPong 凭证', 'act.pp.verify', 'ghost') + '</div>' +
+      '<div class="row">' + btn('配置开放平台凭证', 'act.pp.accountConfig', 'teal') + btn('验证 PingPong 凭证', 'act.pp.verify', 'ghost') + btn('拉取官方 SFTP 对账单', 'act.pp.sftpSync', 'ghost') + '</div>' +
       '<div id="pp_verify_out" class="hidden" style="margin-top:10px"></div>' +
       '</div></div>'));
 
@@ -4140,6 +4140,50 @@
         var msg = OPC.explain(e && e.code, e && e.msg);
         if (out) { out.classList.remove('hidden'); out.innerHTML = '<div class="alert warn" style="margin:0">' + OPC.esc(msg) + '</div>'; }
         OPC.toastErr(msg);
+      });
+    });
+    A('act.pp.sftpSync', function () {
+      OPC.openModal({
+        title: '拉取 PingPong 官方 SFTP 对账单',
+        body: '<div class="hint" style="margin-bottom:10px">仅当平台已完成 PingPong 官方 SFTP 开通并配置好账号与私钥时可用；系统按官方目录拉取 zip 对账单并解析，未配置或未找到文件时不会生成任何结算单。</div>' +
+          '<div class="form-grid c2">' +
+          field('开始日期', '<input id="pp_sf_from" type="date">') +
+          field('结束日期', '<input id="pp_sf_to" type="date">') +
+          field('账单周期', '<select id="pp_sf_cycle"><option value="daily">日账单</option><option value="weekly">周账单</option><option value="monthly">月账单</option></select>') +
+          field('结汇汇率', '<input id="pp_sf_fx" placeholder="例如 7.2（生成结算单必填）">') +
+          field('销售平台', '<select id="pp_sf_plat"><option value="Shopify">Shopify</option><option value="Etsy">Etsy</option><option value="Amazon">Amazon</option></select>') +
+          '</div><div id="pp_sf_err" class="alert" style="display:none;margin-top:10px"></div>',
+        actions: [
+          { label: '取消', kind: 'ghost' },
+          { label: '开始拉取并生成结算单', kind: 'primary', onClick: function (h) {
+            var from = OPC.value('pp_sf_from'), to = OPC.value('pp_sf_to'), fxRaw = OPC.value('pp_sf_fx');
+            var fx = Number(fxRaw);
+            var err = document.getElementById('pp_sf_err');
+            function fail(msg) { if (err) { err.style.display = 'block'; err.className = 'alert danger'; err.textContent = msg; } }
+            if (!from || !to) { fail('请选择开始日期和结束日期'); return; }
+            if (!fxRaw || !Number.isFinite(fx) || fx <= 0) { fail('请填写大于 0 的结汇汇率'); return; }
+            OPC.apiPost('/api/settlement/pingpong/sync', {
+              from: from, to: to, cycle: OPC.value('pp_sf_cycle'), fxRate: fx, platform: OPC.value('pp_sf_plat')
+            }).then(function (res) {
+              if (!res || !res.ok) return;
+              h.close();
+              OPC.toastOk(res.files && res.files.length ? ('已拉取并导入 ' + (res.imported || 0) + ' 笔结算单') : '所选日期没有找到官方对账单文件');
+              var out = document.getElementById('pp_verify_out');
+              if (out) {
+                out.classList.remove('hidden');
+                var warnings = (res.warnings || []).slice(0, 4).map(function (w) { return OPC.esc(w); }).join('；');
+                out.innerHTML = '<div class="alert ' + (res.files && res.files.length ? 'ok' : 'info') + '" style="margin:0"><div><b>官方 SFTP 对账结果</b>　文件：' +
+                  OPC.esc(String((res.files || []).length)) + ' 个；新导入结算单：' + OPC.esc(String(res.imported || 0)) + ' 笔；已导入跳过：' +
+                  OPC.esc(String(res.skippedFiles || 0)) + ' 个。' + OPC.esc(res.note || '') +
+                  (warnings ? '<div class="hint" style="margin-top:6px">提示：' + warnings + '</div>' : '') + '</div></div>';
+              }
+              loadSettlements();
+            }).catch(function (e) {
+              fail(OPC.explain(e && e.code, e && e.msg));
+              loadPingPongReconciliation();
+            });
+          } }
+        ]
       });
     });
     A('act.pp.template', function () {

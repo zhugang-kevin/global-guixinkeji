@@ -360,6 +360,7 @@ test('商家界面：PingPong 开放平台凭证弹窗、CEB603 查看、CEB604 
   page.w.OPCShell.navigate('settlement');
   await until(() => /还没有保存 PingPong 开放平台凭证/.test((get('pp_account_status') || {}).textContent || ''), 'PingPong 开放平台凭证初始状态');
   assert.ok(page.doc.querySelector('[data-act="act.pp.accountConfig"]'), '配置开放平台凭证入口存在');
+  assert.ok(page.doc.querySelector('[data-act="act.pp.sftpSync"]'), '拉取官方 SFTP 对账单入口存在');
   page.doc.querySelector('[data-act="act.pp.accountConfig"]').click();
   await until(() => get('pp_a_env') && get('pp_a_appid') && get('pp_a_secret'), 'PingPong 凭证弹窗');
   assert.match(page.doc.querySelector('.modal').textContent, /只加密保存|不回显/);
@@ -373,6 +374,11 @@ test('商家界面：PingPong 开放平台凭证弹窗、CEB603 查看、CEB604 
   assert.match(get('pp_account_status').textContent, /app\*\*\*123/);
   assert.doesNotMatch(get('pp_verify_out').innerHTML, /secret-ui-123/);
   assert.match(get('pp_verify_out').textContent, /已通过官方授权验证/);
+  page.doc.querySelector('[data-act="act.pp.sftpSync"]').click();
+  await until(() => get('pp_sf_from') && get('pp_sf_cycle') && get('pp_sf_fx'), 'PingPong 官方 SFTP 拉取弹窗');
+  assert.match(page.doc.querySelector('.modal').textContent, /官方目录拉取 zip 对账单/);
+  page.doc.querySelector('.modal-back .modal .x').click();
+  await until(() => !page.doc.querySelector('.modal-back'), '关闭 SFTP 拉取弹窗');
 
   page.w.OPCShell.navigate('customs');
   await until(() => page.doc.querySelector('[data-act="act.customs.ceb603"][data-arg="' + draft.id + '"]'), '报关记录表格与操作按钮');

@@ -989,6 +989,42 @@ const SCRIPTS = {
     steps: ['确认当前登录邮箱与门户收款账户属于同一账号', '核对环境、appId、appSecret、clientId 是否填写正确', '仍失败时把错误说明与时间反馈平台负责人'],
     escalate: false
   },
+  SFTP_CONFIG_INCOMPLETE: {
+    scene: 'PingPong 官方 SFTP 尚未配置完整',
+    reply: 'PingPong 官方 SFTP 账号、私钥或目录尚未配置完整，系统没有发起任何拉取，也没有伪造对账文件。请先完成官方 SFTP 开通并注入安全配置。',
+    steps: ['按官方指南向 acq-tech-mc@pingpongx.com 申请（抄送 acq-ts@pingpongx.com），提交服务器 IP、RSA 公钥与 ClientId', '收到开通结果后在服务器安全配置 SFTP 用户名、私钥路径与目录', '配置完整后再点拉取；未开通期间继续用表格导入对账'],
+    escalate: true
+  },
+  SFTP_ENVIRONMENT_MISMATCH: {
+    scene: 'PingPong 开放平台账号与 SFTP 环境不一致',
+    reply: '当前商家 PingPong 账号环境与平台 SFTP 配置环境不一致，系统没有发起任何拉取，避免测试数据与生产数据混用。',
+    steps: ['确认商家 PingPong 账号是测试/沙箱还是生产', '平台负责人核对服务端 SFTP 环境与官方主机（test-ppsftp / ppsftp）', '环境一致后再拉取'],
+    escalate: true
+  },
+  FX_RATE_REQUIRED: {
+    scene: '自动拉取对账缺少有效汇率',
+    reply: '自动拉取并生成结算单需要填写有效的结汇汇率（正数），本次没有生成任何结算单。',
+    steps: ['在拉取对账时填写本次结汇汇率', '确认汇率与 PingPong 实际结汇单一致', '重新拉取并核对结算单'],
+    escalate: false
+  },
+  SFTP_FAILED: {
+    scene: 'PingPong SFTP 连接或下载失败',
+    reply: '连接 PingPong 官方 SFTP 或下载对账文件失败，本次没有生成任何结算单。请检查白名单 IP、私钥、目录与网络后重试。',
+    steps: ['确认服务器出网 IP 已在 PingPong SFTP 白名单中', '核对 SFTP 用户名、私钥与主机端口（22222）', '仍失败时把错误与时间反馈平台负责人或 PingPong 技术支持'],
+    escalate: true
+  },
+  SFTP_TIMEOUT: {
+    scene: 'PingPong SFTP 连接超时',
+    reply: '连接 PingPong 官方 SFTP 超时，本次没有取得对账文件，也没有生成任何结算单。',
+    steps: ['检查服务器出网与防火墙到 22222 端口', '确认白名单 IP 与 SFTP 主机环境', '稍后重试或联系 PingPong 技术支持'],
+    escalate: true
+  },
+  SFTP_ARCHIVE_INVALID: {
+    scene: 'PingPong 对账压缩包或 xlsx 无法解析',
+    reply: '下载到的文件不是可读取的官方 zip/xlsx 对账文件，本次没有从该文件生成任何结算单；请核对官方文件格式或联系平台负责人。',
+    steps: ['保留该文件名与拉取日期', '确认 PingPong SFTP 账号属于正确商户与环境', '联系平台负责人核查官方对账单格式'],
+    escalate: true
+  },
   YUNEXPRESS_AUTH_FAILED: {
     scene: '云途开放平台凭证或请求签名验证失败',
     reply: '云途没有认可平台保存的 appId / appSecret / sourceKey，或请求签名未通过。系统没有拿到业务结果，也没有保存或回显访问令牌。请平台负责人核对环境、凭证以及服务器时间是否准确。',
@@ -1739,6 +1775,12 @@ const SCRIPT_LABELS = {
   IDENTITY_EMAIL_REQUIRED: '账号未绑定有效邮箱',
   IDENTITY_UNAVAILABLE: '门户服务暂时不可用',
   IDENTITY_ERROR: '门户服务返回错误',
+  SFTP_CONFIG_INCOMPLETE: 'PingPong SFTP 尚未配置完整',
+  SFTP_ENVIRONMENT_MISMATCH: 'PingPong 账号与 SFTP 环境不一致',
+  FX_RATE_REQUIRED: '自动拉取对账缺少有效汇率',
+  SFTP_FAILED: 'PingPong SFTP 连接或下载失败',
+  SFTP_TIMEOUT: 'PingPong SFTP 连接超时',
+  SFTP_ARCHIVE_INVALID: 'PingPong 对账文件无法解析',
   YUNEXPRESS_AUTH_FAILED: '云途凭证或签名验证失败',
   YUNEXPRESS_RATE_LIMITED: '云途请求过于频繁',
   YUNEXPRESS_UNAVAILABLE: '云途服务暂时不可用',

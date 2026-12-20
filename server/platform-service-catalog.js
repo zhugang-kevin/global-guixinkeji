@@ -28,7 +28,7 @@ const PINGPONG = {
     },
     {
       id: 'sftp-recon', name: 'SFTP 对账服务', state: 'application_required', stateLabel: '官方提供 · 需申请开通',
-      desc: '官方通过 SFTP 安全文件服务下发压缩对账文件；需向 PingPong 申请开通并提交服务器 IP、RSA 公钥与 ClientId。当前系统未配置 SFTP 账号，自动拉取尚未开通，表格导入兜底可继续使用。'
+      desc: '官方通过 SFTP 安全文件服务下发压缩对账文件；需向 PingPong 申请开通并提交服务器 IP、RSA 公钥与 ClientId。平台已接入自动拉取与 zip/xlsx 解析程序，完成官方开通并配置 SFTP 账号与私钥后即可使用；未配置时继续使用表格导入兜底。'
     },
     {
       id: 'online-checkout', name: '在线收款（PingPong Checkout）', state: 'not_integrated', stateLabel: '官方提供 · 本系统未接入',
@@ -82,7 +82,7 @@ const PINGPONG = {
       'Adjustment：调账明细'
     ],
     fieldNote: '官方对账单模板示例中的退款流水列包括退款时间、店铺号、网站地址、退款流水号、网站退款订单号、退款币种、退款金额、结算时间、结算币种、结算金额、退款手续费、循环保证金退回、结算净额、交易流水号、网站订单号、收单行流水号、分账金额等；具体列以官方模板与合同约定为准。',
-    boundary: '官方对账服务通过 SFTP 提供 zip 文件，不是公开下载地址。完成申请并取得 SFTP 账号/私钥后，才能接入自动拉取；在那之前系统不会伪造下载结果，请继续使用表格导入对账。'
+    boundary: '官方对账服务通过 SFTP 提供 zip 文件，不是公开下载地址。完成申请并取得 SFTP 账号/私钥后，系统自动拉取并解析 zip/xlsx；未配置时不会伪造下载结果，请继续使用表格导入对账。'
   }
 };
 

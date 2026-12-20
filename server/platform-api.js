@@ -478,7 +478,8 @@ function statusFor(r) {
   if (['LANDING_SLUG_TAKEN', 'SHOPIFY_SHOP_ALREADY_BOUND', 'MISSION_PLAN_NOT_PENDING'].includes(code)) return 409;
   if (code === 'NO_SESSION' || code === 'EXPIRED' || code === 'NOT_AUTHORIZED') return 401;
   if (code === 'RATE_LIMITED') return 429;
-  if (['EXTERNAL_FAILED', 'EXTERNAL_RECEIPT_INVALID', 'CEB_SIGNATURE_FAILED', 'PINGPONG_UNAVAILABLE', 'PINGPONG_SIGNATURE_INVALID', 'YUNEXPRESS_UNAVAILABLE'].includes(code)) return 502;
+  if (['EXTERNAL_FAILED', 'EXTERNAL_RECEIPT_INVALID', 'CEB_SIGNATURE_FAILED', 'PINGPONG_UNAVAILABLE', 'PINGPONG_SIGNATURE_INVALID', 'YUNEXPRESS_UNAVAILABLE', 'SFTP_FAILED', 'SFTP_TIMEOUT', 'SFTP_ARCHIVE_INVALID'].includes(code)) return 502;
+  if (code === 'SFTP_CONFIG_INCOMPLETE') return 412;
   if (code === 'PINGPONG_RATE_LIMITED') return 429;
   if (code === 'YUNEXPRESS_RATE_LIMITED') return 429;
   if (code === 'CEB_RECEIPT_PENDING') return 202;
@@ -3065,7 +3066,10 @@ const requestHandler = async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/settlement/pingpong/sync') {
       const b = await readBody(req);
-      const r = await pingpongApi.fetchStatements({ from: b.from, to: b.to, owner: ctxBase.owner });
+      const r = await pingpongApi.fetchStatements({
+        from: b.from, to: b.to, cycle: b.cycle, fxRate: b.fxRate, platform: b.platform,
+        dryRun: b.dryRun, domesticAccount: b.domesticAccount, owner: ctxBase.owner
+      });
       // 统一走 statusFor：NO_CREDENTIAL 等「前置条件未满足」是 412，不是 502 Bad Gateway。
       // 旧写法把未配置凭证当成上游网关故障报 5xx，会让监控误判服务本身坏了。
       return send(res, r.ok ? 200 : statusFor(r), r);
@@ -3081,12 +3085,16 @@ const requestHandler = async (req, res) => {
       return send(res, 200, require('./pingpong-instore-vault').getMasked(ctxBase.owner));
     }
     if (req.method === 'GET' && p === '/api/settlement/pingpong/reconciliation') {
+      const sftpStatus = require('./pingpong-sftp').status(process.env);
+      const ready = sftpStatus.ready === true;
       return send(res, 200, {
         ok: true, guide: platformServiceCatalog.PINGPONG.reconciliation,
         services: platformServiceCatalog.PINGPONG.services,
         officialLinks: platformServiceCatalog.PINGPONG.officialLinks,
-        sftpConfigured: false, autoPullAvailable: false,
-        note: '官方对账单通过 SFTP 服务提供；当前系统尚未配置 SFTP 账号与私钥，自动拉取未开通，请使用表格导入对账。'
+        sftpConfigured: ready, autoPullAvailable: ready, sftpStatus,
+        note: ready
+          ? 'PingPong 官方 SFTP 已配置；凭证验证通过后可拉取官方 zip 对账单并生成结算单，仍需核对平台手续费与官方账单。'
+          : '官方对账单通过 SFTP 服务提供；当前系统尚未配置 SFTP 账号与私钥，自动拉取未开通，请使用表格导入对账。'
       });
     }
     if (req.method === 'POST' && p === '/api/settlement/pingpong/instore/credentials') {
@@ -3384,6 +3392,7 @@ const requestHandler = async (req, res) => {
           reconciliation: platformServiceCatalog.PINGPONG.reconciliation,
           officialLinks: platformServiceCatalog.PINGPONG.officialLinks,
           summary: platformServiceCatalog.PINGPONG.summary,
+          sftpStatus: require('./pingpong-sftp').status(process.env),
           note: '终端收款凭证由各商家自行加密保存，平台只查看汇总数量与状态；SFTP 对账服务需先向 PingPong 申请开通。'
         },
         customs: {
