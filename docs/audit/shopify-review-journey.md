@@ -176,4 +176,5 @@
 - 验证：
   - `server/test-platform-services.js` **32 / 0**；`test-pingpong-api.js` **33 / 0**；完整 `npm test` 退出码 **0**；`test-branch-exhaustion.js` **252 / 0**（272 条路由 × 1554 声明分支，V8 覆盖率 **60.15%**）；`test-endpoint-coverage.js` **155 / 0**（272 条路由全部引用）；`test-ux-language.js` **18 / 0**；`audit-platform-surface.js --check` 通过（272 固定入口、98 写契约全部匹配）。
   - 本地真实 Chrome 隔离验收 **8 / 8**：平台管理显示 PingPong 服务目录/终端汇总/SFTP 官方说明与单一窗口 9610 办事指南，不泄露终端密钥；商家收款页显示官方 SFTP 对账指南且无旧错误说法；商家报关页显示单一窗口官方指南与官方入口；无脚本异常/控制台错误/失败请求/4xx/5xx。
+- 生产部署：提交 `722f476` 已推送；生产备份 `deploy-backups/pre-platform-services-20261220174203-existing.tgz`；16 个文件本地与生产 SHA-256 全部一致（`HASH_MATCH_16_16`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220platformservices1`；未登录访问 `/api/admin/services/overview`、`/api/settlement/pingpong/reconciliation`、`/api/customs/guide` 均返回 401；生产已有 `server/data/carrier_integrations.json` 予以保留、未被部署覆盖。
 - 外部边界（不冒充完成）：PingPong 在线收银台、GMC 串口、订阅/Tokenization/争议与自动 SFTP 对账拉取尚未接入，需官方凭据/开通或另行接入；PingPong SFTP 需先按官方指南申请开通；单一窗口实际自动申报仍需企业资质、电子口岸卡介质/数字证书与所在地电子口岸或报关行网关联调，未配置时仅导出清单与人工录入官方回执。
