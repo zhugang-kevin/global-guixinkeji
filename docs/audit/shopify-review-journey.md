@@ -130,3 +130,29 @@
   - 真实 Chrome 浏览器验收：商家账号进入收款与结汇，终端收款卡片可见，通过真实弹窗保存凭证后显示“终端凭证已配置”，页面无脚本异常/控制台错误/失败请求/4xx，密钥未出现在页面或接口响应。
 - 生产部署：提交 `f912f06` 已推送；生产备份 `deploy-backups/pre-pingpong-instore-20261220151741-existing.tgz`；15 个文件本地与生产 SHA-256 全部一致（`HASH_MATCH_15_15`）；`guixin-global` active，公网 `/health` 200，`views.js?v=20261220instore1`，边界已注册 `pingpong_instore_payments`，公网公开通知入口返回结构化 JSON。生产已确认注入 `OPC_DATA_KEY`（未回显值）。
 - 运营说明与上线检查见 `docs/runbooks/pingpong-instore.md`。真实交易联调仍需商家自己的 PingPong 终端商户凭证；系统不内置官方密钥、不伪造交易结果；GMC 串口 API 与预授权请款/撤销未纳入本次实现。
+
+### 7. 云途物流（YunExpress）开放平台全栈接入与校验（2026-12-20）
+
+- 通过官方开放平台公开文档接口（`open.yunexpress.cn` 的文档中心接口字典、公共文档、接口详情，需 `locale-language: zh-CN` 与 `businessLineCode: yt`）逐项核对官方认证与接口 schema，并将官方请求 schema 固化到 `server/yunexpress-schemas.json`。
+- 官方认证与签名落地：
+  - 沙盒 `https://openapi-sbx.yunexpress.cn`、生产 `https://openapi.yunexpress.cn`；令牌 `POST /openapi/oauth2/token`，请求体 `grantType=client_credentials` + `appId` + `appSecret` + `sourceKey`。
+  - 业务请求头 `token`、`date`（13 位毫秒，官方 300 秒时钟偏差要求）、`sign`、`Content-Type`、`Accept-Language: zh-CN`。
+  - 签名原文按 `body`、`date`、`method`、`uri` 字段名正序拼接（无请求体不带 `body`），HMAC-SHA256 后 Base64；GET 查询串按键排序编码，签名 URI 与实际请求完全一致。
+  - 访问令牌只保存在服务进程内存并按商家/环境/凭证隔离缓存；仅对 `0200401001`/`0200401002` 刷新令牌并重试一次；业务 POST 网络/5xx 不自动重试，避免重复下单。
+- 已接入官方服务（均按当前商家自己的加密凭证，不共用、不内置官方密钥）：
+  - 验证授权、查询物流产品、运费试算、单票寄件、查询运单详情、获取运单标签、撤销运单、查询运单轨迹/全程轨迹、按运单号订阅/取消订阅/查询订阅关系、按物流产品订阅/取消订阅/查询订阅关系。
+  - 凭证与默认发件人独立 AES-256-GCM 加密落盘，接口不回显 `appSecret`/`sourceKey` 明文；同一环境应用凭证禁止跨商家重复绑定；切换沙盒/生产环境强制重新填写该环境 `appId` 与 `appSecret`，避免混用。
+  - 按官方 schema 递归校验必填、类型、长度、数值范围与枚举，多余项剔除后再发官方；补充校验多包裹时 `sku_code` 必填、订阅最多 50 个、订阅模式/查询类型枚举。
+  - 核对并注明官方文档内部不一致：`declaration_info.unit_price/unit_weight` 的 schema 最小值写 1，而 constraint 与说明写 0.01/0.001，按说明精度执行；`sensitive_type` 枚举描述归一为 `W/D/F/L`；`label_type`/单位枚举按文档文字补足；试算 `LB/LBS` 与大小写单位归一。
+- 本地系统联动：
+  - 官方下单回执写入当前商家自己的本地运单（`carrier=云途`、运单号/跟踪号/客户订单号、`source=yunexpress-api`、`carrierApiSynced=true`），不估算运费（`costCny=null`，界面显示以官方账单为准），重复下单按运单/客户订单幂等更新，不重复追加事件。
+  - 官方运单详情同步承运商状态；轨迹 `package_status` 映射本地状态 `N/F→created、T→in_transit、D→delivered、E/R→exception、C→cancelled`；已签收/已撤销终态不因后续在途回退；轨迹事件去重并明确区分官方事件与人工事件；撤销成功同步本地为已取消。
+  - 现有查价入口 `POST /api/logistics/freight/quote` 对 `provider=云途` 使用当前商家云途凭证调用官方试算，返回官方金额/币种列表，不做汇率换算；4PX/燕文骨架保持诚实 `NO_CREDENTIAL`。
+  - 明确不曲解订阅能力：官方 `subscribe-by-*/get` 返回订阅关系配置，不是轨迹明细；实际轨迹继续调用 `track-service/info/get` 或 `getAllForOPenApi`。
+  - 前端「发货与物流 → 云途物流官方连接」提供凭证配置（含默认发件人）、验证授权、物流产品查询、官方试算、官方下单、详情/轨迹/面单/撤销，以及按运单/按产品的订阅、取消订阅与订阅查询。
+- 验证结果：
+  - `server/test-yunexpress.js`：**132 / 0**，覆盖官方常量、签名结果、官方 schema 合法/非法校验、凭证加密隔离/防重复绑定/环境切换、令牌缓存/过期刷新一次/错误映射、全部业务服务、本地运单同步/幂等/终态保护、多租户隔离、HTTP 全链路与密钥零泄露。
+  - 完整 `cd server && npm test` 退出码 **0**；`test-branch-exhaustion.js` **251 / 0**（266 条路由 × 1523 声明分支，V8 块覆盖率 **60.18%**）；`test-endpoint-coverage.js` **155 / 0**（266 条路由全部被测试引用）；`test-ux-language.js` **18 / 0**；`test-reality-audit.js` **150 / 0**；`test-fake-appearance.js` **55 / 0**；`audit-platform-surface.js --check` 通过（98 写契约全部匹配、未匹配 0、专用入口测试引用缺失 0）。
+  - 真实 Chrome 浏览器验收：商家账号进入「发货与物流」，云途卡片与各项按钮可见，真实弹窗保存凭证及默认发件人成功并显示已配置，页面无脚本异常/控制台错误/失败请求/4xx，页面及凭证接口均未泄露密钥或来源标识明文。
+- 生产部署：提交 `d701e74` 已推送；生产备份 `deploy-backups/pre-yunexpress-20261220153340-existing.tgz`；17 个文件本地与生产 SHA-256 全部一致（`HASH_MATCH_17_17`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220yunexpress1`，边界已注册 `yunexpress_credentials` 与 `yunexpress_subscriptions`，未登录读取云途凭证返回 401；生产 `OPC_DATA_KEY` 已注入（未回显值）。
+- 上线说明见 `docs/runbooks/yunexpress-api.md`。真实沙盒/生产联调仍需商家自己到 `open.yunexpress.cn` 注册开发者、申请沙盒应用、联调后到云途用户中心申请生产 APPID/API 密钥并在系统保存验证；系统不代替账号注册或验证码操作。事件订阅加密回调（Encrypt Key）、B2B 大货、退件、异常工单、账单、IOSS/VAT/CPSC 与面单文件下载代理未纳入本次实现，不冒充已接通。
