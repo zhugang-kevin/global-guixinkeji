@@ -146,3 +146,15 @@
 - [x] Shopify OS 2.0 主题骨架：`shopify-3c-v1/`（首页/商品/集合/兼容性页，metafields 规格表与兼容脚本，测试 `server/test-3c-theme-skeleton.js`）。
 - [ ] 商家品牌名/Logo/产品事实/摄影/认证（商家提供后填充）。
 - [ ] 真实店铺主题发布（需商家 Store 授权、主题备份锚点与商户确认）。
+
+## 12. 2026-12-20 设计升级：Signal Grid 2.0 与全链路 UX
+
+依据 `docs/specs/theme-design-principles-2026.md` 对公开主题市场/设计指南的核对，`shopify-3c-v1` 从基础骨架升级为完整主题（0.4.0）：
+
+- 视觉系统：深石墨/夜间场 + 可配置主色派生高光 + 64px 网格背景 + 大字号展示标题 + 等宽规格字体；深色 Hero/价值带/叙事/页脚与纸面内容交替，避免通用浅色卡片模板感。
+- 首页：Hero 支持真实 featured_product / hero_image / 事实 rail；新增编辑叙事 `editorial-story`、场景系列 bento `collection-showcase`、兼容性引导带 `compatibility-band`；保留并升级价值主张、精选商品、FAQ。
+- 商品发现：Header 搜索面板、增强子菜单、集合页真实 Shopify filters + sort_by + 移动筛选开关；商品卡支持第二图悬浮、划线价、单规格快速加购/多规格选择。
+- 商品页：主图图库 + 缩略图切换、规格高亮（缺失显示 Not provided）、更多 metafields 规格行、政策链接、移动端吸底加购。
+- 购物车：原生 Ajax 加购/改单 + 滑出购物车（`/cart.js`、`/cart/add.js`、`/cart/change.js`），无 JS 仍回退原生表单/购物车页。
+- 性能与无障碍：响应式图片、首屏 eager/high-priority、非首屏 lazy、零第三方库、`:focus-visible`、`prefers-reduced-motion`、Esc/焦点返回/aria 状态；Shopify Theme Check 0 offenses。
+- 测试：`server/test-3c-theme-skeleton.js` 升级为 79 项断言全通过。

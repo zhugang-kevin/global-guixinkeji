@@ -1,22 +1,33 @@
-{% assign ns = 'c3_specs' %}
 <table class="c3-spec-table">
   <caption>Product specifications</caption>
   <tbody>
     {% assign c_from = product.metafields.c3_specs.connectorFrom.value %}
     {% assign c_to = product.metafields.c3_specs.connectorTo.value %}
     {% assign power = product.metafields.c3_specs.powerW.value %}
+    {% assign protocols = product.metafields.c3_specs.protocols.value %}
     {% assign rate = product.metafields.c3_specs.dataRateGbps.value %}
     {% assign video = product.metafields.c3_specs.videoResolution.value %}
     {% assign len = product.metafields.c3_specs.lengthCm.value %}
+    {% assign material = product.metafields.c3_specs.material.value %}
+    {% assign shielding = product.metafields.c3_specs.shielding.value %}
+    {% assign emarker = product.metafields.c3_specs.eMarker.value %}
+    {% assign devices = product.metafields.c3_specs.deviceTypes.value %}
+    {% assign certs = product.metafields.c3_specs.certifications.value %}
     <tr><th>Input connector</th><td>{{ c_from | default: 'Not provided' }}</td></tr>
     <tr><th>Device connector</th><td>{{ c_to | default: 'Not provided' }}</td></tr>
     <tr><th>Max charging power</th><td>{% if power != blank %}{{ power }} W{% else %}Not provided{% endif %}</td></tr>
+    {% if protocols != blank %}<tr><th>Supported protocols</th><td>{{ protocols | join: ', ' }}</td></tr>{% endif %}
     <tr><th>Max data rate</th><td>{% if rate != blank %}{{ rate }} Gbps{% else %}Not provided{% endif %}</td></tr>
     <tr><th>Video output</th><td>{{ video | default: 'Not provided' }}</td></tr>
     <tr><th>Length</th><td>{% if len != blank %}{{ len }} cm{% else %}Not provided{% endif %}</td></tr>
+    {% if material != blank %}<tr><th>Material</th><td>{{ material }}</td></tr>{% endif %}
+    {% if shielding != blank %}<tr><th>Shielding</th><td>{{ shielding }}</td></tr>{% endif %}
+    {% if emarker != nil %}<tr><th>E-Marker chip</th><td>{% if emarker %}Yes{% else %}No{% endif %}</td></tr>{% endif %}
+    {% if devices != blank %}<tr><th>Device types</th><td>{{ devices | join: ', ' }}</td></tr>{% endif %}
+    {% if certs != blank %}<tr><th>Certifications supplied</th><td>{{ certs | join: ', ' }}</td></tr>{% endif %}
   </tbody>
 </table>
-<div class="c3-compat" data-c3-compat data-from="{{ c_from | escape }}" data-to="{{ c_to | escape }}" data-power="{{ power | default: '' }}" data-rate="{{ rate | default: '' }}" data-video="{{ video | default: '' }}">
+<div class="c3-compat" data-c3-compat data-from="{{ c_from | escape }}" data-to="{{ c_to | escape }}" data-power="{{ power | default: '' }}" data-rate="{{ rate | default: '' }}" data-video="{{ video | escape }}">
   <label>Device type
     <select data-c3-device>
       <option value="">Select device</option>

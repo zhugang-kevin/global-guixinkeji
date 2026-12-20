@@ -1,16 +1,16 @@
 <section class="c3-sec c3-value-sec">
   <div class="c3-wrap">
-    <div class="c3-section-head">
+    <div class="c3-section-head" data-reveal>
       <span class="c3-kicker">{{ section.settings.eyebrow | default: 'WHY SHOP HERE' | escape }}</span>
       <h2>{{ section.settings.heading | default: 'Clear facts. Straight answers.' | escape }}</h2>
-      {% if section.settings.intro != blank %}<p class="c3-muted">{{ section.settings.intro | escape }}</p>{% endif %}
+      {% if section.settings.intro != blank %}<p>{{ section.settings.intro | escape }}</p>{% endif %}
     </div>
-    <div class="c3-grid c3-grid-3">
+    <div class="c3-value-grid" data-reveal>
       {% for block in section.blocks %}
         <article class="c3-value-card" {{ block.shopify_attributes }}>
           <span class="c3-value-icon" aria-hidden="true">{% if forloop.index < 10 %}0{% endif %}{{ forloop.index }}</span>
           <h3>{{ block.settings.title | escape }}</h3>
-          <p class="c3-muted">{{ block.settings.text | escape }}</p>
+          <p>{{ block.settings.text | escape }}</p>
         </article>
       {% endfor %}
     </div>

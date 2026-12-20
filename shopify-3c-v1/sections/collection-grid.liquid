@@ -11,22 +11,66 @@
       </div>
       <span class="c3-count">{{ collection.products_count }} {% if collection.products_count == 1 %}product{% else %}products{% endif %}</span>
     </header>
-    {% paginate collection.products by 24 %}
-      <div class="c3-grid c3-grid-3">
-        {% for product in collection.products %}
-          {% render 'product-card', product: product %}
-        {% else %}
-          <div class="c3-empty">
-            <h2>No products in this collection yet</h2>
-            <p>New products added to this collection will appear here.</p>
-            <a class="c3-btn c3-btn-primary" href="{{ routes.all_products_collection_url }}">Browse all products</a>
-          </div>
+    <form class="c3-collection-layout c3-filter-form" action="{{ collection.url }}" method="get" data-c3-filter-form>
+      <aside class="c3-filter-panel" id="C3FilterPanel" data-c3-filter-panel>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <span class="c3-filter-title" style="margin:0">Filters</span>
+          {% if collection.filters.size > 0 %}<a class="c3-small" href="{{ collection.url }}">Clear all</a>{% endif %}
+        </div>
+        {% for filter in collection.filters %}
+          <fieldset class="c3-filter-group">
+            <legend>{{ filter.label | escape }}</legend>
+            {% case filter.type %}
+              {% when 'list' or 'boolean' %}
+                {% for value in filter.values %}
+                  <label class="c3-filter-option">
+                    <input type="checkbox" name="{{ value.param_name }}" value="{{ value.value }}" {% if value.active %}checked{% endif %} {% if value.count == 0 and value.active == false %}disabled{% endif %}>
+                    <span>{{ value.label | escape }} <span class="c3-small">({{ value.count }})</span></span>
+                  </label>
+                {% endfor %}
+              {% when 'price_range' %}
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                  <label class="c3-small">Min
+                    <input class="c3-select" type="number" min="0" name="{{ filter.min_value.param_name }}" value="{{ filter.min_value.value | divided_by: 100.0 }}" placeholder="0" inputmode="numeric">
+                  </label>
+                  <label class="c3-small">Max
+                    <input class="c3-select" type="number" min="0" name="{{ filter.max_value.param_name }}" value="{{ filter.max_value.value | divided_by: 100.0 }}" placeholder="{{ filter.range_max | divided_by: 100.0 }}" inputmode="numeric">
+                  </label>
+                </div>
+            {% endcase %}
+          </fieldset>
         {% endfor %}
+        {% if collection.filters.size > 0 %}<button class="c3-btn c3-btn-primary c3-btn-block" type="submit">Apply filters</button>{% endif %}
+      </aside>
+      <div class="c3-collection-main">
+        <div class="c3-sort-row">
+          <button class="c3-btn c3-btn-ghost c3-filter-toggle" type="button" aria-expanded="false" aria-controls="C3FilterPanel" data-c3-filter-toggle>Filters</button>
+          <label>Sort by
+            <select name="sort_by" data-c3-sort>
+              {% for option in collection.sort_options %}
+                <option value="{{ option.value }}" {% if option.value == collection.sort_by %}selected{% endif %}>{{ option.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        {% paginate collection.products by 24 %}
+          <div class="c3-grid c3-grid-3">
+            {% for product in collection.products %}
+              {% render 'product-card', product: product %}
+            {% else %}
+              <div class="c3-empty">
+                <h2>No products in this collection yet</h2>
+                <p>New products added to this collection will appear here.</p>
+                <a class="c3-btn c3-btn-primary" href="{{ routes.all_products_collection_url }}">Browse all products</a>
+              </div>
+            {% endfor %}
+          </div>
+          {% if paginate.pages > 1 %}
+            <nav class="c3-pagination" aria-label="Pagination">{{ paginate | default_pagination }}</nav>
+          {% endif %}
+        {% endpaginate %}
       </div>
-      {% if paginate.pages > 1 %}
-        <nav class="c3-pagination" aria-label="Pagination">{{ paginate | default_pagination }}</nav>
-      {% endif %}
-    {% endpaginate %}
+    </form>
   </div>
 </section>
 {% schema %}

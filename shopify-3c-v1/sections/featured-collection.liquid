@@ -3,7 +3,7 @@
 {%- if featured == blank or featured.products_count == 0 -%}{%- assign featured = collections['all'] -%}{%- endif -%}
 <section class="c3-sec">
   <div class="c3-wrap">
-    <div class="c3-section-head c3-section-head-row">
+    <div class="c3-section-head c3-section-head-row" data-reveal>
       <div>
         <span class="c3-kicker">{{ section.settings.eyebrow | default: 'SHOP' | escape }}</span>
         <h2>{{ section.settings.heading | default: featured.title | default: 'Featured products' | escape }}</h2>

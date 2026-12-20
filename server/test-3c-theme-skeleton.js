@@ -38,5 +38,25 @@ const themeCss = fs.readFileSync(path.join(themeDir, 'assets/theme.css'), 'utf8'
 ok(themeCss.includes(':focus-visible') && themeCss.includes('prefers-reduced-motion') && themeCss.includes('.c3-mobile-menu') && themeCss.includes('@media (max-width: 900px)'), '主题 CSS 含焦点环、动效减弱、移动菜单与响应式断点');
 const settings = JSON.parse(fs.readFileSync(path.join(themeDir, 'config/settings_schema.json'), 'utf8'));
 ok(settings[1].settings.some(x => x.id === 'accent_color') && settings[1].settings.some(x => x.id === 'background_color'), '主题支持配置主色与页面背景色');
+const headerExtra = fs.readFileSync(path.join(themeDir, 'sections/header.liquid'), 'utf8');
+ok(headerExtra.includes('data-search-open') && headerExtra.includes('C3SearchModal') && headerExtra.includes('data-cart-open') && headerExtra.includes('C3CartDrawer'), 'Header 含搜索面板与抽屉购物车入口及可访问属性');
+ok(layout.includes('cart-drawer') && layout.includes("compatibility.js' | asset_url") && layout.includes('window.c3ThemeConfig'), 'Layout 渲染抽屉购物车、主题配置与兼容性脚本');
+const cardSrcExtra = fs.readFileSync(path.join(themeDir, 'snippets/product-card.liquid'), 'utf8');
+ok(cardSrcExtra.includes('c3-product-hover') && cardSrcExtra.includes('c3-quick-add-form') && cardSrcExtra.includes('c3-price-compare'), '商品卡支持悬浮第二图、划线价与真实快速加购表单');
+ok(themeJs.includes("cart/add.js") && themeJs.includes("cart/change.js") && themeJs.includes('FormData') && themeJs.includes('c3-cart-open') && themeJs.includes('c3-search-open'), '主题脚本支持真实加入购物车、购物车改单与搜索/购物车抽屉状态');
+ok(themeJs.includes('IntersectionObserver') && themeJs.includes('data-c3-gallery-thumb') && themeJs.includes('data-c3-filter-form') && themeJs.includes('data-reveal'), '主题脚本支持滚动揭示、图库切换与集合筛选');
+const productSrcExtra = fs.readFileSync(path.join(themeDir, 'sections/product-specs.liquid'), 'utf8');
+ok(productSrcExtra.includes('data-c3-gallery') && productSrcExtra.includes('data-c3-gallery-main') && productSrcExtra.includes('c3-product-highlights') && productSrcExtra.includes('data-sticky-atc'), '商品页含主图图库、规格亮点与吸底加购');
+const collSrcExtra = fs.readFileSync(path.join(themeDir, 'sections/collection-grid.liquid'), 'utf8');
+ok(collSrcExtra.includes('data-c3-filter-form') && collSrcExtra.includes('collection.filters') && collSrcExtra.includes('name="sort_by"') && collSrcExtra.includes('data-c3-filter-toggle'), '集合页含真实过滤、排序与移动筛选开关');
+const indexExtra = JSON.parse(fs.readFileSync(path.join(themeDir, 'templates/index.json'), 'utf8'));
+ok(['story', 'collections', 'compat-band'].every(k => indexExtra.order.includes(k)) && ['editorial-story', 'collection-showcase', 'compatibility-band'].every(t => Object.values(indexExtra.sections).some(x => x.type === t)), '首页包含编辑故事、场景系列与兼容性引导新 sections');
+for (const relExtra of ['sections/editorial-story.liquid', 'sections/collection-showcase.liquid', 'sections/compatibility-band.liquid', 'sections/cart-drawer.liquid']) {
+  ok(fs.existsSync(path.join(themeDir, relExtra)), '存在 ' + relExtra);
+}
+for (const tokenExtra of ['--c3-night', '.c3-hero-stats', '.c3-collection-layout', '.c3-cart-drawer', '.c3-search-modal', '.c3-sticky-atc', '.c3-showcase-grid', '[data-reveal]']) {
+  ok(themeCss.includes(tokenExtra), '视觉系统包含 ' + tokenExtra);
+}
+ok(themeCss.includes('color-mix(in srgb, var(--c3-accent)') && !themeCss.includes('#0f766e'), '视觉系统使用可配置主色派生令牌并采用新版 Signal Grid 配色');
 console.log('\n======== 结果：PASS ' + pass + ' / FAIL ' + fail + ' ========');
 process.exit(fail ? 1 : 0);

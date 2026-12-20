@@ -44,11 +44,14 @@
   }
   function init(root) {
     var nodes = (root || document).querySelectorAll('[data-c3-compat]');
+    var preset = '';
+    try { preset = new URLSearchParams(window.location.search).get('device') || ''; } catch (e) { preset = ''; }
     for (var i = 0; i < nodes.length; i++) {
       (function (el) {
         var sel = el.querySelector('[data-c3-device]');
         if (!sel) return;
         sel.addEventListener('change', function () { evaluate(el, sel.value); });
+        if (preset && PROFILES[preset]) { sel.value = preset; evaluate(el, preset); }
       })(nodes[i]);
     }
   }

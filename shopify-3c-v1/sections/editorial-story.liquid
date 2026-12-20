@@ -1,0 +1,62 @@
+<section class="c3-sec c3-story c3-story--{{ section.settings.tone | default: 'night' }}{% if section.settings.reverse %} c3-story--reverse{% endif %}">
+  <div class="c3-wrap c3-story-inner">
+    <div class="c3-story-copy" data-reveal>
+      <span class="c3-kicker">{{ section.settings.eyebrow | default: 'ENGINEERED FOR EVERY DAY' | escape }}</span>
+      <h2>{{ section.settings.heading | default: 'Built to be understood, not just unboxed.' | escape }}</h2>
+      <div class="c3-story-body">{{ section.settings.body }}</div>
+      {% if section.blocks.size > 0 %}
+        <ul class="c3-story-points">
+          {% for block in section.blocks %}
+            <li {{ block.shopify_attributes }}><span>{% if forloop.index < 10 %}0{% endif %}{{ forloop.index }}</span><span>{{ block.settings.text | escape }}</span></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if section.settings.link_label != blank %}
+        <div class="c3-story-actions">
+          <a class="c3-btn c3-btn-ghost" href="{{ section.settings.link_url | default: '/pages/compatibility' }}">{{ section.settings.link_label | escape }}</a>
+        </div>
+      {% endif %}
+    </div>
+    <div class="c3-story-media" data-reveal>
+      {% if section.settings.image != blank %}
+        <img src="{{ section.settings.image | image_url: width: 1400 }}" srcset="{{ section.settings.image | image_url: width: 700 }} 700w, {{ section.settings.image | image_url: width: 1100 }} 1100w, {{ section.settings.image | image_url: width: 1400 }} 1400w" sizes="(min-width: 900px) 46vw, 100vw" alt="{{ section.settings.image.alt | default: section.settings.heading | escape }}" loading="lazy" width="{{ section.settings.image.width }}" height="{{ section.settings.image.height }}">
+      {% else %}
+        <div class="c3-story-fallback">
+          <strong>{{ section.settings.fallback_title | default: 'Fewer promises. More evidence.' | escape }}</strong>
+          <span>{{ section.settings.fallback_label | default: 'SPEC SHEET · COMPATIBILITY · POLICIES' | escape }}</span>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% schema %}
+{
+  "name": "Editorial story",
+  "settings": [
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "ENGINEERED FOR EVERY DAY" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Built to be understood, not just unboxed." },
+    { "type": "richtext", "id": "body", "label": "Body", "default": "<p>Every product page starts with the facts that decide whether a cable fits your device: connector, power, data rate and video. Missing details stay visible as not provided instead of being filled with guesswork.</p>" },
+    { "type": "select", "id": "tone", "label": "Tone", "options": [
+      { "value": "night", "label": "Dark field" },
+      { "value": "paper", "label": "Paper field" }
+    ], "default": "night" },
+    { "type": "checkbox", "id": "reverse", "label": "Place image on the left", "default": false },
+    { "type": "image_picker", "id": "image", "label": "Editorial image" },
+    { "type": "text", "id": "fallback_title", "label": "Fallback title when no image", "default": "Fewer promises. More evidence." },
+    { "type": "text", "id": "fallback_label", "label": "Fallback label", "default": "SPEC SHEET · COMPATIBILITY · POLICIES" },
+    { "type": "text", "id": "link_label", "label": "Link label", "default": "See how compatibility works" },
+    { "type": "url", "id": "link_url", "label": "Link URL" }
+  ],
+  "blocks": [
+    {
+      "type": "point",
+      "name": "Point",
+      "settings": [
+        { "type": "textarea", "id": "text", "label": "Text", "default": "Specifications are shown only when supplied by the merchant." }
+      ]
+    }
+  ],
+  "max_blocks": 5,
+  "presets": [{ "name": "Editorial story" }]
+}
+{% endschema %}

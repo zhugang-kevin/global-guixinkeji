@@ -2,7 +2,7 @@
   {
     "name": "theme_info",
     "theme_name": "3C Specs V1 Skeleton",
-    "theme_version": "0.3.0",
+    "theme_version": "0.4.0",
     "theme_author": "Guixin Technology Platform",
     "theme_documentation_url": "https://global.guixinkeji.cn/lp/electronics",
     "theme_support_url": "https://global.guixinkeji.cn/support"
@@ -26,13 +26,13 @@
         "type": "color",
         "id": "accent_color",
         "label": "Accent color",
-        "default": "#0f766e"
+        "default": "#39e5d0"
       },
       {
         "type": "color",
         "id": "background_color",
         "label": "Page background",
-        "default": "#f5f7f9"
+        "default": "#f4f7f5"
       },
       {
         "type": "textarea",

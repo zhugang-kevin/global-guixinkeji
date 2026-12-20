@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '..');
 const PACKAGES = {
   '3c-v1': {
     id: '3c-v1', name: '3C 配件主题 V1', dir: 'shopify-3c-v1', validator: 'generic',
-    description: '3C / 电子与智能设备配件商店主题骨架：首页、商品规格、集合、兼容性页与 Product JSON-LD。',
+    description: '3C / 电子与智能设备配件主题：Signal Grid 视觉系统、Hero/故事/系列首页、商品图库与规格、筛选排序、搜索、快速加购与抽屉购物车、兼容性页与 JSON-LD。',
     legacy: false
   },
   'dorjea': {

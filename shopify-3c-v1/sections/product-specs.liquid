@@ -1,17 +1,32 @@
-<section class="c3-wrap c3-product">
+<section class="c3-wrap c3-product" data-c3-product>
   <nav class="c3-breadcrumb" aria-label="Breadcrumb">
     <a href="{{ routes.root_url }}">Home</a><span aria-hidden="true">/</span>
     {% if collection != blank %}<a href="{{ collection.url }}">{{ collection.title | escape }}</a><span aria-hidden="true">/</span>{% endif %}
     <span>{{ product.title | escape }}</span>
   </nav>
   <div class="c3-product-grid">
-    <div class="c3-gallery">
+    <div class="c3-gallery" data-c3-gallery>
       {% if product.images.size > 0 %}
-        {% for image in product.images %}
-          <figure class="c3-gallery-item{% if forloop.first %} is-main{% endif %}">
-            <img src="{{ image | image_url: width: 1400 }}" alt="{{ image.alt | default: product.title | escape }}" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" width="{{ image.width }}" height="{{ image.height }}">
-          </figure>
-        {% endfor %}
+        <figure class="c3-gallery-item is-main">
+          <img
+            data-c3-gallery-main
+            src="{{ product.images[0] | image_url: width: 1400 }}"
+            alt="{{ product.images[0].alt | default: product.title | escape }}"
+            loading="eager"
+            fetchpriority="high"
+            width="{{ product.images[0].width }}"
+            height="{{ product.images[0].height }}"
+          >
+        </figure>
+        {% if product.images.size > 1 %}
+          <div class="c3-gallery-thumbs" role="list" aria-label="Product images">
+            {% for image in product.images limit: 8 %}
+              <button class="c3-gallery-thumb" type="button" data-c3-gallery-thumb data-full="{{ image | image_url: width: 1400 }}" data-alt="{{ image.alt | default: product.title | escape }}" aria-label="Show image {{ forloop.index }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">
+                <img src="{{ image | image_url: width: 240 }}" alt="" loading="lazy" width="{{ image.width }}" height="{{ image.height }}">
+              </button>
+            {% endfor %}
+          </div>
+        {% endif %}
       {% else %}
         <div class="c3-gallery-empty" aria-hidden="true">
           <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="14" width="44" height="36" rx="8"/><path d="M22 22h20M22 30h14"/></svg>
@@ -24,6 +39,16 @@
       <div class="c3-price-row">
         <span class="c3-price">{{ product.price | money }}</span>
         {% if product.available %}<span class="c3-stock c3-stock-in">In stock</span>{% else %}<span class="c3-stock">Sold out</span>{% endif %}
+      </div>
+      {% assign c_from = product.metafields.c3_specs.connectorFrom.value %}
+      {% assign c_to = product.metafields.c3_specs.connectorTo.value %}
+      {% assign power = product.metafields.c3_specs.powerW.value %}
+      {% assign rate = product.metafields.c3_specs.dataRateGbps.value %}
+      {% assign video = product.metafields.c3_specs.videoResolution.value %}
+      <div class="c3-product-highlights">
+        <div class="c3-highlight"><span>Connector</span><strong>{% if c_from or c_to %}{{ c_from | default: '?' }} → {{ c_to | default: '?' }}{% else %}Not provided{% endif %}</strong></div>
+        <div class="c3-highlight"><span>Max power</span><strong>{% if power != blank %}{{ power }} W{% else %}Not provided{% endif %}</strong></div>
+        <div class="c3-highlight"><span>Data / video</span><strong>{% if rate != blank %}{{ rate }} Gbps{% elsif video != blank %}{{ video }}{% else %}Not provided{% endif %}</strong></div>
       </div>
       {% if product.description != blank %}
         <div class="c3-product-desc">{{ product.description }}</div>
@@ -39,21 +64,26 @@
         {% else %}
           <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
         {% endif %}
-        <div class="c3-buy-row">
+        <div class="c3-buy-row" data-c3-buy-row>
           <label class="c3-visually-hidden" for="C3Qty-{{ product.id }}">Quantity</label>
           <input id="C3Qty-{{ product.id }}" class="c3-qty" type="number" name="quantity" value="1" min="1" inputmode="numeric">
-          <button class="c3-btn c3-btn-primary c3-btn-block" type="submit" {% unless product.available %}disabled{% endunless %}>{% if product.available %}Add to cart{% else %}Sold out{% endif %}</button>
+          <button class="c3-btn c3-btn-primary c3-btn-block" type="submit" name="add" {% unless product.available %}disabled{% endunless %}>{% if product.available %}Add to cart{% else %}Sold out{% endif %}</button>
         </div>
       {% endform %}
       <ul class="c3-product-assurances">
-        <li>Specifications below are shown only from merchant-supplied attributes.</li>
-        <li>Shipping, returns and privacy policies are linked in the footer.</li>
+        <li>Specifications are shown only from merchant-supplied attributes; missing values read “Not provided”.</li>
+        <li>Check <a href="/pages/compatibility">compatibility</a> against your device type before ordering.</li>
+        <li>Review the published <a href="/policies/shipping-policy">shipping</a> and <a href="/policies/refund-policy">return</a> policies before checkout.</li>
       </ul>
       <details class="c3-spec-details" open>
-        <summary>Specifications</summary>
+        <summary>Specifications &amp; compatibility</summary>
         {% render 'spec-table', product: product %}
       </details>
     </div>
+  </div>
+  <div class="c3-sticky-atc" data-sticky-atc hidden>
+    <div><span class="c3-sticky-atc-title">{{ product.title | escape }}</span><span class="c3-sticky-atc-price">{{ product.price | money }}</span></div>
+    <button class="c3-btn c3-btn-primary" type="button" data-sticky-atc-button {% unless product.available %}disabled{% endunless %}>{% if product.available %}Add to cart{% else %}Sold out{% endif %}</button>
   </div>
 </section>
 <script type="application/ld+json">

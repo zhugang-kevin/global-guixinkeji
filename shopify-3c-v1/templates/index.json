@@ -12,6 +12,39 @@
       "settings": { "eyebrow": "WHY SHOP HERE", "heading": "Clear facts. Straight answers." }
     },
     "featured": { "type": "featured-collection", "settings": { "limit": 6 } },
+    "story": {
+      "type": "editorial-story",
+      "settings": {
+        "eyebrow": "ENGINEERED FOR EVERY DAY",
+        "heading": "Built to be understood, not just unboxed.",
+        "body": "<p>Every product page starts with the facts that decide whether a cable fits your device: connector, power, data rate and video. Missing details stay visible as not provided instead of being filled with guesswork.</p>",
+        "tone": "night",
+        "reverse": false,
+        "link_label": "See how compatibility works",
+        "link_url": "/pages/compatibility"
+      },
+      "blocks": {
+        "p1": { "type": "point", "settings": { "text": "Specifications are shown only when supplied by the merchant." } },
+        "p2": { "type": "point", "settings": { "text": "Compatibility results list the facts used, or stay unknown when data is missing." } },
+        "p3": { "type": "point", "settings": { "text": "Shipping, returns and privacy policies are linked before checkout." } }
+      },
+      "block_order": ["p1", "p2", "p3"]
+    },
+    "collections": {
+      "type": "collection-showcase",
+      "settings": {
+        "eyebrow": "SHOP BY NEED",
+        "heading": "Find the right connection.",
+        "intro": "Start with the job: charge a laptop, move files, connect a monitor or check what fits your device."
+      },
+      "blocks": {
+        "c1": { "type": "tile", "settings": { "title": "Shop all products", "text": "Browse every product with its supplied specifications and current availability.", "link": "/collections/all", "link_label": "View products" } },
+        "c2": { "type": "tile", "settings": { "title": "Check compatibility", "text": "Compare a device type with the connector, power and data facts on each product.", "link": "/pages/compatibility", "link_label": "Open compatibility" } },
+        "c3": { "type": "tile", "settings": { "title": "Read the journal", "text": "Practical guides on USB-C charging, data rates, video and everyday carry.", "link": "/blogs/news", "link_label": "Read guides" } }
+      },
+      "block_order": ["c1", "c2", "c3"]
+    },
+    "compat-band": { "type": "compatibility-band", "settings": {} },
     "faq": {
       "type": "faq-accordion",
       "blocks": {
@@ -22,5 +55,5 @@
       "settings": { "eyebrow": "FAQ", "heading": "Frequently asked questions" }
     }
   },
-  "order": ["hero", "values", "featured", "faq"]
+  "order": ["hero", "values", "featured", "story", "collections", "compat-band", "faq"]
 }

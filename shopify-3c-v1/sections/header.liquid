@@ -1,4 +1,5 @@
 <header class="c3-header" data-header>
+  {% if settings.announcement != blank %}<div class="c3-announce">{{ settings.announcement | escape }}</div>{% endif %}
   <div class="c3-wrap c3-header-in">
     <button class="c3-menu-toggle" type="button" aria-expanded="false" aria-controls="C3MobileMenu" data-menu-toggle>
       <span class="c3-visually-hidden">Open menu</span>
@@ -32,29 +33,51 @@
       {%- else -%}
         <ul class="c3-nav-list">
           <li class="c3-nav-item"><a href="{{ routes.all_products_collection_url }}">Shop</a></li>
-          <li class="c3-nav-item"><a href="/pages/about">About</a></li>
+          <li class="c3-nav-item"><a href="/pages/compatibility">Compatibility</a></li>
           <li class="c3-nav-item"><a href="/pages/faq">FAQ</a></li>
           <li class="c3-nav-item"><a href="/pages/contact">Contact</a></li>
         </ul>
       {%- endif -%}
     </nav>
     <div class="c3-header-actions">
-      <a class="c3-icon-btn" href="{{ routes.search_url }}" aria-label="Search">
+      <button class="c3-icon-btn" type="button" aria-label="Search" aria-controls="C3SearchModal" aria-expanded="false" data-search-open>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-      </a>
+      </button>
       {%- if shop.customer_accounts_enabled -%}
         <a class="c3-icon-btn c3-account-link" href="{{ routes.account_url }}" aria-label="Account">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>
         </a>
       {%- endif -%}
-      <a class="c3-cart" href="{{ routes.cart_url }}" aria-label="Cart, {{ cart.item_count }} items">
+      <a class="c3-icon-btn c3-cart" href="{{ routes.cart_url }}" aria-label="Cart, {{ cart.item_count }} items" aria-controls="C3CartDrawer" aria-expanded="false" data-cart-open>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 11H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
         <span class="c3-cart-count" data-cart-count>{{ cart.item_count }}</span>
       </a>
     </div>
   </div>
-  {% if settings.announcement != blank %}<div class="c3-announce">{{ settings.announcement | escape }}</div>{% endif %}
 </header>
+
+<div class="c3-search-modal" id="C3SearchModal" data-search-modal hidden>
+  <div class="c3-modal-backdrop" data-search-close></div>
+  <div class="c3-search-panel" role="dialog" aria-modal="true" aria-label="Search products">
+    <div class="c3-search-head">
+      <span class="c3-kicker">Search</span>
+      <button class="c3-search-close" type="button" aria-label="Close search" data-search-close>×</button>
+    </div>
+    <form class="c3-search-form" action="{{ routes.search_url }}" method="get" role="search">
+      <input type="hidden" name="type" value="product">
+      <label class="c3-visually-hidden" for="C3SearchInput">Search products</label>
+      <input id="C3SearchInput" type="search" name="q" placeholder="Search products, specifications, guides" autocomplete="off" data-search-input>
+      <button class="c3-btn c3-btn-primary" type="submit">Search</button>
+    </form>
+    <div class="c3-search-suggest">
+      <span class="c3-small">Quick links</span>
+      <a href="{{ routes.all_products_collection_url }}">All products</a>
+      <a href="/pages/compatibility">Compatibility</a>
+      <a href="/pages/faq">FAQ</a>
+      <a href="/pages/contact">Contact</a>
+    </div>
+  </div>
+</div>
 
 <div class="c3-mobile-menu" id="C3MobileMenu" data-mobile-menu hidden>
   <div class="c3-mobile-menu-head">
@@ -81,7 +104,7 @@
       {%- endfor -%}
     {%- else -%}
       <a class="c3-mobile-link" href="{{ routes.all_products_collection_url }}">Shop</a>
-      <a class="c3-mobile-link" href="/pages/about">About</a>
+      <a class="c3-mobile-link" href="/pages/compatibility">Compatibility</a>
       <a class="c3-mobile-link" href="/pages/faq">FAQ</a>
       <a class="c3-mobile-link" href="/pages/contact">Contact</a>
     {%- endif -%}

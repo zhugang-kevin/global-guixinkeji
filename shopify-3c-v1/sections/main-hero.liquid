@@ -1,48 +1,72 @@
 <section class="c3-hero">
   <div class="c3-wrap c3-hero-inner">
-    <div class="c3-hero-copy">
+    <div class="c3-hero-copy" data-reveal>
       <span class="c3-kicker">{{ section.settings.eyebrow | default: 'VERIFIED SPECS · CLEAR COMPATIBILITY' | escape }}</span>
-      <h1>{{ section.settings.heading | default: 'Specs first. Compatibility without guesswork.' | escape }}</h1>
+      <h1>
+        {{ section.settings.heading | default: 'Every connection,' | escape }}
+        {%- if section.settings.heading_accent != blank -%}<br><em>{{ section.settings.heading_accent | escape }}</em>{%- endif -%}
+      </h1>
       <p class="c3-hero-sub">{{ section.settings.subheading | default: 'Browse USB-C charging, data and travel accessories. Every spec comes from merchant-verified attributes.' | escape }}</p>
       <div class="c3-hero-actions">
-        <a class="c3-btn c3-btn-primary" href="{{ routes.all_products_collection_url }}">{{ section.settings.primary_label | default: 'Shop products' | escape }}</a>
-        <a class="c3-btn c3-btn-ghost" href="/pages/compatibility">{{ section.settings.secondary_label | default: 'Check compatibility' | escape }}</a>
+        <a class="c3-btn c3-btn-primary" href="{{ section.settings.primary_url | default: routes.all_products_collection_url }}">{{ section.settings.primary_label | default: 'Shop products' | escape }}</a>
+        <a class="c3-btn c3-btn-ghost" href="{{ section.settings.secondary_url | default: '/pages/compatibility' }}">{{ section.settings.secondary_label | default: 'Check compatibility' | escape }}</a>
       </div>
       <ul class="c3-hero-points" aria-label="Store benefits">
         <li><span class="c3-point-dot"></span>Specs shown only when supplied by the merchant</li>
         <li><span class="c3-point-dot"></span>Clear connectors, power and device details</li>
         <li><span class="c3-point-dot"></span>Shipping and returns explained before checkout</li>
       </ul>
+      {%- if section.settings.show_stats -%}
+        <div class="c3-hero-stats">
+          <div class="c3-hero-stat"><strong>{{ section.settings.stat_1_value | default: 'USB-C' | escape }}</strong><span>{{ section.settings.stat_1_label | default: 'Connection focus' | escape }}</span></div>
+          <div class="c3-hero-stat"><strong>{{ section.settings.stat_2_value | default: 'Merchant' | escape }}</strong><span>{{ section.settings.stat_2_label | default: 'Specs source' | escape }}</span></div>
+          <div class="c3-hero-stat"><strong>{{ section.settings.stat_3_value | default: 'Published' | escape }}</strong><span>{{ section.settings.stat_3_label | default: 'Store policies' | escape }}</span></div>
+        </div>
+      {%- endif -%}
     </div>
-    <div class="c3-hero-visual" aria-hidden="true">
+    <div class="c3-hero-visual" data-reveal>
+      <div class="c3-hero-glow" aria-hidden="true"></div>
       <div class="c3-hero-card">
         <div class="c3-hero-card-top">
-          <span class="c3-chip">USB-C</span>
-          <span class="c3-chip c3-chip-soft">240W</span>
+          <span class="c3-chip">{{ section.settings.card_chip | default: 'SIGNAL GRID' | escape }}</span>
+          <span class="c3-chip c3-chip-soft">{{ section.settings.card_chip_soft | default: 'SPECS FIRST' | escape }}</span>
         </div>
-        <svg viewBox="0 0 420 300" class="c3-hero-art" fill="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="c3Cable" x1="0" y1="0" x2="420" y2="300" gradientUnits="userSpaceOnUse">
-              <stop stop-color="var(--c3-accent)"/><stop offset="1" stop-color="#2563eb" stop-opacity=".7"/>
-            </linearGradient>
-          </defs>
-          <circle cx="330" cy="70" r="90" fill="var(--c3-accent)" opacity=".08"/>
-          <circle cx="90" cy="245" r="70" fill="#2563eb" opacity=".08"/>
-          <path d="M45 225c70-2 92-75 160-75s92 62 170 38" stroke="url(#c3Cable)" stroke-width="18" stroke-linecap="round"/>
-          <rect x="24" y="198" width="52" height="54" rx="14" fill="#fff" stroke="#0f172a" stroke-width="5"/>
-          <rect x="34" y="213" width="24" height="24" rx="7" fill="#0f172a"/>
-          <rect x="350" y="160" width="46" height="48" rx="13" fill="#fff" stroke="#0f172a" stroke-width="5"/>
-          <rect x="360" y="174" width="20" height="20" rx="6" fill="#0f172a"/>
-          <rect x="108" y="42" width="126" height="54" rx="16" fill="#fff" stroke="#0f172a" stroke-width="3"/>
-          <path d="M128 60h34M128 74h72" stroke="#0f172a" stroke-width="5" stroke-linecap="round" opacity=".75"/>
-        </svg>
+        {%- if section.settings.featured_product != blank -%}
+          {%- assign hero_product = section.settings.featured_product -%}
+          {%- if hero_product.featured_image != blank -%}
+            <img class="c3-hero-product-img" src="{{ hero_product.featured_image | image_url: width: 900 }}" alt="{{ hero_product.featured_image.alt | default: hero_product.title | escape }}" width="{{ hero_product.featured_image.width }}" height="{{ hero_product.featured_image.height }}" fetchpriority="high">
+          {%- endif -%}
+          <div class="c3-hero-product-meta">
+            <strong>{{ hero_product.title | escape }}</strong>
+            <span>{{ hero_product.price | money }}</span>
+          </div>
+        {%- elsif section.settings.hero_image != blank -%}
+          <img class="c3-hero-product-img" src="{{ section.settings.hero_image | image_url: width: 900 }}" alt="{{ section.settings.hero_image.alt | default: shop.name | escape }}" width="{{ section.settings.hero_image.width }}" height="{{ section.settings.hero_image.height }}" fetchpriority="high" loading="eager">
+        {%- else -%}
+          <svg viewBox="0 0 420 300" class="c3-hero-art" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="c3Cable" x1="0" y1="0" x2="420" y2="300" gradientUnits="userSpaceOnUse">
+                <stop stop-color="var(--c3-accent)"/><stop offset="1" stop-color="#5b8cff" stop-opacity=".7"/>
+              </linearGradient>
+            </defs>
+            <circle cx="330" cy="70" r="90" fill="var(--c3-accent)" opacity=".1"/>
+            <circle cx="90" cy="245" r="70" fill="#5b8cff" opacity=".1"/>
+            <path d="M45 225c70-2 92-75 160-75s92 62 170 38" stroke="url(#c3Cable)" stroke-width="18" stroke-linecap="round"/>
+            <rect x="24" y="198" width="52" height="54" rx="14" fill="#0a1917" stroke="var(--c3-accent)" stroke-width="3"/>
+            <rect x="34" y="213" width="24" height="24" rx="7" fill="var(--c3-accent)"/>
+            <rect x="350" y="160" width="46" height="48" rx="13" fill="#0a1917" stroke="var(--c3-accent)" stroke-width="3"/>
+            <rect x="360" y="174" width="20" height="20" rx="6" fill="var(--c3-accent)"/>
+            <rect x="108" y="42" width="126" height="54" rx="12" fill="#0a1917" stroke="rgba(244,250,248,.3)" stroke-width="2"/>
+            <path d="M128 60h34M128 74h72" stroke="var(--c3-accent)" stroke-width="4" stroke-linecap="round" opacity=".85"/>
+          </svg>
+        {%- endif -%}
         <div class="c3-hero-spec">
-          <div><small>Connector</small><strong>USB-C → USB-C</strong></div>
-          <div><small>Charging</small><strong>Up to 240W</strong></div>
+          <div><small>{{ section.settings.spec_1_label | default: 'Connector' | escape }}</small><strong>{{ section.settings.spec_1_value | default: 'USB-C → USB-C' | escape }}</strong></div>
+          <div><small>{{ section.settings.spec_2_label | default: 'Spec source' | escape }}</small><strong>{{ section.settings.spec_2_value | default: 'Merchant-supplied' | escape }}</strong></div>
         </div>
       </div>
-      <div class="c3-hero-float c3-hero-float-a"><strong>Verified</strong><span>merchant specs</span></div>
-      <div class="c3-hero-float c3-hero-float-b"><strong>Clear</strong><span>compatibility</span></div>
+      <div class="c3-hero-float c3-hero-float-a"><strong>{{ section.settings.float_1_title | default: 'Verified' | escape }}</strong><span>{{ section.settings.float_1_text | default: 'merchant specs' | escape }}</span></div>
+      <div class="c3-hero-float c3-hero-float-b"><strong>{{ section.settings.float_2_title | default: 'Clear' | escape }}</strong><span>{{ section.settings.float_2_text | default: 'compatibility' | escape }}</span></div>
     </div>
   </div>
 </section>
@@ -51,10 +75,32 @@
   "name": "Main hero",
   "settings": [
     { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "VERIFIED SPECS · CLEAR COMPATIBILITY" },
-    { "type": "text", "id": "heading", "label": "Heading", "default": "Specs first. Compatibility without guesswork." },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Every connection," },
+    { "type": "text", "id": "heading_accent", "label": "Heading accent line", "default": "made clear." },
     { "type": "textarea", "id": "subheading", "label": "Subheading", "default": "Browse USB-C charging, data and travel accessories. Every spec comes from merchant-verified attributes." },
     { "type": "text", "id": "primary_label", "label": "Primary button", "default": "Shop products" },
-    { "type": "text", "id": "secondary_label", "label": "Secondary button", "default": "Check compatibility" }
+    { "type": "url", "id": "primary_url", "label": "Primary button link" },
+    { "type": "text", "id": "secondary_label", "label": "Secondary button", "default": "Check compatibility" },
+    { "type": "url", "id": "secondary_url", "label": "Secondary button link" },
+    { "type": "product", "id": "featured_product", "label": "Featured product in the hero card" },
+    { "type": "image_picker", "id": "hero_image", "label": "Hero product image (used when no product is selected)" },
+    { "type": "text", "id": "card_chip", "label": "Card chip left", "default": "SIGNAL GRID" },
+    { "type": "text", "id": "card_chip_soft", "label": "Card chip right", "default": "SPECS FIRST" },
+    { "type": "text", "id": "spec_1_label", "label": "Spec row 1 label", "default": "Connector" },
+    { "type": "text", "id": "spec_1_value", "label": "Spec row 1 value", "default": "USB-C → USB-C" },
+    { "type": "text", "id": "spec_2_label", "label": "Spec row 2 label", "default": "Spec source" },
+    { "type": "text", "id": "spec_2_value", "label": "Spec row 2 value", "default": "Merchant-supplied" },
+    { "type": "text", "id": "float_1_title", "label": "Floating label 1 title", "default": "Verified" },
+    { "type": "text", "id": "float_1_text", "label": "Floating label 1 text", "default": "merchant specs" },
+    { "type": "text", "id": "float_2_title", "label": "Floating label 2 title", "default": "Clear" },
+    { "type": "text", "id": "float_2_text", "label": "Floating label 2 text", "default": "compatibility" },
+    { "type": "checkbox", "id": "show_stats", "label": "Show the 3-item facts rail", "default": true },
+    { "type": "text", "id": "stat_1_value", "label": "Fact 1 value", "default": "USB-C" },
+    { "type": "text", "id": "stat_1_label", "label": "Fact 1 label", "default": "Connection focus" },
+    { "type": "text", "id": "stat_2_value", "label": "Fact 2 value", "default": "Merchant" },
+    { "type": "text", "id": "stat_2_label", "label": "Fact 2 label", "default": "Specs source" },
+    { "type": "text", "id": "stat_3_value", "label": "Fact 3 value", "default": "Published" },
+    { "type": "text", "id": "stat_3_label", "label": "Fact 3 label", "default": "Store policies" }
   ],
   "presets": [{ "name": "Main hero" }]
 }
