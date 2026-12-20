@@ -1531,9 +1531,26 @@
       field('合同号', input('cu_contract', '')) +
       field('目的港', input('cu_port', '')) +
       field('许可证/证书编号', input('cu_license', '没有就留空')) +
-      field('标记唛码', input('cu_marks', ''), '', 2) +
+      field('标记唛码', input('cu_marks', '')) +
+      field('申报地海关代码（4位）', input('cu_customs_code', '例如 1500')) +
+      field('出口口岸代码（4位）', input('cu_port_code', '例如 1501')) +
+      field('指运港代码（3–4位）', input('cu_pod_code', '例如 LAX')) +
+      field('电商平台代码', input('cu_ebp_code', '平台海关登记编号或统一社会信用代码')) +
+      field('电商平台名称', input('cu_ebp_name', '平台登记名称')) +
+      field('物流企业代码', input('cu_logistics_code', '物流企业海关登记编号或统一社会信用代码')) +
+      field('电商企业代码', input('cu_ebc_code', '不填默认取统一社会信用代码')) +
+      field('申报企业代码', input('cu_agent_code', '不填默认取统一社会信用代码')) +
+      field('申报企业名称', input('cu_agent_name', '不填默认取境内收发货人')) +
+      field('生产销售单位代码', input('cu_owner_code', '未在海关登记填 NO')) +
+      field('生产销售单位名称', input('cu_owner_name', '不填默认取境内收发货人')) +
+      field('申报业务类型', select('cu_stats_flag', [['B', 'B 汇总申报（跨境电商出口 9610，商品编码 10 位）'], ['A', 'A 简化申报（跨境电商出口 9610，商品编码 4 位，不汇总报关单）']])) +
+      field('数据交换平台编号', input('cu_dxp_id', 'dxpId；也可由平台统一配置')) +
+      field('运费（CNY）', input('cu_freight', '0', 'number')) +
+      field('保费（CNY）', input('cu_insured', '0', 'number')) +
+      field('出口日期（YYYYMMDD）', input('cu_export_date', '不填取申报日期')) +
+      field('清单备注', input('cu_note', '可留空')) +
       '</div>' +
-      '<div class="hint">这些是报关行常要的资料。系统只负责录入、检查缺项和生成清单，不做税则判断，也不冒充官方申报。</div>' +
+      '<div class="hint">以上带“海关代码”的资料用于生成 9610 出口清单 CEB603 报文；提交外部申报时必填。商品编码按 B 汇总申报填 10 位、A 简化申报填 4 位；同一批次只放同一订单号。系统不做税则判断，也不冒充官方申报。</div>' +
       '</div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>③ 报关记录</h2></header><div class="body tight" id="cu_tbl"></div></div>'));
@@ -1588,8 +1605,8 @@
               }
               if (r.status === 'draft') {
                 var last = r.lastSubmission || {};
-                if (last.status === 'failed' || last.status === 'rejected') {
-                  return '<span class="pill warn">未申报</span><div class="hint">上次外部提交失败</div>';
+                if (last.status === 'failed' || last.status === 'rejected' || last.status === 'pending') {
+                  return '<span class="pill warn">未申报</span><div class="hint">' + (last.status === 'pending' ? '等待海关回执' : '上次外部提交失败') + '</div>';
                 }
                 return '<span class="pill warn">未申报</span>';
               }
@@ -1617,7 +1634,7 @@
               var s = '';
               if (r.status === 'draft') {
                 var last = r.lastSubmission || {};
-                if (last.status === 'failed' || last.status === 'rejected') s += btn('重试外部申报', 'act.customs.retry', 'teal sm', r.id);
+                if (last.status === 'failed' || last.status === 'rejected' || last.status === 'pending') s += btn(last.status === 'pending' ? '重试/查询回执' : '重试外部申报', 'act.customs.retry', 'teal sm', r.id);
                 else s += btn('提交外部申报', 'act.customs.declare', 'teal sm', r.id);
                 s += btn('录入官方回执', 'act.customs.receipt', 'teal sm', r.id);
               }
@@ -3570,6 +3587,15 @@
         packageType: OPC.value('cu_pkg_type'), invoiceNo: OPC.value('cu_invoice'),
         contractNo: OPC.value('cu_contract'), destinationPort: OPC.value('cu_port'),
         licenseNo: OPC.value('cu_license'), marks: OPC.value('cu_marks'),
+        customsCode: OPC.value('cu_customs_code'), portCode: OPC.value('cu_port_code'),
+        podCode: OPC.value('cu_pod_code'), ebpCode: OPC.value('cu_ebp_code'), ebpName: OPC.value('cu_ebp_name'),
+        logisticsCode: OPC.value('cu_logistics_code'), ebcCode: OPC.value('cu_ebc_code'),
+        agentCode: OPC.value('cu_agent_code'), agentName: OPC.value('cu_agent_name'),
+        ownerCode: OPC.value('cu_owner_code'), ownerName: OPC.value('cu_owner_name'),
+        statisticsFlag: OPC.value('cu_stats_flag') || 'B', dxpId: OPC.value('cu_dxp_id'),
+        freight: OPC.value('cu_freight') === '' ? undefined : Number(OPC.value('cu_freight')),
+        insuredFee: OPC.value('cu_insured') === '' ? undefined : Number(OPC.value('cu_insured')),
+        exportDate: OPC.value('cu_export_date'), note: OPC.value('cu_note'),
         items: items
       })).then(function (res) {
         if (!res) return;

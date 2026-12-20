@@ -1483,6 +1483,40 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     ok('复盘行动按户复核且不能覆盖', !retro.finish('different-owner', action).ok &&
       retro.finish(merchant.owner, action).ok && !retro.finish(merchant.owner, action).ok);
   }
+  {
+    const ca = require('./customs-adapter');
+    const cebBatch = {
+      batchNo: 'BR-CEB-0001', declareDate: '2026-12-20', declareType: '清单核放', carrier: '燕文',
+      trackingNos: ['YT-BR-1'], transportMode: '空运', packageType: '纸箱', currency: 'USD', batchDestCountry: 'US',
+      grossWeightKg: 1.2, packageCount: 1, note: 'branch',
+      customsCode: '1500', portCode: '1501', podCode: 'LAX', ebpCode: 'PLAT001', ebpName: '测试平台',
+      logisticsCode: 'LOG001', logisticsName: '燕文', agentCode: '91360000TEST000001', agentName: '测试企业',
+      ebcCode: '91360000TEST000001', ebcName: '测试企业', ownerCode: 'NO', ownerName: '测试企业',
+      dxpId: 'DXP0000000001', statisticsFlag: 'B', exportDate: '20261220', freight: 0, insuredFee: 0,
+      items: [{ orderNo: 'BR-ORD-1', sku: 'BR-SKU-1', hsCode: '7117190000', nameCn: '金属饰品', nameEn: 'Ornament', qty: 2, unit: '件', weightKg: 0.5, amountUsd: 40, destCountry: 'US', model: '5cm', brand: 'No Brand', unitPrice: 20 }]
+    };
+    const prep = ca.prepareCeb603(cebBatch, { env: {}, now: new Date('2026-12-20T08:00:00Z') });
+    const missPrep = ca.prepareCeb603({ items: [] }, { env: {} });
+    const xmlCeb = ca.serializeCeb603Xml(prep.model, { signatureXml: '<ds:Signature><ds:SignatureValue>X</ds:SignatureValue></ds:Signature>' });
+    const jsonCeb = ca.serializeMessage(prep.model, 'json');
+    const p120 = ca.parseReceipt('<ceb:CEB604Message><ceb:InventoryReturn><ceb:invtNo>BR120</ceb:invtNo><ceb:returnStatus>120</ceb:returnStatus><ceb:returnTime>20261220160000000</ceb:returnTime><ceb:returnInfo>入库</ceb:returnInfo></ceb:InventoryReturn></ceb:CEB604Message>', 200);
+    const p800 = ca.parseReceipt('<ceb:CEB604Message><ceb:InventoryReturn><ceb:invtNo>BR800</ceb:invtNo><ceb:returnStatus>800</ceb:returnStatus><ceb:returnTime>20261220160100000</ceb:returnTime></ceb:InventoryReturn></ceb:CEB604Message>', 200);
+    const p3 = ca.parseReceipt('<ceb:CEB604Message><ceb:InventoryReturn><ceb:returnStatus>3</ceb:returnStatus><ceb:returnInfo>发送成功</ceb:returnInfo></ceb:InventoryReturn></ceb:CEB604Message>', 200);
+    const p100 = ca.parseReceipt('<ceb:CEB604Message><ceb:InventoryReturn><ceb:returnStatus>100</ceb:returnStatus><ceb:returnInfo>退单</ceb:returnInfo></ceb:InventoryReturn></ceb:CEB604Message>', 200);
+    const pbad = ca.parseReceipt('<ceb:CEB604Message><ceb:InventoryReturn><ceb:returnStatus>120</ceb:returnStatus></ceb:InventoryReturn></ceb:CEB604Message>', 200);
+    const plegacy = ca.parseReceipt('{"receiptNo":"BR-LEGACY","status":"accepted"}', 200);
+    const cfgB = ca.config({ env: { CUSTOMS_DECLARATION_MODE: 'broker_http', CUSTOMS_BROKER_URL: 'https://example.invalid/x', CUSTOMS_BROKER_TOKEN: 'x', CUSTOMS_CEB_SIGNATURE_MODE: 'gateway' } });
+    const cfgS = ca.config({ env: { CUSTOMS_DECLARATION_MODE: 'single_window_http', CUSTOMS_SINGLE_WINDOW_URL: 'https://example.invalid/y', CUSTOMS_SINGLE_WINDOW_TOKEN: 'x', CUSTOMS_CEB_SIGNATURE_MODE: 'signer_http', CUSTOMS_CEB_SIGNER_URL: 'https://example.invalid/s', CUSTOMS_CEB_SIGNER_TOKEN: 'x' } });
+    const cfgM = ca.config({ env: {} });
+    const cfgBad = ca.config({ env: { CUSTOMS_DECLARATION_MODE: 'broker_http', CUSTOMS_BROKER_URL: 'https://example.invalid/x', CUSTOMS_BROKER_TOKEN: 'x', CUSTOMS_CEB_SIGNATURE_MODE: 'signer_http' } });
+    ok('CEB603/CEB604 适配器分支实测',
+      prep.ok && !missPrep.ok && xmlCeb.includes('<ceb:CEB603Message') && xmlCeb.includes('<ds:Signature>') && jsonCeb.includes('CEB603Message') &&
+      p120.ok && p120.receipt.status === 'submitted' && p800.ok && p800.receipt.status === 'released' &&
+      p3.code === 'CEB_RECEIPT_PENDING' && p100.code === 'EXTERNAL_REJECTED' && pbad.code === 'EXTERNAL_RECEIPT_INVALID' && plegacy.ok &&
+      cfgB.configured && cfgB.format === 'xml' && cfgS.configured && cfgS.signatureMode === 'signer_http' &&
+      cfgM.mode === 'manual' && !cfgM.configured && !cfgBad.configured &&
+      ca.adapterStatus({ env: {} }).mode === 'manual');
+  }
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();
   const covDir = process.env.OPC_BRANCH_COV_DIR;

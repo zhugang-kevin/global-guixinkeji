@@ -232,6 +232,38 @@ function addBatch(rec, owner) {
     destinationPort: txt(rec.destinationPort),
     licenseNo: txt(rec.licenseNo),
     marks: txt(rec.marks),
+    customsCode: txt(rec.customsCode),
+    portCode: txt(rec.portCode),
+    podCode: txt(rec.podCode),
+    ebpCode: txt(rec.ebpCode),
+    ebpName: txt(rec.ebpName),
+    logisticsCode: txt(rec.logisticsCode),
+    logisticsName: txt(rec.logisticsName),
+    logisticsNo: txt(rec.logisticsNo),
+    agentCode: txt(rec.agentCode),
+    agentName: txt(rec.agentName),
+    ebcCode: txt(rec.ebcCode),
+    ebcName: txt(rec.ebcName),
+    ownerCode: txt(rec.ownerCode),
+    ownerName: txt(rec.ownerName),
+    copCode: txt(rec.copCode),
+    copName: txt(rec.copName),
+    copNo: txt(rec.copNo),
+    dxpId: txt(rec.dxpId),
+    exportDate: txt(rec.exportDate),
+    statisticsFlag: txt(rec.statisticsFlag).toUpperCase() === 'A' ? 'A' : 'B',
+    tradeMode: '9610',
+    trafMode: txt(rec.trafMode),
+    wrapType: txt(rec.wrapType),
+    trafName: txt(rec.trafName),
+    voyageNo: txt(rec.voyageNo),
+    billNo: txt(rec.billNo),
+    totalPackageNo: txt(rec.totalPackageNo),
+    loctNo: txt(rec.loctNo),
+    freight: numOrNull(rec.freight),
+    insuredFee: numOrNull(rec.insuredFee),
+    freightCurrency: txt(rec.freightCurrency) || 'CNY',
+    insuredCurrency: txt(rec.insuredCurrency) || 'CNY',
     items,
     ...t,
     status: 'draft',
@@ -275,12 +307,23 @@ function update(id, patch, owner) {
     'domesticConsignor', 'domesticConsignorCode', 'overseasConsignee', 'overseasAddress',
     'ecommerceEnterprise', 'ecommercePlatform', 'logisticsEnterprise', 'tradeCountry',
     'originCountry', 'batchDestCountry', 'transportMode', 'tradeTerms', 'currency',
-    'packageType', 'invoiceNo', 'contractNo', 'destinationPort', 'licenseNo', 'marks'
+    'packageType', 'invoiceNo', 'contractNo', 'destinationPort', 'licenseNo', 'marks',
+    'customsCode', 'portCode', 'podCode', 'ebpCode', 'ebpName', 'logisticsCode', 'logisticsName',
+    'logisticsNo', 'agentCode', 'agentName', 'ebcCode', 'ebcName', 'ownerCode', 'ownerName',
+    'copCode', 'copName', 'copNo', 'dxpId', 'exportDate', 'trafMode', 'wrapType', 'trafName',
+    'voyageNo', 'billNo', 'totalPackageNo', 'loctNo', 'freightCurrency', 'insuredCurrency'
   ]) {
     if (patch[f] !== undefined) b[f] = txt(patch[f]);
   }
+  if (patch.statisticsFlag !== undefined) {
+    const sf = txt(patch.statisticsFlag).toUpperCase();
+    if (sf !== 'A' && sf !== 'B') return { ok: false, code: 'INVALID', msg: '申报业务类型只允许 A（简化申报）或 B（汇总申报）' };
+    b.statisticsFlag = sf;
+  }
   if (patch.grossWeightKg !== undefined) b.grossWeightKg = numOrNull(patch.grossWeightKg);
   if (patch.packageCount !== undefined) b.packageCount = numOrNull(patch.packageCount);
+  if (patch.freight !== undefined) b.freight = numOrNull(patch.freight);
+  if (patch.insuredFee !== undefined) b.insuredFee = numOrNull(patch.insuredFee);
   if (Array.isArray(patch.items)) {
     for (let i2 = 0; i2 < patch.items.length; i2++) {
       const err = validateItem(patch.items[i2]);
@@ -427,8 +470,12 @@ function makeAttempt(attemptNo, result, extra) {
     base.declaredAt = result.receipt.declaredAt;
     base.releasedAt = result.receipt.releasedAt || null;
   } else if (result) {
-    base.status = result.code === 'EXTERNAL_REJECTED' ? 'rejected' : 'failed';
-    base.error = { code: result.code || 'EXTERNAL_FAILED', msg: result.msg || '', detail: result.error || null };
+    base.status = result.code === 'CEB_RECEIPT_PENDING' ? 'pending' : (result.code === 'EXTERNAL_REJECTED' ? 'rejected' : 'failed');
+    base.error = { code: result.code || 'EXTERNAL_FAILED', msg: result.msg || '', detail: result.error || null, missing: result.missing || null };
+    if (result.receipt) {
+      base.receiptNo = result.receipt.receiptNo || null;
+      base.receiptStatus = result.receipt.status || null;
+    }
   }
   return Object.assign(base, extra && extra.fields ? extra.fields : {});
 }
@@ -507,7 +554,7 @@ async function submitExternal(id, owner, opts) {
   return {
     ok: false, code: result.code || 'EXTERNAL_FAILED', msg: result.msg || '外部申报失败',
     hint: result.hint || '批次保持草稿，可查看提交记录后重试，或导出清单交报关行并人工录入官方回执。',
-    attempt, batch: b, completeness: c, adapter: status
+    attempt, batch: b, completeness: c, adapter: status, missing: result.missing || null
   };
 }
 

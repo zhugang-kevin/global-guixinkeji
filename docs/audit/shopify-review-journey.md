@@ -111,4 +111,4 @@
 
 - Shopify App Store 官方复审结果、PCD 最终访问批准、App Store 公开上架状态只能由 Shopify 官方决定；本轮未伪造审核结果，也未改动审核中锁定 Listing/配置。
 - 现有英文演示视频仍是已提交版本；本轮新增最终界面证据可随审核补件或下一版本一并提交。
-- 旧的 GLOBAL 门户外部令牌金库删除、第三方货代/收款商真实 API 对接仍属外部依赖；9610 报关的外部申报适配器（模式 A 报关行/外综服 HTTP、模式 B 单一窗口 HTTP 网关、人工回执录入、失败证据/重试/幂等）已在本地代码与回归中实现，未配置正式通道时继续导出清单，真实服务商网关联调仍需外部测试地址、官方返回字段与凭据。详见 `docs/runbooks/customs-9610-adapter.md`。
+- 旧的 GLOBAL 门户外部令牌金库删除、第三方货代/收款商真实 API 对接仍属外部依赖；9610 出口清单已按公开的 **CEB603Message（InventoryHead/InventoryList/BaseTransfer）** 与 **CEB604Message（invtNo/returnStatus/returnTime/returnInfo）** 规范实现外部申报适配器（模式 A 报关行/外综服 HTTP、模式 B 单一窗口 HTTP + 电子签名服务、人工回执录入、待回执/退单/异常证据、重试与幂等）；未配置正式通道时继续导出清单，真实服务商网关联调仍需外部测试地址、官方返回字段与凭据。详见 `docs/runbooks/customs-9610-adapter.md`。

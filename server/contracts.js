@@ -266,7 +266,14 @@ define({
     tradeCountry: S(false), originCountry: S(false), batchDestCountry: S(false),
     transportMode: S(false), tradeTerms: S(false), currency: S(false),
     grossWeightKg: N(false), packageCount: N(false), packageType: S(false),
-    invoiceNo: S(false), contractNo: S(false), destinationPort: S(false), licenseNo: S(false), marks: S(false) },
+    invoiceNo: S(false), contractNo: S(false), destinationPort: S(false), licenseNo: S(false), marks: S(false),
+    customsCode: S(false), portCode: S(false), podCode: S(false), ebpCode: S(false), ebpName: S(false),
+    logisticsCode: S(false), logisticsName: S(false), logisticsNo: S(false), agentCode: S(false), agentName: S(false),
+    ebcCode: S(false), ebcName: S(false), ownerCode: S(false), ownerName: S(false), copCode: S(false), copName: S(false),
+    copNo: S(false), dxpId: S(false), exportDate: S(false), statisticsFlag: S(false), tradeMode: S(false),
+    trafMode: S(false), wrapType: S(false), trafName: S(false), voyageNo: S(false), billNo: S(false),
+    totalPackageNo: S(false), loctNo: S(false), freight: N(false), insuredFee: N(false),
+    freightCurrency: S(false), insuredCurrency: S(false) },
   response: { required: ['ok', 'batch'] }
 });
 define({
@@ -278,7 +285,14 @@ define({
     tradeCountry: S(false), originCountry: S(false), batchDestCountry: S(false),
     transportMode: S(false), tradeTerms: S(false), currency: S(false),
     grossWeightKg: N(false), packageCount: N(false), packageType: S(false),
-    invoiceNo: S(false), contractNo: S(false), destinationPort: S(false), licenseNo: S(false), marks: S(false) },
+    invoiceNo: S(false), contractNo: S(false), destinationPort: S(false), licenseNo: S(false), marks: S(false),
+    customsCode: S(false), portCode: S(false), podCode: S(false), ebpCode: S(false), ebpName: S(false),
+    logisticsCode: S(false), logisticsName: S(false), logisticsNo: S(false), agentCode: S(false), agentName: S(false),
+    ebcCode: S(false), ebcName: S(false), ownerCode: S(false), ownerName: S(false), copCode: S(false), copName: S(false),
+    copNo: S(false), dxpId: S(false), exportDate: S(false), statisticsFlag: S(false), tradeMode: S(false),
+    trafMode: S(false), wrapType: S(false), trafName: S(false), voyageNo: S(false), billNo: S(false),
+    totalPackageNo: S(false), loctNo: S(false), freight: N(false), insuredFee: N(false),
+    freightCurrency: S(false), insuredCurrency: S(false) },
   response: { required: ['ok'] }
 });
 define({

@@ -935,6 +935,24 @@ const SCRIPTS = {
     steps: ['直接提交外部申报', '或导出清单交报关行', '收到官方回执后人工录入回执号'],
     escalate: false
   },
+  CEB_FIELDS_MISSING: {
+    scene: '9610 出口清单 CEB603 必填资料不完整',
+    reply: '海关出口清单 CEB603 要求的抬头代码或商品编码还不完整，系统没有向外部通道发送任何报文，也没有生成申报记录。请按提示补齐后再提交。',
+    steps: ['在「报关资料」里补齐标有官方清单必填的海关代码与日期', '商品编码按 B 汇总申报填 10 位、A 简化申报填 4 位', '同一批次只放同一订单号，补齐后重新提交'],
+    escalate: false
+  },
+  CEB_RECEIPT_PENDING: {
+    scene: '已收到 CEB604 回执，但状态仍是暂存/申报中/发送成功，尚未海关入库',
+    reply: '外部通道已经收到清单，但海关回执状态还不是入库、审结或放行。系统不会提前把批次标成已申报，已保留本次回执；请稍后重试查询或等正式回执后人工录入。',
+    steps: ['查看「提交记录」里的 CEB604 回执状态和 returnInfo', '稍后点重试查询，或向报关行确认海关处理进度', '收到海关入库/审结/放行回执后再确认状态'],
+    escalate: false
+  },
+  CEB_SIGNATURE_FAILED: {
+    scene: '电子签名服务未能给 CEB603 报文加签',
+    reply: '9610 出口清单电子信息必须施加电子签名。当前签名服务不可用或返回内容不含有效签名节点，系统没有把未签名报文提交给海关通道。',
+    steps: ['检查电子签名服务地址、令牌与证书状态', '确认签名服务返回包含 ds:Signature 与 ds:SignatureValue 的完整报文', '恢复后重试，或导出清单交报关行处理'],
+    escalate: true
+  },
   INVALID_RESPONSE_BODY: {
     scene: '外部申报通道返回的响应无法识别',
     reply: '外部通道返回的内容既不是可识别的 JSON 回执，也不是可识别的 XML 回执，系统不会把批次改成已申报。请核对通道协议并查看提交记录中的原始响应。',
@@ -1633,6 +1651,9 @@ const SCRIPT_LABELS = {
   EXTERNAL_RECEIPT_INVALID: '外部响应缺少有效官方回执',
   NO_FAILED_ATTEMPT: '没有可重试的失败申报记录',
   INVALID_RESPONSE_BODY: '外部响应格式无法识别',
+  CEB_FIELDS_MISSING: '9610 清单必填资料不完整',
+  CEB_RECEIPT_PENDING: '回执尚未到达海关入库状态',
+  CEB_SIGNATURE_FAILED: '电子签名未完成',
   RECEIPT_NO_MISSING: '外部响应缺少官方回执号',
   OFFICIAL_STATUS_INVALID: '外部回执状态不可接受',
   SOURCE_REQUIRED: '请填写写作资料',

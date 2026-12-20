@@ -1,85 +1,96 @@
-# 9610 外部申报适配器与官方回执闭环
+# 9610 出口清单 CEB603/CEB604 外部申报适配器
 
-## 1. 目的与边界
+## 1. 官方公开依据与边界
 
-本模块把现有 9610 报关草稿/清单接入外部申报通道，但不伪造官方回执：
+本模块按中国海关/国际贸易单一窗口公开的 9610 出口清单报文与回执口径实现：
 
-- 只有外部通道返回有效官方回执号与官方状态，或操作者人工录入真实官方回执号，批次才会变为 `submitted` / `released`。
-- 未配置通道时保持原人工流程：导出清单给报关行，收到官方回执后再录入回执。
-- 旧接口 `/api/customs/submit`、`/api/customs/release` 仅保留历史兼容，明确标记 `declarationSource=local-manual-state`、`officialReceipt=false`，前端不再把它们当作官方结果展示。
-- 认证 Token 只从服务端环境变量读取，不进入报文、不落盘、不返回浏览器。
+- 海关总署公告 2018 年第 194 号：9610 出口商品由电商企业或其代理人提交《中华人民共和国海关跨境电子商务零售进出口商品申报清单》，采用“清单核放、汇总申报”或综试区“清单核放、汇总统计”；电子信息应施加电子签名；汇总申报按“八同原则”。
+- 海关总署公告 2024 年第 167 号：9610 零售出口无需传输收款单电子信息，进一步简化单证。
+- 单一窗口公开的 **CEB603Message**（出口清单报文）：根节点 `ceb:CEB603Message`，含 `ceb:Inventory/InventoryHead`、`ceb:InventoryList`、`ceb:BaseTransfer`、`ds:Signature`。
+- 单一窗口公开的 **CEB604Message**（出口清单回执）：`ceb:InventoryReturn` 含 `invtNo`、`returnStatus`、`returnTime`、`returnInfo` 等字段；官方状态码见下表。
+- 海关 JGS/20 常用代码：币制（142 人民币 / 502 美元 / 300 欧元 / 303 英镑 / 116 日元等）、国别地区（142 中国 / 502 美国 / 303 英国 / 304 德国 / 305 法国 / 116 日本等）、运输方式（1 水运 / 2 铁路 / 3 公路 / 4 航空 / 5 邮政 / 9 其他）、包装种类、计量单位（007 个 / 011 件 / 035 千克等）。
 
-## 2. 支持模式
+边界：
 
-| 模式 | `CUSTOMS_DECLARATION_MODE` | 用途 | 默认格式 |
-|---|---|---|---|
-| 人工 / 清单导出 | `manual`（默认） | 没有外部账号或接口时，导出清单交报关行；收到回执后人工录入 | `json`（不发送） |
-| 模式 A：报关行 / 外综服 HTTP | `broker_http` | 平台生成规范申报报文，POST 给报关行/外综服网关并接收官方回执 | `json` |
-| 模式 B：单一窗口 / 电子口岸 HTTP 网关 | `single_window_http` | 通过已获授权的网关或报关行中转服务提交 XML 报文并接收回执 | `xml` |
+- 未配置外部通道时不发起请求，不伪造 CEB604 回执；
+- 9610 清单报文要求 `appStatus=2` 时带电子签名。本模块提供 `gateway`（由已配置的报关行/单一窗口 HTTP 网关加签）和 `signer_http`（调用独立电子签名服务，返回含 `ds:Signature` 的完整 XML）两种方式；没有可用签名能力时不会把未签名报文发送给海关通道；
+- 不承诺所有报关行/单一窗口接入网关的 URL、认证、传输层加密、证书与加签算法完全相同；具体网关由服务商联调确认，但报文结构采用 CEB603/CEB604。
+- `/api/customs/manifest` 继续作为无通道时的清单导出兜底；旧人工标记接口保留兼容但明确 `officialReceipt=false`。
 
-### 环境变量（只写变量名，不在仓库保存值）
+## 2. 支持模式与环境变量
+
+| 模式 | `CUSTOMS_DECLARATION_MODE` | 用途 |
+|---|---|---|
+| 人工/清单导出 | `manual`（默认） | 不发送外部请求；导出清单交报关行，取得官方回执后人工录入 |
+| 模式 A：报关行/外综服 HTTP 网关 | `broker_http` | 平台生成 CEB603 XML，POST 给服务商网关，接收 CEB604 回执 |
+| 模式 B：单一窗口/电子口岸 HTTP 网关 | `single_window_http` | 通过已授权网关/签名服务提交 CEB603 XML 并接收 CEB604 回执 |
+
+变量（只写名称，值通过生产 systemd/密钥管理注入）：
 
 - 公共：`CUSTOMS_DECLARATION_MODE=manual|broker_http|single_window_http`
-- 模式 A：
-  - `CUSTOMS_BROKER_URL`
-  - `CUSTOMS_BROKER_TOKEN`
-  - `CUSTOMS_BROKER_FORMAT=json|xml`（默认 `json`）
-  - `CUSTOMS_BROKER_TIMEOUT_MS`（默认 15000）
-- 模式 B：
-  - `CUSTOMS_SINGLE_WINDOW_URL`
-  - `CUSTOMS_SINGLE_WINDOW_TOKEN`
-  - `CUSTOMS_SINGLE_WINDOW_FORMAT=json|xml`（默认 `xml`）
-  - `CUSTOMS_SINGLE_WINDOW_TIMEOUT_MS`（默认 20000）
+- 签名：
+  - `CUSTOMS_CEB_SIGNATURE_MODE=gateway|signer_http`（默认 `gateway`）
+  - `CUSTOMS_CEB_SIGNER_URL`、`CUSTOMS_CEB_SIGNER_TOKEN`（`signer_http` 时必填）
+  - `CUSTOMS_CEB_DXP_ID`、`CUSTOMS_CEB_COP_CODE`、`CUSTOMS_CEB_COP_NAME`（可在批次里填写 `dxpId`/`copCode`/`copName` 覆盖）
+- 模式 A：`CUSTOMS_BROKER_URL`、`CUSTOMS_BROKER_TOKEN`、`CUSTOMS_BROKER_FORMAT=xml`（默认 xml）、`CUSTOMS_BROKER_TIMEOUT_MS`
+- 模式 B：`CUSTOMS_SINGLE_WINDOW_URL`、`CUSTOMS_SINGLE_WINDOW_TOKEN`、`CUSTOMS_SINGLE_WINDOW_FORMAT=xml`（默认 xml）、`CUSTOMS_SINGLE_WINDOW_TIMEOUT_MS`
 
-生产密钥只通过 systemd 安全配置或等价密钥管理注入；不要把真实值写入仓库、聊天或日志。
+## 3. 批次必填的 CEB603 资料
 
-## 3. 报文与回执
+系统会把已有的 `domesticConsignor/domesticConsignorCode/ecommerceEnterprise` 作为部分默认值，但仍要求/校验以下海关代码与业务字段：
 
-- 适配器版本：`guixin-9610-adapter-v1`
-- 规范报文包含：监管方式 `9610`、批次号、申报日期/方式、抬头资料、合计、逐项商品。
-- 报文不包含：平台账号、数据库 ID、认证 Token、密码。
-- 请求头包含 `Idempotency-Key: guixin-9610-<batchNo>`、`X-Guixin-Adapter`、`Authorization: Bearer <token>`；Token 仅存在内存请求头。
-- 回执识别字段支持常见别名：
-  - 回执号：`receiptNo` / `officialReceiptNo` / `declarationNo` / `entryNo` / `declNo`
-  - 状态：`accepted|declared|submitted` → `submitted`；`released|cleared|passed` → `released`
-  - 时间：`declaredAt` / `submittedAt`；`releasedAt` / `releaseTime`
-  - 响应可为 JSON，或简单 XML 标签（如单一窗口网关返回 XML）。
-- **重要**：当前内置报文是规范适配层格式，不声称等同于某一家报关行/单一窗口的最终 XML Schema。正式接入前，必须按服务商提供的官方字段字典/示例确认映射；如不同，只调整序列化或回执别名，不改变状态机与“无回执不推进”的不变量。
+- 抬头：`customsCode` 4 位申报地海关代码、`portCode` 4 位出口口岸代码、`podCode` 3–4 位指运港代码、`ebpCode/ebpName` 电商平台海关代码/名称、`logisticsCode` 物流企业海关代码、`agentCode/agentName` 申报企业、`ebcCode/ebcName` 电商企业、`ownerCode/ownerName` 生产销售单位（未在海关登记填 `NO`）、`dxpId` 数据交换平台编号、`statisticsFlag`（`B` 汇总申报 / `A` 简化申报）。
+- 运输/包装/费用：`transportMode` 或 `trafMode`、`packageType` 或 `wrapType`、`currency`、`batchDestCountry`/`destCountry`、`packageCount`、`grossWeightKg`、`freight`、`insuredFee`、`exportDate`（默认申报日期）。
+- 商品明细：同一批次只能有一个 `orderNo`（9610 清单按订单申报，多订单需拆分批次）；每条要有 `sku/itemNo`、`nameCn`、`model/gmodel`、`hsCode`（B 汇总申报 10 位；A 简化申报 4 位）、`qty`、`unit`（或 `unitCode`）、`weightKg`、`amountUsd`、`destCountry`。
 
-## 4. API
+系统会生成确定性的 `guid`/`copNo`（同批次重试复用）以及 `Idempotency-Key: guixin-9610-<batchNo>`；`appType=2`、`appStatus=2`、`ieFlag=E`、`tradeMode=9610`。
 
-- `GET /api/customs/adapter`：返回当前模式、是否已配置、格式、适配器版本与操作提示（不返回 URL/Token）。
-- `POST /api/customs/declare`：`{ id }` 提交外部申报。
-  - 未配置返回 `412 NO_CREDENTIAL`，不改状态。
-  - 资料不完整返回 `400 INCOMPLETE`。
-  - 网络/超时返回 `502 EXTERNAL_FAILED`；上游拒绝返回 `400 EXTERNAL_REJECTED`；响应缺有效回执返回 `502 EXTERNAL_RECEIPT_INVALID`。
-  - 成功返回 `200`，带 `officialReceipt=true`、`officialReceiptNo`、`receipt` 与批次。
-- `POST /api/customs/retry`：`{ id }` 仅重试草稿批次中上次状态为失败/拒绝的记录；复用同一批次幂等键并追加新尝试。
-- `POST /api/customs/receipt`：`{ id, receiptNo, status:'submitted'|'released', declaredAt?, releasedAt?, message? }` 人工录入官方回执号；写入提交历史并明确标注 `manual-official-receipt`，不会冒充自动核验。
-- `GET /api/customs/manifest`：原有清单导出，继续作为无通道时的兜底。
+## 4. CEB604 回执状态映射
 
-## 5. 失败与重试保留策略
+`parseReceipt` 支持 CEB604 XML（带或不带命名空间前缀）、CEB604 JSON，以及兼容报关行包装的简单 JSON 回执。
 
-每次外部提交都会把以下证据追加保存在批次的 `declarationAttempts` 中：
+CEB604 `returnStatus`：
 
-- 尝试编号、时间、模式、HTTP 状态、幂等键；
-- 原始请求报文；
-- 原始响应/错误响应（截断到 32KB，避免异常大响应拖垮数据文件）；
-- 回执号、回执状态、错误代码/消息。
+| returnStatus | 含义 | 系统动作 |
+|---|---|---|
+| 1 / 2 / 3 | 电子口岸已暂存 / 申报中 / 发送海关成功 | `CEB_RECEIPT_PENDING`（HTTP 202），批次保持草稿，记录尝试为 pending，可稍后重试/查询 |
+| 120 / 300 / 500 / 399 | 海关入库 / 人工审核 / 海关查验 / 海关审结 | 批次变为 `submitted`，记录 `invtNo` 为官方回执号 |
+| 800 / 899 | 放行 / 结关 | 批次变为 `released`，记录 `invtNo` |
+| 4 / 100 / 小于 0 | 发送失败 / 海关退单 / 处理异常 | `EXTERNAL_REJECTED`，批次保持草稿，保留 `returnStatus` 与 `returnInfo` |
+| 120/300/500/399/800/899 但缺 `invtNo` | 回执不完整 | `EXTERNAL_RECEIPT_INVALID`，不改状态 |
 
-失败不会改变批次草稿状态，也不会写入 `officialReceipt=true`；成功后才推进状态并写入 `official_receipt_no`。相同批次重试复用 `Idempotency-Key`，避免上游重复申报。
+`returnTime` 按 `yyyyMMddHHmmssfff`（东八区）解析为 ISO 时间。
 
-## 6. 上线切换步骤
+## 5. API 与提交历史
 
-1. 在测试环境用 `server/test-customs-declaration.js` 跑通适配器（已包含真实本地 HTTP 桩、JSON/XML、拒绝/无效回执/断网/重试）。
-2. 选定模式 A 或 B，向服务商取得正式接口文档、测试地址、测试账号、签名/IP 白名单说明。
-3. 用测试地址配置环境变量，先在隔离环境用测试批次联调，核对原始请求和回执字段。
-4. 若服务商字段与内置规范不同，只修改 `customs-adapter.js` 的序列化/回执别名，并补测试。
-5. 用一条真实低风险订单做试点：导出清单给报关行人工复核 → 测试提交 → 对照官方回执号/时间/状态。
-6. 切换到生产模式并灰度单个商家；运行台监控失败率、超时与回执异常；保留一键切回 `manual` 的兜底。
-7. 失败时操作者可在「出口报关 → 提交记录」查看原始请求/响应后重试，或拿报关行回执原件人工录入回执号。
+- `GET /api/customs/adapter`：返回模式、是否已配置、格式、签名模式、适配器版本与提示（不返回 URL/Token）。
+- `POST /api/customs/declare`：`{ id }` 提交；未配置 412 `NO_CREDENTIAL`；缺 CEB 资料 400 `CEB_FIELDS_MISSING`；签名失败 502 `CEB_SIGNATURE_FAILED`；待回执 202 `CEB_RECEIPT_PENDING`；网络/超时 502 `EXTERNAL_FAILED`；上游拒绝/退单 400 `EXTERNAL_REJECTED`；无效回执 502 `EXTERNAL_RECEIPT_INVALID`。
+- `POST /api/customs/retry`：仅草稿批次且有失败/拒绝/待回执记录可重试；复用相同幂等键并追加尝试。
+- `POST /api/customs/receipt`：人工录入官方回执号（`submitted` 或 `released`），明确标注 `manual-official-receipt`，不冒充自动核验。
+- `declarationAttempts` 保存每次的原始 CEB603 请求、原始 CEB604 响应/错误、HTTP 状态、回执号、`returnStatus`、时间与错误；响应截断 32KB；认证 Token 不落盘、不进报文。
 
-## 7. 验证命令
+## 6. 前端
+
+「出口报关」页新增“外部申报通道”状态卡、CEB603 必填资料区、「提交外部申报 / 重试或查询回执 / 录入官方回执 / 提交记录」操作；只有 `officialReceipt=true` 时显示“已申报（官方回执）/已放行（官方回执）”，旧本地标记显示为“本地标记（非官方）”。
+
+## 7. 上线切换步骤
+
+1. 运行 `cd server && node test-customs-declaration.js`（59 项，覆盖 CEB603 XML、CEB604 状态、签名服务、待回执、退单、重试、幂等）。
+2. 向报关行/外综服或单一窗口服务商取得正式测试地址、Token、电子签名/证书接入方式与对应 CEB603/CEB604 网关封装规范。
+3. 在隔离环境配置测试通道，先用测试批次核对 CEB603 XML 和 CEB604 返回；确认字段代码（海关代码/口岸/指运港/币制/国别/单位）准确。
+4. 用一条真实低风险订单由报关行人工复核后试点提交，核对 CEB604 `invtNo`、`returnStatus`、`returnInfo` 与官方系统一致。
+5. 灰度单个商家并监控失败率、待回执与退单率；保留一键切回 `manual` 的兜底。
+6. 失败时在「提交记录」查看原始请求/回执，按 `returnInfo` 修正后重试，或导出清单由报关行处理后再人工录入官方回执号。
+
+## 8. 公开参考
+
+- 海关总署公告 2018 年第 194 号（跨境电子商务零售进出口商品监管）
+- 海关总署公告 2024 年第 167 号（进一步促进跨境电商出口发展）
+- 中国国际贸易单一窗口公开资料：CEB603Message 出口清单报文描述、CEB604Message 出口清单回执
+- 海关 JGS/20 代码表（币制、国别地区、运输方式、包装种类、计量单位）
+- 海关总署公告 2026 年第 78 号（出口申报相关要求，自 2026 年 6 月 30 日起施行）
+
+## 9. 验证命令
 
 ```bash
 cd server
