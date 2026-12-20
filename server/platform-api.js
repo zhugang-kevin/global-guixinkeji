@@ -26,6 +26,7 @@ const logistics = require('./logistics-core');
 const yunexpressApi = require('./yunexpress-api');
 const carrierIntegrations = require('./carrier-integrations');
 const platformServiceCatalog = require('./platform-service-catalog');
+const customsChannelConfig = require('./customs-channel-config');
 const listing = require('./listing-core');
 const catalogImport = require('./catalog-import');
 const review = require('./review-core');
@@ -3049,6 +3050,19 @@ const requestHandler = async (req, res) => {
         }
       });
     }
+    if (req.method === 'GET' && p === '/api/settlement/pingpong/account') {
+      const r = await pingpongApi.getAccountStatus(ctxBase.owner);
+      return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/account') {
+      return doWrite(req, res, url, {
+        contractId: 'settlement.pingpong.account',
+        handler: (b) => pingpongApi.saveAccount(ctxBase.owner, b),
+        contextTitle: () => '保存 PingPong 开放平台凭证',
+        contextWhy: () => '商家保存自己的 PingPong 开放平台凭证并通过官方授权验证（密钥加密保存在门户金库）',
+        contextImpact: () => '仅更新当前商家的 PingPong 收款账户凭证与验证状态，不影响其他商家或历史结算单'
+      });
+    }
     if (req.method === 'POST' && p === '/api/settlement/pingpong/sync') {
       const b = await readBody(req);
       const r = await pingpongApi.fetchStatements({ from: b.from, to: b.to, owner: ctxBase.owner });
@@ -3201,6 +3215,42 @@ const requestHandler = async (req, res) => {
     if (req.method === 'GET' && p === '/api/customs/adapter') {
       return send(res, 200, customs.adapterStatus());
     }
+    if (req.method === 'GET' && p === '/api/customs/channel') {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只有平台负责人可以查看平台报关通道配置' });
+      return send(res, 200, { ok: true, config: customsChannelConfig.getMasked(), adapter: customs.adapterStatus() });
+    }
+    if (req.method === 'POST' && p === '/api/customs/channel') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.channel.save', superAdmin: true,
+        handler: (b) => {
+          const sa = auth.requireSuperAdmin(getToken(req));
+          const r = customsChannelConfig.save(b, { actor: (sa.ok && sa.session && sa.session.username) || 'platform' });
+          return r.ok ? Object.assign({}, r, { adapter: customs.adapterStatus() }) : r;
+        },
+        contextTitle: () => '配置平台级报关 / 单一窗口通道',
+        contextWhy: () => '平台负责人统一配置 9610 报关通道模式、签名服务与访问令牌，为全部入驻商家提供报关通道',
+        contextImpact: () => '影响全平台商家的外部申报通道；不修改任何商家的历史报关批次和数据归属'
+      });
+    }
+    if (req.method === 'GET' && p === '/api/customs/ceb603') {
+      const out = customs.exportCeb603(url.searchParams.get('id') || '', scope);
+      return send(res, out.ok ? 200 : statusFor(out), out);
+    }
+    if (req.method === 'POST' && p === '/api/customs/receipt-import') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.receiptImport',
+        handler: (b) => customs.importOfficialReceipt(b.id, b.raw, scope),
+        refOf: (r) => (r && r.batch ? r.batch.id : null),
+        contextTitle: (b) => '导入 CEB604 官方回执',
+        contextWhy: () => '导入报关行或单一窗口返回的 CEB604 回执，按回执状态推进当前商家的报关批次',
+        contextImpact: () => '仅更新该报关批次与当前商家提交记录，不伪造官方回执或修改其他商家数据'
+      });
+    }
+    if (req.method === 'GET' && p === '/api/customs/summary-declaration') {
+      const out = customs.summaryGroups(scope, { month: url.searchParams.get('month') || '' });
+      return send(res, out.ok ? 200 : statusFor(out), out);
+    }
     if (req.method === 'GET' && p === '/api/customs/guide') {
       return send(res, 200, { ok: true, guide: platformServiceCatalog.SINGLE_WINDOW, adapter: customs.adapterStatus() });
     }
@@ -3338,6 +3388,7 @@ const requestHandler = async (req, res) => {
         },
         customs: {
           adapter: customs.adapterStatus(),
+          channel: customsChannelConfig.getMasked(),
           stats: { batches: cusAll.length, byStatus: cusByStatus, attempts: cusAll.reduce((n, b) => n + (Array.isArray(b.declarationAttempts) ? b.declarationAttempts.length : 0), 0) },
           guide: platformServiceCatalog.SINGLE_WINDOW,
           note: '9610 报关批次按商家隔离；平台只查看汇总数量与申报通道状态，不展示其他敏感资料。'

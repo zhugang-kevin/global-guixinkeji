@@ -462,6 +462,103 @@ function createCdp(wsUrl) {
     await evaluate(`(()=>{ const b=document.querySelector('.modal-back .modal .x'); if(b) b.click(); return 1; })()`);
     await sleep(200);
 
+    // 平台报关服务：管理台真实渲染卡片，并真点开平台级通道配置弹窗（不保存、不回显令牌）
+    for (let i = 0; i < 30; i++) {
+      if (await evaluate("!!document.getElementById('admin_customs_card')")) break;
+      await sleep(150);
+    }
+    const cusAdmin = await evaluate(`(()=>{
+      const card=document.getElementById('admin_customs_card');
+      const b=document.querySelector('[data-act="act.customs.channelConfig"]');
+      return { card:!!card, btn:!!b, text:card?card.textContent.replace(/\\s+/g,' ').trim().slice(0,160):'' };
+    })()`);
+    ok('平台管理真实渲染「平台报关服务」卡片与「配置平台报关通道」按钮',
+      cusAdmin.card && cusAdmin.btn && /平台报关服务/.test(cusAdmin.text),
+      JSON.stringify(cusAdmin));
+    await evaluate(`(()=>{ const b=document.querySelector('[data-act="act.customs.channelConfig"]');
+      if(b){ b.scrollIntoView({block:'center',inline:'nearest'}); b.click(); } return b?'clicked':'no-button'; })()`);
+    let chModal = '';
+    for (let i = 0; i < 12; i++) {
+      await sleep(150);
+      chModal = await evaluate(`(()=>{
+        const m=document.querySelector('.modal-back .modal');
+        if(!m || !document.getElementById('cu_ch_mode')) return '';
+        return m.textContent.replace(/\\s+/g,' ').trim().slice(0,260);
+      })()`);
+      if (chModal) break;
+    }
+    ok('真点「配置平台报关通道」弹出配置弹窗（通道模式/签名方式/不回显令牌）',
+      /平台级报关/.test(chModal) && /通道模式/.test(chModal) && /访问令牌/.test(chModal) && /只加密保存/.test(chModal),
+      chModal.slice(0, 160));
+    await evaluate(`(()=>{ const b=document.querySelector('.modal-back .modal .x'); if(b) b.click(); return 1; })()`);
+    await sleep(150);
+
+    // 商家收款页：用临时商家账号切换真实会话，验证 PingPong 开放平台凭证卡片与配置弹窗
+    const merSetup = await evaluate(`(async()=>{
+      try {
+        const email='browser-merchant-${Date.now()}@example.test', pass='browser-merchant-pass-1';
+        const r1=await OPC.apiPost('/api/admin/users',{email:email,password:pass,displayName:'浏览器验收商家'});
+        if(!r1||!r1.ok) return {step:'create', code:r1&&r1.code};
+        let r2;
+        try {
+          r2=await OPC.apiPost('/api/admin/authorize',{username:email,authorized:true,paymentMethod:'演示对公',paymentAmount:1999,plan:'starter',months:12});
+        } catch (ae) {
+          return {step:'authorize', code:ae&&ae.code, msg:ae&&ae.msg, status:ae&&ae.status};
+        }
+        if(!r2||!r2.ok) return {step:'authorize', code:r2&&r2.code, msg:r2&&r2.msg};
+        const lr=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
+        const lj=await lr.json();
+        if(!lj.ok||!lj.token) return {step:'login', code:lj&&lj.code};
+        const oldToken=sessionStorage.getItem('opc_token'), oldUser=sessionStorage.getItem('opc_user');
+        sessionStorage.setItem('opc_token', lj.token); sessionStorage.setItem('opc_user', JSON.stringify(lj.user));
+        localStorage.setItem('opc.view','settlement');
+        return {ok:true, oldToken, oldUser};
+      } catch (e) { return {step:'exception', code:e&&e.code, msg:e&&e.message}; }
+    })()`);
+    ok('准备：创建并切换为真实商家会话', merSetup && merSetup.ok === true, JSON.stringify(merSetup));
+    if (merSetup && merSetup.ok) {
+      await S('Page.reload', { ignoreCache: true });
+      await waitFor(async () => await evaluate(`(()=>{const app=document.getElementById('app');
+        return !!app && getComputedStyle(app).display!=='none' && !!document.querySelector('.nav-item[data-view="settlement"]');})()`), 15000, '商家工作台加载');
+      await click('.nav-item[data-view="settlement"]');
+      await sleep(700);
+      for (let i = 0; i < 20; i++) {
+        if (await evaluate("!!(document.getElementById('pp_account_status') && /PingPong/.test(document.getElementById('pp_account_status').textContent||''))")) break;
+        await sleep(150);
+      }
+      const ppCard = await evaluate(`(()=>{
+        const c=document.getElementById('pp_verify_card'), b=document.querySelector('[data-act="act.pp.accountConfig"]');
+        return { card:!!c, btn:!!b, status:(document.getElementById('pp_account_status')||{}).textContent||'' };
+      })()`);
+      ok('商家收款页真实渲染 PingPong 开放平台凭证卡片、脱敏状态与配置入口',
+        ppCard.card && ppCard.btn && /PingPong 开放平台凭证/.test(ppCard.status),
+        JSON.stringify(ppCard).slice(0, 200));
+      await evaluate(`(()=>{ const b=document.querySelector('[data-act="act.pp.accountConfig"]');
+        if(b){ b.scrollIntoView({block:'center',inline:'nearest'}); b.click(); } return b?'clicked':'no-button'; })()`);
+      let ppModal = '';
+      for (let i = 0; i < 12; i++) {
+        await sleep(150);
+        ppModal = await evaluate(`(()=>{
+          const m=document.querySelector('.modal-back .modal');
+          if(!m || !document.getElementById('pp_a_appid') || !document.getElementById('pp_a_secret')) return '';
+          return m.textContent.replace(/\\s+/g,' ').trim().slice(0,260);
+        })()`);
+        if (ppModal) break;
+      }
+      ok('真点「配置开放平台凭证」弹出弹窗（环境/appId/密码框/不回显说明）',
+        /PingPong 开放平台凭证/.test(ppModal) && /加密保存/.test(ppModal) && /不回显/.test(ppModal),
+        ppModal.slice(0, 160));
+      await evaluate(`(()=>{ const b=document.querySelector('.modal-back .modal .x'); if(b) b.click(); return 1; })()`);
+      await sleep(150);
+      // 恢复平台负责人会话并回到平台管理视图，避免影响后续视口与交付态检查
+      await evaluate(`(function(o){ sessionStorage.setItem('opc_token', o.oldToken); sessionStorage.setItem('opc_user', o.oldUser); localStorage.setItem('opc.view','admin'); return 1; })(${JSON.stringify({ oldToken: merSetup.oldToken, oldUser: merSetup.oldUser })})`);
+      await S('Page.reload', { ignoreCache: true });
+      await waitFor(async () => await evaluate(`(()=>{const app=document.getElementById('app');
+        return !!app && getComputedStyle(app).display!=='none' && !!document.querySelector('.nav-item[data-view="admin"]');})()`), 15000, '恢复平台负责人会话');
+      await click('.nav-item[data-view="admin"]');
+      await sleep(350);
+    }
+
     const viewShot = await shot('03-business-view-1440x900.png');
     ok('业务视图截图为真实 PNG 且非空白', viewShot.png && viewShot.bytes > 8000, viewShot.bytes + ' bytes');
 

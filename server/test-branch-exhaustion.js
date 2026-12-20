@@ -423,6 +423,8 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('GET', '/api/settlement/pingpong/instore/list', null);
   setValid('GET', '/api/settlement/pingpong/instore/credentials', null);
   setValid('GET', '/api/settlement/pingpong/reconciliation', null);
+  setValid('GET', '/api/settlement/pingpong/account', null);
+  setValid('POST', '/api/settlement/pingpong/account', { environment: 'branch-invalid-env', appId: 'branch-app', appSecret: 'branch-secret', clientId: 'branch-client' });
   setValid('POST', '/api/settlement/pingpong/instore/credentials', { environment: 'branch-invalid-env', accId: 'branch-acc', clientId: 'branch-client', secretKey: 'branch-secret' });
   setValid('POST', '/api/settlement/pingpong/instore/pay', { amount: '10.00', currency: 'USD', paymentMethod: 'QR Payment', tradeCountry: 'US' });
   setValid('POST', '/api/settlement/pingpong/instore/query', { merchantTransactionId: 'BRANCH-NO-SUCH' });
@@ -444,6 +446,11 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/customs/retry', { id: CID });
   setValid('POST', '/api/customs/receipt', { id: CID, receiptNo: 'BRANCH-OFFICIAL-1', status: 'submitted' });
   setValid('GET', '/api/customs/adapter', null);
+  setValid('GET', '/api/customs/channel', null);
+  setValid('POST', '/api/customs/channel', { mode: 'branch-invalid-mode' });
+  setValid('GET', '/api/customs/ceb603', null);
+  setValid('POST', '/api/customs/receipt-import', { id: 'NO-SUCH-BATCH', raw: 'not-a-receipt' });
+  setValid('GET', '/api/customs/summary-declaration', null);
   setValid('GET', '/api/customs/guide', null);
   setValid('GET', '/api/customs/manifest', null);
   setValid('GET', '/api/customs/list', null);
@@ -1553,6 +1560,67 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
       cfgB.configured && cfgB.format === 'xml' && cfgS.configured && cfgS.signatureMode === 'signer_http' &&
       cfgM.mode === 'manual' && !cfgM.configured && !cfgBad.configured &&
       ca.adapterStatus({ env: {} }).mode === 'manual');
+  }
+  {
+    const cc = require('./customs-channel-config');
+    const chBadMode = cc.save({ mode: 'bad-mode' });
+    const chBadBroker = cc.save({ mode: 'broker_http' });
+    const chBadSigner = cc.save({ mode: 'manual', signatureMode: 'signer_http' });
+    const chBadUrl = cc.save({ mode: 'manual', brokerUrl: 'not-a-url', brokerToken: 'x' });
+    const chBadFmt = cc.save({ mode: 'manual', format: 'yaml' });
+    const chSaved = cc.save({ mode: 'manual', format: 'xml', signatureMode: 'gateway', brokerUrl: 'https://example.invalid/b', brokerToken: 'branch-channel-token', dxpId: 'DXP1', copCode: 'C1', copName: '分支报关行' });
+    const chResolved = cc.resolve();
+    const chMasked = cc.getMasked();
+    cc.remove(); cc.remove();
+    const core = require('./customs-core');
+    const richBatch = {
+      batchNo: 'BR-CORE-0001', declareDate: '2026-12-20', declareType: '清单核放', carrier: '燕文',
+      trackingNos: ['YT-BR-CORE'], transportMode: '空运', packageType: '纸箱', currency: 'USD', batchDestCountry: 'US',
+      grossWeightKg: 1.2, packageCount: 1, note: 'branch-core',
+      customsCode: '1500', portCode: '1501', podCode: 'LAX', ebpCode: 'PLAT001', ebpName: '测试平台',
+      logisticsCode: 'LOG001', logisticsName: '燕文', agentCode: '91360000TEST000001', agentName: '测试企业',
+      ebcCode: '91360000TEST000001', ebcName: '测试企业', ownerCode: 'NO', ownerName: '测试企业',
+      dxpId: 'DXP0000000001', statisticsFlag: 'B', exportDate: '20261220', freight: 0, insuredFee: 0,
+      domesticConsignor: '分支测试公司', domesticConsignorCode: '91360000TEST000001',
+      overseasConsignee: 'Branch Buyer', overseasAddress: '1 Main St, US',
+      ecommerceEnterprise: '分支测试公司', ecommercePlatform: 'Shopify', logisticsEnterprise: '燕文',
+      tradeCountry: 'US', originCountry: '中国', tradeTerms: 'FOB', invoiceNo: 'INV-BR-1',
+      contractNo: 'CT-BR-1', destinationPort: 'Los Angeles', marks: 'N/M',
+      items: [{ orderNo: 'BR-ORD-CORE', sku: 'BR-SKU-CORE', hsCode: '7117190000', nameCn: '金属饰品', nameEn: 'Ornament', qty: 2, unit: '件', weightKg: 0.5, amountUsd: 40, destCountry: 'US', model: '5cm', brand: 'No Brand', unitPrice: 20, grossWeightKg: 0.6, originCountry: '中国' }]
+    };
+    const coreAdd = core.addBatch(richBatch, 'branch_tenant');
+    const coreId = coreAdd.batch && coreAdd.batch.id;
+    const expOk = core.exportCeb603(coreId, 'branch_tenant');
+    const expMiss = core.exportCeb603('NO-SUCH-BATCH', 'branch_tenant');
+    const expTenant = core.exportCeb603(coreId, 'other_tenant');
+    const raws = {
+      bad: 'not-a-receipt',
+      pending: '<ceb:CEB604Message><ceb:InventoryReturn><ceb:returnStatus>3</ceb:returnStatus></ceb:InventoryReturn></ceb:CEB604Message>',
+      reject: '<ceb:CEB604Message><ceb:InventoryReturn><ceb:returnStatus>100</ceb:returnStatus><ceb:returnInfo>退单</ceb:returnInfo></ceb:InventoryReturn></ceb:CEB604Message>',
+      accept: '<ceb:CEB604Message><ceb:InventoryReturn><ceb:invtNo>BRINV001</ceb:invtNo><ceb:returnStatus>120</ceb:returnStatus><ceb:returnTime>20261220160000000</ceb:returnTime></ceb:InventoryReturn></ceb:CEB604Message>',
+      release: '<ceb:CEB604Message><ceb:InventoryReturn><ceb:invtNo>BRINV002</ceb:invtNo><ceb:returnStatus>800</ceb:returnStatus><ceb:returnTime>20261220160500000</ceb:returnTime></ceb:InventoryReturn></ceb:CEB604Message>'
+    };
+    const impEmpty = core.importOfficialReceipt(coreId, ' ', 'branch_tenant');
+    const impBad = core.importOfficialReceipt(coreId, raws.bad, 'branch_tenant');
+    const impTenant = core.importOfficialReceipt(coreId, raws.accept, 'other_tenant');
+    const impPending = core.importOfficialReceipt(coreId, raws.pending, 'branch_tenant');
+    const impReject = core.importOfficialReceipt(coreId, raws.reject, 'branch_tenant');
+    const impAccept = core.importOfficialReceipt(coreId, raws.accept, 'branch_tenant');
+    const impDup = core.importOfficialReceipt(coreId, raws.accept, 'branch_tenant');
+    const impRelease = core.importOfficialReceipt(coreId, raws.release, 'branch_tenant');
+    const impLocked = core.importOfficialReceipt(coreId, raws.release, 'branch_tenant');
+    const sum = core.summaryGroups('branch_tenant', { month: '2026-12' });
+    const sumBad = core.summaryGroups('branch_tenant', { month: 'bad' });
+    ok('平台报关通道金库与 CEB603 导出/CEB604 回执导入/八同汇总核心分支实测',
+      !chBadMode.ok && !chBadBroker.ok && !chBadSigner.ok && !chBadUrl.ok && !chBadFmt.ok &&
+      chSaved.ok && chResolved.brokerToken === 'branch-channel-token' && chResolved.copName === '分支报关行' &&
+      chMasked.configured === true && !JSON.stringify(chMasked).includes('branch-channel-token') &&
+      expOk.ok && expOk.xml.includes('<ceb:CEB603Message') && expMiss.code === 'NOT_FOUND' && expTenant.code === 'NOT_FOUND' &&
+      impEmpty.code === 'INVALID' && impBad.code === 'EXTERNAL_RECEIPT_INVALID' && impTenant.code === 'FORBIDDEN' &&
+      impPending.code === 'CEB_RECEIPT_PENDING' && impReject.code === 'EXTERNAL_REJECTED' &&
+      impAccept.ok && impAccept.batch.status === 'submitted' && impDup.code === 'BAD_TRANSITION' &&
+      impRelease.ok && impRelease.batch.status === 'released' && impLocked.code === 'BAD_TRANSITION' &&
+      sum.ok && sum.groups.length === 1 && sum.groups[0].lines === 1 && sum.groups[0].qty === 2 && sumBad.code === 'INVALID');
   }
   {
     const pp = require('./pingpong-api');

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T15:13:45.424Z",
+  "generatedAt": "2026-12-20T14:25:43.173Z",
   "tool": "tools/verify-browser.js",
   "node": "v24.16.0",
   "viewportChecks": [
@@ -102,30 +102,38 @@
   "screenshots": [
     {
       "name": "01-login-1440x900.png",
-      "bytes": 169553,
-      "sha256": "444b8b549dbb65ff5a8defdabf2d6a9b274f1f11a13f5f19e143c896ba67eef8",
+      "bytes": 168011,
+      "sha256": "0c46e30809c4f4e5aac897e6cd39f1c59952d9fb166ba0f022a39567a2884d4b",
       "png": true
     },
     {
       "name": "02-dashboard-1440x900.png",
-      "bytes": 106982,
-      "sha256": "c25018dd69e36e993aa3254265fb28493380fdaba458b2eb4d5bcdfc145f4c1b",
+      "bytes": 163186,
+      "sha256": "5150a1d04b7b334b63bc6a6d1b15d8c17e9867b6fa229fa0e76fdd71a551c899",
       "png": true
     },
     {
       "name": "03-business-view-1440x900.png",
-      "bytes": 99551,
-      "sha256": "1d5b69cc5ded5b168bbef26a23340ecce0e0fd359522e016fb401c5e20b9d765",
+      "bytes": 163564,
+      "sha256": "b4db2295ddbbe36a754ddae073692e3344179cf22d3d142b4a30902276b5aaea",
       "png": true
     },
     {
       "name": "04-dashboard-1024x768.png",
-      "bytes": 69431,
-      "sha256": "707ef9704c057bd5a62e778de81d62e484c824130ab5724196efb293c5f32e82",
+      "bytes": 118684,
+      "sha256": "5639f5837347e2474b0241c8b4480e42f7338aa0ffecbe70691b24dbaeb4818e",
       "png": true
     }
   ],
   "navigation": [
+    {
+      "view": "delivery",
+      "label": "◫建店交付",
+      "title": "建店交付",
+      "contentLen": 217,
+      "active": 1,
+      "ok": true
+    },
     {
       "view": "changes",
       "label": "✎操作记录",
@@ -138,21 +146,13 @@
       "view": "eco",
       "label": "◈经营数据体检⌃0",
       "title": "经营数据体检",
-      "contentLen": 7569,
-      "active": 1,
-      "ok": true
-    },
-    {
-      "view": "admin",
-      "label": "★平台管理",
-      "title": "平台管理",
-      "contentLen": 1263,
+      "contentLen": 9783,
       "active": 1,
       "ok": true
     }
   ],
   "checks": {
-    "pass": 66,
+    "pass": 71,
     "fail": 0,
     "failures": []
   },
@@ -160,7 +160,7 @@
   "browser": {
     "name": "Chrome",
     "exe": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "product": "Chrome/159.0.8154.59"
+    "product": "Chrome/159.0.8154.110"
   },
   "diagnostics": {
     "exceptions": [],

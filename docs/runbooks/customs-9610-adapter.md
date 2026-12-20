@@ -37,8 +37,18 @@
   - **汇总统计**：综试区内符合条件（不涉及出口征税、出口退税、许可证件管理，且单票价值人民币 5000 元以内）的零售出口可采取“清单核放、汇总统计”，不再汇总形成出口货物报关单；清单业务类型 A 的商品编码前 4 位按税则归类、后 6 位补 0，第一法定计量单位按千克；B 汇总申报填写 10 位海关编码。
 - 平台服务入口：
   - `GET /api/customs/guide`（登录后）：返回单一窗口官方办事指南与当前通道状态；
-  - `GET /api/admin/services/overview`（仅平台负责人）：返回平台报关通道状态、报关批次/提交尝试汇总数量、单一窗口官方指南与 PingPong 支付/对账服务目录；
-  - 平台管理与商家「出口报关」页面新增「单一窗口官方办事指南（跨境电商 9610）」卡片；平台管理新增「平台报关服务（跨境电商 9610 / 单一窗口）」卡片。
+  - `GET /api/admin/services/overview`（仅平台负责人）：返回平台报关通道状态、平台级通道脱敏配置、报关批次/提交尝试汇总数量、单一窗口官方指南与 PingPong 支付/对账服务目录；
+  - 平台管理与商家「出口报关」页面新增单一窗口官方办事指南卡片；平台管理新增平台报关服务卡片与「配置平台报关通道」弹窗。
+
+## 1.2 平台级通道加密配置（优先于环境变量）
+
+`customs-channel-config.js` 提供平台统一配置的报关/单一窗口通道，数据保存在 `customs_channel.json`，敏感访问令牌使用 AES-256-GCM 加密（`pii-crypto`），只加密落盘、不回显：
+
+- 配置字段：`mode`（`manual` / `broker_http` / `single_window_http`）、`format`（`xml` / `json`）、`signatureMode`（`gateway` / `signer_http`）、`dxpId`、`copCode`、`copName`、报关行网关地址/令牌/超时、单一窗口网关地址/令牌/超时、独立签名服务地址/令牌。
+- 校验：非法模式/格式/签名方式、非 http(s) 地址、含 `< >` 或控制字符的令牌、启用对应模式但缺地址/令牌均拒绝保存；编辑时留空令牌会保留原加密令牌。
+- 优先级：平台金库已保存配置时，`customs-core` / `customs-adapter` 运行时使用金库配置（包括提交、重试、CEB603 导出、适配器状态）；金库为空时回退到环境变量；两者都没有时仍为 `manual` 未配置。
+- HTTP：`GET /api/customs/channel`（仅平台负责人，返回脱敏配置与适配器状态）、`POST /api/customs/channel`（`customs.channel.save` 契约、仅平台负责人、带审计上下文）；普通商家访问返回 403，未登录返回 401。
+- 平台服务总览 `customs.channel` 只展示脱敏状态（模式、签名方式、是否已保存令牌），不返回令牌明文。
 
 ## 2. 支持模式与环境变量
 
@@ -86,24 +96,30 @@ CEB604 `returnStatus`：
 
 ## 5. API 与提交历史
 
-- `GET /api/customs/adapter`：返回模式、是否已配置、格式、签名模式、适配器版本与提示（不返回 URL/Token）。
+- `GET /api/customs/adapter`：返回模式、是否已配置、格式、签名模式、适配器版本与提示（不返回 URL/Token）；平台金库配置会即时生效。
 - `POST /api/customs/declare`：`{ id }` 提交；未配置 412 `NO_CREDENTIAL`；缺 CEB 资料 400 `CEB_FIELDS_MISSING`；签名失败 502 `CEB_SIGNATURE_FAILED`；待回执 202 `CEB_RECEIPT_PENDING`；网络/超时 502 `EXTERNAL_FAILED`；上游拒绝/退单 400 `EXTERNAL_REJECTED`；无效回执 502 `EXTERNAL_RECEIPT_INVALID`。
+- `GET /api/customs/ceb603?id=<批次>`：生成并查看/导出当前商家批次的 CEB603 出口清单 XML 与结构化 JSON；仅生成报文，不改变批次状态、不产生提交记录；资料不完整返回 400 `CEB_FIELDS_MISSING` 并列出缺项；其他商家查询返回 404。
+- `POST /api/customs/receipt-import`：`{ id, raw }` 导入报关行/单一窗口提供的 CEB604 回执（XML/兼容 JSON，最多 64KB，走 `customs.receiptImport` 契约）。仅有效入库/放行回执推进状态：120/300/500/399 → `submitted`，800/899 → `released`；3 等待回执返回 202 `CEB_RECEIPT_PENDING`、退单返回 400 `EXTERNAL_REJECTED`、无法识别/缺清单号返回 400 `EXTERNAL_RECEIPT_INVALID`，均不伪造已申报或已放行；已申报只可补放行回执，已放行不可重复导入；资料不完整返回 400 `INCOMPLETE`；其他商家操作返回 403；提交历史记录 `ceb604-import` 与原始回执（截断 32KB）。
+- `GET /api/customs/summary-declaration?month=YYYY-MM`：按公开“八同原则”对当前商家已放行、已取得官方回执且业务类型为 B 的 9610 批次归并，按（收发货人、运输方式、生产销售单位、运抵国、出境关别、最终目的国、10 位商品编码、币制）分组，返回行数、数量、净重、金额、来源批次与明细、按币种合计及被排除的 A 模式/未放行数量；仅生成汇总申报参考，不代替正式申报。月份按释放/申报时间与出口日期归属，不按本地导入回执时间漂移；租户严格隔离。
 - `POST /api/customs/retry`：仅草稿批次且有失败/拒绝/待回执记录可重试；复用相同幂等键并追加尝试。
 - `POST /api/customs/receipt`：人工录入官方回执号（`submitted` 或 `released`），明确标注 `manual-official-receipt`，不冒充自动核验。
 - `declarationAttempts` 保存每次的原始 CEB603 请求、原始 CEB604 响应/错误、HTTP 状态、回执号、`returnStatus`、时间与错误；响应截断 32KB；认证 Token 不落盘、不进报文。
 
 ## 6. 前端
 
-「出口报关」页新增“外部申报通道”状态卡、CEB603 必填资料区、「提交外部申报 / 重试或查询回执 / 录入官方回执 / 提交记录」操作；只有 `officialReceipt=true` 时显示“已申报（官方回执）/已放行（官方回执）”，旧本地标记显示为“本地标记（非官方）”。
+「出口报关」页包含：“外部申报通道”状态卡、CEB603 必填资料区、「提交外部申报 / 重试或查询回执 / 录入官方回执 / 导入 CEB604 回执 / 看 CEB603 / 提交记录」操作，以及「汇总申报（八同原则）」卡片（可按月份生成分组表格与排除说明）；只有 `officialReceipt=true` 时显示“已申报（官方回执）/已放行（官方回执）”，旧本地标记显示为“本地标记（非官方）”。
+
+平台管理「平台报关服务（跨境电商 9610 / 单一窗口）」卡片显示平台通道脱敏状态，并提供「配置平台报关通道」弹窗（通道模式、报文格式、签名方式、dxpId/copCode/copName、报关行/单一窗口/独立签名服务地址与访问令牌）；令牌输入框只显示“已加密保存，留空保持”，不回显明文。
 
 ## 7. 上线切换步骤
 
-1. 运行 `cd server && node test-customs-declaration.js`（59 项，覆盖 CEB603 XML、CEB604 状态、签名服务、待回执、退单、重试、幂等）与 `node test-platform-services.js`（34 项，覆盖平台服务总览、单一窗口指南、商家对账导入权限边界）。
+1. 运行 `cd server && node test-customs-declaration.js`（59 项，覆盖 CEB603 XML、CEB604 状态、签名服务、待回执、退单、重试、幂等）、`node test-customs-channel.js`（73 项，覆盖平台金库加密/权限、金库运行时提交、CEB603 导出、CEB604 回执导入、八同汇总与租户隔离）与 `node test-platform-services.js`（34 项，覆盖平台服务总览、单一窗口指南、商家对账导入权限边界）。
 2. 向报关行/外综服或单一窗口服务商取得正式测试地址、Token、电子签名/证书接入方式与对应 CEB603/CEB604 网关封装规范。
-3. 在隔离环境配置测试通道，先用测试批次核对 CEB603 XML 和 CEB604 返回；确认字段代码（海关代码/口岸/指运港/币制/国别/单位）准确。
+3. 由平台负责人在「平台管理 → 平台报关服务 → 配置平台报关通道」保存测试配置（或使用环境变量）；先用测试批次核对 CEB603 XML 和 CEB604 返回；确认字段代码（海关代码/口岸/指运港/币制/国别/单位）准确。
 4. 用一条真实低风险订单由报关行人工复核后试点提交，核对 CEB604 `invtNo`、`returnStatus`、`returnInfo` 与官方系统一致。
 5. 灰度单个商家并监控失败率、待回执与退单率；保留一键切回 `manual` 的兜底。
-6. 失败时在「提交记录」查看原始请求/回执，按 `returnInfo` 修正后重试，或导出清单由报关行处理后再人工录入官方回执号。
+6. 失败时在「提交记录」查看原始请求/回执，按 `returnInfo` 修正后重试，或查看/导出 CEB603 交报关行处理，取得回执原件后通过「导入 CEB604 回执」或「录入官方回执」推进。
+7. 次月汇总申报前使用「汇总申报（八同原则）」按月份生成参考分组，交报关行/单一窗口复核申报；系统不会自动代替正式申报。
 
 ## 8. 公开参考
 
@@ -118,6 +134,7 @@ CEB604 `returnStatus`：
 ```bash
 cd server
 node test-customs-declaration.js
+node test-customs-channel.js
 node test-fake-appearance.js
 node test-ux-language.js
 node test-branch-exhaustion.js

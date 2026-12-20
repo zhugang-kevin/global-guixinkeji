@@ -303,3 +303,100 @@ test('商家收款页显示 PingPong 官方对账服务指南与对账单导入�
   assert.notEqual(imp.style.display, 'none', '商家可见对账单导入卡片');
   assert.match(imp.textContent, /批量导入回款/);
 });
+
+test('商家界面：PingPong 开放平台凭证弹窗、CEB603 查看、CEB604 回执导入与八同汇总联动', async () => {
+  const login = (await api('POST', '/api/auth/login', { email: 'views-ui@example.test', password: 'views-ui-pass-1' })).body;
+  assert.ok(login.ok && login.token);
+  const token = login.token;
+  const baseBatch = {
+    declareType: '清单核放', carrier: '燕文', trackingNos: ['YT-UI-1'],
+    domesticConsignor: '界面测试公司', domesticConsignorCode: '91360000TEST000001',
+    overseasConsignee: 'UI Buyer', overseasAddress: '1 Main St, US',
+    ecommerceEnterprise: '界面测试公司', ecommercePlatform: 'Shopify', logisticsEnterprise: '燕文',
+    tradeCountry: 'US', originCountry: '中国', batchDestCountry: 'US',
+    transportMode: '空运', tradeTerms: 'FOB', currency: 'USD',
+    grossWeightKg: 1.2, packageCount: 1, packageType: '纸箱',
+    invoiceNo: 'INV-UI-1', contractNo: 'CT-UI-1', destinationPort: 'Los Angeles', marks: 'N/M',
+    customsCode: '1500', portCode: '1501', podCode: 'LAX',
+    ebpCode: 'PLAT001', ebpName: '界面测试平台', logisticsCode: 'LOG001', logisticsName: '燕文',
+    agentCode: '91360000TEST000001', agentName: '界面测试公司', ebcCode: '91360000TEST000001', ebcName: '界面测试公司',
+    ownerCode: 'NO', ownerName: '界面测试公司', dxpId: 'DXP0000000001',
+    exportDate: '2026-12-20', statisticsFlag: 'B', freight: 0, insuredFee: 0,
+    items: [{ orderNo: 'ORD-UI-REL', sku: 'SKU-UI-REL', hsCode: '7117190000', nameCn: '金属饰品', nameEn: 'Ornament', qty: 2, unit: '件', weightKg: 0.5, amountUsd: 40, destCountry: 'US', model: '5cm', brand: 'No Brand', unitPrice: 20, grossWeightKg: 0.6, originCountry: '中国' }]
+  };
+  const relAdd = await api('POST', '/api/customs/add', baseBatch, token);
+  assert.equal(relAdd.status, 200);
+  const rel = relAdd.body.batch;
+  const relReceipt = await api('POST', '/api/customs/receipt', { id: rel.id, receiptNo: 'UI-OFFICIAL-REL-1', status: 'released', declaredAt: '2026-12-20T08:00:00Z', releasedAt: '2026-12-20T09:00:00Z', message: '界面回归官方放行回执' }, token);
+  assert.equal(relReceipt.status, 200);
+  const draftAdd = await api('POST', '/api/customs/add', Object.assign({}, baseBatch, {
+    invoiceNo: 'INV-UI-2',
+    items: [Object.assign({}, baseBatch.items[0], { orderNo: 'ORD-UI-IMP', sku: 'SKU-UI-IMP', qty: 1, amountUsd: 20 })]
+  }), token);
+  assert.equal(draftAdd.status, 200);
+  const draft = draftAdd.body.batch;
+
+  let accountSaved = false;
+  const page = loadPage({ opc_token: token, opc_user: JSON.stringify(login.user) }, (url, opts) => {
+    if (url === '/api/settlement/pingpong/account' && (!opts || opts.method !== 'POST')) {
+      return Response.json(accountSaved
+        ? { ok: true, configured: true, environment: 'sandbox', appIdMasked: 'app***123', clientId: 'client-ui', status: 'verified', verified: true, verifiedAt: '2026-12-20T10:00:00.000Z', note: '已通过官方授权验证' }
+        : { ok: true, configured: false, status: 'missing', verified: false, note: '当前账号还没有保存 PingPong 开放平台凭证。' });
+    }
+    if (url === '/api/settlement/pingpong/account' && opts.method === 'POST') {
+      const body = JSON.parse(opts.body || '{}');
+      assert.equal(body.appId, 'app-ui-123');
+      assert.equal(body.appSecret, 'secret-ui-123');
+      accountSaved = true;
+      return Response.json({ ok: true, saved: true, verified: true, environment: 'sandbox', expiresIn: 7200, portalSynced: true, note: '已通过官方授权验证，门户凭证状态已同步为已验证' });
+    }
+  });
+  pages.push(page);
+  page.w.OPC.toastOk = () => {};
+  page.w.OPC.toastErr = () => {};
+  page.w.OPC.toastWarn = () => {};
+  const get = id => page.doc.getElementById(id);
+
+  page.w.OPCShell.navigate('settlement');
+  await until(() => /还没有保存 PingPong 开放平台凭证/.test((get('pp_account_status') || {}).textContent || ''), 'PingPong 开放平台凭证初始状态');
+  assert.ok(page.doc.querySelector('[data-act="act.pp.accountConfig"]'), '配置开放平台凭证入口存在');
+  page.doc.querySelector('[data-act="act.pp.accountConfig"]').click();
+  await until(() => get('pp_a_env') && get('pp_a_appid') && get('pp_a_secret'), 'PingPong 凭证弹窗');
+  assert.match(page.doc.querySelector('.modal').textContent, /只加密保存|不回显/);
+  get('pp_a_env').value = 'sandbox';
+  get('pp_a_appid').value = 'app-ui-123';
+  get('pp_a_secret').value = 'secret-ui-123';
+  get('pp_a_client').value = 'client-ui';
+  page.doc.querySelector('.modal .btn.primary').click();
+  await until(() => !get('pp_a_appid'), '保存后关闭弹窗');
+  await until(() => /PingPong 开放平台凭证已验证/.test((get('pp_account_status') || {}).textContent || ''), '凭证状态刷新为已验证');
+  assert.match(get('pp_account_status').textContent, /app\*\*\*123/);
+  assert.doesNotMatch(get('pp_verify_out').innerHTML, /secret-ui-123/);
+  assert.match(get('pp_verify_out').textContent, /已通过官方授权验证/);
+
+  page.w.OPCShell.navigate('customs');
+  await until(() => page.doc.querySelector('[data-act="act.customs.ceb603"][data-arg="' + draft.id + '"]'), '报关记录表格与操作按钮');
+  page.doc.querySelector('[data-act="act.customs.ceb603"][data-arg="' + draft.id + '"]').click();
+  await until(() => page.doc.querySelector('.modal pre.code'), 'CEB603 报文弹窗');
+  assert.match(page.doc.querySelector('.modal pre.code').textContent, /<ceb:CEB603Message/);
+  assert.match(page.doc.querySelector('.modal').textContent, /不代表申报成功/);
+  page.doc.querySelector('.modal-back .modal .x').click();
+  await until(() => !page.doc.querySelector('.modal-back'), '关闭 CEB603 弹窗');
+
+  page.doc.querySelector('[data-act="act.customs.importReceipt"][data-arg="' + draft.id + '"]').click();
+  await until(() => get('cu_ri_raw'), '导入 CEB604 回执弹窗');
+  get('cu_ri_raw').value = '<ceb:CEB604Message><ceb:InventoryReturn><ceb:invtNo>UIINV120001</ceb:invtNo><ceb:returnStatus>120</ceb:returnStatus><ceb:returnTime>20261220160000000</ceb:returnTime><ceb:returnInfo>海关入库</ceb:returnInfo></ceb:InventoryReturn></ceb:CEB604Message>';
+  page.doc.querySelector('.modal .btn.primary').click();
+  await until(() => !get('cu_ri_raw'), '回执导入后关闭弹窗');
+  await until(() => /UIINV120001/.test((get('cu_tbl') || {}).textContent || '') && /已申报（官方回执）/.test(get('cu_tbl').textContent), '回执导入后列表刷新为已申报（官方回执）');
+
+  get('cu_sum_month').value = '2026-12';
+  page.doc.querySelector('[data-act="act.customs.summaryDecl"]').click();
+  await until(() => /汇总申报参考已生成/.test((get('cu_summary_out') || {}).textContent || ''), '八同原则汇总结果渲染');
+  const summaryText = get('cu_summary_out').textContent;
+  assert.match(summaryText, /八同原则/);
+  assert.ok(summaryText.includes(rel.batchNo), '汇总结果包含已放行且有官方回执的批次');
+  assert.doesNotMatch(summaryText, new RegExp(draft.batchNo), '未放行批次不纳入 2026-12 汇总');
+  assert.match(summaryText, /7117190000/);
+  assert.match(summaryText, /USD/);
+});

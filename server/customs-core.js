@@ -10,6 +10,7 @@
 // ============================================================
 const store = require('./store');
 const adapter = require('./customs-adapter');
+const channelConfig = require('./customs-channel-config');
 const FILE = 'customs.json';
 
 const MANUAL_DECLARATION = {
@@ -122,6 +123,7 @@ const REQUIRED_ITEM = ['orderNo', 'hsCode', 'nameCn', 'nameEn', 'qty', 'unit', '
 const RECOMMENDED_ITEM = ['trackingNo', 'model', 'brand', 'unitPrice', 'currency', 'originCountry', 'grossWeightKg', 'licenseNo'];
 
 function txt(v) { return v === undefined || v === null ? '' : String(v).trim(); }
+function digits(v) { return String(v === undefined || v === null ? '' : v).replace(/\D/g, ''); }
 function filled(v) { return txt(v) !== ''; }
 function numOrNull(v) {
   if (v === undefined || v === null || v === '') return null;
@@ -436,8 +438,13 @@ function parseIsoOrNull(v) {
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
 }
 
+function runtimeOf(opts) {
+  if (opts && Object.prototype.hasOwnProperty.call(opts, 'runtime')) return opts.runtime;
+  return channelConfig.resolve();
+}
 function adapterStatus(opts) {
-  return adapter.adapterStatus(opts);
+  const o = opts || {};
+  return adapter.adapterStatus({ env: o.env, runtime: runtimeOf(o) });
 }
 
 function attemptsOf(b) {
@@ -496,7 +503,8 @@ async function submitExternal(id, owner, opts) {
       missing: c.missing, completeness: c
     };
   }
-  const status = adapterStatus({ env: o.env });
+  const rt = runtimeOf(o);
+  const status = adapterStatus({ env: o.env, runtime: rt });
   if (!status.configured) {
     return {
       ok: false, code: 'NO_CREDENTIAL',
@@ -505,7 +513,7 @@ async function submitExternal(id, owner, opts) {
     };
   }
   const attemptedAt = new Date().toISOString();
-  const result = await adapter.submitDeclaration(b, o);
+  const result = await adapter.submitDeclaration(b, Object.assign({}, o, { runtime: rt }));
   const attempts = attemptsOf(b);
   const attemptNo = attempts.length + 1;
   const attempt = makeAttempt(attemptNo, result, {
@@ -654,6 +662,186 @@ function recordOfficialReceipt(id, input, owner) {
   };
 }
 
+function exportCeb603(id, owner, opts) {
+  const b = get(id, owner);
+  if (!b) return { ok: false, code: 'NOT_FOUND', msg: '报关批次不存在' };
+  const o = opts || {};
+  const rt = runtimeOf(o);
+  const prepared = adapter.prepareCeb603(b, { env: o.env, now: o.now, runtime: rt });
+  if (!prepared.ok) {
+    return {
+      ok: false, code: 'CEB_FIELDS_MISSING', batchId: b.id, batchNo: b.batchNo,
+      missing: prepared.missing,
+      msg: 'CEB603 出口清单资料还不完整（缺 ' + prepared.missing.length + ' 项）：' + prepared.missing.slice(0, 6).map(x => x.label).join('、'),
+      hint: '补齐「报关资料」后再查看/导出 CEB603；未发送给海关，正式提交仍需已授权网关或报关行'
+    };
+  }
+  const xml = adapter.serializeCeb603Xml(prepared.model);
+  const json = adapter.serializeMessage(prepared.model, 'json');
+  return {
+    ok: true, batchId: b.id, batchNo: b.batchNo, format: 'xml', xml, json,
+    note: 'CEB603 出口清单报文按公开规范生成，仅用于交给报关行/已授权网关提交；未向海关发送，不代表申报成功。'
+  };
+}
+
+function importOfficialReceipt(id, rawInput, owner) {
+  const arr = loadAll();
+  const i = arr.findIndex(x => x.id === id);
+  if (i < 0) return { ok: false, code: 'NOT_FOUND', msg: '报关批次不存在' };
+  if (!canAccess(arr[i], owner)) return { ok: false, code: 'FORBIDDEN', msg: '无权操作他人报关批次' };
+  const b = arr[i];
+  const raw = typeof rawInput === 'string' ? rawInput.trim() : '';
+  if (!raw) return { ok: false, code: 'INVALID', msg: '请粘贴 CEB604 回执内容（XML 或官方回执内容）' };
+  if (raw.length > 65536) return { ok: false, code: 'INVALID', msg: '回执内容过长，最多 64KB' };
+  const c = completeness(b);
+  if (!c.ok) {
+    return {
+      ok: false, code: 'INCOMPLETE',
+      msg: '报关资料还不完整，不能导入官方回执；先补齐 ' + c.missing.map(x => x.label).slice(0, 6).join('、') + (c.missing.length > 6 ? ' 等 ' + c.missing.length + ' 项' : ''),
+      missing: c.missing, completeness: c
+    };
+  }
+  const parsed = adapter.parseReceipt(raw, 200);
+  const now = new Date().toISOString();
+  const attempts = attemptsOf(b);
+  const attemptNo = attempts.length + 1;
+  const attemptBase = {
+    id: 'CDA-' + Date.now().toString(36) + '-' + attemptNo,
+    attemptNo, mode: 'ceb604-import', attemptedAt: now, finishedAt: now,
+    httpStatus: 0, idempotencyKey: '',
+    request: null, response: raw.slice(0, 32768),
+    receiptNo: null, receiptStatus: null, declaredAt: null, releasedAt: null,
+    error: null, recordedBy: owner || ''
+  };
+  if (!parsed.ok) {
+    if (parsed.code === 'CEB_RECEIPT_PENDING' || parsed.code === 'EXTERNAL_REJECTED') {
+      const r = parsed.receipt || {};
+      const attempt = Object.assign({}, attemptBase, {
+        status: parsed.code === 'CEB_RECEIPT_PENDING' ? 'pending' : 'rejected',
+        receiptNo: r.receiptNo || null, receiptStatus: r.status || null,
+        error: { code: parsed.code, msg: parsed.msg || '', detail: parsed.error || null }
+      });
+      b.declarationAttempts = attempts.concat([attempt]);
+      b.lastSubmission = {
+        attemptId: attempt.id, attemptNo, status: attempt.status, at: now,
+        mode: 'ceb604-import', code: parsed.code, message: parsed.msg || '',
+        receiptNo: attempt.receiptNo, receiptStatus: attempt.receiptStatus
+      };
+      arr[i] = b;
+      saveAll(arr);
+      return {
+        ok: false, code: parsed.code, pending: parsed.code === 'CEB_RECEIPT_PENDING',
+        msg: parsed.msg || '回执尚未取得海关入库/放行状态', attempt, batch: b,
+        receipt: parsed.receipt || null, error: parsed.error || null
+      };
+    }
+    return { ok: false, status: 400, code: parsed.code || 'EXTERNAL_RECEIPT_INVALID', msg: parsed.msg || 'CEB604 回执无效', error: parsed.error || null };
+  }
+  const receipt = parsed.receipt;
+  const nextStatus = receipt.status;
+  if (b.status === 'released') return { ok: false, code: 'BAD_TRANSITION', msg: '该批次已是放行状态，不能重复导入回执' };
+  if (b.status === 'submitted' && nextStatus !== 'released') return { ok: false, code: 'BAD_TRANSITION', msg: '已申报批次只可导入官方放行回执' };
+  const attempt = Object.assign({}, attemptBase, {
+    status: 'accepted', receiptNo: receipt.receiptNo, receiptStatus: nextStatus,
+    declaredAt: receipt.declaredAt || now, releasedAt: receipt.releasedAt || null,
+    receipt
+  });
+  b.declarationAttempts = attempts.concat([attempt]);
+  b.lastSubmission = {
+    attemptId: attempt.id, attemptNo, status: 'accepted', at: now,
+    mode: 'ceb604-import', code: null, message: '已导入 CEB604 官方回执',
+    receiptNo: receipt.receiptNo, receiptStatus: nextStatus
+  };
+  b.officialReceipt = true;
+  b.officialReceiptNo = receipt.receiptNo;
+  b.declarationSource = 'ceb604-import';
+  b.declarationProvider = 'ceb604-import';
+  b.declarationNote = '导入的外部 CEB604 官方回执；状态以回执为准，请留存回执原件';
+  b.declarationReceiptStatus = nextStatus;
+  b.declarationReceiptAt = now;
+  b.submittedAt = receipt.declaredAt || now;
+  if (nextStatus === 'released') {
+    b.status = 'released';
+    b.releasedAt = receipt.releasedAt || receipt.declaredAt || now;
+  } else {
+    b.status = 'submitted';
+    b.releasedAt = null;
+  }
+  arr[i] = b;
+  saveAll(arr);
+  return {
+    ok: true, batch: b, receipt, attempt,
+    officialReceipt: true, officialReceiptNo: receipt.receiptNo,
+    declarationSource: b.declarationSource, note: b.declarationNote
+  };
+}
+
+function summaryGroups(owner, opts) {
+  const o = opts || {};
+  const month = txt(o.month);
+  if (month && !/^\d{4}-\d{2}$/.test(month)) return { ok: false, code: 'INVALID', msg: '月份格式应为 YYYY-MM' };
+  const dateMatch = (b) => {
+    if (!month) return true;
+    const candidates = [b.releasedAt, b.submittedAt];
+    for (const iso of candidates) { if (iso && String(iso).slice(0, 7) === month) return true; }
+    const ed = digits(b.exportDate);
+    if (ed.length === 8) return ed.slice(0, 4) + '-' + ed.slice(4, 6) === month;
+    return false;
+  };
+  const eligible = visible(owner).filter(b => b && b.status === 'released' && b.officialReceipt === true &&
+    (txt(b.statisticsFlag || 'B').toUpperCase() === 'B') && dateMatch(b));
+  const map = new Map();
+  let excludedA = 0, excludedDraft = 0;
+  for (const b of visible(owner)) {
+    if (b.status !== 'released' || !b.officialReceipt) excludedDraft++;
+    else if (txt(b.statisticsFlag || 'B').toUpperCase() !== 'B') excludedA++;
+  }
+  for (const b of eligible) {
+    const items = Array.isArray(b.items) ? b.items : [];
+    for (const it of items) {
+      const consignor = txt(b.domesticConsignorCode || b.domesticConsignor || b.ebcCode || b.ebcName);
+      const transport = txt(b.trafMode || b.transportMode);
+      const producer = txt(b.ownerCode || b.ownerName || b.domesticConsignor);
+      const destCountry = txt(b.batchDestCountry);
+      const customsCode = txt(b.customsCode || b.portCode);
+      const itemDest = txt(it.destCountry || b.batchDestCountry);
+      const hs = digits(it.hsCode).padEnd(10, '0');
+      const cur = txt(it.currency || b.currency || 'USD').toUpperCase();
+      const key = JSON.stringify([consignor, transport, producer, destCountry, customsCode, itemDest, hs, cur]);
+      if (!map.has(key)) {
+        map.set(key, {
+          consignor, transportMode: transport, producer, destCountry, customsCode,
+          itemDestCountry: itemDest, hsCode: hs, currency: cur,
+          lines: 0, qty: 0, weightKg: 0, amount: 0, sourceBatches: [], entries: []
+        });
+      }
+      const g = map.get(key);
+      const qty = Number(it.qty) || 0;
+      const weight = Number(it.weightKg) || 0;
+      const amount = Number(it.amountUsd) || 0;
+      g.lines += 1;
+      g.qty += qty;
+      g.weightKg = Math.round((g.weightKg + weight) * 100000) / 100000;
+      g.amount = Math.round((g.amount + amount) * 100000) / 100000;
+      if (g.sourceBatches.indexOf(b.batchNo) < 0) g.sourceBatches.push(b.batchNo);
+      g.entries.push({ batchNo: b.batchNo, officialReceiptNo: b.officialReceiptNo || '', orderNo: txt(it.orderNo || b.orderNo), sku: txt(it.sku || it.itemNo), qty, weightKg: weight, amountUsd: amount });
+    }
+  }
+  const groups = Array.from(map.values()).sort((a, b) => (a.customsCode + a.itemDestCountry + a.hsCode).localeCompare(b.customsCode + b.itemDestCountry + b.hsCode));
+  const totals = groups.reduce((acc, g) => {
+    acc.lines += g.lines; acc.qty += g.qty;
+    acc.weightKg = Math.round((acc.weightKg + g.weightKg) * 100000) / 100000;
+    const t = acc.amountByCurrency[g.currency] || 0;
+    acc.amountByCurrency[g.currency] = Math.round((t + g.amount) * 100000) / 100000;
+    return acc;
+  }, { lines: 0, qty: 0, weightKg: 0, amountByCurrency: {} });
+  return {
+    ok: true, month: month || '', rule: '八同原则', groups, totals,
+    sourceBatches: eligible.length, excluded: { nonB: excludedA, unreleased: excludedDraft },
+    note: '仅纳入已放行、已取得官方回执且业务类型为 B（汇总申报）的 9610 批次；按公开八同原则归并，供报关行/单一窗口汇总申报复核，系统不会自动代替正式申报。'
+  };
+}
+
 function summarize(owner) {
   const arr = visible(owner);
   const byStatus = {};
@@ -666,6 +854,7 @@ function summarize(owner) {
 module.exports = {
   addBatch, get, update, remove, setState, generateManifest, summarize, list, completeness,
   submitExternal, retryExternal, recordOfficialReceipt, adapterStatus,
+  exportCeb603, importOfficialReceipt, summaryGroups,
   BATCH_LABELS, ITEM_LABELS, REQUIRED_BATCH, REQUIRED_ITEM,
   HS_REF, DECLARE_TYPES, STATUSES, MANUAL_DECLARATION, FILE, ALL
 };

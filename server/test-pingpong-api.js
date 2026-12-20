@@ -36,28 +36,51 @@ function request(port, method, p, body, token) {
 
 function startIdentityStub() {
   return new Promise(resolve => {
-    const state = { requests: [] };
+    const state = { requests: [], imports: [], verifies: [], collections: new Map() };
+    const initial = {
+      'pp.ok@example.test': { id: 'col-ok', email: 'pp.ok@example.test', system: 'global', provider: 'pingpong', status: 'verified', verifiedAt: '2026-12-20T08:00:00.000Z', fields: { environment: 'sandbox', appId: 'app-ok', appSecret: 'secret-ok', clientId: 'client-ok' } },
+      'pp.bad@example.test': { id: 'col-bad', email: 'pp.bad@example.test', system: 'global', provider: 'pingpong', status: 'verified', verifiedAt: '', fields: { environment: 'sandbox', appId: 'app-bad', appSecret: 'secret-bad' } },
+      'pp.rate@example.test': { id: 'col-rate', email: 'pp.rate@example.test', system: 'global', provider: 'pingpong', status: 'verified', verifiedAt: '', fields: { environment: 'sandbox', appId: 'app-429', appSecret: 'x' } },
+      'pp.down@example.test': { id: 'col-down', email: 'pp.down@example.test', system: 'global', provider: 'pingpong', status: 'verified', verifiedAt: '', fields: { environment: 'sandbox', appId: 'app-500', appSecret: 'x' } },
+      'pp.code@example.test': { id: 'col-code', email: 'pp.code@example.test', system: 'global', provider: 'pingpong', status: 'verified', verifiedAt: '', fields: { environment: 'sandbox', appId: 'app-code', appSecret: 'x' } },
+      'pp.empty@example.test': { id: 'col-empty', email: 'pp.empty@example.test', system: 'global', provider: 'pingpong', status: 'verified', verifiedAt: '', fields: { environment: 'sandbox', appId: 'app-empty', appSecret: 'x' } },
+      'pp.unverified@example.test': { id: 'col-unv', email: 'pp.unverified@example.test', system: 'global', provider: 'pingpong', status: 'unverified', verifiedAt: '', fields: { environment: 'sandbox', appId: 'app-ok', appSecret: 'secret-ok' } }
+    };
+    for (const [email, rec] of Object.entries(initial)) state.collections.set(email, rec);
+    const validCreds = (f) => f && f.appId === 'app-ok' && f.appSecret === 'secret-ok';
     const s = http.createServer((req, res) => {
       let raw = '';
       req.on('data', c => raw += c);
       req.on('end', () => {
-        if (req.url !== '/api/collections/resolve') { res.writeHead(404); return res.end('{}'); }
-        if (req.headers['x-sso-secret'] !== 'pp-test-sso') { res.writeHead(403); return res.end('{"error":"forbidden"}'); }
+        const json = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+        if (req.headers['x-sso-secret'] !== 'pp-test-sso') return json(403, { error: 'forbidden' });
         let b = {}; try { b = JSON.parse(raw || '{}'); } catch (e) { b = {}; }
-        state.requests.push({ email: b.email, system: b.system, provider: b.provider });
-        const accounts = {
-          'pp.ok@example.test': { id: 'col-ok', system: 'global', provider: 'pingpong', status: 'verified', fields: { environment: 'sandbox', appId: 'app-ok', appSecret: 'secret-ok', clientId: 'client-ok' } },
-          'pp.bad@example.test': { id: 'col-bad', system: 'global', provider: 'pingpong', status: 'verified', fields: { environment: 'sandbox', appId: 'app-bad', appSecret: 'secret-bad' } },
-          'pp.rate@example.test': { id: 'col-rate', system: 'global', provider: 'pingpong', status: 'verified', fields: { environment: 'sandbox', appId: 'app-429', appSecret: 'x' } },
-          'pp.down@example.test': { id: 'col-down', system: 'global', provider: 'pingpong', status: 'verified', fields: { environment: 'sandbox', appId: 'app-500', appSecret: 'x' } },
-          'pp.code@example.test': { id: 'col-code', system: 'global', provider: 'pingpong', status: 'verified', fields: { environment: 'sandbox', appId: 'app-code', appSecret: 'x' } },
-          'pp.empty@example.test': { id: 'col-empty', system: 'global', provider: 'pingpong', status: 'verified', fields: { environment: 'sandbox', appId: 'app-empty', appSecret: 'x' } },
-          'pp.unverified@example.test': { id: 'col-unv', system: 'global', provider: 'pingpong', status: 'unverified', fields: { environment: 'sandbox', appId: 'app-ok', appSecret: 'secret-ok' } }
-        };
-        const account = accounts[String(b.email || '').toLowerCase()];
-        if (!account) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{"ok":false,"code":"ACCOUNT_REQUIRED"}'); }
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, account }));
+        const email = String(b.email || '').toLowerCase();
+        if (req.url === '/api/collections/resolve') {
+          state.requests.push({ email, system: b.system, provider: b.provider });
+          const account = state.collections.get(email);
+          if (!account) return json(404, { ok: false, code: 'ACCOUNT_REQUIRED' });
+          return json(200, { ok: true, account });
+        }
+        if (req.url === '/api/collections/import') {
+          const fields = b.fields || {};
+          const prev = state.collections.get(email);
+          if (prev && b.overwrite !== true) return json(200, { ok: true, imported: false, reason: 'EXISTS', id: prev.id });
+          const rec = { id: prev ? prev.id : 'col-new-' + state.collections.size, email, system: b.system, provider: b.provider, status: 'unverified', verifiedAt: '', fields: Object.assign({}, fields) };
+          state.collections.set(email, rec);
+          state.imports.push({ email, provider: b.provider, fields: Object.assign({}, fields), overwrite: b.overwrite === true });
+          return json(200, { ok: true, imported: true, overwritten: !!prev, id: rec.id, collection: { id: rec.id, status: rec.status } });
+        }
+        if (req.url === '/api/collections/verify') {
+          const row = state.collections.get(email);
+          state.verifies.push({ email, provider: b.provider, clientId: b.clientId || '' });
+          if (!row) return json(404, { ok: false, code: 'COLLECTION_NOT_FOUND' });
+          if (!validCreds(row.fields)) return json(502, { ok: false, code: 'VERIFY_FAILED', error: '验证失败：bad credential' });
+          row.status = 'verified'; row.verifiedAt = '2026-12-20T09:00:00.000Z';
+          state.collections.set(email, row);
+          return json(200, { ok: true, collection: { id: row.id, status: row.status, verifiedAt: row.verifiedAt }, note: 'verified' });
+        }
+        return json(404, { ok: false });
       });
     });
     s.listen(0, '127.0.0.1', () => resolve({ state, port: s.address().port, server: s }));
@@ -161,7 +184,7 @@ async function main() {
     ok(!syncBad.ok && syncBad.code === 'PINGPONG_AUTH_FAILED', '凭证失效时同步返回 PINGPONG_AUTH_FAILED，不伪造回款');
 
     section('D. HTTP：商家验证接口 /api/settlement/pingpong/verify');
-    for (const email of ['pp.ok@example.test', 'pp.bad@example.test', 'pp.rate@example.test', 'pp.down@example.test', 'pp.unverified@example.test', 'pp.none@example.test']) {
+    for (const email of ['pp.ok@example.test', 'pp.bad@example.test', 'pp.rate@example.test', 'pp.down@example.test', 'pp.unverified@example.test', 'pp.none@example.test', 'pp.save@example.test']) {
       const pwd = 'PingPongTest!2026';
       await request(PORT, 'POST', '/api/auth/register', { email, password: pwd, displayName: 'PingPong 测试' });
       await request(PORT, 'POST', '/api/admin/authorize', { username: email, authorized: true, paymentMethod: '演示对公', paymentAmount: 1999, plan: 'starter', months: 12 }, saToken);
@@ -173,6 +196,7 @@ async function main() {
     const downToken = await login('pp.down@example.test');
     const noneToken = await login('pp.none@example.test');
     const unvToken = await login('pp.unverified@example.test');
+    const saveToken = await login('pp.save@example.test');
     const hOk = await request(PORT, 'POST', '/api/settlement/pingpong/verify', {}, okToken);
     ok(hOk.status === 200 && hOk.body.ok && hOk.body.verified === true && hOk.body.environment === 'sandbox', 'HTTP 验证接口对合法凭证返回 200 已验证');
     ok(JSON.stringify(hOk.body).indexOf('pp-token-1') < 0 && JSON.stringify(hOk.body).indexOf('secret-ok') < 0, '验证响应不泄露 access_token/appSecret');
@@ -185,7 +209,24 @@ async function main() {
     const hNone = await request(PORT, 'POST', '/api/settlement/pingpong/verify', {}, noneToken);
     ok(hNone.status === 412 && hNone.body.code === 'NO_CREDENTIAL', 'HTTP 无账户返回 412 NO_CREDENTIAL');
     const hUnv = await request(PORT, 'POST', '/api/settlement/pingpong/verify', {}, unvToken);
-    ok(hUnv.status === 200 && hUnv.body.verified === true, '未标记已验证但凭证仍有效的商家也可先做官方授权验证');
+    ok(hUnv.status === 200 && hUnv.body.ok && hUnv.body.verified === true, '未标记已验证但凭证仍有效的商家也可先做官方授权验证');
+    ok(hUnv.body.portalSynced === true && ident.state.collections.get('pp.unverified@example.test').status === 'verified' && ident.state.verifies.some(v => v.email === 'pp.unverified@example.test'), 'GLOBAL 官方验证通过后回写门户收款账户状态为已验证');
+    const hSyncAfterVerify = await request(PORT, 'POST', '/api/settlement/pingpong/sync', {}, unvToken);
+    ok(hSyncAfterVerify.status === 400 && hSyncAfterVerify.body.code === 'NOT_IMPLEMENTED' && hSyncAfterVerify.body.authVerified === true, '门户状态同步后，后续对账不再误报 ACCOUNT_UNVERIFIED');
+    const hAccUnauth = await request(PORT, 'GET', '/api/settlement/pingpong/account', undefined, null);
+    ok(hAccUnauth.status === 401, '未登录读取 PingPong 开放平台凭证状态返回 401');
+    const hAccOk = await request(PORT, 'GET', '/api/settlement/pingpong/account', undefined, okToken);
+    ok(hAccOk.status === 200 && hAccOk.body.ok && hAccOk.body.configured === true && hAccOk.body.verified === true && hAccOk.body.environment === 'sandbox' && hAccOk.body.appIdMasked === '***' && JSON.stringify(hAccOk.body).indexOf('secret-ok') < 0, '商家可读取脱敏的 PingPong 开放平台凭证状态（无密钥）');
+    const hAccBad = await request(PORT, 'POST', '/api/settlement/pingpong/account', { environment: 'mars', appId: 'app-ok', appSecret: 'secret-ok' }, saveToken);
+    ok(hAccBad.status === 400 && hAccBad.body.code === 'INVALID', '保存 PingPong 开放平台凭证拒绝非法环境');
+    const hAccSave = await request(PORT, 'POST', '/api/settlement/pingpong/account', { environment: 'sandbox', appId: 'app-ok', appSecret: 'secret-ok', clientId: 'client-save' }, saveToken);
+    ok(hAccSave.status === 200 && hAccSave.body.ok && hAccSave.body.saved === true && hAccSave.body.verified === true && hAccSave.body.portalSynced === true && JSON.stringify(hAccSave.body).indexOf('secret-ok') < 0 && JSON.stringify(hAccSave.body).indexOf('pp-token-1') < 0, '商家在 GLOBAL 保存自己的 PingPong 开放平台凭证并经官方验证通过（不回显密钥/令牌）', hAccSave.status + ':' + JSON.stringify(hAccSave.body).slice(0, 200));
+    const importedRec = ident.state.collections.get('pp.save@example.test');
+    ok(importedRec && importedRec.status === 'verified' && importedRec.fields.appId === 'app-ok' && ident.state.imports.some(x => x.email === 'pp.save@example.test' && x.overwrite === true), 'GLOBAL 保存后门户金库已有凭证并同步为已验证');
+    const hAccAfterSave = await request(PORT, 'GET', '/api/settlement/pingpong/account', undefined, saveToken);
+    ok(hAccAfterSave.status === 200 && hAccAfterSave.body.configured === true && hAccAfterSave.body.verified === true && hAccAfterSave.body.clientId === 'client-save' && JSON.stringify(hAccAfterSave.body).indexOf('secret-ok') < 0, '保存后读取凭证状态为已验证且仅显示脱敏信息');
+    const hAccWrong = await request(PORT, 'POST', '/api/settlement/pingpong/account', { environment: 'sandbox', appId: 'app-ok', appSecret: 'wrong-secret' }, saveToken);
+    ok(hAccWrong.status === 400 && hAccWrong.body.code === 'PINGPONG_AUTH_FAILED' && hAccWrong.body.saved === true && JSON.stringify(hAccWrong.body).indexOf('wrong-secret') < 0, '错误密钥保存后官方验证失败且不泄露密钥');
     const hSyncOk = await request(PORT, 'POST', '/api/settlement/pingpong/sync', {}, okToken);
     ok(hSyncOk.status === 400 && hSyncOk.body.code === 'NOT_IMPLEMENTED' && hSyncOk.body.authVerified === true, 'HTTP 同步在凭证验证后仍明确返回 NOT_IMPLEMENTED（CSV 兜底）', hSyncOk.status + ':' + hSyncOk.body.code);
     const hSyncBad = await request(PORT, 'POST', '/api/settlement/pingpong/sync', {}, badToken);

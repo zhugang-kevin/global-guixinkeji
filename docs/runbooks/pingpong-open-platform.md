@@ -28,33 +28,42 @@
 - `verifyAccount(owner)`：
   - 从门户取当前商家的 PingPong 凭证
   - 调官方 token 接口验证
-  - 返回 `{ok:true, verified:true, environment, expiresIn, note}`，不返回 access_token/appSecret
+  - 官方验证通过后会调用门户 `/api/collections/verify`，把门户收款账户状态同步为 `verified`（返回 `portalSynced` / `portalError`）；否则后续自动对账会误报 `ACCOUNT_UNVERIFIED`
+  - 返回 `{ok:true, verified:true, environment, expiresIn, portalSynced, note}`，不返回 access_token/appSecret
   - 未录入凭证返回 `NO_CREDENTIAL`
+- `saveAccount(owner, input)` / `GET /api/settlement/pingpong/account`：
+  - 商家可在 GLOBAL「收款与结汇 → PingPong 开放平台凭证」填写自己的 `environment/appId/appSecret/clientId`，不要求手工跳转门户
+  - 保存时通过 `account-client.importCollection` 写入门户 `/api/collections/import`（`overwrite:true`）加密金库，随即调用 `verifyAccount` 做官方 token 验证并同步门户验证状态；密钥与 access_token 均不回显、不落盘到 GLOBAL
+  - `GET /api/settlement/pingpong/account` 只返回脱敏状态：是否已配置、环境、脱敏 appId、clientId、是否已验证、验证时间；不返回密钥
+  - `POST /api/settlement/pingpong/account` 走 `settlement.pingpong.account` 契约写入与审计上下文（`pingpong_credentials`）；非法环境/缺失字段返回 400；验证失败返回 `saved:true` + 官方错误码，明确“已保存但未验证通过”
+- POST/GET `/api/settlement/pingpong/account` 与 `POST /api/settlement/pingpong/verify` 都只作用于当前商家自己的门户账户，普通商家不能指定或读取其他商家。
 - `GET /api/settlement/pingpong/reconciliation`：返回官方 SFTP 对账指南（申请邮箱、材料、地址、路径、周期、工作表、边界），并明确 `sftpConfigured:false` / `autoPullAvailable:false`，不冒充已开通自动对账。
 - 平台管理新增「平台支付与对账服务（PingPong）」卡片：读取 `GET /api/admin/services/overview`（仅平台负责人），显示已配置终端收款商家数、终端交易/退款汇总数量、官方服务目录状态（已接入/需申请/未接入）、SFTP 官方说明与官方入口；不展示商家密钥或订单明细。
 - `fetchStatements({owner,from,to})`：
   - 先校验凭证存在、门户已验证、官方 token 验证成功
   - 官方对账单通过 **SFTP 对账服务**提供（需先申请开通白名单、RSA 公钥与 ClientId）；当前系统尚未配置 SFTP 账号/私钥，因此验证成功后自动拉取仍如实返回 `NOT_IMPLEMENTED` + `authVerified:true` + `officialChannel:'sftp'`，并提示官方申请渠道；批量对账继续走商家从 PingPong 后台导出表格后在「收款与结汇 → 批量导入回款」导入（`/api/settlement/pingpong/import`；普通商家只能导入自己账号，平台负责人可指定账号），绝不编造下载结果或回款数据
-- HTTP 接口：`POST /api/settlement/pingpong/verify`（已登记 dedicated-routes，登录且非只读成员可用）；只返回验证状态，不返回或落盘密钥。
+- HTTP 接口：`POST /api/settlement/pingpong/verify`、`GET/POST /api/settlement/pingpong/account`（`settlement.pingpong.account` 已登记契约与 dedicated-routes，登录且非只读成员可用）；只返回验证状态与脱敏信息，不返回或落盘密钥。
 
 ## 3. 前端 / 后台 / 服务商全链路
 
-- 商家前端「收款与结汇 → 批量导入回款」：
-  - 新增 `验证 PingPong 凭证` 按钮，调用 `/api/settlement/pingpong/verify`
-  - 成功后显示验证通过、环境、授权有效期和“对账继续表格导入”的说明
-  - 失败展示明确中文提示（凭证错误 / 限流 / 服务不可用 / 未录入账户）
+- 商家前端「收款与结汇 → PingPong 开放平台凭证」卡片：
+  - 进入收款页自动读取 `GET /api/settlement/pingpong/account`，显示已配置/已验证状态（只显示脱敏 appId、环境、客户编号、验证时间）
+  - 「配置开放平台凭证」弹窗填写环境/appId/appSecret/clientId，调用 `POST /api/settlement/pingpong/account` 保存并立即验证；失败在弹窗内明确显示原因
+  - 「验证 PingPong 凭证」调用 `/api/settlement/pingpong/verify`，通过后自动刷新状态卡，并同步门户状态
   - 不显示 appSecret 或 access_token
+- 商家前端「收款与结汇 → 批量导入回款」继续作为对账兜底：导入自己的 PingPong 对账单。
 - 平台后台/门户：
   - 身份门户 `apps/identity/server.js` 的「收款账户 → PingPong」保存并加密凭证，门户验证同样调用官方 token 接口
   - GLOBAL 只读取当前账号自己的凭证并验证，不跨商家读取
 - 服务商边界：
   - 调用 PingPong 官方 test/sandbox/production 域名
   - 不伪造 PingPong 交易明细、余额或回款
-- 测试：`server/test-pingpong-api.js`（33 / 0）覆盖：
+- 测试：`server/test-pingpong-api.js`（42 / 0）覆盖：
   - 官方域名/路径/有效期常量
   - token 成功、缓存、401/429/5xx/业务错误/缺字段/断网
   - 门户凭证读取
-  - verifyAccount 成功/失败/缺失/未验证
+  - verifyAccount 成功/失败/缺失/未验证，以及验证通过后回写门户 `/api/collections/verify`、后续对账不再误报 `ACCOUNT_UNVERIFIED`
+  - GLOBAL `GET/POST /api/settlement/pingpong/account`：未登录 401、脱敏状态、非法环境 400、保存写入门户加密金库并验证、验证失败保留 `saved:true`、任何响应不泄露密钥/令牌
   - fetchStatements 在验证成功后仍诚实返回 CSV 兜底
   - HTTP `/api/settlement/pingpong/verify` 各种状态码与不泄露密钥/token
 

@@ -1411,11 +1411,12 @@
 
     host.appendChild(el('div', '<div class="card"><header><h2>③ 回款记录</h2></header><div class="body tight" id="se_tbl"></div></div>'));
 
-    host.appendChild(el('div', '<div class="card" id="pp_verify_card"><header><h2>PingPong 官方凭证验证</h2>' +
-      '<span class="desc">验证你在规芯门户登记的 PingPong 开放平台凭证</span></header><div class="body">' +
-      '<div class="hint" style="margin-bottom:8px">系统使用当前账号在规芯门户「收款账户 → PingPong」登记的 appId/appSecret，向 PingPong 官方做授权验证；通过后显示环境与授权有效期，不显示密钥。' +
+    host.appendChild(el('div', '<div class="card" id="pp_verify_card"><header><h2>PingPong 开放平台凭证</h2>' +
+      '<span class="desc">保存你自己的开放平台凭证并完成官方授权验证；密钥加密保存在门户金库，不回显</span></header><div class="body">' +
+      '<div id="pp_account_status" class="hint" style="margin-bottom:8px">正在读取 PingPong 开放平台凭证状态…</div>' +
+      '<div class="hint" style="margin-bottom:8px">可在此填写应用编号与应用密钥，或继续使用规芯门户「收款账户 → PingPong」已登记的凭证。验证通过后会自动同步门户状态。' +
       '官方对账单通过 SFTP 对账服务提供（需向 PingPong 申请开通），当前自动拉取未开通时仍使用表格导入，不会伪造交易或回款数据。</div>' +
-      '<div class="row">' + btn('验证 PingPong 凭证', 'act.pp.verify', 'teal') + '</div>' +
+      '<div class="row">' + btn('配置开放平台凭证', 'act.pp.accountConfig', 'teal') + btn('验证 PingPong 凭证', 'act.pp.verify', 'ghost') + '</div>' +
       '<div id="pp_verify_out" class="hidden" style="margin-top:10px"></div>' +
       '</div></div>'));
 
@@ -1463,6 +1464,7 @@
     loadSettlements();
     loadPingPongInstore();
     loadPingPongReconciliation();
+    loadPingPongAccount();
   }
 
   var lastInstoreOrders = [];
@@ -1657,6 +1659,13 @@
       '<div class="hint">以上带“海关代码”的资料用于生成 9610 出口清单 CEB603 报文；提交外部申报时必填。商品编码按 B 汇总申报填 10 位、A 简化申报填 4 位；同一批次只放同一订单号。系统不做税则判断，也不冒充官方申报。</div>' +
       '</div></div>'));
 
+    host.appendChild(el('div', '<div class="card" id="cu_summary_card"><header><h2>汇总申报（八同原则）</h2>' +
+      '<span class="desc">按已放行且有官方回执、业务类型 B 的跨境电商 9610 批次归并；供报关行/单一窗口汇总申报复核，系统不代替正式申报</span></header><div class="body">' +
+      '<div class="form-grid c3" style="align-items:end">' +
+      field('所属月份（可空，YYYY-MM）', '<input id="cu_sum_month" placeholder="例如 2026-12">') +
+      '<div class="field"><label>&nbsp;</label><div class="row">' + btn('生成汇总申报参考', 'act.customs.summaryDecl', 'teal') + '</div></div>' +
+      '</div><div id="cu_summary_out" class="hidden" style="margin-top:10px"></div></div></div>'));
+
     host.appendChild(el('div', '<div class="card"><header><h2>③ 报关记录</h2></header><div class="body tight" id="cu_tbl"></div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>④ 海关商品编码参考（HS 编码）</h2>' +
@@ -1744,6 +1753,8 @@
                 s += btn('录入官方回执', 'act.customs.receipt', 'teal sm', r.id);
               }
               if (r.status === 'submitted' && r.officialReceipt) s += btn('录入放行回执', 'act.customs.receipt', 'teal sm', r.id);
+              if (r.status !== 'released') s += btn('导入 CEB604 回执', 'act.customs.importReceipt', 'teal sm', r.id);
+              s += btn('看 CEB603', 'act.customs.ceb603', 'ghost sm', r.id);
               s += btn('看清单', 'act.customs.manifest', 'ghost sm', r.id);
               if (r.declarationAttempts && r.declarationAttempts.length) s += btn('提交记录', 'act.customs.attempts', 'ghost sm', r.id);
               return s;
@@ -1978,11 +1989,13 @@
           '<div class="hint" style="margin-top:8px">官方入口：' + serviceLinksHtml(pp.officialLinks || []) + '</div>';
       }
       if (cusStatus) {
-        var ad = cus.adapter || {}, cs = cus.stats || {};
+        var ad = cus.adapter || {}, cs = cus.stats || {}, ch = cus.channel || {};
+        var chMode = ch.mode === 'broker_http' ? '报关行网关' : (ch.mode === 'single_window_http' ? '单一窗口网关' : '人工/清单导出');
+        var chSaved = ch.configured ? ('平台报关通道配置：' + chMode + '；签名：' + (ch.signatureMode === 'signer_http' ? '独立签名服务' : '由网关完成') + '；访问令牌：' + ((ch.hasBrokerToken || ch.hasSingleWindowToken || ch.hasSignerToken) ? '已加密保存' : '未保存')) : '尚未保存平台报关通道配置（可使用服务器环境配置或人工/清单导出）';
         cusStatus.innerHTML = '<div class="alert ' + (ad.configured ? 'ok' : 'info') + '" style="margin:0"><span class="ico">' + (ad.configured ? '✓' : 'i') + '</span><div><b>' +
           OPC.esc(ad.configured ? '自动申报通道已开启' : '当前未开启自动申报通道') + '</b>　通道：' + OPC.esc(ad.label || ad.mode || '') +
           '；申报程序版本：' + OPC.esc(ad.version || '') + '；平台报关批次：' + OPC.esc(String(cs.batches || 0)) +
-          ' 票；提交尝试：' + OPC.esc(String(cs.attempts || 0)) + ' 次。' + OPC.esc(cus.note || '') + '</div></div>';
+          ' 票；提交尝试：' + OPC.esc(String(cs.attempts || 0)) + ' 次。' + OPC.esc(chSaved) + '。' + OPC.esc(cus.note || '') + '</div></div>';
       }
       var cusBody = document.getElementById('admin_customs_body');
       if (cusBody) {
@@ -1995,6 +2008,26 @@
       var msg = OPC.explain(e && e.code, e && e.msg);
       if (ppStatus) ppStatus.innerHTML = '<div class="alert warn" style="margin:0">PingPong 平台服务状态读取失败：' + OPC.esc(msg) + '</div>';
       if (cusStatus) cusStatus.innerHTML = '<div class="alert warn" style="margin:0">平台报关服务状态读取失败：' + OPC.esc(msg) + '</div>';
+    });
+  }
+  function loadPingPongAccount() {
+    var box = document.getElementById('pp_account_status');
+    if (!box) return;
+    OPC.apiGet('/api/settlement/pingpong/account').then(function (res) {
+      if (!res || !res.ok) return;
+      if (!res.configured) {
+        box.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>还没有保存 PingPong 开放平台凭证</b>　点击「配置开放平台凭证」填写；密钥只加密保存，不回显。</div></div>';
+        return;
+      }
+      var ok = res.verified === true;
+      box.innerHTML = '<div class="alert ' + (ok ? 'ok' : 'warn') + '" style="margin:0"><span class="ico">' + (ok ? '✓' : '!') + '</span><div><b>' +
+        (ok ? 'PingPong 开放平台凭证已验证' : 'PingPong 开放平台凭证已保存（尚未验证）') + '</b>　环境：' +
+        OPC.esc(res.environment || '—') + '；应用编号：' + OPC.esc(res.appIdMasked || '已保存') +
+        (res.clientId ? '；客户编号：' + OPC.esc(res.clientId) : '') +
+        (res.verifiedAt ? '；验证时间：' + OPC.esc(OPC.fmtDateTime(res.verifiedAt)) : '') + '</div></div>';
+    }).catch(function (e) {
+      var msg = OPC.explain(e && e.code, e && e.msg);
+      box.innerHTML = '<div class="alert warn" style="margin:0">PingPong 开放平台凭证状态读取失败：' + OPC.esc(msg) + '</div>';
     });
   }
   function loadPingPongReconciliation() {
@@ -2155,7 +2188,7 @@
       '<span class="desc">查看平台跨境电商 9610 出口报关通道状态与单一窗口官方办事要点；各商家报关资料按账号隔离</span></header><div class="body">' +
       '<div id="admin_customs_status" class="hint" style="margin-bottom:8px">正在读取平台报关通道状态…</div>' +
       '<div id="admin_customs_body"></div>' +
-      '<div class="row" style="margin-top:10px">' + btn('刷新平台服务状态', 'act.admin.servicesRefresh', 'ghost') + '</div>' +
+      '<div class="row" style="margin-top:10px">' + btn('配置平台报关通道', 'act.customs.channelConfig', 'teal') + btn('刷新平台服务状态', 'act.admin.servicesRefresh', 'ghost') + '</div>' +
       '</div></div>'));
 
     host.appendChild(el('div', '<div class="card" id="admin_ratecard_card"><header><h2>手动运费参考费率</h2>' +
@@ -3864,7 +3897,7 @@
     });
 
     /* 收款 */
-    A('act.settlement.reload', function () { loadSettlements(); loadPingPongInstore(); loadPingPongReconciliation(); });
+    A('act.settlement.reload', function () { loadSettlements(); loadPingPongInstore(); loadPingPongReconciliation(); loadPingPongAccount(); });
     A('act.settlement.add', function () {
       function numOrUndef(id) { var v = OPC.value(id); return v === '' ? undefined : Number(v); }
       var gross = numOrUndef('se_gross');
@@ -4050,6 +4083,47 @@
     });
 
     /* 批量导入回款 */
+    A('act.pp.accountConfig', function () {
+      OPC.openModal({
+        title: '配置 PingPong 开放平台凭证',
+        body: '<div class="hint" style="margin-bottom:10px">填写你自己的 PingPong 开放平台凭证；应用密钥只加密保存到门户收款账户金库，不回显、不进入日志。保存后系统会立即向 PingPong 官方验证并同步门户状态。</div>' +
+          '<div class="form-grid c2">' +
+          field('环境', '<select id="pp_a_env"><option value="production">生产（gateway.pingpongx.com）</option><option value="sandbox">沙箱（sandbox-gateway.pingpongx.com）</option><option value="test">测试（test-gateway.pingpongx.com）</option></select>') +
+          field('开放平台应用编号 appId', '<input id="pp_a_appid" maxlength="120" placeholder="开放平台应用编号">') +
+          field('开放平台应用密钥 appSecret', '<input id="pp_a_secret" type="password" autocomplete="new-password" maxlength="300" placeholder="只加密保存，不回显">') +
+          field('PingPong 客户编号 clientId（可空）', '<input id="pp_a_client" maxlength="120" placeholder="可选">') +
+          '</div><div id="pp_a_err" class="alert" style="display:none;margin-top:10px"></div>',
+        actions: [
+          { label: '取消', kind: 'ghost' },
+          { label: '保存并验证', kind: 'primary', onClick: function (h) {
+            var body = {
+              environment: OPC.value('pp_a_env'), appId: OPC.value('pp_a_appid'),
+              appSecret: OPC.value('pp_a_secret'), clientId: OPC.value('pp_a_client')
+            };
+            if (!body.appId || !body.appSecret) {
+              var box0 = document.getElementById('pp_a_err');
+              if (box0) { box0.style.display = 'block'; box0.className = 'alert danger'; box0.textContent = '请填写应用编号和应用密钥'; }
+              return;
+            }
+            OPC.apiPostCtx('/api/settlement/pingpong/account', body, '保存 PingPong 开放平台凭证').then(function (res) {
+              if (!res || !res.ok) return;
+              h.close();
+              OPC.toastOk('PingPong 开放平台凭证已保存并通过官方验证');
+              loadPingPongAccount();
+              var out = document.getElementById('pp_verify_out');
+              if (out) {
+                out.classList.remove('hidden');
+                out.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>PingPong 凭证已通过官方授权验证</b>　环境：' +
+                  OPC.esc(res.environment || '—') + '；授权有效期约 ' + OPC.esc(String(res.expiresIn || '—')) + ' 秒。' + OPC.esc(res.note || '') + '</div></div>';
+              }
+            }).catch(function (e) {
+              var box = document.getElementById('pp_a_err');
+              if (box) { box.style.display = 'block'; box.className = 'alert danger'; box.textContent = OPC.explain(e && e.code, e && e.msg); }
+            });
+          } }
+        ]
+      });
+    });
     A('act.pp.verify', function () {
       var out = document.getElementById('pp_verify_out');
       OPC.apiPost('/api/settlement/pingpong/verify', {}).then(function (res) {
@@ -4061,6 +4135,7 @@
             OPC.esc(res.note || '') + '</div></div>';
         }
         OPC.toastOk('PingPong 凭证已通过官方授权验证');
+        loadPingPongAccount();
       }).catch(function (e) {
         var msg = OPC.explain(e && e.code, e && e.msg);
         if (out) { out.classList.remove('hidden'); out.innerHTML = '<div class="alert warn" style="margin:0">' + OPC.esc(msg) + '</div>'; }
@@ -4218,6 +4293,66 @@
           '</div></div>';
       }).join('') : '<div class="alert info">还没有提交记录。</div>';
       OPC.openModal({ title: '提交记录 ' + (row.batchNo || ''), wide: true, body: html });
+    });
+    A('act.customs.ceb603', function (id) {
+      OPC.guard(OPC.apiGet('/api/customs/ceb603?id=' + encodeURIComponent(id))).then(function (res) {
+        if (!res) return;
+        OPC.openModal({
+          title: 'CEB603 出口清单报文 ' + (res.batchNo || ''), wide: true,
+          body: '<div class="hint" style="margin-bottom:8px">按公开 CEB603 规范生成，仅用于交给报关行或已授权网关提交；系统尚未向海关发送，不代表申报成功。</div>' +
+            '<pre class="code">' + OPC.esc(res.xml || '') + '</pre>'
+        });
+      });
+    });
+    A('act.customs.importReceipt', function (id) {
+      var row = (lastCustomsRows || []).filter(function (x) { return x.id === id; })[0] || {};
+      OPC.openModal({
+        title: '导入 CEB604 回执 ' + (row.batchNo || ''),
+        body: '<div class="hint" style="margin-bottom:10px">粘贴报关行或单一窗口返回的 CEB604 回执内容。系统只按回执状态推进：待回执/退单/无法识别都不会伪造已申报或已放行；请留存回执原件。</div>' +
+          '<textarea id="cu_ri_raw" rows="12" placeholder="粘贴 CEB604 回执内容"></textarea>' +
+          '<div id="cu_ri_err" class="alert" style="display:none;margin-top:10px"></div>',
+        actions: [
+          { label: '取消', kind: 'ghost' },
+          { label: '导入并核对回执', kind: 'primary', onClick: function (h) {
+            var raw = OPC.value('cu_ri_raw');
+            if (!raw) { OPC.toastWarn('请先粘贴 CEB604 回执内容'); return; }
+            OPC.apiPostCtx('/api/customs/receipt-import', { id: id, raw: raw }, '导入 CEB604 回执').then(function (res) {
+              if (!res || !res.ok) return;
+              h.close();
+              OPC.toastOk('已导入 CEB604 回执：' + (res.officialReceiptNo || '') + '（状态以回执为准）');
+              loadCustoms();
+            }).catch(function (e) {
+              var box = document.getElementById('cu_ri_err');
+              if (box) { box.style.display = 'block'; box.className = 'alert danger'; box.textContent = OPC.explain(e && e.code, e && e.msg); }
+              loadCustoms();
+            });
+          } }
+        ]
+      });
+    });
+    A('act.customs.summaryDecl', function () {
+      var month = OPC.value('cu_sum_month');
+      var box = document.getElementById('cu_summary_out');
+      OPC.apiGet('/api/customs/summary-declaration' + (month ? '?month=' + encodeURIComponent(month) : '')).then(function (res) {
+        if (!res || !res.ok) return;
+        if (!box) return;
+        box.classList.remove('hidden');
+        var groups = res.groups || [];
+        var totals = res.totals || {};
+        var amounts = Object.keys(totals.amountByCurrency || {}).map(function (c) { return c + ' ' + totals.amountByCurrency[c]; }).join('；') || '0';
+        if (!groups.length) {
+          box.innerHTML = '<div class="alert info" style="margin:0">当前没有符合条件的已放行、已取得官方回执的汇总申报批次。' + OPC.esc(res.note || '') + '</div>';
+          return;
+        }
+        var rows = groups.map(function (g) {
+          return '<tr><td>' + OPC.esc(g.consignor || '—') + '</td><td>' + OPC.esc(g.transportMode || '—') + '</td><td>' + OPC.esc(g.producer || '—') + '</td><td>' + OPC.esc(g.destCountry || '—') + '</td><td>' + OPC.esc(g.customsCode || '—') + '</td><td>' + OPC.esc(g.itemDestCountry || '—') + '</td><td class="mono">' + OPC.esc(g.hsCode || '—') + '</td><td>' + OPC.esc(g.currency || '') + '</td><td class="num">' + OPC.esc(String(g.lines)) + '</td><td class="num">' + OPC.esc(String(g.qty)) + '</td><td class="num">' + OPC.esc(String(g.weightKg)) + '</td><td class="num">' + OPC.esc(String(g.amount)) + '</td><td class="mono">' + OPC.esc((g.sourceBatches || []).join('、')) + '</td></tr>';
+        }).join('');
+        box.innerHTML = '<div class="alert ok" style="margin-bottom:10px"><span class="ico">✓</span><div><b>汇总申报参考已生成</b>　共 ' + OPC.esc(String(groups.length)) + ' 组，' + OPC.esc(String(totals.lines || 0)) + ' 行商品，件数 ' + OPC.esc(String(totals.qty || 0)) + '，净重 ' + OPC.esc(String(totals.weightKg || 0)) + 'kg，金额 ' + OPC.esc(amounts) + '。</div></div>' +
+          '<div class="table-wrap"><table class="dt"><thead><tr><th>收发货人</th><th>运输方式</th><th>生产销售单位</th><th>运抵国</th><th>出境关别</th><th>最终目的国</th><th>商品编码</th><th>币制</th><th>行数</th><th>数量</th><th>净重 kg</th><th>金额</th><th>来源批次</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+          '<div class="hint" style="margin-top:8px">' + OPC.esc(res.note || '') + ' 排除：未放行/无官方回执 ' + OPC.esc(String((res.excluded && res.excluded.unreleased) || 0)) + ' 票；非 B 业务类型 ' + OPC.esc(String((res.excluded && res.excluded.nonB) || 0)) + ' 票。</div>';
+      }).catch(function (e) {
+        OPC.toastErr(OPC.explain(e && e.code, e && e.msg));
+      });
     });
     A('act.customs.manifest', function (id) {
       OPC.guard(OPC.apiGet('/api/customs/manifest?id=' + encodeURIComponent(id))).then(function (res) {
@@ -4626,6 +4761,60 @@
         if (!res) return;
         OPC.toastOk('已续期：' + username + '（服务到 ' + OPC.fmtDate(res.user.expiresAt) + '）');
         loadAdmin();
+      });
+    });
+    A('act.customs.channelConfig', function () {
+      OPC.guard(OPC.apiGet('/api/customs/channel')).then(function (res) {
+        if (!res || !res.ok) return;
+        var cfg = res.config || {};
+        var fmtJson = 'json';
+        var modeOpts = [['manual', '人工/清单导出（默认）'], ['broker_http', '报关行 / 外综服网关'], ['single_window_http', '单一窗口 / 电子口岸网关']].map(function (x) { return '<option value="' + x[0] + '"' + ((cfg.mode || 'manual') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
+        var sigOpts = [['gateway', '由网关完成电子签名'], ['signer_http', '使用独立电子签名服务']].map(function (x) { return '<option value="' + x[0] + '"' + ((cfg.signatureMode || 'gateway') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
+        OPC.openModal({
+          title: '平台管理 → 配置平台级报关 / 单一窗口通道', wide: true,
+          body: '<div class="hint" style="margin-bottom:10px">这里保存的是平台级报关通道配置，保存后对全部入驻商家生效；各商家的报关批次仍按账号隔离。访问令牌只加密保存，不回显。</div>' +
+            '<div class="form-grid c2">' +
+            field('通道模式', '<select id="cu_ch_mode">' + modeOpts + '</select>') +
+            field('报文格式', '<select id="cu_ch_format"><option value="xml"' + ((cfg.format || 'xml') === 'xml' ? ' selected' : '') + '>标准格式（XML）</option><option value="' + fmtJson + '"' + (cfg.format === fmtJson ? ' selected' : '') + '>简化数据格式</option></select>') +
+            field('电子签名方式', '<select id="cu_ch_sig">' + sigOpts + '</select>') +
+            field('数据交换平台编号 dxpId', '<input id="cu_ch_dxp" value="' + OPC.esc(cfg.dxpId || '') + '" maxlength="120">') +
+            field('传输企业代码 copCode', '<input id="cu_ch_copcode" value="' + OPC.esc(cfg.copCode || '') + '" maxlength="120">') +
+            field('传输企业名称 copName', '<input id="cu_ch_copname" value="' + OPC.esc(cfg.copName || '') + '" maxlength="120">') +
+            '</div><div class="hint" style="margin:12px 0 6px">独立电子签名服务（选择上方“使用独立电子签名服务”时填写）</div>' +
+            '<div class="form-grid c2">' +
+            field('签名服务地址', '<input id="cu_ch_signer_url" value="' + OPC.esc(cfg.signerUrl || '') + '" placeholder="https://...">') +
+            field('签名服务访问令牌', '<input id="cu_ch_signer_token" type="password" autocomplete="new-password" placeholder="' + (cfg.hasSignerToken ? '已加密保存，留空保持' : '只加密保存，不回显') + '">') +
+            '</div><div class="hint" style="margin:12px 0 6px">报关行 / 外综服网关</div>' +
+            '<div class="form-grid c2">' +
+            field('报关行网关地址', '<input id="cu_ch_broker_url" value="' + OPC.esc(cfg.brokerUrl || '') + '" placeholder="https://...">') +
+            field('报关行访问令牌', '<input id="cu_ch_broker_token" type="password" autocomplete="new-password" placeholder="' + (cfg.hasBrokerToken ? '已加密保存，留空保持' : '只加密保存，不回显') + '">') +
+            '</div><div class="hint" style="margin:12px 0 6px">单一窗口 / 电子口岸网关</div>' +
+            '<div class="form-grid c2">' +
+            field('单一窗口网关地址', '<input id="cu_ch_sw_url" value="' + OPC.esc(cfg.singleWindowUrl || '') + '" placeholder="https://...">') +
+            field('单一窗口访问令牌', '<input id="cu_ch_sw_token" type="password" autocomplete="new-password" placeholder="' + (cfg.hasSingleWindowToken ? '已加密保存，留空保持' : '只加密保存，不回显') + '">') +
+            '</div><div id="cu_ch_err" class="alert" style="display:none;margin-top:10px"></div>',
+          actions: [
+            { label: '取消', kind: 'ghost' },
+            { label: '保存平台报关通道配置', kind: 'primary', onClick: function (h) {
+              var body = {
+                mode: OPC.value('cu_ch_mode'), format: OPC.value('cu_ch_format'), signatureMode: OPC.value('cu_ch_sig'),
+                dxpId: OPC.value('cu_ch_dxp'), copCode: OPC.value('cu_ch_copcode'), copName: OPC.value('cu_ch_copname'),
+                signerUrl: OPC.value('cu_ch_signer_url'), signerToken: OPC.value('cu_ch_signer_token'),
+                brokerUrl: OPC.value('cu_ch_broker_url'), brokerToken: OPC.value('cu_ch_broker_token'),
+                singleWindowUrl: OPC.value('cu_ch_sw_url'), singleWindowToken: OPC.value('cu_ch_sw_token')
+              };
+              OPC.apiPostCtx('/api/customs/channel', body, '保存平台报关通道配置').then(function (r) {
+                if (!r || !r.ok) return;
+                h.close();
+                OPC.toastOk('平台报关通道配置已保存并加密存储');
+                loadPlatformServices();
+              }).catch(function (e) {
+                var box = document.getElementById('cu_ch_err');
+                if (box) { box.style.display = 'block'; box.className = 'alert danger'; box.textContent = OPC.explain(e && e.code, e && e.msg); }
+              });
+            } }
+          ]
+        });
       });
     });
     A('act.admin.servicesRefresh', loadPlatformServices);

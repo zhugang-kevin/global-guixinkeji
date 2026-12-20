@@ -965,6 +965,24 @@ const SCRIPTS = {
     steps: ['稍后重试凭证验证', '检查服务器出网与 PingPong 环境地址', '持续不可用时联系 PingPong 技术支持'],
     escalate: true
   },
+  IDENTITY_NOT_CONFIGURED: {
+    scene: '独立账号与门户服务尚未接入',
+    reply: '平台还没有配置好规芯门户连接，本次没有保存或验证收款账户，也没有读取任何密钥。请联系平台负责人完成门户服务配置后再试。',
+    steps: ['联系平台负责人检查门户服务地址与内部通信密钥是否已配置', '期间可继续使用对账单导入和人工录入官方回执', '不要反复提交同一份凭证'],
+    escalate: true
+  },
+  IDENTITY_UNAVAILABLE: {
+    scene: '规芯门户服务暂时连不上',
+    reply: '当前连不上规芯门户服务，本次没有完成收款账户保存或状态同步，也没有伪造验证结果。请稍后重试。',
+    steps: ['稍后重新保存或验证', '检查平台服务器到门户服务的网络是否正常', '持续不可用时联系平台负责人排查门户服务'],
+    escalate: true
+  },
+  IDENTITY_ERROR: {
+    scene: '规芯门户服务返回错误',
+    reply: '规芯门户服务没有接受本次收款账户操作，系统没有把失败当成成功。请根据返回说明核对当前账号与凭证后重试。',
+    steps: ['确认当前登录邮箱与门户收款账户属于同一账号', '核对环境、appId、appSecret、clientId 是否填写正确', '仍失败时把错误说明与时间反馈平台负责人'],
+    escalate: false
+  },
   YUNEXPRESS_AUTH_FAILED: {
     scene: '云途开放平台凭证或请求签名验证失败',
     reply: '云途没有认可平台保存的 appId / appSecret / sourceKey，或请求签名未通过。系统没有拿到业务结果，也没有保存或回显访问令牌。请平台负责人核对环境、凭证以及服务器时间是否准确。',
@@ -1711,6 +1729,9 @@ const SCRIPT_LABELS = {
   PINGPONG_API_ERROR: 'PingPong 终端接口返回业务错误',
   PINGPONG_RATE_LIMITED: 'PingPong 请求限流',
   PINGPONG_UNAVAILABLE: 'PingPong 服务不可用',
+  IDENTITY_NOT_CONFIGURED: '门户服务尚未配置',
+  IDENTITY_UNAVAILABLE: '门户服务暂时不可用',
+  IDENTITY_ERROR: '门户服务返回错误',
   YUNEXPRESS_AUTH_FAILED: '云途凭证或签名验证失败',
   YUNEXPRESS_RATE_LIMITED: '云途请求过于频繁',
   YUNEXPRESS_UNAVAILABLE: '云途服务暂时不可用',

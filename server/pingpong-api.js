@@ -119,6 +119,54 @@ async function resolveAccount(owner, opts) {
   return account;
 }
 
+function maskId(v) {
+  const s = trim(v);
+  if (!s) return '';
+  if (s.length <= 6) return '***';
+  return s.slice(0, 3) + '***' + s.slice(-3);
+}
+function validEnvironment(v) {
+  const envName = trim(v || 'production').toLowerCase();
+  return Object.prototype.hasOwnProperty.call(ENDPOINTS, envName) ? envName : '';
+}
+function hasUnsafe(v) { return /[<>\u0000-\u001f\u007f]/.test(v === undefined || v === null ? '' : String(v)); }
+
+async function getAccountStatus(owner) {
+  let account;
+  try { account = await resolveAccount(owner); }
+  catch (e) { return { ok: false, code: 'PINGPONG_UNAVAILABLE', msg: '读取收款账户失败，请稍后重试' }; }
+  if (!account) return { ok: true, configured: false, status: 'missing', verified: false, note: '当前账号还没有保存 PingPong 开放平台凭证。' };
+  const creds = getCreds(account);
+  if (!creds.appId || !creds.appSecret) return { ok: true, configured: false, status: account.status || 'unverified', verified: false, note: 'PingPong 开放平台凭证不完整。' };
+  return {
+    ok: true, configured: true,
+    environment: creds.environment, appIdMasked: maskId(creds.appId), clientId: creds.clientId || '',
+    hasAppSecret: true, status: account.status || 'unverified',
+    verified: account.status === 'verified', verifiedAt: account.verifiedAt || '',
+    note: account.status === 'verified' ? '已通过 PingPong 官方授权验证。' : '凭证已保存，尚未通过官方授权验证。'
+  };
+}
+
+async function saveAccount(owner, input, opts) {
+  const b = input || {};
+  const environment = validEnvironment(b.environment);
+  if (!environment) return { ok: false, code: 'INVALID', msg: '环境只允许 production / sandbox / test' };
+  const appId = trim(b.appId);
+  const appSecret = trim(b.appSecret);
+  const clientId = trim(b.clientId);
+  if (!appId) return { ok: false, code: 'INVALID', msg: '请填写 PingPong 开放平台 appId' };
+  if (appId.length > 120 || hasUnsafe(appId)) return { ok: false, code: 'INVALID', msg: 'appId 最多 120 位且不能包含不安全字符' };
+  if (!appSecret) return { ok: false, code: 'INVALID', msg: '请填写 PingPong 开放平台 appSecret' };
+  if (appSecret.length > 300 || hasUnsafe(appSecret)) return { ok: false, code: 'INVALID', msg: 'appSecret 最多 300 位且不能包含不安全字符' };
+  if (clientId.length > 120 || hasUnsafe(clientId)) return { ok: false, code: 'INVALID', msg: 'clientId 最多 120 位且不能包含不安全字符' };
+  const imported = await accountClient.importCollection(owner, 'global', 'pingpong', { environment, appId, appSecret, clientId }, { overwrite: true, source: 'global', label: 'PingPong' });
+  if (!imported.ok) return imported;
+  clearTokenCache();
+  const verified = await verifyAccount(owner, opts);
+  if (!verified.ok) return Object.assign({ saved: true, savedNote: '凭证已加密保存到门户收款账户，但官方验证未通过' }, verified);
+  return Object.assign({}, verified, { saved: true, savedNote: '凭证已加密保存到门户收款账户并通过官方验证' });
+}
+
 async function verifyAccount(owner, opts) {
   const o = opts || {};
   let account;
@@ -127,20 +175,29 @@ async function verifyAccount(owner, opts) {
   if (!account) {
     return {
       ok: false, code: 'NO_CREDENTIAL', msg: '当前账号还没有录入自己的 PingPong 收款账户',
-      hint: '登录规芯门户 → 收款账户 → 选择 PingPong，填写商户号与开放平台凭证并验证'
+      hint: '在收款与结汇 → PingPong 开放平台凭证中填写并保存，或登录规芯门户 → 收款账户 → 选择 PingPong'
     };
   }
   const creds = getCreds(account);
   if (!creds.appId || !creds.appSecret) {
-    return { ok: false, code: 'NO_CREDENTIAL', msg: 'PingPong 账户缺少开放平台 appId / appSecret', hint: '请到规芯门户「收款账户」补齐后点「验证」' };
+    return { ok: false, code: 'NO_CREDENTIAL', msg: 'PingPong 账户缺少开放平台 appId / appSecret', hint: '在收款与结汇 → PingPong 开放平台凭证中补齐并保存' };
   }
   const auth = await getAccessToken(account, o);
   if (!auth.ok) return auth;
+  let portalSynced = false, portalError = '';
+  if (account.id) {
+    try {
+      const sync = await accountClient.verifyCollection(owner, 'global', 'pingpong', { clientId: creds.clientId });
+      portalSynced = !!sync.ok;
+      if (!sync.ok) portalError = sync.msg || '门户验证状态同步失败';
+    } catch (e) { portalError = '门户验证状态同步异常'; }
+  }
   return {
     ok: true, verified: true, environment: auth.environment,
     expiresIn: auth.expiresIn, cached: auth.cached || false,
+    portalSynced, portalError: portalSynced ? '' : portalError,
     checkedAt: new Date((o.now && o.now()) || Date.now()).toISOString(),
-    note: 'PingPong appId/appSecret 已通过官方授权验证；官方对账单通过 SFTP 对账服务提供（需向 PingPong 申请开通），当前自动拉取未开通，对账请继续使用表格导入。'
+    note: 'PingPong appId/appSecret 已通过官方授权验证' + (portalSynced ? '，门户凭证状态已同步为已验证' : '') + '；官方对账单通过 SFTP 对账服务提供（需向 PingPong 申请开通），当前自动拉取未开通，对账请继续使用表格导入。'
   };
 }
 
@@ -185,5 +242,5 @@ async function fetchStatements({ from, to, owner } = {}) {
 module.exports = {
   ENDPOINTS, TOKEN_PATH, TOKEN_TTL_DEFAULT, TOKEN_CACHE,
   RECONCILIATION: catalog.PINGPONG.reconciliation,
-  getCreds, hasCreds, endpointFor, getAccessToken, verifyAccount, fetchStatements, clearTokenCache
+  getCreds, hasCreds, endpointFor, getAccessToken, verifyAccount, saveAccount, getAccountStatus, fetchStatements, clearTokenCache
 };

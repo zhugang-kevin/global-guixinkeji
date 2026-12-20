@@ -76,32 +76,34 @@ function code4(v) { v = trim(v); return /^\d{4}$/.test(v) ? v : ''; }
 
 function config(opts) {
   const env = (opts && opts.env) || process.env;
-  const mode = trim(env.CUSTOMS_DECLARATION_MODE || 'manual').toLowerCase();
-  const signatureMode = trim(env.CUSTOMS_CEB_SIGNATURE_MODE || 'gateway').toLowerCase();
-  const signerUrl = trim(env.CUSTOMS_CEB_SIGNER_URL);
-  const signerToken = trim(env.CUSTOMS_CEB_SIGNER_TOKEN);
+  const rt = opts && opts.runtime && typeof opts.runtime === 'object' ? opts.runtime : null;
+  const pick = (rtKey, envKey, fallback) => trim(rt ? (rt[rtKey] !== undefined ? rt[rtKey] : fallback) : (env[envKey] !== undefined ? env[envKey] : fallback));
+  const mode = trim(rt ? (rt.mode || 'manual') : (env.CUSTOMS_DECLARATION_MODE || 'manual')).toLowerCase();
+  const signatureMode = trim(rt ? (rt.signatureMode || 'gateway') : (env.CUSTOMS_CEB_SIGNATURE_MODE || 'gateway')).toLowerCase();
+  const signerUrl = pick('signerUrl', 'CUSTOMS_CEB_SIGNER_URL', '');
+  const signerToken = pick('signerToken', 'CUSTOMS_CEB_SIGNER_TOKEN', '');
   const signatureConfigured = signatureMode === 'gateway' || (signatureMode === 'signer_http' && !!(signerUrl && signerToken));
   const extra = {
     signatureMode, signerUrl, signerToken, signatureConfigured,
-    dxpId: trim(env.CUSTOMS_CEB_DXP_ID), copCode: trim(env.CUSTOMS_CEB_COP_CODE), copName: trim(env.CUSTOMS_CEB_COP_NAME)
+    dxpId: pick('dxpId', 'CUSTOMS_CEB_DXP_ID', ''), copCode: pick('copCode', 'CUSTOMS_CEB_COP_CODE', ''), copName: pick('copName', 'CUSTOMS_CEB_COP_NAME', '')
   };
   if (mode === 'broker_http') {
-    const url = trim(env.CUSTOMS_BROKER_URL);
-    const token = trim(env.CUSTOMS_BROKER_TOKEN);
+    const url = pick('brokerUrl', 'CUSTOMS_BROKER_URL', '');
+    const token = pick('brokerToken', 'CUSTOMS_BROKER_TOKEN', '');
     return Object.assign({
       mode: 'broker_http', label: '报关行 / 外综服 HTTP 网关',
-      format: trim(env.CUSTOMS_BROKER_FORMAT) || 'xml', endpoint: url, token,
-      timeoutMs: Math.max(1000, finiteNum(env.CUSTOMS_BROKER_TIMEOUT_MS, 15000)),
+      format: trim(rt ? (rt.format || 'xml') : env.CUSTOMS_BROKER_FORMAT) || 'xml', endpoint: url, token,
+      timeoutMs: Math.max(1000, finiteNum(rt ? rt.brokerTimeoutMs : env.CUSTOMS_BROKER_TIMEOUT_MS, 15000)),
       configured: !!(url && token && signatureConfigured)
     }, extra);
   }
   if (mode === 'single_window_http') {
-    const url = trim(env.CUSTOMS_SINGLE_WINDOW_URL);
-    const token = trim(env.CUSTOMS_SINGLE_WINDOW_TOKEN);
+    const url = pick('singleWindowUrl', 'CUSTOMS_SINGLE_WINDOW_URL', '');
+    const token = pick('singleWindowToken', 'CUSTOMS_SINGLE_WINDOW_TOKEN', '');
     return Object.assign({
       mode: 'single_window_http', label: '单一窗口 / 电子口岸 HTTP 网关',
-      format: trim(env.CUSTOMS_SINGLE_WINDOW_FORMAT) || 'xml', endpoint: url, token,
-      timeoutMs: Math.max(1000, finiteNum(env.CUSTOMS_SINGLE_WINDOW_TIMEOUT_MS, 20000)),
+      format: trim(rt ? (rt.format || 'xml') : env.CUSTOMS_SINGLE_WINDOW_FORMAT) || 'xml', endpoint: url, token,
+      timeoutMs: Math.max(1000, finiteNum(rt ? rt.singleWindowTimeoutMs : env.CUSTOMS_SINGLE_WINDOW_TIMEOUT_MS, 20000)),
       configured: !!(url && token && signatureConfigured)
     }, extra);
   }
@@ -238,10 +240,11 @@ function prepareCeb603(batch, opts) {
   if (!['A', 'B'].includes(statisticsFlag)) miss('statisticsFlag', '申报业务类型（A 简化申报 / B 汇总申报）');
   const logisticsNo = trim(b.logisticsNo || (Array.isArray(b.trackingNos) ? b.trackingNos[0] : '') || (items[0] && items[0].trackingNo));
   if (!logisticsNo) miss('logisticsNo', '物流运单号');
-  const dxpId = trim(b.dxpId || env.CUSTOMS_CEB_DXP_ID);
+  const rt = o.runtime && typeof o.runtime === 'object' ? o.runtime : {};
+  const dxpId = trim(b.dxpId || rt.dxpId || env.CUSTOMS_CEB_DXP_ID);
   if (!dxpId) miss('dxpId', '数据交换平台编号（dxpId）');
-  const copCode = trim(b.copCode || env.CUSTOMS_CEB_COP_CODE || agentCode);
-  const copName = trim(b.copName || env.CUSTOMS_CEB_COP_NAME || agentName);
+  const copCode = trim(b.copCode || rt.copCode || env.CUSTOMS_CEB_COP_CODE || agentCode);
+  const copName = trim(b.copName || rt.copName || env.CUSTOMS_CEB_COP_NAME || agentName);
   if (!copCode) miss('copCode', '传输企业代码');
   if (!copName) miss('copName', '传输企业名称');
   const tradeMode = trim(b.tradeMode || '9610');
@@ -554,12 +557,12 @@ async function signXml(cfg, xml, fetchImpl) {
 async function submitDeclaration(batch, opts) {
   const o = opts || {};
   const env = o.env || process.env;
-  const cfg = config({ env });
+  const cfg = config({ env, runtime: o.runtime });
   if (!cfg.configured) {
     const why = cfg.mode === 'manual' ? '未配置自动申报通道' : '自动申报通道缺少网址、令牌或签名配置';
-    return { ok: false, code: 'NO_CREDENTIAL', mode: cfg.mode, msg: why + '，未提交任何申报；请导出清单交报关行，取得官方回执后再人工录入。', hint: adapterStatus({ env }).hint };
+    return { ok: false, code: 'NO_CREDENTIAL', mode: cfg.mode, msg: why + '，未提交任何申报；请导出清单交报关行，取得官方回执后再人工录入。', hint: adapterStatus({ env, runtime: o.runtime }).hint };
   }
-  const prepared = prepareCeb603(batch, { env, now: o.now });
+  const prepared = prepareCeb603(batch, { env, now: o.now, runtime: o.runtime });
   if (!prepared.ok) {
     return {
       ok: false, code: 'CEB_FIELDS_MISSING', mode: cfg.mode,

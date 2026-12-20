@@ -255,6 +255,13 @@ define({
   response: { required: ['ok'] }
 });
 define({
+  id: 'settlement.pingpong.account', method: 'POST', path: '/api/settlement/pingpong/account', write: true, requireContext: true,
+  module: 'settlement', target: 'pingpong_credentials', event: 'settlement.pingpong.account.saved',
+  desc: '商家保存自己的 PingPong 开放平台 appId/appSecret/clientId 到门户加密金库并通过官方授权验证（接口不回显密钥）',
+  body: { environment: S(false), appId: S(true), appSecret: S(true), clientId: S(false) },
+  response: { required: ['ok'] }
+});
+define({
   id: 'pingpong.instore.credentials', method: 'POST', path: '/api/settlement/pingpong/instore/credentials', write: true, requireContext: true,
   module: 'settlement', target: 'pingpong_credentials', event: 'pingpong.instore.credentials.saved',
   desc: '保存当前商家自己的 PingPong 云 MIS 终端收单凭证（secretKey 加密保存，不回显）',
@@ -363,6 +370,25 @@ define({
   module: 'customs', target: 'customs', event: 'customs.declarationRetried',
   desc: '重试上次失败/拒绝的 9610 外部申报；复用同一批次幂等键并保留历史',
   body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'customs.channel.save', method: 'POST', path: '/api/customs/channel', write: true, requireSuperAdmin: true, requireContext: true,
+  module: 'customs', target: 'customs_channel', event: 'customs.channel.saved',
+  desc: '平台负责人保存平台级报关/单一窗口通道配置（访问令牌加密保存，不回显）',
+  body: {
+    mode: S(false), format: S(false), signatureMode: S(false), dxpId: S(false), copCode: S(false), copName: S(false),
+    brokerUrl: S(false), brokerToken: S(false), brokerTimeoutMs: N(false),
+    singleWindowUrl: S(false), singleWindowToken: S(false), singleWindowTimeoutMs: N(false),
+    signerUrl: S(false), signerToken: S(false)
+  },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'customs.receiptImport', method: 'POST', path: '/api/customs/receipt-import', write: true, requireContext: true,
+  module: 'customs', target: 'customs', event: 'customs.receiptImported',
+  desc: '导入外部 CEB604 官方回执并推进批次状态（无法识别/待回执/退单不伪造放行）',
+  body: { id: S(true), raw: S(true) },
+  response: { required: ['ok'] }
 });
 define({
   id: 'customs.receipt', method: 'POST', path: '/api/customs/receipt', write: true, requireContext: true,
