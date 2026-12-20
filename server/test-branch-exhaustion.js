@@ -460,6 +460,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/logistics/ratecard', {});
   setValid('POST', '/api/logistics/freight/quote', { weightKg: 1, toCountry: 'US' });
   setValid('GET', '/api/logistics/yunexpress/credentials', null);
+  setValid('GET', '/api/admin/carriers', null);
   setValid('POST', '/api/logistics/yunexpress/credentials', { environment: 'branch-invalid-env', appId: 'branch-app', appSecret: 'branch-secret', sourceKey: 'branch-src' });
   setValid('POST', '/api/logistics/yunexpress/verify', {});
   setValid('POST', '/api/logistics/yunexpress/products', { country_code: 'US' });
@@ -1682,12 +1683,13 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   {
     // 云途物流官方适配器：纯函数 + 签名 fetch 替身覆盖主链路与异常分支
     const yx = require('./yunexpress-api');
-    const yxv = require('./yunexpress-vault');
+    const yxv = require('./carrier-integrations');
     const yxOwner = 'yx-branch@example.test';
     const yxCreds = { environment: 'sandbox', appId: 'BR-APP', appSecret: 'BR-SECRET', sourceKey: 'BR-SRC', defaultSender: { first_name: 'Branch', last_name: 'Sender', country_code: 'CN', province: 'Guangdong', city: 'Shenzhen', address_lines: ['Branch Road'], postal_code: '518000', phone_number: '13800000009' } };
-    ok('云途凭证加密库保存与解析分支实测', yxv.save(yxOwner, yxCreds).ok && yxv.getMasked(yxOwner).configured && yxv.resolve(yxOwner).appSecret === 'BR-SECRET' &&
-      !yxv.save('yx-branch-bad@example.test', { environment: 'sandbox', appId: 'BR-APP', appSecret: 'X', sourceKey: 'BR-SRC' }).ok &&
-      !yxv.save('yx-branch-other@example.test', { environment: 'sandbox', appId: 'BR-APP', appSecret: 'X', sourceKey: 'BR-SRC' }).ok && yxv.getMasked('yx-branch-none@example.test').configured === false);
+    ok('云途平台级凭证加密库保存与解析分支实测', yxv.save('yunexpress', yxCreds).ok && yxv.getMasked('yunexpress').configured && yxv.resolve('yunexpress').appSecret === 'BR-SECRET' &&
+      !yxv.save('yunexpress', { environment: 'mars', appId: 'BR-APP', appSecret: 'X', sourceKey: 'BR-SRC' }).ok &&
+      !yxv.save('yunexpress', { environment: 'sandbox', appId: 'BR-<', appSecret: 'X', sourceKey: 'BR-SRC' }).ok &&
+      yxv.listMasked().providers.some(p => p.id === 'yunexpress' && p.configured && p.platformManaged) && yxv.getMasked('unknown').configured === false);
     const yxEnv = { YUNEXPRESS_API_BASE: 'http://127.0.0.1:1' };
     const yxFixed = { env: yxEnv, now: () => Date.now() };
     ok('云途签名/查询串/常量分支实测', yx.signContent('1', 'POST', '/a', '{}') === 'body={}&date=1&method=POST&uri=/a' &&
@@ -1768,14 +1770,14 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
       yx.validateBody('cancel', { waybill_number: 'x'.repeat(51) })
     ];
     ok('云途 schema 错误分支覆盖', yxSchemaBad.every(r => !r.ok), yxSchemaBad.map(r => r.ok).join(','));
-    const yxVa = await yx.verifyAccount(yxOwner, yxOpts);
+    const yxVa = await yx.verifyAccount(yxOpts);
     ok('云途授权验证分支实测', yxVa.ok && yxVa.verified === true && yxVa.environment === 'sandbox');
     yx.clearTokenCache(); yxMode.mode = 'tok401';
-    ok('云途令牌 401 分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_AUTH_FAILED');
-    yxMode.mode = 'tok429'; ok('云途令牌 429 分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_RATE_LIMITED');
-    yxMode.mode = 'tok500'; ok('云途令牌 503 分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_UNAVAILABLE');
-    yxMode.mode = 'tokBadJson'; ok('云途令牌坏响应分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_UNAVAILABLE');
-    yxMode.mode = 'tokEmpty'; ok('云途令牌缺 accessToken 分支', (await yx.verifyAccount(yxOwner, yxOpts)).code === 'YUNEXPRESS_AUTH_FAILED');
+    ok('云途令牌 401 分支', (await yx.verifyAccount(yxOpts)).code === 'YUNEXPRESS_AUTH_FAILED');
+    yxMode.mode = 'tok429'; ok('云途令牌 429 分支', (await yx.verifyAccount(yxOpts)).code === 'YUNEXPRESS_RATE_LIMITED');
+    yxMode.mode = 'tok500'; ok('云途令牌 503 分支', (await yx.verifyAccount(yxOpts)).code === 'YUNEXPRESS_UNAVAILABLE');
+    yxMode.mode = 'tokBadJson'; ok('云途令牌坏响应分支', (await yx.verifyAccount(yxOpts)).code === 'YUNEXPRESS_UNAVAILABLE');
+    yxMode.mode = 'tokEmpty'; ok('云途令牌缺 accessToken 分支', (await yx.verifyAccount(yxOpts)).code === 'YUNEXPRESS_AUTH_FAILED');
     yxMode.mode = 'tokThrow'; ok('云途令牌网络异常分支', (await yx.getAccessToken({ environment: 'sandbox', appId: 'A', appSecret: 'B', sourceKey: 'C' }, Object.assign({}, yxOpts, { force: true }))).code === 'YUNEXPRESS_UNAVAILABLE');
     yxMode.mode = 'ok'; yx.clearTokenCache();
     const yxP = await yx.listProducts(yxOwner, { country_code: 'US' }, yxOpts);
@@ -1793,8 +1795,11 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     const yxCc = await yx.cancelOrder(yxOwner, { waybill_number: 'YT-BR-1' }, yxOpts);
     ok('云途完整官方业务主链路分支实测', yxP.ok && yxPr.ok && yxCr.ok && yxInf.ok && yxLb.ok && yxTr.ok && yxSo.ok && yxUo.ok && yxGo.ok && yxSs.ok && yxUs.ok && yxGs.ok && yxCc.ok &&
       yxCr.shipment && yxTr.shipment && yxCc.shipment && yxCc.shipment.status === 'cancelled');
+    yxv.remove('yunexpress'); yx.clearTokenCache();
     const yxNoCred = await yx.listProducts('yx-branch-none@example.test', {}, yxOpts);
-    ok('云途无凭证分支', yxNoCred.code === 'NO_CREDENTIAL' && (await yx.verifyAccount('yx-branch-none@example.test', yxOpts)).code === 'NO_CREDENTIAL');
+    ok('云途无凭证分支', yxNoCred.code === 'NO_CREDENTIAL' && (await yx.verifyAccount(yxOpts)).code === 'NO_CREDENTIAL');
+    yxv.save('yunexpress', yxCreds); yx.clearTokenCache();
+    yxMode.mode = 'ok';
     for (const [mode, code] of [['throw', 'YUNEXPRESS_UNAVAILABLE'], ['429', 'YUNEXPRESS_RATE_LIMITED'], ['500', 'YUNEXPRESS_UNAVAILABLE'], ['auth', 'YUNEXPRESS_AUTH_FAILED'], ['ip', 'YUNEXPRESS_API_ERROR'], ['perm', 'YUNEXPRESS_API_ERROR'], ['biz', 'YUNEXPRESS_API_ERROR'], ['badjson', 'YUNEXPRESS_UNAVAILABLE']]) {
       yxMode.mode = mode;
       const r = await yx.listProducts(yxOwner, {}, yxOpts);

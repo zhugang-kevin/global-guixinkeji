@@ -11,7 +11,7 @@
 // ============================================================
 'use strict';
 const crypto = require('crypto');
-const vault = require('./yunexpress-vault');
+const vault = require('./carrier-integrations');
 const logistics = require('./logistics-core');
 const SCHEMAS = require('./yunexpress-schemas.json');
 
@@ -411,14 +411,14 @@ function validateBody(schemaName, input) {
 }
 
 // ---------------- 对外业务接口 ----------------
-function requireCreds(owner) {
-  const creds = vault.resolve(owner);
-  if (!creds) return { error: { ok: false, code: 'NO_CREDENTIAL', msg: '还没有配置云途开放平台凭证，请先在「发货与物流 → 云途官方连接」保存并验证' } };
+function requireCreds() {
+  const creds = vault.resolve('yunexpress');
+  if (!creds) return { error: { ok: false, code: 'NO_CREDENTIAL', msg: '平台尚未开通云途物流通道，请平台负责人在「平台管理 → 平台物流通道」配置云途凭证' } };
   return { creds };
 }
 
-async function verifyAccount(owner, opts) {
-  const c = requireCreds(owner);
+async function verifyAccount(opts) {
+  const c = requireCreds();
   if (c.error) return c.error;
   const tk = await getAccessToken(c.creds, Object.assign({}, opts || {}, { force: true }));
   if (!tk.ok) return tk;
@@ -426,12 +426,12 @@ async function verifyAccount(owner, opts) {
   return {
     ok: true, verified: true, environment: c.creds.environment, baseHost: base.replace(/^https?:\/\//, ''),
     expiresIn: tk.expiresIn,
-    note: '已通过云途官方令牌服务验证当前商家凭证；访问令牌只保存在服务端内存，不回显、不落盘。业务调用仍受云途接口权限与 IP 白名单限制。'
+    note: '已通过云途官方令牌服务验证平台级云途通道凭证；访问令牌只保存在服务端内存，不回显、不落盘。业务调用仍受云途接口权限与 IP 白名单限制。'
   };
 }
 
 async function listProducts(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateQuery('products', input || {});
   if (!v.ok) return { ok: false, code: 'INVALID', msg: '查询物流产品资料不合法：' + v.errors.join('；') };
   const r = await signedRequest(c.creds, 'products', 'GET', v.clean, opts);
@@ -441,7 +441,7 @@ async function listProducts(owner, input, opts) {
 }
 
 async function trialFreight(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateQuery('priceTrial', input || {});
   if (!v.ok) return { ok: false, code: 'INVALID', msg: '运费试算资料不合法：' + v.errors.join('；') };
   const r = await signedRequest(c.creds, 'priceTrial', 'GET', v.clean, opts);
@@ -451,7 +451,7 @@ async function trialFreight(owner, input, opts) {
 }
 
 async function createOrder(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   let payload = isPlainObject(input) ? Object.assign({}, input) : input;
   if (isPlainObject(payload) && (payload.sender === undefined || payload.sender === null) && c.creds.defaultSender) payload = Object.assign({}, payload, { sender: c.creds.defaultSender });
   const v = validateBody('orderCreate', payload);
@@ -489,7 +489,7 @@ async function createOrder(owner, input, opts) {
 }
 
 async function getOrderInfo(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateQuery('orderInfo', input || {});
   if (!v.ok) return { ok: false, code: 'INVALID', msg: '查询运单详情资料不合法：' + v.errors.join('；') };
   const r = await signedRequest(c.creds, 'orderInfo', 'GET', v.clean, opts);
@@ -504,7 +504,7 @@ async function getOrderInfo(owner, input, opts) {
 }
 
 async function getLabel(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateQuery('label', input || {});
   if (!v.ok) return { ok: false, code: 'INVALID', msg: '获取面单资料不合法：' + v.errors.join('；') };
   const r = await signedRequest(c.creds, 'label', 'GET', v.clean, opts);
@@ -518,7 +518,7 @@ async function getLabel(owner, input, opts) {
 }
 
 async function cancelOrder(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateBody('cancel', input || {});
   if (!v.ok) return v;
   const r = await signedRequest(c.creds, 'cancel', 'POST', v.clean, opts);
@@ -529,7 +529,7 @@ async function cancelOrder(owner, input, opts) {
 
 const PACKAGE_STATUS_MAP = { N: 'created', F: 'created', T: 'in_transit', D: 'delivered', E: 'exception', R: 'exception', C: 'cancelled' };
 async function queryTracking(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const o = opts || {};
   const schemaName = o.full ? 'trackAll' : 'trackInfo';
   const v = validateQuery(schemaName, input || {});
@@ -560,7 +560,7 @@ async function queryTracking(owner, input, opts) {
 }
 
 async function subscribeOrder(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateBody('subscribeOrder', input || {});
   if (!v.ok) return v;
   const r = await signedRequest(c.creds, 'subscribeOrder', 'POST', v.clean, opts);
@@ -569,7 +569,7 @@ async function subscribeOrder(owner, input, opts) {
   return { ok: true, environment: c.creds.environment, accepted: v.clean.waybill_numbers, failWaybillNumbers: Array.isArray(res.fail_waybill_numbers) ? res.fail_waybill_numbers : [], message: r.message, t: r.t };
 }
 async function unsubscribeOrder(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateBody('unsubscribeOrder', input || {});
   if (!v.ok) return v;
   const r = await signedRequest(c.creds, 'unsubscribeOrder', 'POST', v.clean, opts);
@@ -578,7 +578,7 @@ async function unsubscribeOrder(owner, input, opts) {
   return { ok: true, environment: c.creds.environment, removed: v.clean.waybill_numbers, failWaybillNumbers: Array.isArray(res.fail_waybill_numbers) ? res.fail_waybill_numbers : [], message: r.message, t: r.t };
 }
 async function getOrderSubscription(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateQuery('getSubscribeOrder', input || {});
   if (!v.ok) return { ok: false, code: 'INVALID', msg: '查询运单订阅资料不合法：' + v.errors.join('；') };
   const r = await signedRequest(c.creds, 'getSubscribeOrder', 'GET', v.clean, opts);
@@ -588,7 +588,7 @@ async function getOrderSubscription(owner, input, opts) {
   return { ok: true, environment: c.creds.environment, subscriptions: list, count: list.length, message: r.message, t: r.t };
 }
 async function subscribeShipping(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateBody('subscribeShipping', input || {});
   if (!v.ok) return v;
   const r = await signedRequest(c.creds, 'subscribeShipping', 'POST', v.clean, opts);
@@ -597,7 +597,7 @@ async function subscribeShipping(owner, input, opts) {
   return { ok: true, environment: c.creds.environment, accepted: v.clean.subscribe_products, failProductCodes: Array.isArray(res.fail_product_codes) ? res.fail_product_codes : [], message: r.message, t: r.t };
 }
 async function unsubscribeShipping(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateBody('unsubscribeShipping', input || {});
   if (!v.ok) return v;
   const r = await signedRequest(c.creds, 'unsubscribeShipping', 'POST', v.clean, opts);
@@ -606,7 +606,7 @@ async function unsubscribeShipping(owner, input, opts) {
   return { ok: true, environment: c.creds.environment, removed: v.clean.subscribe_products, failProductCodes: Array.isArray(res.fail_product_codes) ? res.fail_product_codes : [], message: r.message, t: r.t };
 }
 async function getShippingSubscription(owner, input, opts) {
-  const c = requireCreds(owner); if (c.error) return c.error;
+  const c = requireCreds(); if (c.error) return c.error;
   const v = validateQuery('getSubscribeShipping', input || {});
   if (!v.ok) return { ok: false, code: 'INVALID', msg: '查询物流产品订阅资料不合法：' + v.errors.join('；') };
   const r = await signedRequest(c.creds, 'getSubscribeShipping', 'GET', v.clean, opts);

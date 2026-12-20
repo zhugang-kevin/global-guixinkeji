@@ -1762,15 +1762,15 @@
      ========================================================= */
   function viewLogistics(host) {
     host.innerHTML = pageHead('发货与物流',
-      '算运费、建运单、记物流进度。云途官方服务可以用你自己的凭证直连；其他货代与人工记录会如实标明来源，不会编造运费或轨迹。',
+      '算运费、建运单、记物流进度。云途官方物流由平台统一开通，全部入驻商家共享；其他货代与人工记录会如实标明来源，不会编造运费或轨迹。',
       btn('刷新', 'act.logistics.reload', 'ghost'));
 
     host.appendChild(el('div', '<div class="card" id="yx_card"><header><h2>云途物流官方连接</h2>' +
-      '<span class="desc">用商家自己的云途开放平台凭证直连官方服务；密钥加密保存，不回显</span></header><div class="body">' +
-      '<div id="yx_status" class="hint" style="margin-bottom:10px">正在读取云途凭证…</div>' +
-      '<div class="row" style="margin-bottom:10px">' + btn('配置云途凭证', 'act.yx.config', 'ghost') + btn('验证云途授权', 'act.yx.verify', 'teal') + btn('刷新云途状态', 'act.yx.reload', 'ghost') + '</div>' +
+      '<span class="desc">平台统一开通并维护凭证，全部入驻商家共享；本商家的运单与轨迹数据独立保存</span></header><div class="body">' +
+      '<div id="yx_status" class="hint" style="margin-bottom:10px">正在读取平台云途通道状态…</div>' +
+      '<div class="row" style="margin-bottom:10px">' + btn('刷新云途状态', 'act.yx.reload', 'ghost') + '</div>' +
       '<div id="yx_msg" class="hidden" style="margin-bottom:10px"></div>' +
-      '<div class="hint" style="margin-bottom:10px">使用流程：先在云途开放平台注册开发者并申请沙盒应用，用沙盒凭证联调通过后，再到云途用户中心申请生产应用编号与密钥；沙盒与生产环境地址和凭证互相独立，不能混用。密钥只加密保存在系统里，页面不会显示明文。</div>' +
+      '<div class="hint" style="margin-bottom:10px">云途官方物流由平台作为服务平台统一接入：平台负责在「平台管理 → 平台物流通道」维护凭证与默认发件人，入驻商家无需填写或查看密钥，可直接在下方查询物流产品、试算运费、创建运单、查轨迹、获取面单与撤销运单。每个商家只能看到和操作自己的运单记录。</div>' +
       '<h3>① 查询物流产品与官方运费试算</h3>' +
       '<div class="form-grid c4">' +
       field('目的国家（二字码）', input('yx_country', '例如 US')) +
@@ -1812,7 +1812,7 @@
       field('申报币种', input('yx_d_currency', 'USD')) +
       field('海关商品编码（HS，可空）', input('yx_d_hs', '')) +
       '</div>' +
-      '<div class="hint" style="margin-top:6px">下单时会自动使用「配置云途凭证」里保存的默认发件人资料；如果默认发件人没有保存，云途可能拒绝收件。</div>' +
+      '<div class="hint" style="margin-top:6px">下单时会自动使用平台在「平台管理 → 平台物流通道」保存的默认发件人资料；如果默认发件人没有保存，云途可能拒绝收件。</div>' +
       '<div class="row" style="margin-top:10px">' + btn('提交云途官方下单', 'act.yx.order', 'teal') + '</div>' +
       '<div id="yx_order_out" class="hidden" style="margin-top:10px"></div>' +
       '<h3 style="margin-top:16px">③ 查询运单、轨迹、面单与撤销</h3>' +
@@ -1890,20 +1890,34 @@
 
   var yunCreds = { configured: false };
   function loadYunexpress() {
-    var box = document.getElementById('yx_status');
-    if (!box) return;
+    var mbox = document.getElementById('yx_status');
+    var abox = document.getElementById('admin_carrier_status');
+    if (!mbox && !abox) return;
     OPC.apiGet('/api/logistics/yunexpress/credentials').then(function (c) {
       yunCreds = c || { configured: false };
-      if (c && c.configured) {
-        box.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>云途凭证已配置</b>　环境：' +
-          OPC.esc(c.environment === 'production' ? '生产' : '沙盒') + '；应用编号：' + OPC.esc(c.appId || '') +
-          '；来源标识：' + OPC.esc(c.sourceKeyMasked || '已保存') + '；应用密钥：已加密保存（不显示）' +
-          (c.defaultSender ? '；默认发件人：' + OPC.esc([c.defaultSender.first_name, c.defaultSender.last_name].filter(Boolean).join(' ') || '已保存') : '；尚未保存默认发件人') + '</div></div>';
-      } else {
-        box.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>还没有配置云途凭证</b>　点击「配置云途凭证」填写沙盒或生产环境的应用编号、应用密钥与来源标识；密钥只加密保存，不会在页面显示。</div></div>';
+      if (mbox) {
+        if (c && c.configured) {
+          mbox.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>平台已开通云途官方物流</b>　环境：' +
+            OPC.esc(c.environment === 'production' ? '生产' : '沙盒') + '；由平台统一提供，全部入驻商家共享使用；本商家无需填写凭证。</div></div>';
+        } else {
+          mbox.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>平台暂未开通云途官方物流</b>　请联系平台负责人在「平台管理 → 平台物流通道」配置云途凭证后再使用。</div></div>';
+        }
+      }
+      if (abox) {
+        if (c && c.configured) {
+          abox.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>平台云途通道已配置</b>　环境：' +
+            OPC.esc(c.environment === 'production' ? '生产' : '沙盒') + '；应用编号：' + OPC.esc(c.appId || '') +
+            '；来源标识：' + OPC.esc(c.sourceKeyMasked || '已保存') + '；应用密钥：已加密保存（不显示）' +
+            (c.defaultSender ? '；默认发件人：' + OPC.esc([c.defaultSender.first_name, c.defaultSender.last_name].filter(Boolean).join(' ') || '已保存') : '；尚未保存默认发件人') +
+            (c.updatedBy ? '；最近修改：' + OPC.esc(c.updatedBy) : '') + '</div></div>';
+        } else {
+          abox.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>平台尚未配置云途官方物流</b>　点击「配置云途物流」填写沙盒或生产环境的应用编号、应用密钥、来源标识与默认发件人；保存后全部入驻商家即可使用。</div></div>';
+        }
       }
     }).catch(function (e) {
-      box.innerHTML = '<div class="alert warn" style="margin:0">云途凭证读取失败：' + OPC.esc(OPC.explain(e && e.code, e && e.msg)) + '</div>';
+      var msg = OPC.explain(e && e.code, e && e.msg);
+      if (mbox) mbox.innerHTML = '<div class="alert warn" style="margin:0">平台云途通道状态读取失败：' + OPC.esc(msg) + '</div>';
+      if (abox) abox.innerHTML = '<div class="alert warn" style="margin:0">平台云途通道配置读取失败：' + OPC.esc(msg) + '</div>';
     });
   }
 
@@ -1971,6 +1985,14 @@
   function viewAdmin(host) {
     host.innerHTML = pageHead('平台管理',
       '管理入驻商家、套餐、收款方式与安全状态；关键操作会自动留下记录，事后查得到。');
+
+    host.appendChild(el('div', '<div class="card" id="admin_carrier_card"><header><h2>平台物流通道</h2>' +
+      '<span class="desc">平台统一接入货代物流服务商，全部入驻商家共享；当前已接入云途物流</span></header><div class="body">' +
+      '<div id="admin_carrier_status" class="hint" style="margin-bottom:10px">正在读取平台货代通道配置…</div>' +
+      '<div id="yx_msg" class="hidden" style="margin-bottom:10px"></div>' +
+      '<div class="row" style="margin-bottom:10px">' + btn('配置云途物流（平台级）', 'act.yx.config', 'teal') + btn('验证云途通道', 'act.yx.verify', 'ghost') + btn('刷新通道状态', 'act.yx.reload', 'ghost') + '</div>' +
+      '<div class="hint">平台级配置会用于所有入驻商家的云途产品查询、运费试算、下单、轨迹与面单服务；各商家的运单与轨迹记录仍按商家账号隔离。后续可在此继续接入其他货代物流服务商。</div>' +
+      '</div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>收款概览（你自己登记的）</h2>' +
       '<span class="desc">不是银行流水，也没和收款账户核对过</span></header><div class="body" id="admin_rev"></div></div>'));
@@ -2052,6 +2074,7 @@
 
     loadAdmin();
     loadAdminSecurity();
+    loadYunexpress();
   }
 
   function loadAdminSecurity() {
@@ -4115,8 +4138,8 @@
       var c = yunCreds || {};
       var s = c.defaultSender || {};
       OPC.openModal({
-        title: '配置云途开放平台凭证', wide: true,
-        body: '<div class="hint" style="margin-bottom:10px">官方凭证分沙盒与生产两套，切换环境时必须重新填写该环境的应用编号与应用密钥，不能沿用另一环境的密钥。应用密钥与来源标识只加密保存，不回显。</div>' +
+        title: '平台管理 → 配置平台级云途物流通道', wide: true,
+        body: '<div class="hint" style="margin-bottom:10px">这里保存的是平台级云途通道凭证，保存后对全部入驻商家生效；各商家的运单与轨迹数据仍按商家隔离。官方凭证分沙盒与生产两套，切换环境时必须重新填写该环境的应用编号与应用密钥，不能沿用另一环境的密钥。应用密钥与来源标识只加密保存，不回显。</div>' +
           '<div class="form-grid c2">' +
           field('环境', '<select id="yx_c_env"><option value="sandbox"' + ((c.environment || 'sandbox') === 'sandbox' ? ' selected' : '') + '>沙盒（先联调）</option><option value="production"' + (c.environment === 'production' ? ' selected' : '') + '>生产（正式使用）</option></select>') +
           field('应用编号 appId', '<input id="yx_c_app" value="' + OPC.esc(c.appId || '') + '" placeholder="开放平台应用编号">') +
@@ -4138,7 +4161,7 @@
           '</div><div id="yx_c_err" class="alert" style="display:none;margin-top:10px"></div>',
         actions: [
           { label: '取消', kind: 'ghost' },
-          { label: '保存云途凭证', kind: 'primary', onClick: function (h) {
+          { label: '保存平台云途配置', kind: 'primary', onClick: function (h) {
             var sender = {};
             var map = { first_name: 'yx_c_sf', last_name: 'yx_c_sl', company: 'yx_c_sc', country_code: 'yx_c_sco', province: 'yx_c_sp', city: 'yx_c_scity', postal_code: 'yx_c_spost', phone_number: 'yx_c_sphone', email: 'yx_c_semail', usci_code: 'yx_c_susci' };
             Object.keys(map).forEach(function (k) { var v = OPC.value(map[k]); if (v) sender[k] = v; });
@@ -4148,9 +4171,9 @@
               environment: OPC.value('yx_c_env'), appId: OPC.value('yx_c_app'), appSecret: OPC.value('yx_c_secret'), sourceKey: OPC.value('yx_c_source'),
               defaultSender: Object.keys(sender).length ? sender : null
             };
-            OPC.apiPostCtx('/api/logistics/yunexpress/credentials', body, '保存云途开放平台凭证').then(function (res) {
+            OPC.apiPostCtx('/api/logistics/yunexpress/credentials', body, '保存云途平台级物流通道凭证').then(function (res) {
               if (!res || !res.ok) return;
-              h.close(); OPC.toastOk('云途凭证已加密保存'); loadYunexpress();
+              h.close(); OPC.toastOk('平台云途物流通道已加密保存，已对全部入驻商家生效'); loadYunexpress();
             }).catch(function (e) {
               var box = document.getElementById('yx_c_err');
               if (box) { box.style.display = 'block'; box.className = 'alert danger'; box.textContent = OPC.explain(e && e.code, e && e.msg); }
@@ -4161,7 +4184,7 @@
     });
     A('act.yx.verify', function () {
       var out = document.getElementById('yx_msg');
-      if (out) { out.classList.remove('hidden'); out.innerHTML = '<div class="alert info" style="margin:0">正在向云途官方验证当前商家凭证…</div>'; }
+      if (out) { out.classList.remove('hidden'); out.innerHTML = '<div class="alert info" style="margin:0">正在向云途官方验证平台通道凭证…</div>'; }
       OPC.apiPost('/api/logistics/yunexpress/verify', {}).then(function (r) {
         if (!r || !r.ok) return;
         if (out) out.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>云途授权验证通过</b>　环境：' + OPC.esc(r.environment === 'production' ? '生产' : '沙盒') + '；官方地址：' + OPC.esc(r.baseHost || '') + '；有效期：' + OPC.esc(r.expiresIn || '') + ' 秒。' + OPC.esc(r.note || '') + '</div></div>';

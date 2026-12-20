@@ -417,9 +417,9 @@ define({
   response: { required: ['ok'] }
 });
 define({
-  id: 'logistics.yunexpress.credentials', method: 'POST', path: '/api/logistics/yunexpress/credentials', write: true, requireContext: true,
-  module: 'logistics', target: 'yunexpress_credentials', event: 'logistics.yunexpress.credentialsSaved',
-  desc: '保存当前商家自己的云途开放平台凭证（appSecret、sourceKey 加密保存，不回显）',
+  id: 'logistics.yunexpress.credentials', method: 'POST', path: '/api/logistics/yunexpress/credentials', write: true, requireSuperAdmin: true, requireContext: true,
+  module: 'logistics', target: 'carrier_integrations', event: 'logistics.yunexpress.credentialsSaved',
+  desc: '平台负责人保存平台级云途开放平台凭证（全部入驻商家共享；appSecret、sourceKey 加密保存，不回显）',
   body: { environment: S(false), appId: S(false), appSecret: S(false), sourceKey: S(false), defaultSender: O(false) },
   response: { required: ['ok'] }
 });

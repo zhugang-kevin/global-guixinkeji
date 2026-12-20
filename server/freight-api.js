@@ -42,14 +42,14 @@ async function queryQuote({ provider, service, weightKg, toCountry, owner, posta
     return { ok: false, code: 'UNKNOWN_PROVIDER', msg: '未知承运商: ' + provider + '（支持: ' + Object.keys(PROVIDERS).join('/') + '）' };
   }
   if (pid === '云途') {
-    const vault = require('./yunexpress-vault');
-    const creds = owner ? vault.resolve(owner) : null;
+    const integrations = require('./carrier-integrations');
+    const creds = integrations.resolve('yunexpress');
     if (!creds) {
       return {
         ok: false,
         code: 'NO_CREDENTIAL',
-        msg: '未配置当前商家的云途开放平台凭证（请先在「发货与物流 → 云途官方连接」保存 environment / appId / appSecret / sourceKey）',
-        hint: '云途查价使用 openapi.yunexpress.cn / openapi-sbx.yunexpress.cn 官方运费试算服务；凭证按商家独立加密保存'
+        msg: '平台尚未开通云途物流通道，请平台负责人先在「平台管理 → 平台物流通道」配置云途凭证',
+        hint: '云途查价使用 openapi.yunexpress.cn / openapi-sbx.yunexpress.cn 官方运费试算服务；凭证由平台统一加密配置，全部入驻商家共享'
       };
     }
     const api = require('./yunexpress-api');

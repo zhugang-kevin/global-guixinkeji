@@ -24,7 +24,7 @@ const settlement = require('./settlement-core');
 const customs = require('./customs-core');
 const logistics = require('./logistics-core');
 const yunexpressApi = require('./yunexpress-api');
-const yunexpressVault = require('./yunexpress-vault');
+const carrierIntegrations = require('./carrier-integrations');
 const listing = require('./listing-core');
 const catalogImport = require('./catalog-import');
 const review = require('./review-core');
@@ -1824,14 +1824,14 @@ const requestHandler = async (req, res) => {
         if (out.ok) obs.log('info', 'shopify.billing.plan_select', { shop: shopForBilling, source: 'shopify-app-pricing' });
         return send(res, out.ok ? 200 : statusFor(out), out);
       }
-      if (p === '/api/shopify/app/likes') {
-        if (req.method === 'GET') return send(res, 200, { ok: true, ids: shopifyAppLikes.list(ctxBase.owner, shopForBilling) });
-        if (req.method === 'POST') {
-          if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shopForBilling)) return send(res, 400, { ok: false, code: 'SHOPIFY_APP_SESSION_REQUIRED', msg: '缺少 Shopify 店铺会话' });
-          const b = await readBody(req);
-          const out = shopifyAppLikes.set(ctxBase.owner, shopForBilling, b && b.productId, !(b && b.liked === false));
-          return send(res, out.ok ? 200 : statusFor(out), out);
-        }
+      if (req.method === 'GET' && p === '/api/shopify/app/likes') {
+        return send(res, 200, { ok: true, ids: shopifyAppLikes.list(ctxBase.owner, shopForBilling) });
+      }
+      if (req.method === 'POST' && p === '/api/shopify/app/likes') {
+        if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shopForBilling)) return send(res, 400, { ok: false, code: 'SHOPIFY_APP_SESSION_REQUIRED', msg: '缺少 Shopify 店铺会话' });
+        const b = await readBody(req);
+        const out = shopifyAppLikes.set(ctxBase.owner, shopForBilling, b && b.productId, !(b && b.liked === false));
+        return send(res, out.ok ? 200 : statusFor(out), out);
       }
     }
 
@@ -3281,25 +3281,42 @@ const requestHandler = async (req, res) => {
         }
       });
     }
-    // ---- 云途物流官方 OpenAPI ----
+    // ---- 平台级货代物流通道（当前：云途；全部入驻商家共享，凭证仅平台负责人可管理） ----
     if (req.method === 'GET' && p === '/api/logistics/yunexpress/credentials') {
-      return send(res, 200, yunexpressVault.getMasked(ctxBase.owner));
+      const sa = auth.requireSuperAdmin(getToken(req));
+      const m = carrierIntegrations.getMasked('yunexpress');
+      if (sa.ok) return send(res, 200, m);
+      return send(res, 200, {
+        ok: true, providerId: 'yunexpress', providerName: '云途物流', platformManaged: true,
+        configured: !!m.configured, environment: m.environment || '',
+        note: m.configured
+          ? '云途官方物流由平台统一开通，全部入驻商家可直接使用；商家无需填写或查看平台凭证。'
+          : '平台尚未开通云途官方物流，请联系平台负责人配置。'
+      });
+    }
+    if (req.method === 'GET' && p === '/api/admin/carriers') {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只有平台负责人可以查看平台物流通道配置' });
+      return send(res, 200, carrierIntegrations.listMasked());
     }
     if (req.method === 'POST' && p === '/api/logistics/yunexpress/credentials') {
       return doWrite(req, res, url, {
-        contractId: 'logistics.yunexpress.credentials',
+        contractId: 'logistics.yunexpress.credentials', superAdmin: true,
         handler: (b) => {
-          const r = yunexpressVault.save(ctxBase.owner, b);
+          const sa = auth.requireSuperAdmin(getToken(req));
+          const r = carrierIntegrations.save('yunexpress', b, { actor: (sa.ok && sa.session && sa.session.username) || 'platform' });
           if (r.ok) yunexpressApi.clearTokenCache();
           return r;
         },
-        contextTitle: () => '保存云途开放平台凭证',
-        contextWhy: () => '商家在发货与物流页面保存自己的云途开放平台 environment / appId / appSecret / sourceKey（密钥加密保存）',
-        contextImpact: () => '仅影响当前商家自己的云途对接凭证，不修改其他商家或历史运单'
+        contextTitle: () => '配置平台级云途物流通道',
+        contextWhy: () => '平台负责人统一配置云途开放平台 environment / appId / appSecret / sourceKey 与默认发件人，为全部入驻商家提供物流服务',
+        contextImpact: () => '影响全平台商家的云途官方物流通道；不修改任何商家的历史运单和本地数据归属'
       });
     }
     if (req.method === 'POST' && p === '/api/logistics/yunexpress/verify') {
-      const r = await yunexpressApi.verifyAccount(ctxBase.owner);
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只有平台负责人可以验证平台级云途物流通道' });
+      const r = await yunexpressApi.verifyAccount();
       return send(res, r.ok ? 200 : statusFor(r), r);
     }
     if (req.method === 'POST' && p === '/api/logistics/yunexpress/products') {
