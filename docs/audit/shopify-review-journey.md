@@ -112,3 +112,21 @@
 - Shopify App Store 官方复审结果、PCD 最终访问批准、App Store 公开上架状态只能由 Shopify 官方决定；本轮未伪造审核结果，也未改动审核中锁定 Listing/配置。
 - 现有英文演示视频仍是已提交版本；本轮新增最终界面证据可随审核补件或下一版本一并提交。
 - 旧的 GLOBAL 门户外部令牌金库删除、第三方货代真实 API 对接仍属外部依赖；9610 出口清单已按公开的 **CEB603Message（InventoryHead/InventoryList/BaseTransfer）** 与 **CEB604Message（invtNo/returnStatus/returnTime/returnInfo）** 规范实现外部申报适配器（模式 A 报关行/外综服 HTTP、模式 B 单一窗口 HTTP + 电子签名服务、人工回执录入、待回执/退单/异常证据、重试与幂等）；PingPong 已按官方公开 token 协议接入授权验证（test/sandbox/production 域名、Bearer token 内存缓存、错误映射、`POST /api/settlement/pingpong/verify`、前端验证按钮），批量对账单在官方未公开下载接口前继续 CSV 兜底。未配置正式通道时继续导出清单/表格，真实服务商网关联调仍需外部测试地址、官方返回字段与凭据。详见 `docs/runbooks/customs-9610-adapter.md` 与 `docs/runbooks/pingpong-open-platform.md`。
+
+### 6. PingPong Checkout 终端收单（云 MIS）全栈接入与校验（2026-12-20）
+
+- 依据用户提供的官方文档入口逐页核对公开规约：云 MIS `unifiedPay`、`payment/query`、`payment/refund`、`refund/query`、`payment/misCancel`、签名规约、状态码表、交易状态与幂等、异步通知及支付通知字段。
+- 修正核对中发现的偏差并全链路落地：
+  - 状态采用官方枚举，并兼容查询页 `IPROCESSING` 与状态页/通知 `PROCESSING` 两种官方写法（统一归为 `PROCESSING`，保留 `upstreamStatus`）；`SUCCESS/CANCEL/CLOSED` 终态与 `AUTH_SUCCESS` 不回退。
+  - `requestTime` 强制 13 位毫秒；`timeExpire` 10 位秒级，不传默认 3 天，低于 1 分钟/高于 3 天按官方规则收敛；`captureDelayHours` 仅支持 0（未接入 Capture/Void，不冒充支持手动请款）。
+  - 签名严格按官方：剔除 `sign`/空值、ASCII 升序、`secretKey` 前置盐、SHA256/MD5 大写十六进制；请求、同步响应与异步通知均验签，响应缺少签名或 `accId/clientId` 不一致时拒绝落账。
+  - 校验 `<`/`>` 与控制字符、官方字段长度与枚举；退款仅允许 `SUCCESS` 主交易、累计退款按微单位精确比较不超额、POS 设备字段必传、不发送官方未定义的 `remark`；响应/通知的 `merchantTransactionId`/`transactionId`/金额/币种/状态必须与本地一致，不一致明确标记或拒绝更新。
+  - 每商家独立 AES-256-GCM 加密凭证库，明文密钥不落盘、不回显；`accId+clientId` 禁止跨商家重复绑定；`secretKey` 留空更新保留原密钥与默认信息；凭证库与订单/退款按 owner 严格隔离。
+  - 公开异步通知 `POST /api/settlement/pingpong/instore/notify` 无需登录态但必须验签，按 `accId+clientId` 路由到对应商家；成功返回 200 JSON（符合官方非 `FAIL` 约定），失败返回 401/400/404 触发官方重试。
+  - 前端「收款与结汇 → PingPong 终端收款（云 MIS）」提供凭证配置、发起收款、二维码展示、查询、退款、退款记录/退款查询与取消；货币改为任意三位 ISO 代码输入，避免前端清单遗漏官方支持币种。
+- 自动化与真实浏览器验证：
+  - `server/test-pingpong-instore.js`：**162 / 0**，覆盖签名算法、凭证加密隔离、20 项非法入参、下单/查询/退款/退款查询/取消/通知全链路、终态保护、字段一致性、错误映射、多租户隔离与 HTTP 全链路、密钥零泄露。
+  - 完整 `cd server && npm test` 退出码 **0**；`test-branch-exhaustion.js` **228 / 0**（250 条路由 × 1427 声明分支，V8 块覆盖率 **60.28%**）；`test-endpoint-coverage.js` **155 / 0**；`test-ux-language.js` **18 / 0**；`test-reality-audit.js` **150 / 0**；`audit-platform-surface.js --check` 通过（90 写契约全部匹配，未匹配 0）。
+  - 真实 Chrome 浏览器验收：商家账号进入收款与结汇，终端收款卡片可见，通过真实弹窗保存凭证后显示“终端凭证已配置”，页面无脚本异常/控制台错误/失败请求/4xx，密钥未出现在页面或接口响应。
+- 生产部署：提交 `f912f06` 已推送；生产备份 `deploy-backups/pre-pingpong-instore-20261220151741-existing.tgz`；15 个文件本地与生产 SHA-256 全部一致（`HASH_MATCH_15_15`）；`guixin-global` active，公网 `/health` 200，`views.js?v=20261220instore1`，边界已注册 `pingpong_instore_payments`，公网公开通知入口返回结构化 JSON。生产已确认注入 `OPC_DATA_KEY`（未回显值）。
+- 运营说明与上线检查见 `docs/runbooks/pingpong-instore.md`。真实交易联调仍需商家自己的 PingPong 终端商户凭证；系统不内置官方密钥、不伪造交易结果；GMC 串口 API 与预授权请款/撤销未纳入本次实现。
