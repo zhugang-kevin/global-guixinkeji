@@ -278,3 +278,28 @@ test('平台后台：填写实收金额后前端按数字契约提交并成功�
   assert.equal(users.paymentMethod, 'UI-PAY-20261220');
   assert.ok(users.expiresAt, '服务到期日已生成');
 });
+
+test('商家收款页显示 PingPong 官方对账服务指南与对账单导入入口', async () => {
+  const login = (await api('POST', '/api/auth/login', { email: 'views-ui@example.test', password: 'views-ui-pass-1' })).body;
+  assert.ok(login.ok && login.token);
+  const page = loadPage({ opc_token: login.token, opc_user: JSON.stringify(login.user) });
+  pages.push(page);
+  page.w.OPCShell.navigate('settlement');
+  await until(() => {
+    const g = page.doc.getElementById('pp_recon_guide');
+    return g && /SFTP/.test(g.textContent || '');
+  }, 'PingPong 官方对账指南渲染');
+  const guide = page.doc.getElementById('pp_recon_guide').textContent;
+  assert.match(guide, /acq-tech-mc@pingpongx\.com/);
+  assert.match(guide, /test-ppsftp\.pingpongx\.com:22222/);
+  assert.match(guide, /Settlement Report/);
+  const status = page.doc.getElementById('pp_recon_status').textContent;
+  assert.match(status, /自动拉取未开通/);
+  const verifyHint = page.doc.getElementById('pp_verify_card').textContent;
+  assert.match(verifyHint, /SFTP/);
+  assert.doesNotMatch(verifyHint, /未提供批量对账单下载/);
+  const imp = page.doc.getElementById('pp_card');
+  assert.ok(imp, '对账单导入卡片存在');
+  assert.notEqual(imp.style.display, 'none', '商家可见对账单导入卡片');
+  assert.match(imp.textContent, /批量导入回款/);
+});
