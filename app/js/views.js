@@ -1486,8 +1486,11 @@
       btn('刷新', 'act.customs.reload', 'ghost'));
 
     host.appendChild(el('div', '<div class="alert warn" style="margin-bottom:12px"><span class="ico">!</span><div>' +
-      '<b>这里的「已申报 / 已放行」只是你自己做的记号，不是海关或报关行的结果。</b>' +
-      '系统没有连海关单一窗口，也生成不了官方回执。真正的申报和放行，要等报关行把回执给你，你再另外存档。</div></div>'));
+      '<b>只有收到外部申报回执，系统才会记为「已申报 / 已放行」。</b>' +
+      '未开启自动申报通道时请导出清单交报关行；拿到官方回执后点「录入官方回执」。旧的本地人工标记仅保留历史兼容，不代表官方结果。</div></div>'));
+
+    host.appendChild(el('div', '<div class="card"><header><h2>外部申报通道</h2>' +
+      '<span class="desc" id="cu_adapter_desc">正在读取当前申报通道…</span></header><div class="body" id="cu_adapter"></div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>① 新建一票报关</h2></header><div class="body">' +
       '<div class="form-grid">' +
@@ -1539,7 +1542,25 @@
       '<span class="desc">只是参考，最终以报关行和海关税则确认为准</span></header><div class="body tight" id="cu_hs_tbl"></div></div>'));
 
     loadCustoms();
+    loadCustomsAdapter();
     loadHs();
+  }
+
+  var lastCustomsRows = [];
+  function loadCustomsAdapter() {
+    OPC.apiGet('/api/customs/adapter').then(function (res) {
+      var box = document.getElementById('cu_adapter');
+      var desc = document.getElementById('cu_adapter_desc');
+      if (!box || !res) return;
+      if (desc) desc.textContent = '当前通道：' + (res.label || res.mode || '未知');
+      box.innerHTML = '<div class="alert ' + (res.configured ? 'ok' : 'info') + '" style="margin:0"><span class="ico">i</span><div>' +
+        '<b>' + (res.configured ? '自动申报通道已开启' : '当前未开启自动申报通道') + '</b>　' +
+        OPC.esc(res.hint || '') +
+        '<div class="hint" style="margin-top:6px">适配器版本：' + OPC.esc(res.version || '') + '；提交失败会保留原始请求与回执，可在「提交记录」里查看并重试或人工录入官方回执。</div></div></div>';
+    }).catch(function () {
+      var box = document.getElementById('cu_adapter');
+      if (box) box.innerHTML = '<div class="alert warn" style="margin:0">自动申报通道状态读取失败，仍可导出清单交报关行并人工录入官方回执。</div>';
+    });
   }
 
   function loadCustoms() {
@@ -1547,9 +1568,10 @@
       if (!res) return;
       var box = document.getElementById('cu_tbl');
       if (!box) return;
+      lastCustomsRows = res.batches || [];
       T.mountTable(box, {
         id: 'customs',
-        rows: res.batches || [],
+        rows: lastCustomsRows,
         emptyText: '还没有报关记录',
         searchPlaceholder: '搜票号或物流公司…',
         columns: [
@@ -1560,9 +1582,25 @@
           { key: 'totalAmountUsd', label: '金额 USD', align: 'num', render: function (r) { return '$' + OPC.esc(r.totalAmountUsd); } },
           {
             key: 'status', label: '状态', render: function (r) {
-              var m = { draft: ['warn', '还没报'], submitted: ['info', '我标记为已申报'], released: ['ok', '我标记为已放行'] };
-              var x = m[r.status] || ['', r.status];
-              return '<span class="pill ' + x[0] + '">' + OPC.esc(x[1]) + '</span>';
+              if (r.officialReceipt) {
+                if (r.status === 'released') return '<span class="pill ok">已放行（官方回执）</span>';
+                if (r.status === 'submitted') return '<span class="pill info">已申报（官方回执）</span>';
+              }
+              if (r.status === 'draft') {
+                var last = r.lastSubmission || {};
+                if (last.status === 'failed' || last.status === 'rejected') {
+                  return '<span class="pill warn">未申报</span><div class="hint">上次外部提交失败</div>';
+                }
+                return '<span class="pill warn">未申报</span>';
+              }
+              return '<span class="pill">本地标记（非官方）</span>';
+            }
+          },
+          {
+            key: 'officialReceiptNo', label: '官方回执', render: function (r) {
+              if (!r.officialReceipt || !r.officialReceiptNo) return '<span class="muted">—</span>';
+              return '<span class="mono">' + OPC.esc(r.officialReceiptNo) + '</span>' +
+                (r.declarationSource === 'manual-official-receipt' ? '<div class="hint">人工录入</div>' : '<div class="hint">外部回执</div>');
             }
           },
           {
@@ -1577,9 +1615,15 @@
           {
             key: '_act', label: '操作', sortable: false, align: 'right', render: function (r) {
               var s = '';
-              if (r.status === 'draft') s += btn('标记已申报', 'act.customs.submit', 'teal sm', r.id);
-              if (r.status === 'submitted') s += btn('标记已放行', 'act.customs.release', 'teal sm', r.id);
+              if (r.status === 'draft') {
+                var last = r.lastSubmission || {};
+                if (last.status === 'failed' || last.status === 'rejected') s += btn('重试外部申报', 'act.customs.retry', 'teal sm', r.id);
+                else s += btn('提交外部申报', 'act.customs.declare', 'teal sm', r.id);
+                s += btn('录入官方回执', 'act.customs.receipt', 'teal sm', r.id);
+              }
+              if (r.status === 'submitted' && r.officialReceipt) s += btn('录入放行回执', 'act.customs.receipt', 'teal sm', r.id);
               s += btn('看清单', 'act.customs.manifest', 'ghost sm', r.id);
+              if (r.declarationAttempts && r.declarationAttempts.length) s += btn('提交记录', 'act.customs.attempts', 'ghost sm', r.id);
               return s;
             }
           }
@@ -3546,6 +3590,60 @@
     });
     A('act.customs.submit', function (arg) { customsState(arg, 'submit'); });
     A('act.customs.release', function (arg) { customsState(arg, 'release'); });
+    A('act.customs.declare', function (arg) { customsExternal(arg, 'declare'); });
+    A('act.customs.retry', function (arg) { customsExternal(arg, 'retry'); });
+    A('act.customs.receipt', function (id) {
+      var row = (lastCustomsRows || []).filter(function (x) { return x.id === id; })[0] || {};
+      var submitted = row.status === 'submitted' && row.officialReceipt;
+      OPC.openModal({
+        title: '录入官方回执 ' + (row.batchNo || ''),
+        body: '<div class="hint" style="margin-bottom:10px">只有拿到报关行/单一窗口的正式回执号才可录入；这里保存的是回执记录，系统不会伪造官方核验。</div>' +
+          '<div class="form-grid c2">' +
+          field('官方回执号 / 申报号（必填）', '<input id="cu_r_no" maxlength="160" placeholder="例如：报关单号/清单编号">') +
+          field('回执状态', '<select id="cu_r_status"' + (submitted ? ' disabled' : '') + '><option value="submitted">已申报</option><option value="released"' + (submitted ? ' selected' : '') + '>已放行</option></select>') +
+          field('申报时间（可不填）', '<input id="cu_r_declared" placeholder="例如 2026-12-20 或 ISO 时间">') +
+          field('放行时间（可不填）', '<input id="cu_r_released" placeholder="已放行时填写">') +
+          field('备注', '<input id="cu_r_message" maxlength="500" placeholder="回执说明或留存位置">', '', 2) +
+          '</div><div id="cu_r_err" class="alert" style="display:none;margin-top:10px"></div>',
+        actions: [
+          { label: '取消', kind: 'ghost' },
+          { label: '保存官方回执', kind: 'primary', onClick: function (h) {
+            var status = OPC.value('cu_r_status') || (submitted ? 'released' : 'submitted');
+            var body = {
+              id: id, receiptNo: OPC.value('cu_r_no'), status: status,
+              declaredAt: OPC.value('cu_r_declared'), releasedAt: OPC.value('cu_r_released'),
+              message: OPC.value('cu_r_message')
+            };
+            if (!body.receiptNo) { OPC.toastWarn('必须填写官方回执号'); return; }
+            OPC.apiPost('/api/customs/receipt', body).then(function (res) {
+              if (!res || !res.ok) return;
+              h.close(); OPC.toastOk('已录入官方回执：' + res.officialReceiptNo); loadCustoms();
+            }).catch(function (e) {
+              var box = document.getElementById('cu_r_err');
+              if (box) { box.style.display = 'block'; box.className = 'alert danger'; box.textContent = OPC.explain(e && e.code, e && e.msg); }
+            });
+          } }
+        ]
+      });
+    });
+    A('act.customs.attempts', function (id) {
+      var row = (lastCustomsRows || []).filter(function (x) { return x.id === id; })[0];
+      if (!row) return;
+      var list = Array.isArray(row.declarationAttempts) ? row.declarationAttempts : [];
+      var html = list.length ? list.slice().reverse().map(function (a) {
+        return '<div class="card" style="margin-bottom:10px"><div class="body">' +
+          '<b>#' + OPC.esc(String(a.attemptNo || '1')) + ' · ' + OPC.esc(a.mode || '') + ' · ' +
+          (a.status === 'accepted' ? '<span class="pill ok">已获回执</span>' : '<span class="pill warn">' + OPC.esc(a.status || 'failed') + '</span>') + '</b>' +
+          '<div class="hint">提交：' + OPC.esc(OPC.fmtDateTime(a.attemptedAt)) + '　完成：' + OPC.esc(OPC.fmtDateTime(a.finishedAt)) +
+          (a.httpStatus ? '　返回状态 ' + OPC.esc(String(a.httpStatus)) : '') +
+          (a.receiptNo ? '　回执：' + OPC.esc(a.receiptNo) : '') + '</div>' +
+          (a.error ? '<div class="alert danger" style="margin-top:8px">' + OPC.esc((a.error.code || '') + '：' + (a.error.msg || '')) + '</div>' : '') +
+          '<details style="margin-top:8px"><summary>原始请求</summary><pre class="code">' + OPC.esc(String(a.request || '（无）')) + '</pre></details>' +
+          '<details style="margin-top:6px"><summary>原始回执 / 响应</summary><pre class="code">' + OPC.esc(String(a.response || '（无）')) + '</pre></details>' +
+          '</div></div>';
+      }).join('') : '<div class="alert info">还没有提交记录。</div>';
+      OPC.openModal({ title: '提交记录 ' + (row.batchNo || ''), wide: true, body: html });
+    });
     A('act.customs.manifest', function (id) {
       OPC.guard(OPC.apiGet('/api/customs/manifest?id=' + encodeURIComponent(id))).then(function (res) {
         if (!res) return;
@@ -4113,6 +4211,18 @@
     OPC.guard(OPC.apiPost('/api/customs/' + (kind === 'submit' ? 'submit' : 'release'), { id: id })).then(function (res) {
       if (!res) return;
       OPC.toastOk('已记下（这只是你自己的标记，不是官方结果）');
+      loadCustoms();
+    });
+  }
+
+  function customsExternal(id, kind) {
+    OPC.apiPost('/api/customs/' + (kind === 'retry' ? 'retry' : 'declare'), { id: id }).then(function (res) {
+      if (!res || !res.ok) return;
+      OPC.toastOk('已取得官方回执：' + (res.officialReceiptNo || '') + '（状态以回执为准）');
+      loadCustoms();
+    }).catch(function (e) {
+      var hint = e && e.data && e.data.hint ? ' ' + e.data.hint : '';
+      OPC.toastErr(OPC.explain(e && e.code, e && e.msg) + hint);
       loadCustoms();
     });
   }

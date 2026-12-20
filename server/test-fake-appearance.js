@@ -253,9 +253,10 @@ async function main() {
     '磁盘批次保留人工标记（历史记录不会被误读成官方申报）');
   ok(/officialReceipt: false/.test(CUSTOMS_SRC) && /local-manual-state/.test(CUSTOMS_SRC),
     '后端源码显式固定人工状态语义');
-  ok(/我标记为已申报/.test(VIEWS) && /我标记为已放行/.test(VIEWS) &&
-    /不是海关或报关行的结果/.test(VIEWS) && VIEWS.indexOf("'已申报'") < 0,
-    '前端状态标签与醒目提示都不冒充官方申报', 'views.js');
+  ok(/只有收到外部申报回执/.test(VIEWS) && /本地标记（非官方）/.test(VIEWS) &&
+    /提交外部申报/.test(VIEWS) && /录入官方回执/.test(VIEWS) &&
+    VIEWS.indexOf("'已申报'") < 0 && VIEWS.indexOf("'已放行'") < 0,
+    '前端状态标签与醒目提示不冒充官方：仅官方回执才显示已申报/已放行，旧标记标为非官方', 'views.js');
 
   // ============================================================
   section('E. 「收入概览」不是银行流水');

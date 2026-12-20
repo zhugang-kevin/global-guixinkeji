@@ -422,6 +422,10 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/customs/remove', { id: 'NO-SUCH-BATCH' });
   setValid('POST', '/api/customs/submit', { id: CID });
   setValid('POST', '/api/customs/release', { id: CID });
+  setValid('POST', '/api/customs/declare', { id: CID });
+  setValid('POST', '/api/customs/retry', { id: CID });
+  setValid('POST', '/api/customs/receipt', { id: CID, receiptNo: 'BRANCH-OFFICIAL-1', status: 'submitted' });
+  setValid('GET', '/api/customs/adapter', null);
   setValid('GET', '/api/customs/manifest', null);
   setValid('GET', '/api/customs/list', null);
   setValid('GET', '/api/customs/summary', null);

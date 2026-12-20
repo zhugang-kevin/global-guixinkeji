@@ -296,6 +296,25 @@ define({
   module: 'customs', target: 'customs', event: 'customs.released', desc: '报关批次放行',
   body: { id: S(true) }, response: { required: ['ok'] }
 });
+define({
+  id: 'customs.declare', method: 'POST', path: '/api/customs/declare', write: true,
+  module: 'customs', target: 'customs', event: 'customs.declared',
+  desc: '通过外部申报适配器提交 9610 批次；只有收到官方回执才改变申报/放行状态',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'customs.retry', method: 'POST', path: '/api/customs/retry', write: true,
+  module: 'customs', target: 'customs', event: 'customs.declarationRetried',
+  desc: '重试上次失败/拒绝的 9610 外部申报；复用同一批次幂等键并保留历史',
+  body: { id: S(true) }, response: { required: ['ok'] }
+});
+define({
+  id: 'customs.receipt', method: 'POST', path: '/api/customs/receipt', write: true, requireContext: true,
+  module: 'customs', target: 'customs', event: 'customs.receiptRecorded',
+  desc: '人工录入报关行/单一窗口官方回执，只有官方回执号才推进申报或放行状态',
+  body: { id: S(true), receiptNo: S(true), status: { type: 'string', required: true, enum: ['submitted', 'released'] }, declaredAt: S(false), releasedAt: S(false), message: S(false) },
+  response: { required: ['ok'] }
+});
 
 // ---------- 物流 ----------
 define({

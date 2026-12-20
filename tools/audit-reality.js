@@ -519,8 +519,10 @@ check('反假象', '人工导入费率一律 verified=false 且前端不再宣�
   '后端元数据=' + /getRateMeta/.test(logSrc2) + ' 前端口径=' + /你录入的报价（未核对）/.test(viewsSrc));
 check('反假象', '报关状态显式人工标记、无官方回执（后端 + 前端一致）',
   /officialReceipt: false/.test(customsSrc2) && /local-manual-state/.test(customsSrc2) &&
-  /我标记为已申报/.test(viewsSrc) && /不是海关或报关行的结果/.test(viewsSrc),
-  '后端=' + /officialReceipt: false/.test(customsSrc2) + ' 前端=' + /我标记为已申报/.test(viewsSrc));
+  /只有收到外部申报回执/.test(viewsSrc) && /本地标记（非官方）/.test(viewsSrc) &&
+  /提交外部申报/.test(viewsSrc) && /录入官方回执/.test(viewsSrc) &&
+  viewsSrc.indexOf("'已申报'") < 0 && viewsSrc.indexOf("'已放行'") < 0,
+  '后端=' + /officialReceipt: false/.test(customsSrc2) + ' 前端=' + /只有收到外部申报回执/.test(viewsSrc));
 check('反假象', '收入概览声明「不是银行流水」（后端 + 前端一致）',
   /manual-authorized-amount/.test(authSrc2) && /不是银行流水/.test(authSrc2) &&
   /不是银行流水/.test(viewsSrc) && viewsSrc.indexOf("kpi('累计收款'") < 0,

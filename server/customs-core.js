@@ -9,6 +9,7 @@
 //       前端也必须标"（人工标记）"，不得让用户误以为已取得海关回执。
 // ============================================================
 const store = require('./store');
+const adapter = require('./customs-adapter');
 const FILE = 'customs.json';
 
 const MANUAL_DECLARATION = {
@@ -237,6 +238,11 @@ function addBatch(rec, owner) {
     submittedAt: null, releasedAt: null,
     // 人工状态标记：从创建起就显式声明"未取得官方回执"，避免后续状态被误读
     ...MANUAL_DECLARATION,
+    declarationAttempts: [],
+    lastSubmission: null,
+    declarationReceiptStatus: null,
+    declarationReceiptAt: null,
+    declarationProvider: null,
     note: rec.note || '',
     createdAt: new Date().toISOString()
   };
@@ -381,6 +387,226 @@ function generateManifest(id, owner) {
   };
 }
 
+function parseIsoOrNull(v) {
+  if (v === undefined || v === null || String(v).trim() === '') return null;
+  const t = Date.parse(String(v));
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+
+function adapterStatus(opts) {
+  return adapter.adapterStatus(opts);
+}
+
+function attemptsOf(b) {
+  return Array.isArray(b && b.declarationAttempts) ? b.declarationAttempts : [];
+}
+
+function makeAttempt(attemptNo, result, extra) {
+  const now = new Date().toISOString();
+  const base = {
+    id: 'CDA-' + Date.now().toString(36) + '-' + attemptNo,
+    attemptNo,
+    mode: (result && result.mode) || 'manual',
+    attemptedAt: (extra && extra.attemptedAt) || now,
+    finishedAt: now,
+    status: 'failed',
+    httpStatus: (result && result.httpStatus) || 0,
+    idempotencyKey: (extra && extra.idempotencyKey) || '',
+    request: (result && result.requestText) || null,
+    response: (result && result.responseText) || null,
+    receiptNo: null,
+    receiptStatus: null,
+    declaredAt: null,
+    releasedAt: null,
+    error: null
+  };
+  if (result && result.ok) {
+    base.status = 'accepted';
+    base.receiptNo = result.receipt.receiptNo;
+    base.receiptStatus = result.receipt.status;
+    base.declaredAt = result.receipt.declaredAt;
+    base.releasedAt = result.receipt.releasedAt || null;
+  } else if (result) {
+    base.status = result.code === 'EXTERNAL_REJECTED' ? 'rejected' : 'failed';
+    base.error = { code: result.code || 'EXTERNAL_FAILED', msg: result.msg || '', detail: result.error || null };
+  }
+  return Object.assign(base, extra && extra.fields ? extra.fields : {});
+}
+
+async function submitExternal(id, owner, opts) {
+  const o = opts || {};
+  const arr = loadAll();
+  const i = arr.findIndex(x => x.id === id);
+  if (i < 0) return { ok: false, code: 'NOT_FOUND', msg: '报关批次不存在' };
+  if (!canAccess(arr[i], owner)) return { ok: false, code: 'FORBIDDEN', msg: '无权操作他人报关批次' };
+  const b = arr[i];
+  if (b.status !== 'draft') return { ok: false, code: 'BAD_TRANSITION', msg: '只有草稿可以提交外部申报；已有申报/放行状态的批次不可重复提交' };
+  const c = completeness(b);
+  if (!c.ok) {
+    return {
+      ok: false, code: 'INCOMPLETE',
+      msg: '报关资料还不完整，不能提交外部申报；先补齐 ' + c.missing.map(x => x.label).slice(0, 6).join('、') + (c.missing.length > 6 ? ' 等 ' + c.missing.length + ' 项' : ''),
+      missing: c.missing, completeness: c
+    };
+  }
+  const status = adapterStatus({ env: o.env });
+  if (!status.configured) {
+    return {
+      ok: false, code: 'NO_CREDENTIAL',
+      msg: '未配置外部申报通道，未提交任何申报；请导出清单交报关行，取得官方回执后再人工录入。',
+      hint: status.hint, adapter: status, completeness: c
+    };
+  }
+  const attemptedAt = new Date().toISOString();
+  const result = await adapter.submitDeclaration(b, o);
+  const attempts = attemptsOf(b);
+  const attemptNo = attempts.length + 1;
+  const attempt = makeAttempt(attemptNo, result, {
+    attemptedAt,
+    idempotencyKey: 'guixin-9610-' + b.batchNo,
+    fields: result.ok ? { format: result.format || status.format } : {}
+  });
+  b.declarationAttempts = attempts.concat([attempt]);
+  b.lastSubmission = {
+    attemptId: attempt.id,
+    attemptNo,
+    status: attempt.status,
+    at: attempt.finishedAt,
+    mode: attempt.mode,
+    code: attempt.error ? attempt.error.code : null,
+    message: attempt.error ? attempt.error.msg : '已收到官方回执',
+    receiptNo: attempt.receiptNo,
+    receiptStatus: attempt.receiptStatus
+  };
+  if (result.ok) {
+    b.officialReceipt = true;
+    b.officialReceiptNo = result.receipt.receiptNo;
+    b.declarationSource = result.mode;
+    b.declarationProvider = result.mode;
+    b.declarationNote = '已收到外部申报系统回执（' + result.mode + '）；申报/放行状态以官方回执为准';
+    b.declarationReceiptStatus = result.receipt.status;
+    b.declarationReceiptAt = attempt.finishedAt;
+    b.submittedAt = result.receipt.declaredAt;
+    if (result.receipt.status === 'released') {
+      b.status = 'released';
+      b.releasedAt = result.receipt.releasedAt || result.receipt.declaredAt;
+    } else {
+      b.status = 'submitted';
+      b.releasedAt = null;
+    }
+  }
+  arr[i] = b;
+  saveAll(arr);
+  if (result.ok) {
+    return {
+      ok: true, batch: b, receipt: result.receipt, attempt,
+      officialReceipt: true, officialReceiptNo: b.officialReceiptNo,
+      declarationSource: b.declarationSource, note: b.declarationNote
+    };
+  }
+  return {
+    ok: false, code: result.code || 'EXTERNAL_FAILED', msg: result.msg || '外部申报失败',
+    hint: result.hint || '批次保持草稿，可查看提交记录后重试，或导出清单交报关行并人工录入官方回执。',
+    attempt, batch: b, completeness: c, adapter: status
+  };
+}
+
+async function retryExternal(id, owner, opts) {
+  const b = get(id, owner);
+  if (!b) return { ok: false, code: 'NOT_FOUND', msg: '报关批次不存在' };
+  if (b.status !== 'draft') return { ok: false, code: 'BAD_TRANSITION', msg: '只有草稿可以重试外部申报' };
+  const attempts = attemptsOf(b);
+  const last = attempts[attempts.length - 1];
+  if (!last) return { ok: false, code: 'NO_FAILED_ATTEMPT', msg: '没有可重试的失败提交记录；请先提交外部申报或导出清单' };
+  if (last.status === 'accepted') return { ok: false, code: 'BAD_TRANSITION', msg: '上次提交已取得官方回执，无需重试' };
+  return submitExternal(id, owner, opts);
+}
+
+function recordOfficialReceipt(id, input, owner) {
+  const bInfo = input || {};
+  const arr = loadAll();
+  const i = arr.findIndex(x => x.id === id);
+  if (i < 0) return { ok: false, code: 'NOT_FOUND', msg: '报关批次不存在' };
+  if (!canAccess(arr[i], owner)) return { ok: false, code: 'FORBIDDEN', msg: '无权操作他人报关批次' };
+  const b = arr[i];
+  const receiptNo = txt(bInfo.receiptNo).slice(0, 160);
+  const nextStatus = txt(bInfo.status);
+  if (!receiptNo) return { ok: false, code: 'INVALID', msg: '必须填写官方回执号/申报号，不能只做本地标记' };
+  if (!['submitted', 'released'].includes(nextStatus)) return { ok: false, code: 'INVALID', msg: '回执状态只允许 submitted 或 released' };
+  if (b.status === 'released') return { ok: false, code: 'BAD_TRANSITION', msg: '该批次已是放行状态，不能再改回或重复录入' };
+  if (b.status === 'submitted' && nextStatus !== 'released') return { ok: false, code: 'BAD_TRANSITION', msg: '已申报批次只可补录官方放行回执' };
+  const c = completeness(b);
+  if (!c.ok) {
+    return {
+      ok: false, code: 'INCOMPLETE',
+      msg: '报关资料还不完整，不能录入官方回执；先补齐 ' + c.missing.map(x => x.label).slice(0, 6).join('、') + (c.missing.length > 6 ? ' 等 ' + c.missing.length + ' 项' : ''),
+      missing: c.missing, completeness: c
+    };
+  }
+  let declaredAt = parseIsoOrNull(bInfo.declaredAt) || (b.submittedAt || new Date().toISOString());
+  if (bInfo.declaredAt !== undefined && bInfo.declaredAt !== null && String(bInfo.declaredAt).trim() !== '' && !parseIsoOrNull(bInfo.declaredAt)) {
+    return { ok: false, code: 'INVALID', msg: '申报时间格式无法识别，请使用 ISO 时间或日期' };
+  }
+  let releasedAt = null;
+  if (nextStatus === 'released') {
+    if (bInfo.releasedAt !== undefined && bInfo.releasedAt !== null && String(bInfo.releasedAt).trim() !== '' && !parseIsoOrNull(bInfo.releasedAt)) {
+      return { ok: false, code: 'INVALID', msg: '放行时间格式无法识别，请使用 ISO 时间或日期' };
+    }
+    releasedAt = parseIsoOrNull(bInfo.releasedAt) || new Date().toISOString();
+  }
+  const now = new Date().toISOString();
+  const receipt = {
+    receiptNo, status: nextStatus,
+    declaredAt, releasedAt,
+    message: txt(bInfo.message).slice(0, 500),
+    source: 'manual-entry'
+  };
+  const attempts = attemptsOf(b);
+  const attemptNo = attempts.length + 1;
+  const attempt = {
+    id: 'CDA-' + Date.now().toString(36) + '-' + attemptNo,
+    attemptNo,
+    mode: 'manual-official-receipt',
+    attemptedAt: now,
+    finishedAt: now,
+    status: 'accepted',
+    httpStatus: 0,
+    idempotencyKey: '',
+    request: JSON.stringify({ receiptNo, status: nextStatus, declaredAt: bInfo.declaredAt || '', releasedAt: bInfo.releasedAt || '', message: bInfo.message || '' }),
+    response: JSON.stringify(receipt),
+    receiptNo,
+    receiptStatus: nextStatus,
+    declaredAt,
+    releasedAt,
+    error: null,
+    receipt,
+    recordedBy: owner || ''
+  };
+  b.declarationAttempts = attempts.concat([attempt]);
+  b.lastSubmission = {
+    attemptId: attempt.id, attemptNo, status: 'accepted', at: now,
+    mode: 'manual-official-receipt', code: null,
+    message: '人工录入官方回执（请留存回执原件）', receiptNo, receiptStatus: nextStatus
+  };
+  b.officialReceipt = true;
+  b.officialReceiptNo = receiptNo;
+  b.declarationSource = 'manual-official-receipt';
+  b.declarationProvider = 'manual-official-receipt';
+  b.declarationNote = '人工录入的官方回执（非系统自动核验）；请留存官方回执原件，正式结果以回执为准';
+  b.declarationReceiptStatus = nextStatus;
+  b.declarationReceiptAt = now;
+  b.status = nextStatus;
+  b.submittedAt = declaredAt;
+  b.releasedAt = nextStatus === 'released' ? releasedAt : null;
+  arr[i] = b;
+  saveAll(arr);
+  return {
+    ok: true, batch: b, receipt, attempt,
+    officialReceipt: true, officialReceiptNo: receiptNo,
+    declarationSource: b.declarationSource, note: b.declarationNote
+  };
+}
+
 function summarize(owner) {
   const arr = visible(owner);
   const byStatus = {};
@@ -392,6 +618,7 @@ function summarize(owner) {
 
 module.exports = {
   addBatch, get, update, remove, setState, generateManifest, summarize, list, completeness,
+  submitExternal, retryExternal, recordOfficialReceipt, adapterStatus,
   BATCH_LABELS, ITEM_LABELS, REQUIRED_BATCH, REQUIRED_ITEM,
   HS_REF, DECLARE_TYPES, STATUSES, MANUAL_DECLARATION, FILE, ALL
 };

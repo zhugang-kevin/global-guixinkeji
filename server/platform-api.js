@@ -473,6 +473,7 @@ function statusFor(r) {
   if (['LANDING_SLUG_TAKEN', 'SHOPIFY_SHOP_ALREADY_BOUND', 'MISSION_PLAN_NOT_PENDING'].includes(code)) return 409;
   if (code === 'NO_SESSION' || code === 'EXPIRED' || code === 'NOT_AUTHORIZED') return 401;
   if (code === 'RATE_LIMITED') return 429;
+  if (['EXTERNAL_FAILED', 'EXTERNAL_RECEIPT_INVALID'].includes(code)) return 502;
   if (code === 'NO_CREDENTIAL') return 412;          // 本地前置条件（未配置外部凭证）未满足，不是服务端故障，不能报 5xx
   if (code === 'LOCKED' || code === 'BAD_TRANSITION') return 409;
   if (code === 'BLOCKED') return 400;               // 内容不合规 = 请求内容错误
@@ -3074,6 +3075,38 @@ const requestHandler = async (req, res) => {
           return { trackingNos: rec ? (rec.trackingNos || []) : [], batchNo: rec ? rec.batchNo : null };
         }
       });
+    }
+    if (req.method === 'POST' && p === '/api/customs/declare') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.declare',
+        handler: (b) => customs.submitExternal(b.id, scope),
+        refOf: (r) => (r.batch ? r.batch.id : null),
+        eventPayload: (b) => {
+          const rec = customs.get(b.id, scope);
+          return { batchNo: rec ? rec.batchNo : null, trackingNos: rec ? (rec.trackingNos || []) : [] };
+        }
+      });
+    }
+    if (req.method === 'POST' && p === '/api/customs/retry') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.retry',
+        handler: (b) => customs.retryExternal(b.id, scope),
+        refOf: (r) => (r.batch ? r.batch.id : null),
+        eventPayload: (b) => ({ batchId: b.id })
+      });
+    }
+    if (req.method === 'POST' && p === '/api/customs/receipt') {
+      return doWrite(req, res, url, {
+        contractId: 'customs.receipt',
+        handler: (b) => customs.recordOfficialReceipt(b.id, b, scope),
+        refOf: (r) => (r.batch ? r.batch.id : null),
+        contextTitle: (b) => '录入报关官方回执：' + (b.receiptNo || ''),
+        contextWhy: (b) => '收到报关行/单一窗口官方回执后录入（状态：' + (b.status || '') + '；回执号：' + (b.receiptNo || '') + '）',
+        contextImpact: (b) => '仅推进该报关批次的官方回执记录与申报/放行状态，不修改其他租户或外部系统'
+      });
+    }
+    if (req.method === 'GET' && p === '/api/customs/adapter') {
+      return send(res, 200, customs.adapterStatus());
     }
     if (req.method === 'GET' && p === '/api/customs/manifest') {
       const out = customs.generateManifest(url.searchParams.get('id') || url.searchParams.get('batchNo'), scope);
