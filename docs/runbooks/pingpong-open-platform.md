@@ -34,7 +34,7 @@
 - 平台管理新增「平台支付与对账服务（PingPong）」卡片：读取 `GET /api/admin/services/overview`（仅平台负责人），显示已配置终端收款商家数、终端交易/退款汇总数量、官方服务目录状态（已接入/需申请/未接入）、SFTP 官方说明与官方入口；不展示商家密钥或订单明细。
 - `fetchStatements({owner,from,to})`：
   - 先校验凭证存在、门户已验证、官方 token 验证成功
-  - 官方对账单通过 **SFTP 对账服务**提供（需先申请开通白名单、RSA 公钥与 ClientId）；当前系统尚未配置 SFTP 账号/私钥，因此验证成功后自动拉取仍如实返回 `NOT_IMPLEMENTED` + `authVerified:true` + `officialChannel:'sftp'`，并提示官方申请渠道；批量对账继续走商家从 PingPong 后台导出表格后通过 `/api/settlement/pingpong/import` 导入，绝不编造下载结果或回款数据
+  - 官方对账单通过 **SFTP 对账服务**提供（需先申请开通白名单、RSA 公钥与 ClientId）；当前系统尚未配置 SFTP 账号/私钥，因此验证成功后自动拉取仍如实返回 `NOT_IMPLEMENTED` + `authVerified:true` + `officialChannel:'sftp'`，并提示官方申请渠道；批量对账继续走商家从 PingPong 后台导出表格后在「收款与结汇 → 批量导入回款」导入（`/api/settlement/pingpong/import`；普通商家只能导入自己账号，平台负责人可指定账号），绝不编造下载结果或回款数据
 - HTTP 接口：`POST /api/settlement/pingpong/verify`（已登记 dedicated-routes，登录且非只读成员可用）；只返回验证状态，不返回或落盘密钥。
 
 ## 3. 前端 / 后台 / 服务商全链路

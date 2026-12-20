@@ -1460,7 +1460,6 @@
       '<div id="pp_msg" class="hidden" style="margin-top:10px"></div><div id="pp_out" class="hidden" style="margin-top:10px"></div>' +
       '</div></div>'));
 
-    showAdminCards();
     loadSettlements();
     loadPingPongInstore();
     loadPingPongReconciliation();
@@ -1886,7 +1885,6 @@
 
     host.appendChild(el('div', '<div class="card"><header><h2>④ 我的运单</h2></header><div class="body tight" id="lo_tbl"></div></div>'));
 
-    showAdminCards();
     loadYunexpress();
     loadRatecard();
     loadLogistics();
@@ -5112,14 +5110,6 @@
     }).catch(function (e) {
       OPC.toastErr('没存上：' + OPC.explain(e.code, e.msg));
       throw e;
-    });
-  }
-
-  function showAdminCards() {
-    var sa = (OPC.session.user() || {}).role === 'superadmin';
-    ['pp_card'].forEach(function (id) {
-      var e = document.getElementById(id);
-      if (e) e.style.display = sa ? '' : 'none';
     });
   }
 

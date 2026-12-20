@@ -172,9 +172,10 @@
   - 新增 `GET /api/admin/services/overview`（仅超级管理员）：汇总平台物流通道、PingPong 终端配置商家数/交易/退款数量与官方服务目录、报关通道状态与批次/提交尝试汇总、单一窗口指南；普通商家 403、未登录 401，不返回任何商家密钥或订单明细。
   - 新增 `GET /api/settlement/pingpong/reconciliation`（登录后）：返回 PingPong 官方 SFTP 对账指南并明确 `sftpConfigured:false` / `autoPullAvailable:false`；修正 `pingpong-api.js` 验证与同步提示，不再误称官方没有对账文件，自动 SFTP 拉取未开通时保持诚实 `NOT_IMPLEMENTED` 并继续表格导入兜底。
   - 新增 `GET /api/customs/guide`（登录后）：返回单一窗口官方服务目录、企业资质/备案、清单核放/汇总申报/汇总统计/八同原则/政策依据与当前 9610 通道状态。
+  - 修复 PingPong 对账单导入入口：`POST /api/settlement/pingpong/import` 去掉仅平台负责人限制，普通商家可导入自己账号的对账单（若试图指定其他 owner 返回 403），商家「收款与结汇 → 批量导入回款」卡片重新可见可用；平台负责人仍可指定账号导入。
   - 平台管理新增「平台支付与对账服务（PingPong）」「平台报关服务（跨境电商 9610 / 单一窗口）」卡片与刷新按钮；商家「收款与结汇」新增「PingPong 官方对账服务（SFTP）」卡片并修正凭证验证说明；商家「出口报关」新增「单一窗口官方办事指南（跨境电商 9610）」卡片。
 - 验证：
-  - `server/test-platform-services.js` **32 / 0**；`test-pingpong-api.js` **33 / 0**；完整 `npm test` 退出码 **0**；`test-branch-exhaustion.js` **252 / 0**（272 条路由 × 1554 声明分支，V8 覆盖率 **60.15%**）；`test-endpoint-coverage.js` **155 / 0**（272 条路由全部引用）；`test-ux-language.js` **18 / 0**；`audit-platform-surface.js --check` 通过（272 固定入口、98 写契约全部匹配）。
+  - `server/test-platform-services.js` **34 / 0**；`test-pingpong-api.js` **33 / 0**；完整 `npm test` 退出码 **0**；`test-branch-exhaustion.js` **252 / 0**（272 条路由 × 1554 声明分支，V8 覆盖率 **60.15%**）；`test-endpoint-coverage.js` **155 / 0**（272 条路由全部引用）；`test-ux-language.js` **18 / 0**；`audit-platform-surface.js --check` 通过（272 固定入口、98 写契约全部匹配）。
   - 本地真实 Chrome 隔离验收 **8 / 8**：平台管理显示 PingPong 服务目录/终端汇总/SFTP 官方说明与单一窗口 9610 办事指南，不泄露终端密钥；商家收款页显示官方 SFTP 对账指南且无旧错误说法；商家报关页显示单一窗口官方指南与官方入口；无脚本异常/控制台错误/失败请求/4xx/5xx。
 - 生产部署：提交 `722f476` 已推送；生产备份 `deploy-backups/pre-platform-services-20261220174203-existing.tgz`；16 个文件本地与生产 SHA-256 全部一致（`HASH_MATCH_16_16`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220platformservices1`；未登录访问 `/api/admin/services/overview`、`/api/settlement/pingpong/reconciliation`、`/api/customs/guide` 均返回 401；生产已有 `server/data/carrier_integrations.json` 予以保留、未被部署覆盖。
 - 外部边界（不冒充完成）：PingPong 在线收银台、GMC 串口、订阅/Tokenization/争议与自动 SFTP 对账拉取尚未接入，需官方凭据/开通或另行接入；PingPong SFTP 需先按官方指南申请开通；单一窗口实际自动申报仍需企业资质、电子口岸卡介质/数字证书与所在地电子口岸或报关行网关联调，未配置时仅导出清单与人工录入官方回执。

@@ -249,8 +249,8 @@ define({
 });
 define({
   id: 'settlement.pingpong.import', method: 'POST', path: '/api/settlement/pingpong/import', write: true,
-  module: 'settlement', target: 'settlements', requireSuperAdmin: true, requireContext: true, event: 'settlement.imported',
-  desc: 'PingPong 对账单 CSV → 结算单自动同步（关键写；涉及资金，默认自动登记变更上下文）',
+  module: 'settlement', target: 'settlements', requireContext: true, event: 'settlement.imported',
+  desc: 'PingPong 对账单 CSV → 结算单自动同步（商家只能导入自己账号；平台负责人可指定账号，涉及资金默认自动登记变更上下文）',
   body: { csv: S(true), fxRate: N(true), platform: S(false), domesticAccount: S(false), owner: S(false), statementId: S(false), dryRun: { type: 'bool' } },
   response: { required: ['ok'] }
 });

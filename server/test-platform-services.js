@@ -98,6 +98,12 @@ function request(port, method, p, body, token) {
     ok(ps && ps.configuredMerchants === o.pingpong.stats.configuredMerchants && ps.orders === o.pingpong.stats.orders && ps.refunds === o.pingpong.stats.refunds, 'PingPong 汇总数量来自真实本地台账统计');
 
     section('C. 商家端官方指南（不泄露凭据）');
+    const sampleCsv = ['交易时间,交易类型,交易币种,交易金额(原币),手续费(原币),入账金额(原币),备注', '2026-12-20,收款,USD,55.00,0.55,54.45,商家自助导入订单S001'].join(String.fromCharCode(10));
+    const imp = await request(port, 'POST', '/api/settlement/pingpong/import', { csv: sampleCsv, fxRate: 7.2, platform: 'Shopify' }, mToken);
+    ok(imp.status === 200 && imp.body.ok === true && imp.body.imported === 1, '普通商家可导入自己账号的 PingPong 对账单', imp.status + ':' + JSON.stringify(imp.body).slice(0, 180));
+    const crossCsv = ['交易时间,交易类型,交易币种,交易金额(原币),手续费(原币),入账金额(原币),备注', '2026-12-20,收款,USD,66.00,0.66,65.34,越权尝试订单S002'].join(String.fromCharCode(10));
+    const crossImp = await request(port, 'POST', '/api/settlement/pingpong/import', { csv: crossCsv, fxRate: 7.2, platform: 'Shopify', owner: 'other@example.test' }, mToken);
+    ok(crossImp.status === 403 && crossImp.body.ok === false && crossImp.body.code === 'FORBIDDEN', '普通商家不能把对账单导入到其他账号', crossImp.status + ':' + JSON.stringify(crossImp.body).slice(0, 160));
     const rUnauth = await request(port, 'GET', '/api/settlement/pingpong/reconciliation', undefined, null);
     const rMerchant = await request(port, 'GET', '/api/settlement/pingpong/reconciliation', undefined, mToken);
     ok(rUnauth.status === 401, '未登录读取 PingPong 对账指南返回 401');

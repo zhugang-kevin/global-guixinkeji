@@ -3034,9 +3034,13 @@ const requestHandler = async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/settlement/pingpong/import') {
       return doWrite(req, res, url, {
-        contractId: 'settlement.pingpong.import', superAdmin: true,
+        contractId: 'settlement.pingpong.import',
         handler: (b) => {
-          const targetOwner = (b.owner && b.owner !== '*') ? b.owner : ctxBase.owner;
+          const isSuper = ctxBase.role === 'superadmin';
+          if (!isSuper && b.owner && b.owner !== ctxBase.owner) {
+            return { ok: false, code: 'FORBIDDEN', msg: '只能导入当前账号自己的回款记录' };
+          }
+          const targetOwner = isSuper ? ((b.owner && b.owner !== '*') ? b.owner : ctxBase.owner) : ctxBase.owner;
           return pingpongSync.syncToSettlement(b.csv, {
             mapping: b.mapping, fxRate: b.fxRate, statementId: b.statementId,
             platform: b.platform, domesticAccount: b.domesticAccount, dryRun: b.dryRun,

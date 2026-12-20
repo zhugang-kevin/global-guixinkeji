@@ -98,7 +98,7 @@ CEB604 `returnStatus`：
 
 ## 7. 上线切换步骤
 
-1. 运行 `cd server && node test-customs-declaration.js`（59 项，覆盖 CEB603 XML、CEB604 状态、签名服务、待回执、退单、重试、幂等）与 `node test-platform-services.js`（32 项，覆盖平台服务总览、单一窗口指南与权限边界）。
+1. 运行 `cd server && node test-customs-declaration.js`（59 项，覆盖 CEB603 XML、CEB604 状态、签名服务、待回执、退单、重试、幂等）与 `node test-platform-services.js`（34 项，覆盖平台服务总览、单一窗口指南、商家对账导入权限边界）。
 2. 向报关行/外综服或单一窗口服务商取得正式测试地址、Token、电子签名/证书接入方式与对应 CEB603/CEB604 网关封装规范。
 3. 在隔离环境配置测试通道，先用测试批次核对 CEB603 XML 和 CEB604 返回；确认字段代码（海关代码/口岸/指运港/币制/国别/单位）准确。
 4. 用一条真实低风险订单由报关行人工复核后试点提交，核对 CEB604 `invtNo`、`returnStatus`、`returnInfo` 与官方系统一致。
