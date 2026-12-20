@@ -31,7 +31,7 @@ let booted = false;
 const MODULES = [
   { id: 'redline',    name: '红线过滤',   version: '1.1.0', capabilities: ['scan', 'build', 'verifyListing'],  boundaries: { read: ['redline', 'listings'], write: ['redline_log'] } },
   { id: 'auth',       name: '访问授权',   version: '1.1.0', capabilities: ['register', 'login', 'authorize', 'renew', 'config', 'service'], boundaries: { read: ['users', 'config', 'service_requests'], write: ['users', 'config', 'service_requests'] } },
-  { id: 'settlement', name: '结算结汇',   version: '1.1.0', capabilities: ['add', 'list', 'reconcile', 'pingpongImport'], boundaries: { read: ['settlements', 'orders'], write: ['settlements'] } },
+  { id: 'settlement', name: '结算结汇',   version: '1.2.0', capabilities: ['add', 'list', 'reconcile', 'pingpongImport', 'pingpongInstore'], boundaries: { read: ['settlements', 'orders', 'pingpong_credentials', 'pingpong_instore_payments'], write: ['settlements', 'pingpong_credentials', 'pingpong_instore_payments'] } },
   { id: 'customs',    name: '9610报关',   version: '1.1.0', capabilities: ['add', 'submit', 'release', 'manifest'], boundaries: { read: ['customs', 'listings'], write: ['customs'] } },
   { id: 'logistics',  name: '物流对接',   version: '1.1.0', capabilities: ['quote', 'add', 'track', 'ratecard'], boundaries: { read: ['logistics', 'ratecard', 'listings'], write: ['logistics', 'ratecard'] } },
   { id: 'listing',    name: 'Listing 资产', version: '1.3.0', capabilities: ['save', 'update', 'publish', 'remove', 'signoff', 'landing'], boundaries: { read: ['listings', 'supply', 'listing_signoffs', 'stores', 'landing_pages'], write: ['listings', 'listing_signoffs', 'landing_pages'] } },

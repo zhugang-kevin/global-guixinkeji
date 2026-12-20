@@ -1419,6 +1419,27 @@
       '<div id="pp_verify_out" class="hidden" style="margin-top:10px"></div>' +
       '</div></div>'));
 
+    host.appendChild(el('div', '<div class="card" id="pp_instore_card"><header><h2>PingPong 终端收款（云 MIS）</h2>' +
+      '<span class="desc">按官方 V4 签名规范连接线下 POS / 扫码终端；每个商家使用自己的终端凭证</span></header><div class="body">' +
+      '<div id="ppi_status" class="hint" style="margin-bottom:10px">正在读取终端收款配置…</div>' +
+      '<div class="row" style="margin-bottom:10px">' + btn('配置终端凭证', 'act.ppi.config', 'ghost') + btn('刷新终端记录', 'act.ppi.reload', 'ghost') + '</div>' +
+      '<div class="form-grid c3">' +
+      field('金额', input('ppi_amount', '例如 121.23')) +
+      field('币种（三位字母）', '<input id="ppi_currency" value="USD" maxlength="3" placeholder="例如 USD / MYR">') +
+      field('支付方式', select('ppi_method', ['QR Payment', 'QR-POSScan', 'Card Purchase', 'Octopus'])) +
+      field('交易国家（二字码）', input('ppi_country', '例如 MY')) +
+      field('设备序列号', input('ppi_device_sn', '例如 NEC300067041')) +
+      field('设备型号', input('ppi_device_model', '例如 N950S')) +
+      field('收银机设备编号', input('ppi_cashier_id', '例如 111')) +
+      field('用户下单 IPv4', input('ppi_ip', '例如 47.98.1.1')) +
+      field('订单备注', input('ppi_remark', '可留空')) +
+      '</div>' +
+      '<div class="row" style="margin-top:10px">' + btn('发起终端收款', 'act.ppi.pay', 'teal') + '</div>' +
+      '<div id="ppi_result" class="hidden" style="margin-top:10px"></div>' +
+      '<div id="ppi_tbl" style="margin-top:12px"></div>' +
+      '<div class="hint" style="margin-top:8px">终端收款和退款会按官方签名规则提交到 PingPong 云 MIS，并在本系统保存交易/退款台账；不会自动生成结算回款，请以官方查询结果和你实际对账为准。</div>' +
+      '</div></div>'));
+
     host.appendChild(el('div', '<div class="card" id="pp_card"><header><h2>批量导入回款（从收款商后台导出）</h2>' +
       '<span class="desc">粘贴表格 → 先看一遍 → 确认再导入</span></header><div class="body">' +
       '<div class="hint" style="margin-bottom:8px">从收款商后台把对账单导出来（存成表格文件），粘贴到下面。需要这几列：交易时间、交易类型、交易币种、交易金额、手续费、入账金额、备注。' +
@@ -1436,6 +1457,71 @@
 
     showAdminCards();
     loadSettlements();
+    loadPingPongInstore();
+  }
+
+  var lastInstoreOrders = [];
+  var instoreCreds = { configured: false };
+  function instoreStatusText(status) {
+    var m = {
+      INIT: '初始', PROCESSING: '处理中', SUCCESS: '支付成功',
+      FAILED: '支付失败', AUTH_SUCCESS: '预授权成功', CANCEL: '已撤销', CLOSED: '已关闭'
+    };
+    return m[status] || status || '未知';
+  }
+  function instoreRefundStatusText(status) {
+    var m = { ACCEPT_SUCCESS: '受理成功', PROCESSING: '处理中', SUCCESS: '退款成功', FAILED: '退款失败' };
+    return m[status] || status || '未知';
+  }
+  function loadPingPongInstore() {
+    var statusBox = document.getElementById('ppi_status');
+    Promise.all([OPC.apiGet('/api/settlement/pingpong/instore/credentials'), OPC.apiGet('/api/settlement/pingpong/instore/list')]).then(function (arr) {
+      var cred = arr[0] || { configured: false }, list = arr[1] || { orders: [] };
+      instoreCreds = cred;
+      lastInstoreOrders = list.orders || [];
+      if (statusBox) {
+        statusBox.innerHTML = cred.configured
+          ? '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>终端凭证已配置</b>　环境：' + OPC.esc(cred.environment || '') +
+            '；店铺编号 accId：' + OPC.esc(cred.accId || '') + '；商户号 clientId：' + OPC.esc(cred.clientId || '') +
+            '；密钥：已加密保存（不显示）</div></div>'
+          : '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>还没有配置终端凭证</b>　点击「配置终端凭证」填写 PingPong 云 MIS 的 accId、clientId 与 secretKey；密钥会加密保存且不再显示。</div></div>';
+      }
+      var setVal = function (id, v) { var e = document.getElementById(id); if (e && !e.value && v) e.value = v; };
+      setVal('ppi_device_sn', cred.defaultDeviceSn); setVal('ppi_device_model', cred.defaultDeviceModel);
+      setVal('ppi_cashier_id', cred.defaultCashierDeviceId); setVal('ppi_ip', cred.defaultShopperIp);
+      setVal('ppi_country', cred.defaultTradeCountry);
+      var box = document.getElementById('ppi_tbl');
+      if (!box) return;
+      T.mountTable(box, {
+        id: 'pp_instore_payments',
+        rows: lastInstoreOrders,
+        emptyText: '还没有终端收款记录',
+        searchPlaceholder: '搜终端订单号或交易流水号…',
+        columns: [
+          { key: 'createdAt', label: '时间', render: function (r) { return OPC.esc(OPC.fmtDateTime(r.createdAt)); } },
+          { key: 'merchantTransactionId', label: '终端订单号', render: function (r) { return '<span class="mono">' + OPC.esc(r.merchantTransactionId) + '</span><div class="hint">' + OPC.esc(r.transactionId || '') + '</div>'; } },
+          { key: 'amount', label: '金额', align: 'num', render: function (r) { return OPC.esc(r.amount + ' ' + r.currency); } },
+          { key: 'paymentMethod', label: '支付方式' },
+          { key: 'status', label: '状态', render: function (r) {
+              var cls = r.status === 'SUCCESS' ? 'ok' : (r.status === 'FAILED' || r.status === 'CANCEL' ? 'no' : 'warn');
+              return '<span class="pill ' + cls + '">' + OPC.esc(instoreStatusText(r.status)) + '</span>' +
+                (r.cancelStatus ? '<div class="hint">取消：' + OPC.esc(r.cancelStatus) + '</div>' : '') +
+                (r.refunds && r.refunds.length ? '<div class="hint">退款 ' + r.refunds.length + ' 笔</div>' : '') +
+                (r.upstreamAmountMismatch || r.upstreamCurrencyMismatch ? '<div class="hint" style="color:#b45309">官方返回与本地金额币种不一致，请核对</div>' : '') +
+                (r.lastIgnoredStatus ? '<div class="hint">已忽略终态回退：' + OPC.esc(r.lastIgnoredStatus) + '</div>' : '');
+            } },
+          { key: '_act', label: '操作', sortable: false, align: 'right', render: function (r) {
+              var s = btn('查询', 'act.ppi.query', 'ghost sm', r.merchantTransactionId);
+              if (r.status === 'SUCCESS') s += btn('退款', 'act.ppi.refund', 'ghost sm', r.merchantTransactionId);
+              if (r.status === 'PROCESSING' || r.status === 'INIT' || r.status === 'AUTH_SUCCESS') s += btn('取消', 'act.ppi.cancel', 'ghost sm', r.merchantTransactionId);
+              if (r.refunds && r.refunds.length) s += btn('退款记录', 'act.ppi.refunds', 'ghost sm', r.merchantTransactionId);
+              return s;
+            } }
+        ]
+      }, loadPingPongInstore);
+    }).catch(function (e) {
+      if (statusBox) statusBox.innerHTML = '<div class="alert warn" style="margin:0">终端收款配置读取失败：' + OPC.esc(OPC.explain(e && e.code, e && e.msg)) + '</div>';
+    });
   }
 
   function loadSettlements() {
@@ -3523,6 +3609,152 @@
         box.innerHTML = '<div class="alert ok"><span class="ico">✓</span><div>对得上：实际记了 ' + OPC.esc(res.actualNetForeign) +
           '，跟预期一致（共 ' + res.count + ' 笔）</div></div>';
       });
+    });
+
+    /* PingPong 终端收款（云 MIS） */
+    A('act.ppi.reload', loadPingPongInstore);
+    A('act.ppi.config', function () {
+      var c = instoreCreds || {};
+      var signModern = 'SHA256', signLegacy = 'MD5';
+      var curSign = (c.signType || signModern) === signLegacy ? signLegacy : signModern;
+      OPC.openModal({
+        title: '配置 PingPong 终端收单凭证',
+        body: '<div class="hint" style="margin-bottom:10px">填写你与 PingPong 签约终端收单后获得的 accId、clientId 和签名密钥 secretKey；密钥只加密保存在本系统，不会显示或回传到页面。</div>' +
+          '<div class="form-grid c2">' +
+          field('环境', '<select id="ppi_c_env">' + [['sandbox', '沙箱 sandbox'], ['prod-fra', '生产 FRA'], ['prod-sg', '生产 SG'], ['prod-us', '生产 US']].map(function (x) { return '<option value="' + x[0] + '"' + ((c.environment || 'sandbox') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>') +
+          field('店铺编号 accId', '<input id="ppi_c_acc" value="' + OPC.esc(c.accId || '') + '" placeholder="PingPong 商户店铺编号">') +
+          field('商户号 clientId', '<input id="ppi_c_client" value="' + OPC.esc(c.clientId || '') + '" placeholder="PingPong 商户号">') +
+          field('签名密钥 secretKey', '<input id="ppi_c_secret" type="password" autocomplete="new-password" placeholder="' + (c.configured ? '留空表示保持原密钥' : '只加密保存，不回显') + '">') +
+          field('签名方式', '<select id="ppi_c_sign"><option value="' + signModern + '"' + (curSign === signModern ? ' selected' : '') + '>官方推荐（默认）</option><option value="' + signLegacy + '"' + (curSign === signLegacy ? ' selected' : '') + '>兼容旧版</option></select>', '不确定时保持默认；只有 PingPong 要求旧版方式时才切换') +
+          field('默认设备序列号', '<input id="ppi_c_dsn" value="' + OPC.esc(c.defaultDeviceSn || '') + '">') +
+          field('默认设备型号', '<input id="ppi_c_dmodel" value="' + OPC.esc(c.defaultDeviceModel || '') + '">') +
+          field('默认收银机编号', '<input id="ppi_c_cashier" value="' + OPC.esc(c.defaultCashierDeviceId || '') + '">') +
+          field('默认用户 IPv4', '<input id="ppi_c_ip" value="' + OPC.esc(c.defaultShopperIp || '') + '">') +
+          field('默认交易国家', '<input id="ppi_c_country" value="' + OPC.esc(c.defaultTradeCountry || '') + '" placeholder="例如 MY">') +
+          '</div><div id="ppi_c_err" class="alert" style="display:none;margin-top:10px"></div>',
+        actions: [
+          { label: '取消', kind: 'ghost' },
+          { label: '保存终端凭证', kind: 'primary', onClick: function (h) {
+            var body = {
+              environment: OPC.value('ppi_c_env'), accId: OPC.value('ppi_c_acc'), clientId: OPC.value('ppi_c_client'),
+              secretKey: OPC.value('ppi_c_secret'), signType: OPC.value('ppi_c_sign'),
+              defaultDeviceSn: OPC.value('ppi_c_dsn'), defaultDeviceModel: OPC.value('ppi_c_dmodel'),
+              defaultCashierDeviceId: OPC.value('ppi_c_cashier'), defaultShopperIp: OPC.value('ppi_c_ip'),
+              defaultTradeCountry: OPC.value('ppi_c_country')
+            };
+            OPC.apiPostCtx('/api/settlement/pingpong/instore/credentials', body, '保存 PingPong 终端收单凭证').then(function (res) {
+              if (!res || !res.ok) return;
+              h.close(); OPC.toastOk('终端凭证已加密保存'); loadPingPongInstore();
+            }).catch(function (e) {
+              var box = document.getElementById('ppi_c_err');
+              if (box) { box.style.display = 'block'; box.className = 'alert danger'; box.textContent = OPC.explain(e && e.code, e && e.msg); }
+            });
+          } }
+        ]
+      });
+    });
+    A('act.ppi.pay', function () {
+      var out = document.getElementById('ppi_result');
+      var body = {
+        amount: OPC.value('ppi_amount').trim(), currency: OPC.value('ppi_currency').trim().toUpperCase(),
+        paymentMethod: OPC.value('ppi_method'), tradeCountry: OPC.value('ppi_country').trim().toUpperCase(),
+        deviceSn: OPC.value('ppi_device_sn').trim(), deviceModel: OPC.value('ppi_device_model').trim(),
+        cashierDeviceId: OPC.value('ppi_cashier_id').trim(), shopperIp: OPC.value('ppi_ip').trim(),
+        remark: OPC.value('ppi_remark').trim()
+      };
+      OPC.apiPostCtx('/api/settlement/pingpong/instore/pay', body, 'PingPong 终端收款').then(function (res) {
+        if (!res || !res.ok) return;
+        var o = res.order || {};
+        if (out) {
+          out.classList.remove('hidden');
+          var qr = '';
+          if (/^https?:\/\//i.test(o.qrUrl || '')) qr = '<div>二维码地址：<a href="' + OPC.esc(o.qrUrl) + '" target="_blank" rel="noopener noreferrer">打开二维码页面</a></div>';
+          else if (o.qrUrl) qr = '<div>二维码地址：<span class="mono">' + OPC.esc(o.qrUrl) + '</span></div>';
+          out.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>终端收款请求已受理</b>　终端订单号：' +
+            OPC.esc(o.merchantTransactionId || '') + '；交易流水：' + OPC.esc(o.transactionId || '') +
+            '；当前状态：' + OPC.esc(instoreStatusText(o.status)) + '（需查询/通知确认最终结果）' + qr + '</div></div>';
+        }
+        OPC.toastOk('终端收款请求已受理，请通过查询确认最终结果');
+        loadPingPongInstore();
+      }).catch(function (e) {
+        var msg = OPC.explain(e && e.code, e && e.msg);
+        if (out) { out.classList.remove('hidden'); out.innerHTML = '<div class="alert warn" style="margin:0">' + OPC.esc(msg) + '</div>'; }
+        OPC.toastErr(msg);
+      });
+    });
+    A('act.ppi.query', function (mid) {
+      OPC.apiPost('/api/settlement/pingpong/instore/query', { merchantTransactionId: mid }).then(function (res) {
+        if (!res || !res.ok) return;
+        OPC.toastOk('已查询：' + instoreStatusText(res.order && res.order.status));
+        loadPingPongInstore();
+      }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+    });
+    A('act.ppi.refund', function (mid) {
+      var o = (lastInstoreOrders || []).filter(function (x) { return x.merchantTransactionId === mid; })[0];
+      if (!o) return;
+      OPC.openModal({
+        title: '申请终端退款 ' + mid,
+        body: '<div class="hint" style="margin-bottom:10px">原交易金额：' + OPC.esc(o.amount + ' ' + o.currency) + '；退款会按官方签名规则提交并记录状态。</div>' +
+          '<div class="form-grid c2">' +
+          field('退款金额', '<input id="ppi_r_amount" value="' + OPC.esc(o.amount) + '">') +
+          field('币种', '<input id="ppi_r_cur" value="' + OPC.esc(o.currency) + '" readonly>') +
+          field('商户退款流水号（可留空自动生成）', '<input id="ppi_r_id" placeholder="留空自动生成">') +
+          field('收银机编号', '<input id="ppi_r_cashier" value="' + OPC.esc(o.cashierDeviceId || '') + '">') +
+          field('设备序列号', '<input id="ppi_r_dsn" value="' + OPC.esc(o.deviceSn || '') + '">') +
+          field('设备型号', '<input id="ppi_r_dmodel" value="' + OPC.esc(o.deviceModel || '') + '">') +
+          '</div><div id="ppi_r_err" class="alert" style="display:none;margin-top:10px"></div>',
+        actions: [
+          { label: '取消', kind: 'ghost' },
+          { label: '提交退款', kind: 'primary', onClick: function (h) {
+            var body = {
+              merchantTransactionId: mid, amount: OPC.value('ppi_r_amount').trim(), currency: OPC.value('ppi_r_cur').trim(),
+              merchantRefundId: OPC.value('ppi_r_id').trim(), cashierDeviceId: OPC.value('ppi_r_cashier').trim(),
+              deviceSn: OPC.value('ppi_r_dsn').trim(), deviceModel: OPC.value('ppi_r_dmodel').trim()
+            };
+            OPC.apiPostCtx('/api/settlement/pingpong/instore/refund', body, 'PingPong 终端退款').then(function (res) {
+              if (!res || !res.ok) return;
+              h.close(); OPC.toastOk('退款请求已提交：' + instoreRefundStatusText(res.refund && res.refund.status)); loadPingPongInstore();
+            }).catch(function (e) {
+              var box = document.getElementById('ppi_r_err');
+              if (box) { box.style.display = 'block'; box.className = 'alert danger'; box.textContent = OPC.explain(e && e.code, e && e.msg); }
+            });
+          } }
+        ]
+      });
+    });
+    A('act.ppi.cancel', function (mid) {
+      OPC.openModal({
+        title: '取消终端交易 ' + mid,
+        body: '<div class="hint">将向 PingPong 提交订单取消请求；如果订单已支付完成，官方会返回 CANCEL_FAIL_PAID，系统会如实记录。</div>',
+        actions: [
+          { label: '不取消', kind: 'ghost' },
+          { label: '确认取消', kind: 'danger', onClick: function (h) {
+            OPC.apiPostCtx('/api/settlement/pingpong/instore/cancel', { merchantTransactionId: mid }, 'PingPong 终端取消').then(function (res) {
+              if (!res || !res.ok) return;
+              h.close(); OPC.toastOk('取消结果：' + (res.cancelStatus || '')); loadPingPongInstore();
+            }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+          } }
+        ]
+      });
+    });
+    A('act.ppi.refunds', function (mid) {
+      var o = (lastInstoreOrders || []).filter(function (x) { return x.merchantTransactionId === mid; })[0];
+      if (!o) return;
+      var rows = (o.refunds || []).map(function (r) {
+        return '<div class="card" style="margin-bottom:8px"><div class="body"><b>' + OPC.esc(r.merchantRefundId) + '</b>　' +
+          OPC.esc(r.amount + ' ' + r.currency) + '　<span class="pill ' + (r.status === 'SUCCESS' ? 'ok' : (r.status === 'FAILED' ? 'no' : 'warn')) + '">' + OPC.esc(instoreRefundStatusText(r.status)) + '</span>' +
+          '<div class="hint">官方退款流水：' + OPC.esc(r.transactionRefundId || '—') + '</div>' +
+          (r.upstreamAmountMismatch || r.upstreamCurrencyMismatch ? '<div class="hint" style="color:#b45309">官方退款金额币种与本地不一致，请核对</div>' : '') +
+          '<div class="row" style="margin-top:6px"><button type="button" class="btn ghost sm" data-act="act.ppi.rq" data-arg="' + OPC.esc(r.merchantRefundId) + '">查询退款状态</button></div></div></div>';
+      }).join('');
+      OPC.openModal({ title: '退款记录 ' + mid, wide: true, body: rows || '<div class="alert info">还没有退款记录。</div>' });
+    });
+    A('act.ppi.rq', function (rid) {
+      OPC.apiPost('/api/settlement/pingpong/instore/refund-query', { merchantRefundId: rid }).then(function (res) {
+        if (!res || !res.ok) return;
+        OPC.toastOk('退款状态：' + instoreRefundStatusText(res.refund && res.refund.status));
+        loadPingPongInstore();
+      }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
     });
 
     /* 批量导入回款 */

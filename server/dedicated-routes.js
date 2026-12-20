@@ -122,6 +122,11 @@ module.exports = {
     reason: '按 PingPong 开放平台公开 token 接口验证当前商家自己的 appId/appSecret；只返回验证状态，不返回/不落盘 token',
     tests: ['test-pingpong-api.js']
   },
+  '/api/settlement/pingpong/instore/notify': {
+    category: 'finance-webhook', auth: 'public-signature',
+    reason: 'PingPong 终端收单异步通知：无登录会话，只按对应商家自己的 accId/clientId 找到加密密钥并验证全报文签名后更新本地交易状态，成功返回 HTTP 200 JSON（非 FAIL）',
+    tests: ['test-pingpong-instore.js']
+  },
   '/api/copy/generate': {
     category: 'content-generation', auth: 'paid-session-nonviewer',
     reason: '内容候选稿生成：不写店铺；模型调用走 BYOK/规则降级并记录用量与审计',

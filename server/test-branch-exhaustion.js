@@ -114,7 +114,9 @@ const PUBLIC = new Set([
   // 独立账号邮箱确认回调：没有平台会话，只带邮箱确认令牌
   'POST /api/auth/supabase/exchange', 'POST /api/auth/email/login-link',
   // Shopify 服务器到服务器通知 / OAuth 回调：没有登录会话，只靠 HMAC/state 验签
-  'POST /api/shopify/webhook', 'GET /api/shopify/oauth/callback'
+  'POST /api/shopify/webhook', 'GET /api/shopify/oauth/callback',
+  // PingPong 终端收单异步通知：官方服务器回调，没有登录会话，靠商户密钥验签
+  'POST /api/settlement/pingpong/instore/notify'
 ]);
 
 // 真实可用的成功载荷（按依赖顺序先播种，再逐条跑）
@@ -418,6 +420,15 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/settlement/pingpong/import', { csv: '', fxRate: 7.2, dryRun: true });
   setValid('POST', '/api/settlement/pingpong/sync', {});
   setValid('POST', '/api/settlement/pingpong/verify', {});
+  setValid('GET', '/api/settlement/pingpong/instore/list', null);
+  setValid('GET', '/api/settlement/pingpong/instore/credentials', null);
+  setValid('POST', '/api/settlement/pingpong/instore/credentials', { environment: 'branch-invalid-env', accId: 'branch-acc', clientId: 'branch-client', secretKey: 'branch-secret' });
+  setValid('POST', '/api/settlement/pingpong/instore/pay', { amount: '10.00', currency: 'USD', paymentMethod: 'QR Payment', tradeCountry: 'US' });
+  setValid('POST', '/api/settlement/pingpong/instore/query', { merchantTransactionId: 'BRANCH-NO-SUCH' });
+  setValid('POST', '/api/settlement/pingpong/instore/refund', { merchantTransactionId: 'BRANCH-NO-SUCH', amount: '1.00', currency: 'USD' });
+  setValid('POST', '/api/settlement/pingpong/instore/refund-query', { merchantRefundId: 'BRANCH-NO-SUCH' });
+  setValid('POST', '/api/settlement/pingpong/instore/cancel', { merchantTransactionId: 'BRANCH-NO-SUCH' });
+  setValid('POST', '/api/settlement/pingpong/instore/notify', {});
   setValid('POST', '/api/customs/add', { items: [{ nameCn: '羊毛包', nameEn: 'wool bag', qty: 1, weightKg: 0.5, amountUsd: 30 }] });
   setValid('POST', '/api/shopify/app/session', {});
   setValid('GET', '/api/shopify/app/billing/status', null);
@@ -1525,6 +1536,120 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   }
   {
     const pp = require('./pingpong-api');
+    const ppi = require('./pingpong-instore');
+    const ppiSigned = ppi.signRequest({ accId: 'A', clientId: 'C', secretKey: 'S', signType: 'SHA256' }, { x: '1' });
+    const ppiMd5 = ppi.signRequest({ accId: 'A', clientId: 'C', secretKey: 'S', signType: 'MD5' }, { x: '1' });
+    const ppiSignedResp = { accId: 'A', clientId: 'C', signType: 'SHA256', code: '000000', description: 'ok', bizContent: '{"status":"SUCCESS"}' };
+    ppiSignedResp.sign = ppi.signContent('S', ppiSignedResp, 'SHA256');
+    const ppiObjResp = { accId: 'A', clientId: 'C', signType: 'MD5', code: '000000', description: 'ok', bizContent: { status: 'SUCCESS' } };
+    ppiObjResp.sign = ppi.signContent('S', Object.assign({}, ppiObjResp, { bizContent: JSON.stringify(ppiObjResp.bizContent) }), 'MD5');
+    ok('终端收单官方域名与五个路径常量一致', ppi.ENDPOINTS.sandbox === 'https://sandbox-acquirer-payment-instore-sg.pingpongx.com' &&
+      ppi.PATHS.pay === '/onsiteAcquirer/payment/unifiedPay' &&
+      ppi.PATHS.query === '/onsiteAcquirer/payment/query' &&
+      ppi.PATHS.refund === '/onsiteAcquirer/payment/refund' &&
+      ppi.PATHS.refundQuery === '/onsiteAcquirer/refund/query' &&
+      ppi.PATHS.cancel === '/onsiteAcquirer/payment/misCancel');
+    ok('终端收单 SHA256/MD5 请求与响应验签分支全部覆盖', ppi.verifySignedObject({ secretKey: 'S', signType: 'SHA256' }, ppiSigned) === true &&
+      ppi.verifySignedObject({ secretKey: 'S', signType: 'MD5' }, ppiMd5) === true &&
+      ppi.verifySignedObject({ secretKey: 'S', signType: 'SHA256' }, ppiSignedResp) === true &&
+      ppi.verifySignedObject({ secretKey: 'S', signType: 'MD5' }, ppiObjResp) === true &&
+      ppi.verifySignedObject({ secretKey: 'S', signType: 'SHA256' }, Object.assign({}, ppiSigned, { sign: 'X' })) === false &&
+      ppi.verifySignedObject({ secretKey: 'S', signType: 'SHA256' }, { accId: 'A' }) === false &&
+      ppi.verifySignedObject({ secretKey: 'S', signType: 'SHA256' }, null) === false);
+    ok('终端收单篡改业务体验签被拒绝', ppi.verifySignedObject({ secretKey: 'S', signType: 'SHA256' }, { accId: 'A', signType: 'SHA256', bizContent: '{"a":1}', sign: 'X' }) === false);
+    ok('终端收单官方状态枚举齐备', ppi.ORDER_QUERY_STATUSES.size === 8 && ppi.ORDER_NOTIFY_STATUSES.size === 4 && ppi.REFUND_CREATE_STATUSES.size === 3 && ppi.REFUND_QUERY_STATUSES.size === 3);
+    ok('终端收单列表与空对象边界安全', !ppi.list('no-such-owner').orders.length && ppi.publicOrder(null) === null && ppi.publicRefund(null) === null);
+    const ppNoCred = await ppi.pay('branch-no-credential@example.test', { amount: '1.00', currency: 'USD', paymentMethod: 'QR Payment' }, { env: {} });
+    ok('终端收单无凭证返回 NO_CREDENTIAL', !ppNoCred.ok && ppNoCred.code === 'NO_CREDENTIAL');
+    // 终端收单完整业务分支：真实签名构造 fetch 替身，跑通下单→查询→退款→退款查询→取消→通知与异常分支
+    const ppiVault = require('./pingpong-instore-vault');
+    const ppiOwner = 'ppi-branch@example.com';
+    const ppiCreds = { accId: 'BR-ACC', clientId: 'BR-CLI', secretKey: 'BR-SECRET', signType: 'SHA256' };
+    ppiVault.save(ppiOwner, Object.assign({ environment: 'sandbox', defaultDeviceSn: 'BR-SN', defaultDeviceModel: 'BR-MODEL', defaultCashierDeviceId: 'BR-CASH', defaultShopperIp: '47.98.1.9', defaultTradeCountry: 'US' }, ppiCreds));
+    const ppiNow = 1766204800000;
+    const ppiClock = { env: {}, now: () => ppiNow };
+    const ppiMode = { mode: 'ok' };
+    const ppiResp = (biz, code, desc) => {
+      const obj = { accId: ppiCreds.accId, clientId: ppiCreds.clientId, signType: 'SHA256', code: code || '000000', description: desc || 'Success', bizContent: JSON.stringify(biz || {}) };
+      if (ppiMode.mode === 'badsign') obj.sign = 'BAD';
+      else if (ppiMode.mode !== 'nosign') obj.sign = ppi.signContent(ppiCreds.secretKey, obj, ppiCreds.signType);
+      if (ppiMode.mode === 'badacc') { obj.accId = 'OTHER'; obj.sign = ppi.signContent(ppiCreds.secretKey, obj, ppiCreds.signType); }
+      return obj;
+    };
+    const ppiFetch = async (url, init) => {
+      if (ppiMode.mode === '429') return { ok: false, status: 429, text: async () => '{}' };
+      if (ppiMode.mode === '500') return { ok: false, status: 500, text: async () => '{"code":"500000","description":"gateway"}' };
+      if (ppiMode.mode === '400') return { ok: false, status: 400, text: async () => '{"code":"102000","description":"bad"}' };
+      if (ppiMode.mode === 'crash') throw new Error('socket down');
+      if (ppiMode.mode === 'badjson') { ppiMode.raw = '{bad'; return { ok: true, status: 200, text: async () => ppiMode.raw }; }
+      const body = JSON.parse(init.body);
+      const biz = JSON.parse(body.bizContent);
+      const path = new URL(url).pathname;
+      if (path === ppi.PATHS.pay) {
+        if (ppiMode.mode === 'bizerr') return { ok: true, status: 200, text: async () => JSON.stringify(ppiResp({}, '102000', 'Invalid or missing parameter')) };
+        const mid = biz.merchantTransactionId.indexOf('V2') >= 0 ? 'PP-V2' : (biz.merchantTransactionId.indexOf('V3') >= 0 ? 'PP-V3' : 'PP-BR-1');
+        const midOut = ppiMode.mode === 'respmismatch' ? 'OTHER-MID' : biz.merchantTransactionId;
+        return { ok: true, status: 200, text: async () => JSON.stringify(ppiResp({ transactionId: mid, merchantTransactionId: midOut, qrCode: 'QR-BR', qrUrl: 'https://qr.example.test/br', qrCodeExpired: biz.timeExpire, remark: biz.remark || '' }, '002000', 'Transaction processing')) };
+      }
+      if (path === ppi.PATHS.query) {
+        return { ok: true, status: 200, text: async () => JSON.stringify(ppiResp({ transactionId: 'PP-BR-1', merchantTransactionId: biz.merchantTransactionId, currency: 'USD', amount: '10.00', transactionTime: String(ppiNow), transactionEndingTime: String(ppiNow + 1000), status: 'SUCCESS', resultCode: '000000', resultDescription: 'Success', remark: 'q', cardTransinfo: { acqBankName: 'B', acqRspMessage: 'OK', cardBrand: 'VISA' } }, '001000', 'Successful request')) };
+      }
+      if (path === ppi.PATHS.refund) {
+        return { ok: true, status: 200, text: async () => JSON.stringify(ppiResp({ transactionRefundId: 'PP-BR-RFD-1', merchantRefundId: biz.merchantRefundId, status: 'ACCEPT_SUCCESS' }, '002000', 'Transaction processing')) };
+      }
+      if (path === ppi.PATHS.refundQuery) {
+        return { ok: true, status: 200, text: async () => JSON.stringify(ppiResp({ amount: '5.00', currency: 'USD', refundTime: String(ppiNow), refundEndingTime: String(ppiNow + 1000), status: 'SUCCESS', resultCode: '000000', resultDescription: 'ok', remark: 'r' }, '000000', 'Success')) };
+      }
+      if (path === ppi.PATHS.cancel) {
+        return { ok: true, status: 200, text: async () => JSON.stringify(ppiResp({ merchantTransactionId: biz.merchantTransactionId, cancelStatus: 'CANCEL_SUCCESS' }, '000000', 'Success')) };
+      }
+      return { ok: false, status: 404, text: async () => '{}' };
+    };
+    const ppiOpts = Object.assign({ fetchImpl: ppiFetch }, ppiClock);
+    const ppiP1 = await ppi.pay(ppiOwner, { amount: '10.00', currency: 'USD', paymentMethod: 'QR Payment', tradeCountry: 'US', merchantTransactionId: 'BR-PAY-1', timeExpire: '1766205700', notificationUrl: 'https://merchant.example.test/n', remark: 'branch', customer: { firstName: 'A', birthDate: '1990-01-01' }, goods: [{ name: 'G', virtualProduct: 'N' }] }, ppiOpts);
+    const ppiQ1 = await ppi.query(ppiOwner, { merchantTransactionId: 'BR-PAY-1' }, ppiOpts);
+    const ppiR1 = await ppi.refund(ppiOwner, { merchantTransactionId: 'BR-PAY-1', merchantRefundId: 'BR-RFD-1', amount: '5.00', currency: 'USD' }, ppiOpts);
+    const ppiRQ1 = await ppi.refundQuery(ppiOwner, { merchantRefundId: 'BR-RFD-1' }, ppiOpts);
+    const ppiP2 = await ppi.pay(ppiOwner, { amount: '10.00', currency: 'USD', paymentMethod: 'QR Payment', tradeCountry: 'US', merchantTransactionId: 'BR-PAY-V2', timeExpire: '1766205700' }, ppiOpts);
+    const ppiC1 = await ppi.cancel(ppiOwner, { merchantTransactionId: 'BR-PAY-V2' }, ppiOpts);
+    ok('终端收单完整主链路分支实测', ppiP1.ok && ppiP1.order.status === 'PROCESSING' && ppiQ1.ok && ppiQ1.order.status === 'SUCCESS' && ppiR1.ok && ppiR1.refund.status === 'ACCEPT_SUCCESS' && ppiRQ1.ok && ppiRQ1.refund.status === 'SUCCESS' && ppiP2.ok && ppiC1.ok && ppiC1.order.status === 'CLOSED');
+    const ppiNotifyBody = (() => { const o = { accId: ppiCreds.accId, clientId: ppiCreds.clientId, code: '000000', description: 'ok', signType: 'SHA256', bizContent: JSON.stringify({ amount: '10.00', currency: 'USD', merchantTransactionId: 'BR-PAY-1', transactionId: 'PP-BR-1', status: 'SUCCESS', notifyType: 'RECHARGE', transactionTime: ppiNow, transactionEndTime: ppiNow + 2000, remark: 'n', cardInfo: { paymentBrand: 'VISA', cardType: 'CREDIT', lastName: 'X' }, issuerInfo: { issuerResultCode: '00', issuerResultMsg: 'ok' }, paymentMethod: { type: 'QR Payment' } }) }; o.sign = ppi.signContent(ppiCreds.secretKey, o, 'SHA256'); return o; })();
+    const ppiN1 = ppi.handleNotify(ppiNotifyBody, ppiClock);
+    const ppiN2 = ppi.handleNotify(Object.assign({}, ppiNotifyBody, { sign: 'BAD' }), ppiClock);
+    const ppiBadNotifyBiz = (() => { const o = { accId: ppiCreds.accId, clientId: ppiCreds.clientId, code: '000000', description: 'ok', signType: 'SHA256', bizContent: '{bad' }; o.sign = ppi.signContent(ppiCreds.secretKey, o, 'SHA256'); return o; })();
+    const ppiN3 = ppi.handleNotify(ppiBadNotifyBiz, ppiClock);
+    ok('终端收单通知成功/验签失败/坏报文分支实测', ppiN1.ok && ppiN1.order.status === 'SUCCESS' && !ppiN2.ok && !ppiN3.ok);
+    ppiMode.mode = 'bizerr';
+    const ppiE1 = await ppi.pay(ppiOwner, { amount: '10.00', currency: 'USD', paymentMethod: 'QR Payment', tradeCountry: 'US', merchantTransactionId: 'BR-PAY-V3', timeExpire: '1766205700' }, ppiOpts);
+    ok('终端收单业务错误码分支', !ppiE1.ok && ppiE1.code === 'PINGPONG_API_ERROR');
+    ppiMode.mode = 'badsign';
+    const ppiE2 = await ppi.query(ppiOwner, { merchantTransactionId: 'BR-PAY-1' }, ppiOpts);
+    ok('终端收单响应验签失败分支', !ppiE2.ok && ppiE2.code === 'PINGPONG_SIGNATURE_INVALID');
+    ppiMode.mode = 'nosign';
+    const ppiE3 = await ppi.query(ppiOwner, { merchantTransactionId: 'BR-PAY-1' }, ppiOpts);
+    ok('终端收单响应缺签名分支', !ppiE3.ok && ppiE3.code === 'PINGPONG_SIGNATURE_INVALID');
+    ppiMode.mode = '429';
+    const ppiE4 = await ppi.query(ppiOwner, { merchantTransactionId: 'BR-PAY-1' }, ppiOpts);
+    ok('终端收单 429 限流分支', !ppiE4.ok && ppiE4.code === 'PINGPONG_RATE_LIMITED');
+    ppiMode.mode = '500';
+    const ppiE5 = await ppi.query(ppiOwner, { merchantTransactionId: 'BR-PAY-1' }, ppiOpts);
+    ok('终端收单 500 分支', !ppiE5.ok && ppiE5.code === 'PINGPONG_UNAVAILABLE');
+    ppiMode.mode = 'crash';
+    const ppiE6 = await ppi.query(ppiOwner, { merchantTransactionId: 'BR-PAY-1' }, ppiOpts);
+    ok('终端收单网络异常分支', !ppiE6.ok && ppiE6.code === 'PINGPONG_UNAVAILABLE');
+    ppiMode.mode = 'badjson';
+    const ppiE7 = await ppi.query(ppiOwner, { merchantTransactionId: 'BR-PAY-1' }, ppiOpts);
+    ok('终端收单非 JSON 响应分支', !ppiE7.ok && ppiE7.code === 'PINGPONG_UNAVAILABLE');
+    ppiMode.mode = 'badacc';
+    const ppiE8 = await ppi.query(ppiOwner, { merchantTransactionId: 'BR-PAY-1' }, ppiOpts);
+    ok('终端收单响应商户号不一致分支', !ppiE8.ok && ppiE8.code === 'PINGPONG_API_ERROR');
+    ppiMode.mode = 'ok';
+    const ppiList1 = ppi.list(ppiOwner);
+    ok('终端收单列表只包含本商家订单', ppiList1.orders.length >= 2 && ppiList1.credentials.configured === true && !('secretKey' in ppiList1.credentials));
+    const ppiValBad = await ppi.pay(ppiOwner, { amount: '0', currency: 'US', paymentMethod: 'Cash', tradeCountry: 'USA', merchantTransactionId: 'BAD', requestTime: '1', timeExpire: '1', captureDelayHours: -1, remark: '<x>', notificationUrl: 'http://127.0.0.1/x', customer: { email: 'x'.repeat(140) + '@x.com', birthDate: 'bad' }, goods: 'bad' }, ppiOpts);
+    ok('终端收单非法入参分支返回 INVALID', !ppiValBad.ok && ppiValBad.code === 'INVALID');
+    const ppiValBad2 = await ppi.pay(ppiOwner, { amount: '1.00', currency: 'USD', paymentMethod: 'QR Payment', tradeCountry: 'US', merchantTransactionId: 'BAD2', timeExpire: '1766205700', goods: [{ name: 'G', virtualProduct: 'X', description: 'd'.repeat(300) }] }, ppiOpts);
+    ok('终端收单商品字段非法分支返回 INVALID', !ppiValBad2.ok && ppiValBad2.code === 'INVALID');
     pp.clearTokenCache();
     const fakeFetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ code: 0, message: 'ok', data: { access_token: 'branch-token', expires_in: 7200 } }) });
     const acc = { fields: { environment: 'sandbox', appId: 'branch-app', appSecret: 'branch-secret' } };

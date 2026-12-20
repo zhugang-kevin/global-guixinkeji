@@ -124,7 +124,7 @@ const GOOD_PAGE = `<!doctype html><html lang="en-US"><head>
     ok('平台主可调整模块边界声明', setB.body.ok === true);
     const crossWrite = await req('POST', '/api/settlement/add', { grossAmount: 100, fxRate: 7.2 }, T);
     ok('越界写 → BOUNDARY_VIOLATION（403）', crossWrite.body.ok === false && crossWrite.body.code === 'BOUNDARY_VIOLATION' && crossWrite.status === 403);
-    const restore = await req('POST', '/api/system/boundary', { moduleId: 'settlement', bounds: { read: ['settlements', 'orders'], write: ['settlements'], events: [] } }, SA);
+    const restore = await req('POST', '/api/system/boundary', { moduleId: 'settlement', bounds: { read: ['settlements', 'orders', 'pingpong_credentials', 'pingpong_instore_payments'], write: ['settlements', 'pingpong_credentials', 'pingpong_instore_payments'], events: [] } }, SA);
     ok('边界可恢复', restore.body.ok === true);
 
     // ==========================================================

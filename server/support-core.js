@@ -935,6 +935,18 @@ const SCRIPTS = {
     steps: ['直接提交外部申报', '或导出清单交报关行', '收到官方回执后人工录入回执号'],
     escalate: false
   },
+  PINGPONG_SIGNATURE_INVALID: {
+    scene: 'PingPong 终端收单响应或异步通知缺少签名或验签失败',
+    reply: 'PingPong 返回的报文缺少签名或签名与当前商家的密钥不匹配，系统没有采用其中的交易结果，也没有修改本地订单状态。请核对环境、accId、clientId、secretKey 是否属于同一商户后重试。',
+    steps: ['进入收款与结汇 → PingPong 终端收单，核对凭证和环境', '确认 secretKey 与 PingPong 后台一致（不会在页面回显）', '重新查询交易；若持续失败请联系 PingPong 技术支持'],
+    escalate: true
+  },
+  PINGPONG_API_ERROR: {
+    scene: 'PingPong 终端服务返回业务错误',
+    reply: 'PingPong 官方终端服务返回了业务错误或响应与请求/本地记录不一致，系统没有伪造交易或退款结果。请根据返回的 code/description 核对请求资料后重试。',
+    steps: ['查看错误描述与终端交易记录', '核对金额币种、设备编号、支付方式与交易状态', '修正后重试或联系 PingPong 技术支持'],
+    escalate: false
+  },
   PINGPONG_AUTH_FAILED: {
     scene: 'PingPong 官方授权验证失败',
     reply: 'PingPong 官方授权验证没有认可当前 appId/appSecret，系统没有继续请求任何对账数据，也没有保存或回显密钥。请到规芯门户「收款账户」核对 PingPong 凭证与环境后重新验证。',
@@ -1671,6 +1683,8 @@ const SCRIPT_LABELS = {
   INVALID_RESPONSE_BODY: '外部响应格式无法识别',
   CEB_FIELDS_MISSING: '9610 清单必填资料不完整',
   PINGPONG_AUTH_FAILED: 'PingPong 授权验证失败',
+  PINGPONG_SIGNATURE_INVALID: 'PingPong 报文验签失败',
+  PINGPONG_API_ERROR: 'PingPong 终端接口返回业务错误',
   PINGPONG_RATE_LIMITED: 'PingPong 请求限流',
   PINGPONG_UNAVAILABLE: 'PingPong 服务不可用',
   CEB_RECEIPT_PENDING: '回执尚未到达海关入库状态',

@@ -254,6 +254,48 @@ define({
   body: { csv: S(true), fxRate: N(true), platform: S(false), domesticAccount: S(false), owner: S(false), statementId: S(false), dryRun: { type: 'bool' } },
   response: { required: ['ok'] }
 });
+define({
+  id: 'pingpong.instore.credentials', method: 'POST', path: '/api/settlement/pingpong/instore/credentials', write: true, requireContext: true,
+  module: 'settlement', target: 'pingpong_credentials', event: 'pingpong.instore.credentials.saved',
+  desc: '保存当前商家自己的 PingPong 云 MIS 终端收单凭证（secretKey 加密保存，不回显）',
+  body: { environment: S(false), accId: S(true), clientId: S(true), secretKey: S(false), signType: S(false), defaultDeviceSn: S(false), defaultDeviceModel: S(false), defaultCashierDeviceId: S(false), defaultShopperIp: S(false), defaultTradeCountry: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'pingpong.instore.pay', method: 'POST', path: '/api/settlement/pingpong/instore/pay', write: true, requireContext: true,
+  module: 'settlement', target: 'pingpong_instore_payments', event: 'pingpong.instore.pay.requested',
+  desc: 'PingPong 云 MIS 终端下单并支付（unifiedPay），按官方签名规约调用并保存本地交易记录',
+  body: { requestId: S(false), requestTime: S(false), deviceSn: S(false), deviceModel: S(false), merchantTransactionId: S(false), amount: S(true), currency: S(true), cashierDeviceId: S(false), shopperIp: S(false), paymentMethod: S(true), timeExpire: S(false), tradeCountry: S(false), notificationUrl: S(false), captureDelayHours: N(false), remark: S(false), customer: O(false), goods: A('object', false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'pingpong.instore.query', method: 'POST', path: '/api/settlement/pingpong/instore/query', write: true,
+  module: 'settlement', target: 'pingpong_instore_payments', event: 'pingpong.instore.queried',
+  desc: 'PingPong 云 MIS 单笔交易查询并更新本地终端交易状态',
+  body: { merchantTransactionId: S(false), transactionId: S(false), requestId: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'pingpong.instore.refund', method: 'POST', path: '/api/settlement/pingpong/instore/refund', write: true, requireContext: true,
+  module: 'settlement', target: 'pingpong_instore_payments', event: 'pingpong.instore.refund.requested',
+  desc: 'PingPong 云 MIS 申请退款，记录退款流水与状态',
+  body: { merchantTransactionId: S(true), transactionId: S(false), merchantRefundId: S(false), amount: S(true), currency: S(true), deviceSn: S(false), deviceModel: S(false), cashierDeviceId: S(false), requestTime: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'pingpong.instore.refundQuery', method: 'POST', path: '/api/settlement/pingpong/instore/refund-query', write: true,
+  module: 'settlement', target: 'pingpong_instore_payments', event: 'pingpong.instore.refundQueried',
+  desc: 'PingPong 云 MIS 退款查询并更新本地退款状态',
+  body: { merchantTransactionId: S(false), merchantRefundId: S(false), refundId: S(false), requestTime: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'pingpong.instore.cancel', method: 'POST', path: '/api/settlement/pingpong/instore/cancel', write: true, requireContext: true,
+  module: 'settlement', target: 'pingpong_instore_payments', event: 'pingpong.instore.cancelled',
+  desc: 'PingPong 云 MIS 订单取消并记录 cancelStatus',
+  body: { merchantTransactionId: S(true), transactionId: S(false), requestTime: S(false) },
+  response: { required: ['ok'] }
+});
 
 // ---------- 报关 ----------
 define({

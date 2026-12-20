@@ -36,6 +36,7 @@ const selectCore = require('./select-core');
 const freightApi = require('./freight-api');
 const pingpongSync = require('./pingpong-sync');
 const pingpongApi = require('./pingpong-api');
+const pingpongInStore = require('./pingpong-instore');
 const store = require('./store');
 const planLimits = require('./plan-limits');
 const security = require('./security-core');
@@ -473,7 +474,7 @@ function statusFor(r) {
   if (['LANDING_SLUG_TAKEN', 'SHOPIFY_SHOP_ALREADY_BOUND', 'MISSION_PLAN_NOT_PENDING'].includes(code)) return 409;
   if (code === 'NO_SESSION' || code === 'EXPIRED' || code === 'NOT_AUTHORIZED') return 401;
   if (code === 'RATE_LIMITED') return 429;
-  if (['EXTERNAL_FAILED', 'EXTERNAL_RECEIPT_INVALID', 'CEB_SIGNATURE_FAILED', 'PINGPONG_UNAVAILABLE'].includes(code)) return 502;
+  if (['EXTERNAL_FAILED', 'EXTERNAL_RECEIPT_INVALID', 'CEB_SIGNATURE_FAILED', 'PINGPONG_UNAVAILABLE', 'PINGPONG_SIGNATURE_INVALID'].includes(code)) return 502;
   if (code === 'PINGPONG_RATE_LIMITED') return 429;
   if (code === 'CEB_RECEIPT_PENDING') return 202;
   if (code === 'NO_CREDENTIAL') return 412;          // 本地前置条件（未配置外部凭证）未满足，不是服务端故障，不能报 5xx
@@ -846,6 +847,16 @@ const requestHandler = async (req, res) => {
       }
       // 非 API 路径但没有对应静态文件 → 直接 404，不要掉进业务区的鉴权分支
       return send(res, 404, { ok: false, code: 'NOT_FOUND', msg: 'not found: ' + p, requestId });
+    }
+
+    // ---- PingPong 终端收单异步通知：公开路由，按商户密钥验签后在本地更新交易状态 ----
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/instore/notify') {
+      let b;
+      try { b = await readBody(req); }
+      catch (e) { return send(res, 400, { ok: false, code: 'INVALID', msg: '请求体不是合法 JSON' }); }
+      const out = pingpongInStore.handleNotify(b);
+      if (!out.ok) return send(res, out.code === 'PINGPONG_SIGNATURE_INVALID' ? 401 : (out.code === 'NO_CREDENTIAL' || out.code === 'NOT_FOUND' ? 404 : 400), { ok: false, code: out.code, msg: out.msg });
+      return send(res, 200, { ok: true });
     }
 
     // ---- Shopify 强制合规 Webhook：公开路由，只信任 App Client Secret 计算的原始体 HMAC ----
@@ -3040,6 +3051,65 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/settlement/pingpong/verify') {
       const r = await pingpongApi.verifyAccount(ctxBase.owner);
       return send(res, r.ok ? 200 : statusFor(r), r);
+    }
+    if (req.method === 'GET' && p === '/api/settlement/pingpong/instore/list') {
+      return send(res, 200, pingpongInStore.list(ctxBase.owner));
+    }
+    if (req.method === 'GET' && p === '/api/settlement/pingpong/instore/credentials') {
+      return send(res, 200, require('./pingpong-instore-vault').getMasked(ctxBase.owner));
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/instore/credentials') {
+      return doWrite(req, res, url, {
+        contractId: 'pingpong.instore.credentials',
+        handler: (b) => require('./pingpong-instore-vault').save(ctxBase.owner, b),
+        contextTitle: () => '保存 PingPong 终端收单凭证',
+        contextWhy: () => '商家在收款与结汇页面更新自己的 PingPong 云 MIS 终端付款凭证（密钥加密保存）',
+        contextImpact: () => '仅影响当前商家自己的终端收款通道，不修改其他商家或历史交易'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/instore/pay') {
+      return doWrite(req, res, url, {
+        contractId: 'pingpong.instore.pay',
+        handler: (b) => pingpongInStore.pay(ctxBase.owner, b),
+        refOf: (r) => (r.order ? r.order.merchantTransactionId : null),
+        contextTitle: (b) => 'PingPong 终端收款：' + (b.merchantTransactionId || '新建'),
+        contextWhy: (b) => '商家发起 PingPong 云 MIS 终端收款（' + (b.amount || '') + ' ' + (b.currency || '') + '，' + (b.paymentMethod || '') + '）',
+        contextImpact: () => '向 PingPong 官方终端接口发下单请求并保存本地终端交易记录'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/instore/query') {
+      return doWrite(req, res, url, {
+        contractId: 'pingpong.instore.query',
+        handler: (b) => pingpongInStore.query(ctxBase.owner, b),
+        refOf: (r) => (r.order ? r.order.merchantTransactionId : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/instore/refund') {
+      return doWrite(req, res, url, {
+        contractId: 'pingpong.instore.refund',
+        handler: (b) => pingpongInStore.refund(ctxBase.owner, b),
+        refOf: (r) => (r.refund ? r.refund.merchantRefundId : null),
+        contextTitle: (b) => 'PingPong 终端退款：' + (b.merchantTransactionId || ''),
+        contextWhy: (b) => '商家发起 PingPong 云 MIS 终端退款（' + (b.amount || '') + ' ' + (b.currency || '') + '）',
+        contextImpact: () => '向 PingPong 官方终端接口发退款请求并记录退款状态'
+      });
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/instore/refund-query') {
+      return doWrite(req, res, url, {
+        contractId: 'pingpong.instore.refundQuery',
+        handler: (b) => pingpongInStore.refundQuery(ctxBase.owner, b),
+        refOf: (r) => (r.refund ? r.refund.merchantRefundId : null)
+      });
+    }
+    if (req.method === 'POST' && p === '/api/settlement/pingpong/instore/cancel') {
+      return doWrite(req, res, url, {
+        contractId: 'pingpong.instore.cancel',
+        handler: (b) => pingpongInStore.cancel(ctxBase.owner, b),
+        refOf: (r) => (r.order ? r.order.merchantTransactionId : null),
+        contextTitle: (b) => 'PingPong 终端取消：' + (b.merchantTransactionId || ''),
+        contextWhy: () => '商家取消一笔 PingPong 云 MIS 终端订单',
+        contextImpact: () => '向 PingPong 官方终端接口发取消请求并记录 cancelStatus'
+      });
     }
 
     // ============================================================
