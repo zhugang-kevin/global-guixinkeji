@@ -68,7 +68,7 @@ function statusView(owner, shop) {
     currentPeriodEnd: entitled ? rec.currentPeriodEnd : null,
     trialStartedAt: entitled ? rec.trialStartedAt || null : null,
     trialEndsAt: entitled ? rec.trialEndsAt : null,
-    subscriptionCreatedAt: rec.subscriptionCreatedAt || null,
+    subscriptionCreatedAt: entitled ? rec.subscriptionCreatedAt || null : null,
     cancelAtEndOfCycle: entitled && rec.cancelAtEndOfCycle === true,
     pendingChange: entitled && rec.pendingChange === true,
     noCharge: entitled && rec.noCharge === true,
@@ -134,11 +134,7 @@ async function verifyActiveSubscription(owner, shopDomain, opts = {}) {
     }
     const now = Date.now();
     const until = Math.min(now + MAX_AGE, Date.parse(contract.currentPeriodEnd) || Infinity);
-    const previousRecord = recordOf(shop);
-    const trialStartedAt = contract.status === 'TRIAL'
-      ? (contract.trialStartedAt || (previousRecord && previousRecord.owner === owner && previousRecord.trialStartedAt) || contract.subscriptionCreatedAt || new Date(now).toISOString())
-      : null;
-    updateLocal(owner, shop, { ...contract, trialStartedAt, authority: AUTHORITY, uninstalledAt: null,
+    updateLocal(owner, shop, { ...contract, authority: AUTHORITY, uninstalledAt: null,
       lastVerifiedAt: new Date(now).toISOString(), verifiedUntil: new Date(until).toISOString() });
     const billing = statusView(owner, shop);
     return billing.verified ? { ...billing, billing } : failed();

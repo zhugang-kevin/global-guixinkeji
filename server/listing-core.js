@@ -38,9 +38,12 @@ function normalizeImages(v) {
   if (!Array.isArray(v)) return [];
   return v.slice(0, 20).map(x => ({ url: cleanStr(x && x.url), alt: cleanStr(x && x.alt) })).filter(x => x.url);
 }
-function normalizeVariants(v) {
+function normalizeVariants(v, source) {
   if (!Array.isArray(v)) return [];
-  return v.slice(0, 100).map(x => {
+  // Shopify sends up to 2048 per product by default and may raise that limit.
+  // The smaller manual-input cap must not truncate an already paged import.
+  const imported = source === 'shopify-sync' || source === 'shopify-import';
+  return (imported ? v : v.slice(0, 100)).map(x => {
     const o = x || {};
     return {
       sku: cleanStr(o.sku),
@@ -123,7 +126,7 @@ function add(rec, owner, pack, options) {
     shopifyHandle: cleanStr(rec.shopifyHandle),
     shopifySku: cleanStr(rec.shopifySku),
     shopifyImages: normalizeImages(rec.shopifyImages),
-    shopifyVariants: normalizeVariants(rec.shopifyVariants),
+    shopifyVariants: normalizeVariants(rec.shopifyVariants, options?.merchantEdit ? null : rec.source),
     weightKg: rec.weightKg === undefined || rec.weightKg === '' ? null : Number(rec.weightKg),
     destCountry: rec.destCountry || rec.toCountry || '',
     status: STATUSES.includes(rec.status) ? rec.status : 'draft',
@@ -212,7 +215,7 @@ function update(id, patch, owner, options) {
   if (patch.shopifyHandle !== undefined) r.shopifyHandle = cleanStr(patch.shopifyHandle);
   if (patch.shopifySku !== undefined) r.shopifySku = cleanStr(patch.shopifySku);
   if (patch.shopifyImages !== undefined) r.shopifyImages = normalizeImages(patch.shopifyImages);
-  if (patch.shopifyVariants !== undefined) r.shopifyVariants = normalizeVariants(patch.shopifyVariants);
+  if (patch.shopifyVariants !== undefined) r.shopifyVariants = normalizeVariants(patch.shopifyVariants, options?.merchantEdit ? null : r.source);
   if (patch.destCountry !== undefined) r.destCountry = String(patch.destCountry);
   if (patch.supplyId !== undefined) r.supplyId = String(patch.supplyId);
   if (patch.storeId !== undefined || patch.platform !== undefined) {

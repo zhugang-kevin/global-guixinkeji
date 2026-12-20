@@ -145,6 +145,30 @@ function json(res, code, body, headers) {
   const rr = await client.request('/rate');
   ok(rr.status === 200 && rateHits >= 2, '429 后按 Retry-After 重试成功', { rateHits });
 
+  const schedule = [], waits = [];
+  let calls = 0;
+  const network = createClient({ shopDomain: 'test.myshopify.com', accessToken: 'test', maxRetries: 2,
+    sleep: async ms => waits.push(ms), fetchImpl: async () => {
+      calls++;
+      const [status, json] = schedule.shift();
+      return { status, headers: { get: () => null }, text: async () => JSON.stringify(json) };
+    } });
+  const send = query => network.request('/graphql.json', { method: 'POST', body: JSON.stringify({ query }) });
+  schedule.push([503, {}], [200, { data: {} }]);
+  const uncertain = await send('mutation NewDraft { productCreate { userErrors { message } } }').catch(e => e);
+  ok(uncertain.code === 'SHOPIFY_HTTP_ERROR' && calls === 1, '503 未知写入结果不得自动重复创建草稿');
+  schedule.length = calls = waits.length = 0;
+  const throttled = { errors: [{ extensions: { code: 'THROTTLED' } }],
+    extensions: { cost: { requestedQueryCost: 200, throttleStatus: { currentlyAvailable: 50, restoreRate: 100 } } } };
+  schedule.push([503, {}], [200, throttled], [200, { data: { shop: { name: 'Fixture' } } }]);
+  const resumed = await network.graphql('query Shop { shop { name } }').catch(e => e);
+  ok(resumed.shop?.name === 'Fixture' && calls === 3 && waits[0] >= 500 && waits[1] >= 1500,
+    '只读查询同时支持服务短暂不可用与 HTTP 200 速率限制，按成本恢复速度退避');
+  schedule.length = calls = waits.length = 0;
+  schedule.push([200, throttled], [200, throttled], [200, throttled]);
+  const limited = await network.graphql('query Shop { shop { name } }').catch(e => e);
+  ok(limited.code === 'SHOPIFY_RATE_LIMITED' && calls === 3 && waits.length === 2, '限流重试有上限，最后不空等');
+
   console.log('\n[6] 金额与字段归一化');
   const o = core.normalizeOrder({ id: 1, total_price: '19.90', line_items: [{ price: '9.95', quantity: 2 }] });
   ok(o.totalPrice === '19.90' && o.items[0].price === '9.95' && o.items[0].quantity === 2, '金额保留字符串，不被浮点污染');

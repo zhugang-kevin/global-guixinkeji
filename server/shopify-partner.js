@@ -33,8 +33,7 @@ async function installation(client, shop) {
   if (!/^gid:\/\/shopify\/Shop\/\d+$/.test(shopId) || keyOf(admin.data.shop.myshopifyDomain) !== shop ||
       !/^gid:\/\/shopify\/App\/\d+$/.test(appId) || (config.appId && config.appId !== appId)) return null;
   const subs = admin?.data?.currentAppInstallation?.activeSubscriptions;
-  const created = Array.isArray(subs) && subs[0] && Number.isFinite(Date.parse(subs[0].createdAt)) ? subs[0].createdAt : null;
-  return { shopId, appId, config, subscriptionCreatedAt: created };
+  return { shopId, appId, config, subscriptions: Array.isArray(subs) ? subs : [] };
 }
 
 async function currentContract(client, shop, opts, plan) {
@@ -55,10 +54,10 @@ async function currentContract(client, shop, opts, plan) {
   if (!res.ok) return null;
   const data = await res.json();
   if (!data || data.errors?.length) return null;
-  return parseContract(data, shop, shopId, appId, plan, target.subscriptionCreatedAt);
+  return parseContract(data, shop, shopId, appId, plan, target.subscriptions);
 }
 
-function parseContract(data, shop, shopId, appId, plan, subscriptionCreatedAt) {
+function parseContract(data, shop, shopId, appId, plan, subscriptions) {
   const sub = data.data?.activeSubscription;
   if (sub === null) return { status: 'NONE', subscriptionId: null, currentPeriodEnd: null, trialEndsAt: null,
     trialStartedAt: null, subscriptionCreatedAt: null,
@@ -71,7 +70,13 @@ function parseContract(data, shop, shopId, appId, plan, subscriptionCreatedAt) {
   const trial = sub.currentBillingCycle === null && Date.parse(sub.trialEndsAt) > Date.now();
   const end = trial ? sub.trialEndsAt : sub.currentBillingCycle?.endTime;
   if (!(Date.parse(end) > Date.now()) || (!trial && !(Date.parse(sub.currentBillingCycle.startTime) <= Date.now()))) return null;
-  const created = Number.isFinite(Date.parse(subscriptionCreatedAt)) ? subscriptionCreatedAt : null;
+  // Admin can show the next charge (or no charge) while Partner still grants
+  // access. Never infer a trial start from array order, prior installs or now.
+  const legacyId = sub.legacySubscriptionId;
+  const matching = /^gid:\/\/shopify\/AppSubscription\/\d+$/.test(legacyId || '')
+    ? subscriptions.find(entry => entry?.id === legacyId) : null;
+  const created = typeof matching?.createdAt === 'string' && Date.parse(matching.createdAt) <= Date.now()
+    ? matching.createdAt : null;
   return {
     status: trial ? 'TRIAL' : 'ACTIVE', subscriptionId: sub.legacySubscriptionId || null,
     currentPeriodEnd: end, trialEndsAt: trial ? end : null,

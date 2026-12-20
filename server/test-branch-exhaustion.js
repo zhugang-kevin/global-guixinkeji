@@ -796,10 +796,13 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   const bo = { id: 8001, name: '#8001', currency: 'TWD', total_price: '100', financial_status: 'paid', line_items: [{ sku: 'BR-SYNC-1', title: 'Branch Sync Item', quantity: 1, price: '100' }], shipping_address: { name: 'Buyer', address1: '1 Road', city: 'Taipei', country: 'Taiwan', country_code: 'TW' }, customer: { email: 'branch-buyer@example.com' } };
   ok('同步桥创建订单并带客户资料', sync.applyOrder(TENANT, shop, bo).piiMissing === false);
   ok('同步桥更新履约状态', sync.applyOrder(TENANT, shop, Object.assign({}, bo, { fulfillment_status: 'fulfilled' })).action === 'updated');
-  const br1 = sync.applyRefund(TENANT, shop, { id: 1, order_id: 8001, transactions: [{ kind: 'refund', status: 'success', amount: '40' }] });
+  const txn = { kind: 'refund', status: 'success', amount: '40' };
+  ok('无币种的退款等待权威对账，不能占用退款 ID', sync.applyRefund(TENANT, shop, { id: 1, order_id: 8001, transactions: [txn] }).action === 'awaiting-reconciliation');
+  const shopRefund = { id: 1, order_id: 8001, transactions: [{ ...txn, currency: 'TWD' }] };
+  const br1 = sync.applyRefund(TENANT, shop, shopRefund);
   ok('同步桥部分退款', br1.ok && br1.full === false, br1.code);
-  ok('同步桥退款事件幂等', sync.applyRefund(TENANT, shop, { id: 1, order_id: 8001, transactions: [{ kind: 'refund', status: 'success', amount: '40' }] }).action === 'duplicate');
-  ok('同步桥全额退款', sync.applyRefund(TENANT, shop, { id: 2, order_id: 8001, transactions: [{ kind: 'refund', status: 'success', amount: '60' }] }).full === true);
+  ok('同步桥退款事件幂等', sync.applyRefund(TENANT, shop, shopRefund).action === 'duplicate');
+  ok('同步桥全额退款', sync.applyRefund(TENANT, shop, { id: 2, order_id: 8001, transactions: [{ ...txn, currency: 'TWD', amount: '60' }] }).full === true);
   ok('同步桥履约物流事件', sync.applyFulfillment(TENANT, shop, { id: 3, order_id: 8001, status: 'success', shipment_status: 'in_transit', tracking_numbers: ['BR-TRACK'], tracking_urls: ['https://track.example.com'] }).action === 'fulfillment');
   ok('同步桥订单编辑事件', sync.applyOrderEdit(TENANT, shop, { order_edit: { order_id: 8001 } }).action === 'edit-recorded');
   ok('同步桥 orders/paid 分发', sync.applyEvent({ owner: TENANT, shopDomain: shop, topic: 'orders/paid', payload: Object.assign({}, bo, { id: 8002, name: '#8002' }) }).ok === true);

@@ -26,12 +26,22 @@ function createClient(opts) {
   async function request(path, options) {
     const opt = options || {};
     const url = path.startsWith('http') ? path : baseUrl + '/admin/api/' + apiVersion + path;
+    // A 503 after a write does not tell us whether the merchant's change
+    // committed. Only retry ambiguous failures for positively identified reads.
+    const method = String(opt.method || 'GET').toUpperCase();
+    let readOnly = method === 'GET' || method === 'HEAD';
+    if (method === 'POST' && path === '/graphql.json') {
+      try {
+        const query = JSON.parse(opt.body).query || '';
+        readOnly = /^\s*(?:query\b|\{)/.test(query) && !/\bmutation\b/.test(query);
+      } catch (_) { /* Unrecognized payloads are not safe to replay. */ }
+    }
     let lastErr = null;
     let refreshed = false;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-      let res;
+      let res, text;
       try {
         res = await fetchImpl(url, {
           method: opt.method || 'GET',
@@ -44,6 +54,7 @@ function createClient(opts) {
           body: opt.body,
           signal: ctrl.signal,
         });
+        text = await res.text();
       } finally { clearTimeout(timer); }
       if (res.status === 401 && !refreshed && onRefresh) {
         refreshed = true;
@@ -54,16 +65,26 @@ function createClient(opts) {
         err.code = 'SHOPIFY_AUTH_REFRESH_FAILED'; err.status = 401;
         throw err;
       }
-      if (res.status === 429 || res.status === 503) {
-        const retryAfter = Number(res.headers.get('retry-after'));
-        await sleep(Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter * 1000 : core.backoffMs(attempt));
-        lastErr = new Error('Shopify HTTP ' + res.status);
-        lastErr.code = 'SHOPIFY_RATE_LIMITED';
-        continue;
-      }
-      const text = await res.text();
       let json = null;
       try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
+      const throttled = res.status === 200 && readOnly && !json?.data &&
+        Array.isArray(json?.errors) && json.errors.length > 0 &&
+        json.errors.every(error => error.extensions?.code === 'THROTTLED');
+      if (res.status === 429 || (readOnly && res.status === 503) || throttled) {
+        lastErr = new Error('Shopify ' + (throttled ? 'THROTTLED' : 'HTTP ' + res.status));
+        lastErr.code = 'SHOPIFY_RATE_LIMITED';
+        if (attempt === maxRetries) break;
+        const header = res.headers?.get?.('retry-after');
+        const cost = json?.extensions?.cost;
+        const bucket = cost?.throttleStatus;
+        const recovery = ((cost?.requestedQueryCost - bucket?.currentlyAvailable) / bucket?.restoreRate) * 1000;
+        const delay = header != null && header !== '' && Number.isFinite(+header) && +header >= 0
+          ? +header * 1000 : core.backoffMs(attempt);
+        const wait = Math.max(delay, Number.isFinite(recovery) ? Math.ceil(recovery) : 0);
+        if (wait > 30000) break;
+        await sleep(wait);
+        continue;
+      }
       if (res.status < 200 || res.status >= 300) {
         const err = new Error('Shopify HTTP ' + res.status + '，请核对凭证、权限或请求内容');
         err.code = 'SHOPIFY_HTTP_ERROR';

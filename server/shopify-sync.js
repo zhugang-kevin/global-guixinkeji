@@ -67,6 +67,10 @@ function statusOf(shopifyStatus) {
     : (String(shopifyStatus || '').toLowerCase() === 'archived' ? 'archived' : 'draft');
 }
 
+function productId(row) {
+  return String(row.facts?.shopifyProductId || '').replace(/^gid:\/\/shopify\/Product\//, '');
+}
+
 function applyProduct(owner, shopDomain, payload) {
   const p = payload || {};
   const remoteId = String(p.id == null ? '' : p.id);
@@ -77,26 +81,31 @@ function applyProduct(owner, shopDomain, payload) {
   const images = imageMap(p);
   const first = variants[0] || {};
   const list = listingCore.list(owner);
-  const existing = list.find(l => l.storeId === store.id && (
-    (l.facts && String(l.facts.shopifyProductId || '') === remoteId) ||
-    (p.handle && l.shopifyHandle === String(p.handle))
-  ));
+  const existing = list.find(l => l.storeId === store.id && productId(l) === remoteId) ||
+    list.find(l => l.storeId === store.id && !productId(l) && p.handle && l.shopifyHandle === String(p.handle));
+  if (existing?.facts?.shopifyDeletedAt || Date.parse(existing?.facts?.shopifyUpdatedAt) > Date.parse(p.updated_at)) {
+    return { ok: true, action: 'stale', listingId: existing.id };
+  }
+  // A products/update webhook can contain the first 100 variants and only
+  // the GIDs for the remainder. Do not replace a full snapshot with a slice.
+  const partial = Array.isArray(p.variant_gids) && p.variant_gids.length > variants.length;
   const facts = {
     shopifyProductId: remoteId,
     shopifyStatus: String(p.status || ''),
-    shopifyUpdatedAt: String(p.updated_at || ''),
+    shopifyUpdatedAt: String(p.updated_at || existing?.facts?.shopifyUpdatedAt || ''),
+    inventoryIncomplete: partial || (!Array.isArray(p.variants) && existing?.facts?.inventoryIncomplete === true),
     shopifyImportedAt: new Date().toISOString()
   };
   if (existing) {
     if (existing.source === 'shopify-import' || existing.source === 'shopify-sync') {
       const patch = {
         title: p.title || existing.title,
-        desc: htmlToText(p.body_html || existing.desc),
+        desc: p.body_html == null ? existing.desc : htmlToText(p.body_html),
         tags: p.tags == null ? existing.tags : tagsOf(p.tags),
-        status: statusOf(p.status),
+        status: p.status ? statusOf(p.status) : existing.status,
         shopifyHandle: String(p.handle || existing.shopifyHandle || ''),
         shopifySku: first.sku || existing.shopifySku || '',
-        shopifyVariants: Array.isArray(p.variants) ? variants : existing.shopifyVariants,
+        shopifyVariants: Array.isArray(p.variants) && !partial ? variants : existing.shopifyVariants,
         shopifyImages: Array.isArray(p.images) ? images : existing.shopifyImages,
         facts
       };
@@ -130,7 +139,7 @@ function applyProductDelete(owner, shopDomain, payload) {
   const store = findStore(owner, shopDomain);
   if (!store || !remoteId) return { ok: false, code: 'SHOPIFY_STORE_OR_ID_REQUIRED' };
   const existing = listingCore.list(owner).find(l =>
-    l.storeId === store.id && l.facts && String(l.facts.shopifyProductId || '') === remoteId
+    l.storeId === store.id && productId(l) === remoteId
   );
   if (!existing) return { ok: true, action: 'missing' };
   if (existing.source !== 'shopify-import' && existing.source !== 'shopify-sync') {
@@ -186,7 +195,8 @@ function applyOrder(owner, shopDomain, payload) {
   const qty = Math.max(1, lineItems.reduce((a, li) => a + (Number(li.quantity) || 0), 0));
   // The ledger holds realized orders. A subsequent orders/paid event imports
   // an authorization or pending payment once Shopify actually captures it.
-  if (!o.cancelled_at && ['pending', 'authorized', 'partially_paid', 'expired'].includes(String(o.financial_status || '').toLowerCase())) {
+  const payment = String(o.financial_status || '').trim().toLowerCase();
+  if (!o.cancelled_at && !['paid', 'partially_refunded', 'refunded', 'voided'].includes(payment)) {
     return { ok: true, action: 'awaiting-payment' };
   }
   const amount = o.total_price == null || o.total_price === '' ? NaN : Number(o.total_price);
@@ -282,10 +292,15 @@ function applyRefund(owner, shopDomain, payload) {
   const refundId = String(r.refundId || '');
   const refundIds = Array.isArray(order.refundIds) ? order.refundIds : [];
   if (refundId && refundIds.includes(refundId)) return { ok: true, action: 'duplicate', orderNo: order.orderNo };
-  const amount = Number(r.amount) || 0;
-  const refunded = Math.round(((Number(order.refundedAmount) || 0) + amount) * 100) / 100;
-  const gross = Number(order.amountUsd) || 0;
-  const full = gross > 0 && refunded >= gross - 0.01;
+  // Unknown/failed or cross-currency events cannot provide a reliable delta.
+  // The next GraphQL snapshot supplies the authoritative total and refund IDs.
+  if (!refundId || !(r.amount > 0) || !r.currency || r.currency !== String(order.currency || '').toUpperCase()) {
+    return { ok: true, action: 'awaiting-reconciliation', orderNo: order.orderNo };
+  }
+  const units = Math.round((Number(order.refundedAmount) || 0) * 10000) + Math.round(r.amount * 10000);
+  const refunded = units / 10000;
+  const gross = Math.round(Number(order.amountUsd) * 10000);
+  const full = gross > 0 && units >= gross;
   const patch = {
     refundedAmount: refunded,
     refundStatus: full ? 'full' : 'partial',

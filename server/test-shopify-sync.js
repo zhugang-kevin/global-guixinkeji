@@ -78,6 +78,27 @@ const ok = (c, n, d) => {
   ok(r3.ok && r3.action === 'remote-only', '本地人工商品不被远端覆盖', r3);
   ok(L3.title === 'Local title', '本地标题保持不变', L3.title);
 
+  const variants = Array.from({ length: 2048 }, (_, i) => ({ sku: 'ITEM-' + i, price: '3.00', inventory_quantity: 1 }));
+  const many = sync.applyProduct(owner, shop, { ...product, id: 9, handle: 'many', variants });
+  const stored = () => listing.get(many.listingId, owner);
+  ok(many.ok && stored().shopifyVariants.length === 2048 && stored().shopifyVariants[2047].sku === 'ITEM-2047',
+    'GraphQL 翻页后库存保留默认上限 2048 个规格，不在落盘时截断为 100');
+  const changed = { ...product, id: 9, handle: 'many-new', updated_at: '2026-11-26T00:00:00Z',
+    title: 'Updated title', variants: variants.slice(0, 105), body_html: '' };
+  sync.applyProduct(owner, shop, changed);
+  ok(stored().shopifyVariants.length === 105 && stored().desc === '', '规格变更及清空描述后数据与 Shopify 一致');
+  sync.applyProduct(owner, shop, { ...product, id: 9, handle: 'many-new' });
+  ok(stored().title === 'Updated title' && stored().shopifyVariants.length === 105, '迟到的商品事件不能回滚新版库存');
+  sync.applyProduct(owner, shop, { ...changed, updated_at: '2026-11-27T00:00:00Z',
+    variant_gids: variants.map((_, i) => ({ admin_graphql_api_id: 'gid://shopify/ProductVariant/' + i })),
+    variants: variants.slice(0, 100) });
+  ok(stored().shopifyVariants.length === 105 && stored().facts.inventoryIncomplete === true, '大商品截断通知不覆盖完整规格或声称库存准确');
+  sync.applyProduct(owner, shop, { ...changed, updated_at: '2026-11-27T00:00:00Z', variants });
+  ok(stored().shopifyVariants.length === 2048 && !stored().facts.inventoryIncomplete, '同一时间戳的完整对账可恢复库存');
+  sync.applyProductDelete(owner, shop, { id: 9 });
+  sync.applyProduct(owner, shop, changed);
+  ok(stored().status === 'archived' && stored().facts.shopifyDeletedAt, '已删除的商品不被滞后快照复活');
+
   const del = sync.applyProductDelete(owner, shop, { id: 1 });
   ok(del.ok && del.action === 'archived', '远端删除后标记归档', del);
   ok(listing.get(imported.listing.id, owner).status === 'archived', '商品状态已归档', listing.get(imported.listing.id, owner).status);
@@ -140,6 +161,31 @@ const ok = (c, n, d) => {
   const noPii = sync.applyOrder(owner, shop, Object.assign({}, order, { id: 103, name: '#1004', shipping_address: null, customer: { email: '' } }));
   const O4 = nodes.listOrders(owner).find(x => x.orderNo === noPii.orderNo);
   ok(noPii.ok && noPii.piiMissing === true && O4.piiMissing === true, '缺邮箱/地址的订单明确标记客户资料缺失', noPii);
+
+  // The shop currency can differ from the buyer currency. Never convert by
+  // guessing, cancel an order one cent early or consume a failed refund ID.
+  const cents = sync.applyOrder(owner, shop, { ...order, id: 104, name: '#1005', currency: 'USD', total_price: '10.00' });
+  const refund = (id, tx, extras = {}) => sync.applyRefund(owner, shop, {
+    id, order_id: 104, transactions: [{ kind: 'refund', status: 'success', currency: 'USD', ...tx }], ...extras
+  });
+  const centsRow = () => nodes.getOrder(cents.orderNo, owner);
+  refund(600, { status: 'failure', amount: '10.00' }, { amount: '10.00' });
+  ok(centsRow().refundedAmount === 0 && !centsRow().refundIds.includes('600'), '失败退款不使用原始金额、不占用成功编号');
+  refund(601, { currency: 'EUR', amount: '8.50' });
+  ok(centsRow().refundedAmount === 0 && !centsRow().refundIds.includes('601'), '不得将买家外币退款直接冲减店铺美元');
+  refund(600, { currency: 'EUR', amount: '8.50', amount_set: { shop_money: { amount: '9.99', currency_code: 'USD' } } });
+  ok(centsRow().refundedAmount === 9.99 && centsRow().refundStatus === 'partial' && centsRow().status === 'paid',
+    '按店铺币种退款，仍差一美分不能标记全退');
+  refund(602, { amount: '0.01' });
+  ok(centsRow().refundStatus === 'full' && centsRow().refundedAmount === 10, '最后一美分到账才全退');
+  const dinar = sync.applyOrder(owner, shop, { ...order, id: 105, name: '#1006', currency: 'KWD', total_price: '1.235' });
+  sync.applyRefund(owner, shop, { id: 603, order_id: 105,
+    transactions: [{ kind: 'refund', status: 'success', currency: 'KWD', amount: '0.111' }] });
+  const tally = stores.overview(owner, { storeId: store.id });
+  ok(nodes.getOrder(dinar.orderNo, owner).refundedAmount === 0.111 && tally.total.netByCurrency.KWD === 1.124 &&
+    tally.total.salesByCurrency.KWD === 1.235, '保留三位小数货币的成交和退款精度');
+  sync.applyOrder(owner, shop, { ...order, id: 106, name: '#1007', financial_status: null });
+  ok(!nodes.listOrders(owner).some(o => o.externalId === '106' && o.status === 'paid'), '付款状态缺失不得算作已付订单');
 
   const missing = sync.applyProduct(owner, 'missing.myshopify.com', product);
   ok(!missing.ok && missing.code === 'SHOPIFY_STORE_REQUIRED', '未登记店铺时明确拒绝', missing);

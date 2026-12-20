@@ -103,7 +103,8 @@ async function run({ httpReq, goodToken, SHOP, ok, fakeCaptured: log, setPlan })
   await until(() => el('plan'), 'hosted plan');
   click('plan');
   ok(navigation?.dest === '_top' && /\/charges\/guixin-connector\/pricing_plans$/.test(navigation.url) &&
-    content().includes('$5.00') && !el('sync'), '未订阅时 App Bridge 顶层导航，不露出业务操作');
+    content().includes('$5.00') && content().includes('180 days') && !/ends 30 days later/.test(content()) &&
+    !el('sync'), '未订阅时仅顶层跳转，告知剩余试用天数可能折算');
   setPlan(true);
   click('retry');
   await until(() => el('sync') && detail?.body?.total?.orders === 1 && content().includes('Linen bag'), 'first sync');
@@ -116,9 +117,12 @@ async function run({ httpReq, goodToken, SHOP, ok, fakeCaptured: log, setPlan })
   ok(plans.status === 403, 'Shopify 用户不进入 GLOBAL 套餐体系');
   ok(!!el('cancelPlan') && !!el('reviewApp') && /Unsubscribe|取消订阅/i.test(content()) &&
     /Manage or uninstall in Shopify|在 Shopify 管理或卸载/.test(content()) &&
-    script.raw.includes('settings/apps/app_installations/app/guixin-connector'), '订阅提供管理/取消入口、评价按钮和 Shopify 卸载管理链接');
+    script.raw.includes('settings/apps') && !script.raw.includes('app_installations/app/guixin-connector'), '订阅管理与卸载使用 Shopify 的应用设置入口');
   click('cancelPlan');
-  ok(navigation?.dest === '_top' && /\/charges\/guixin-connector\/pricing_plans$/.test(navigation.url), '取消订阅在 Shopify 托管套餐页处理');
+  ok(el('openSettings') && /Settings.*Apps/.test(content()),
+    '先解释取消流程，不把套餐选择页面误当成取消确认');
+  if (el('openSettings')) click('openSettings');
+  ok(navigation?.dest === '_top' && navigation.url.endsWith('/settings/apps'), '订阅取消跳转本店应用设置，不重新购买');
   const reviewBefore = log.reviews || 0;
   click('reviewApp');
   await until(() => el('reviewApp') && content().includes('Review window opened'), 'review prompt');
@@ -151,6 +155,12 @@ async function run({ httpReq, goodToken, SHOP, ok, fakeCaptured: log, setPlan })
   ok(log.product?.status === 'DRAFT' && log.product?.seo?.title === 'Blue bag' && log.products === 1 &&
     navigation.url.endsWith('/products/49'), '商品草稿与 SEO 写入并跳转 Shopify，未发布');
   ok(log.media?.[0].originalSource === 'https://images.example.org/bag.jpg' && log.media[0].mediaContentType === 'IMAGE', '商家提供的主图随商品草稿发送');
+  el('title').value = 'Changed title';
+  el('title').dispatchEvent({ type: 'input' });
+  ok(el('review')?.hidden && el('received')?.hidden && !el('push')?.disabled, '编辑后的新草稿不能显示旧回执或误导已发送');
+  el('title').value = 'Blue bag';
+  el('title').dispatchEvent({ type: 'input' });
+  ok(el('review') && !el('review').hidden && el('push').disabled, '恢复原内容后回执可用，不重复发送');
   const again = await httpReq('POST', '/api/copy/push-draft', {
     type: 'product', shop: SHOP, fields: saved.body.drafts.product.output
   }, token);
@@ -169,6 +179,13 @@ async function run({ httpReq, goodToken, SHOP, ok, fakeCaptured: log, setPlan })
     el('photo').files = [{ type: 'image/png', name: 'private.png', size: 68 }];
     el('photo').dispatchEvent({ type: 'change' });
     await until(() => !el('push').disabled, 'photo selected');
+    el('photo').files = [{ type: 'application/pdf', name: 'wrong.pdf', size: 68 }];
+    el('photo').dispatchEvent({ type: 'change' });
+    await until(() => !el('push').disabled, 'invalid replacement');
+    ok(!el('clearPhoto') && /4 MB/.test(content()), '错误替换图片后不能把上张商品图误传给新草稿');
+    el('photo').files = [{ type: 'image/png', name: 'private.png', size: 68 }];
+    el('photo').dispatchEvent({ type: 'change' });
+    await until(() => !el('push').disabled, 'replace accepted');
     click('push');
     await until(() => log.products === 2 && el('review') && !el('review').disabled, 'photo upload');
     ok(log.staged?.resource === 'IMAGE' && log.staged.filename !== 'private.png' && log.uploaded &&

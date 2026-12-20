@@ -100,14 +100,21 @@ function normalizeOrder(raw) {
 function normalizeRefund(raw) {
   const r = raw || {};
   const txs = Array.isArray(r.transactions) ? r.transactions : [];
-  const amount = txs
-    .filter(t => String(t.kind || '') === 'refund' && String(t.status || '') === 'success')
-    .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+  // A Shopify refund can contain failed authorizations and successful
+  // transactions in the buyer's currency. Only combine settled shop money.
+  const settled = txs.filter(t => t?.kind === 'refund' && t.status === 'success');
+  const amounts = txs.length ? settled.map(t => {
+    const shop = t.amount_set?.shop_money;
+    return shop ? { amount: shop.amount, currency: shop.currency_code } : t;
+  }) : [r];
+  const currencies = new Set(amounts.map(t => trim(t.currency || r.currency).toUpperCase()));
+  const valid = currencies.size === 1 && amounts.every(t => money(t.amount) !== null);
+  const units = valid ? amounts.reduce((sum, t) => sum + Math.round(Number(t.amount) * 10000), 0) : 0;
   return {
     refundId: String(r.id == null ? '' : r.id),
     orderId: String(r.order_id == null ? '' : r.order_id),
-    amount: Math.round((amount || Number(r.amount) || 0) * 100) / 100,
-    currency: trim(r.currency || (txs[0] && txs[0].currency)) || null,
+    amount: Number.isSafeInteger(units) ? units / 10000 : 0,
+    currency: valid ? [...currencies][0] || null : null,
     createdAt: trim(r.created_at) || null,
   };
 }

@@ -221,7 +221,7 @@ function sumByCurrency(orders, field) {
   for (const o of orders || []) {
     const cur = String(o.currency || 'USD').toUpperCase();
     const n = Number(o[field || 'amountUsd']) || 0;
-    out[cur] = Math.round(((out[cur] || 0) + n) * 100) / 100;
+    out[cur] = Math.round(((out[cur] || 0) + n) * 10000) / 10000;
   }
   return out;
 }
@@ -245,7 +245,7 @@ function statsFor(storeId, owner) {
   const refundedByCurrency = sumByCurrency(live, 'refundedAmount');
   const netByCurrency = {};
   for (const cur of new Set(Object.keys(salesByCurrency).concat(Object.keys(refundedByCurrency)))) {
-    netByCurrency[cur] = Math.round(((salesByCurrency[cur] || 0) - (refundedByCurrency[cur] || 0)) * 100) / 100;
+    netByCurrency[cur] = Math.round(((salesByCurrency[cur] || 0) - (refundedByCurrency[cur] || 0)) * 10000) / 10000;
   }
   return {
     productCount: products.length,
@@ -307,8 +307,8 @@ function overview(owner, filter) {
     const cur = salesByListing[o.listingId] || { qty: 0, byCurrency: {}, refundedByCurrency: {} };
     const currency = String(o.currency || 'USD').toUpperCase();
     cur.qty += Number(o.qty) || 0;
-    cur.byCurrency[currency] = Math.round(((cur.byCurrency[currency] || 0) + (Number(o.amountUsd) || 0)) * 100) / 100;
-    cur.refundedByCurrency[currency] = Math.round(((cur.refundedByCurrency[currency] || 0) + (Number(o.refundedAmount) || 0)) * 100) / 100;
+    cur.byCurrency[currency] = Math.round(((cur.byCurrency[currency] || 0) + (Number(o.amountUsd) || 0)) * 10000) / 10000;
+    cur.refundedByCurrency[currency] = Math.round(((cur.refundedByCurrency[currency] || 0) + (Number(o.refundedAmount) || 0)) * 10000) / 10000;
     salesByListing[o.listingId] = cur;
   }
 
@@ -324,7 +324,7 @@ function overview(owner, filter) {
     const sale = salesByListing[p.id] || { qty: 0, byCurrency: {}, refundedByCurrency: {} };
     const netByCurrency = {};
     for (const cur of new Set(Object.keys(sale.byCurrency || {}).concat(Object.keys(sale.refundedByCurrency || {})))) {
-      netByCurrency[cur] = Math.round(((sale.byCurrency[cur] || 0) - (sale.refundedByCurrency[cur] || 0)) * 100) / 100;
+      netByCurrency[cur] = Math.round(((sale.byCurrency[cur] || 0) - (sale.refundedByCurrency[cur] || 0)) * 10000) / 10000;
     }
     return Object.assign({}, p, {
       storeName: st ? st.name : '',
@@ -374,7 +374,7 @@ function overview(owner, filter) {
   const totalRefundedByCurrency = sumByCurrency(liveOrders, 'refundedAmount');
   const totalNetByCurrency = {};
   for (const cur of new Set(Object.keys(totalSalesByCurrency).concat(Object.keys(totalRefundedByCurrency)))) {
-    totalNetByCurrency[cur] = Math.round(((totalSalesByCurrency[cur] || 0) - (totalRefundedByCurrency[cur] || 0)) * 100) / 100;
+    totalNetByCurrency[cur] = Math.round(((totalSalesByCurrency[cur] || 0) - (totalRefundedByCurrency[cur] || 0)) * 10000) / 10000;
   }
   return {
     ok: true,

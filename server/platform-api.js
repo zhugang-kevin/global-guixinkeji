@@ -682,7 +682,7 @@ const requestHandler = async (req, res) => {
       }
       if (!billing.entitled) return send(res, 402, {
         ok: false, code: 'PAYMENT_REQUIRED', billing,
-        msg: '请在 Shopify 确认套餐，30 天免费试用后每 30 天 5.00 美元。'
+        msg: '请在 Shopify 确认套餐，每 30 天 5.00 美元。符合条件的店铺可享试用，剩余天数以 Shopify 为准。'
       });
     }
 
@@ -690,7 +690,7 @@ const requestHandler = async (req, res) => {
       return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '请在 Shopify 应用内使用店铺工作台。' });
     }
     // ---- 探活（桌面端启动即用；含运行时关键指标） ----
-    if (req.method === 'GET' && p === '/health') {
+    if ((req.method === 'GET' && p === '/health') || (req.method === 'HEAD' && p === '/health')) {
       return send(res, 200, {
         ok: true, service: 'platform-api', version: PLATFORM_VERSION, ts: new Date().toISOString(),
         uptimeMs: Date.now() - STARTED_AT,
@@ -822,7 +822,7 @@ const requestHandler = async (req, res) => {
         if (req.method === 'HEAD') res.end(); else res.end(out);
         return;
       }
-      if (req.method === 'GET' && (p === '/shopify/app' || p === '/shopify/app/')) {
+      if (p === '/shopify/app' || p === '/shopify/app/') {
         try {
           const cfg = shopifyOAuth.config();
           const html = shopifyEmbeddedPage.render(null, { apiKey: cfg.clientId });
@@ -2608,14 +2608,19 @@ const requestHandler = async (req, res) => {
       });
       if (embeddedSession) {
         const conn = shopifyService.status(ctxBase.owner).connections.find(c => c.shopDomain === embeddedSession.shopifyShop);
+        const products = out.products.filter(p => !p.facts?.shopifyDeletedAt);
         return send(res, 200, {
-          ok: true, total: out.total,
+          ok: true, total: { ...out.total, products: products.length },
           connection: {
             webhooksReady: !!conn?.webhooksReady, lastSyncAt: conn?.lastSyncAt || null,
             syncFailed: !!conn?.lastError, locationReady: !!bound.shopifyLocationId, channelReady: !!bound.shopifyPublicationId
           },
-          products: out.products.map(({ title, desc, shopifyVariants, shopifyImages, facts, status }) =>
-            ({ title, desc, shopifyVariants, shopifyImages, shopifyProductId: facts?.shopifyProductId, status })),
+          products: products.map(({ title, desc, shopifyVariants, shopifyImages, facts, status }) => ({
+            title, desc, status, shopifyImages: shopifyImages?.slice(0, 1),
+            shopifyProductId: String(facts?.shopifyProductId || '').replace(/^gid:\/\/shopify\/Product\//, ''),
+            inventoryIncomplete: !!facts?.inventoryIncomplete,
+            shopifyVariants: facts?.inventoryIncomplete ? [] : shopifyVariants?.map(({ inventoryQuantity }) => ({ inventoryQuantity }))
+          })),
           orders: out.orders.map(({ externalId, currency, amountUsd, refundedAmount, refundStatus, fulfillmentStatus, status }) =>
             ({ externalId, currency, amount: amountUsd, refundedAmount, refundStatus, fulfillmentStatus, status }))
         });

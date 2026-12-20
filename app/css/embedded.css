@@ -22,7 +22,9 @@ h3 { font-size: 1rem; }
 p { margin: 8px 0 14px; color: var(--sub); }
 small { display: block; color: var(--sub); font-size: 0.9rem; }
 nav, footer { margin: 20px 0; }
-footer.row { gap: 24px; }
+footer.row { gap: 14px 24px; justify-content: space-between; }
+footer a { display: inline-flex; align-items: center; min-height: 36px; }
+[hidden] { display: none !important; }
 a { color: #005bd3; text-underline-offset: 3px; }
 button, input, textarea, select { color: inherit; font: inherit; background: white; border: 1px solid #b4b9bd; border-radius: 8px; }
 button { cursor: pointer; min-height: 36px; padding: 7px 14px; font-weight: 600; box-shadow: 0 1px 2px #00000010; }
@@ -48,6 +50,8 @@ progress[max="3"][value="3"]::-webkit-progress-value, progress.ready::-webkit-pr
 .stats { display: grid; grid-template-columns: 1fr 1fr 2fr; border-top: 1px solid var(--line); margin: 18px 0 8px; gap: 16px; padding-top: 16px; }
 .stats span { color: var(--sub); }
 .stats strong { font-variant-numeric: tabular-nums; font-size: 1.55rem; display: block; letter-spacing: -.02em; }
+.stats.billing { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats.billing strong { font-size: 1.05rem; line-height: 1.45; margin-top: 5px; }
 .notice { margin: 14px 0; border-radius: 9px; color: #084b36; background: #e2f6ec; padding: 12px 14px; }
 .warn { background: #fff1d5; color: #6f4204; }
 ul { padding: 0; margin-top: 12px; }
@@ -69,5 +73,9 @@ textarea { resize: vertical; }
   li .grow { flex-basis: calc(100% - 56px); }
   .stats { grid-template-columns: 1fr 1fr; }
   .stats div:last-child { grid-column: 1/-1; }
+  .stats.billing { grid-template-columns: 1fr; gap: 12px; }
+  .stats.billing strong { margin-top: 0; }
+  footer a { min-height: 44px; }
+  #subscriptionPolicy .row, #subscriptionPolicy button { width: 100%; }
   .editor .row button { flex: 1 1 auto; }
 }

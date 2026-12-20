@@ -9,7 +9,7 @@ function render(_indexHtml, opts) {
   const o = opts || {};
   const apiKey = String(o.apiKey || '').trim();
   if (!apiKey) throw new Error('SHOPIFY_API_KEY_REQUIRED');
-  const version = escapeAttr(o.version || 'connector8');
+  const version = escapeAttr(o.version || 'connector10');
   const headTags = '<meta name="shopify-api-key" content="' + escapeAttr(apiKey) + '">' +
     '<meta name="referrer" content="no-referrer">' +
     '<base href="/">' +
