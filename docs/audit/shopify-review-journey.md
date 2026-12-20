@@ -180,3 +180,20 @@
 - 生产部署：提交 `722f476` 已推送；生产备份 `deploy-backups/pre-platform-services-20261220174203-existing.tgz`；16 个文件本地与生产 SHA-256 全部一致（`HASH_MATCH_16_16`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220platformservices1`；未登录访问 `/api/admin/services/overview`、`/api/settlement/pingpong/reconciliation`、`/api/customs/guide` 均返回 401；生产已有 `server/data/carrier_integrations.json` 予以保留、未被部署覆盖。
 - 补充部署：提交 `2db01d2` 已推送（商家自助导入 PingPong 对账单权限/可见性修复）；生产备份 `deploy-backups/pre-pingpong-import-20261220175041-existing.tgz`；9 个文件本地与生产 SHA-256 全部一致（`HASH_MATCH_9_9`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220platformservices2`；`server/data/carrier_integrations.json` 保留未覆盖。
 - 外部边界（不冒充完成）：PingPong 在线收银台、GMC 串口、订阅/Tokenization/争议与自动 SFTP 对账拉取尚未接入，需官方凭据/开通或另行接入；PingPong SFTP 需先按官方指南申请开通；单一窗口实际自动申报仍需企业资质、电子口岸卡介质/数字证书与所在地电子口岸或报关行网关联调，未配置时仅导出清单与人工录入官方回执。
+
+### 9. 主题设计体系升级：Signal Grid 2.0 与全链路电商 UX（2026-12-20）
+
+- 公开资料核对：读取 Shopify 官方设计页、Shopify Theme Store、Shrine、Qualimero、Sledge 与 MotionSites.ai 公开页面正文，提炼 15 条设计原则与页面模式，沉淀到 `docs/specs/theme-design-principles-2026.md`，并更新 `docs/specs/3c-brand-v1.md` 与 `docs/architecture/platform-current.md`。ThemeForest 页面返回 403 / 人机验证，未绕过验证，仅作为二手背景资料。
+- `shopify-3c-v1` 从骨架升级为 Signal Grid 2.0（0.4.0）：
+  - 重写 `assets/theme.css`：深石墨夜间场 + 可配置主色派生高光 + 64px 网格、展示级大标题、等宽规格排版、深/浅场交替；保留焦点环、减少动画、RTL、移动断点。
+  - 首页：重写 `main-hero`（支持真实 featured_product / hero_image / 事实 rail），新增 `editorial-story`、`collection-showcase`、`compatibility-band`，保留并升级价值主张、精选集合与 FAQ。
+  - 商品发现：商品卡支持悬停第二图、srcset、划线价、单规格真实快速加购与多规格选择入口；集合页加入真实 `collection.filters`、`sort_by` 与移动筛选开关。
+  - 商品页：主图图库+缩略图切换、规格高亮、更多 metafields 规格行、政策链接、移动端吸底加购。
+  - 搜索/购物车：Header 搜索面板；新增 `sections/cart-drawer.liquid` 与原生 `/cart.js`、`/cart/add.js`、`/cart/change.js` 抽屉购物车、Toast、渐进增强回退。
+  - 无障碍与性能：`data-reveal` 仅在 JS 生效后启用（无 JS 保持可见）、Esc/焦点返回/aria 展开状态、响应式图片首屏高优先级与懒加载、无第三方库。
+- 验证与部署：
+  - `shopify theme check --path shopify-3c-v1`：**34 files inspected, no offenses**。
+  - `server/test-3c-theme-skeleton.js`：**79 / 0**；完整 `cd server && npm test` 退出码 **0**。
+  - 本地 Chrome 静态预览：1440 桌面与 512 移动断点截图检查，修复移动网格 min-width 溢出，无横向滚动/无脚本错误。
+  - 提交 `7a5dd2c` 已推送；生产 `/opt/guixin-global/shopify-3c-v1`、设计规范与相关服务文件已同步，主题 37 个文件 SHA-256 全部一致（`THEME_HASH_MATCH_37_FILES`），备份 `deploy-backups/pre-theme-signal-20261220221049-existing.tgz`，`guixin-global` active，公网 `/health` 200。
+- 边界：以上为本地与服务端主题包交付验证；未在未获明确发布授权与回滚锚点前上传/替换 Shopify 线上 MAIN 主题，真实店铺预览验收仍需店铺授权后执行。
