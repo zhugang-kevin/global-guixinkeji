@@ -25,6 +25,7 @@ const customs = require('./customs-core');
 const logistics = require('./logistics-core');
 const yunexpressApi = require('./yunexpress-api');
 const carrierIntegrations = require('./carrier-integrations');
+const platformServiceCatalog = require('./platform-service-catalog');
 const listing = require('./listing-core');
 const catalogImport = require('./catalog-import');
 const review = require('./review-core');
@@ -3061,6 +3062,15 @@ const requestHandler = async (req, res) => {
     if (req.method === 'GET' && p === '/api/settlement/pingpong/instore/credentials') {
       return send(res, 200, require('./pingpong-instore-vault').getMasked(ctxBase.owner));
     }
+    if (req.method === 'GET' && p === '/api/settlement/pingpong/reconciliation') {
+      return send(res, 200, {
+        ok: true, guide: platformServiceCatalog.PINGPONG.reconciliation,
+        services: platformServiceCatalog.PINGPONG.services,
+        officialLinks: platformServiceCatalog.PINGPONG.officialLinks,
+        sftpConfigured: false, autoPullAvailable: false,
+        note: '官方对账单通过 SFTP 服务提供；当前系统尚未配置 SFTP 账号与私钥，自动拉取未开通，请使用表格导入对账。'
+      });
+    }
     if (req.method === 'POST' && p === '/api/settlement/pingpong/instore/credentials') {
       return doWrite(req, res, url, {
         contractId: 'pingpong.instore.credentials',
@@ -3187,6 +3197,9 @@ const requestHandler = async (req, res) => {
     if (req.method === 'GET' && p === '/api/customs/adapter') {
       return send(res, 200, customs.adapterStatus());
     }
+    if (req.method === 'GET' && p === '/api/customs/guide') {
+      return send(res, 200, { ok: true, guide: platformServiceCatalog.SINGLE_WINDOW, adapter: customs.adapterStatus() });
+    }
     if (req.method === 'GET' && p === '/api/customs/manifest') {
       const out = customs.generateManifest(url.searchParams.get('id') || url.searchParams.get('batchNo'), scope);
       return send(res, out.ok ? 200 : statusFor(out), out);
@@ -3300,6 +3313,32 @@ const requestHandler = async (req, res) => {
       const sa = auth.requireSuperAdmin(getToken(req));
       if (!sa.ok) return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只有平台负责人可以查看平台物流通道配置' });
       return send(res, 200, carrierIntegrations.listMasked());
+    }
+    if (req.method === 'GET' && p === '/api/admin/services/overview') {
+      const sa = auth.requireSuperAdmin(getToken(req));
+      if (!sa.ok) return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只有平台负责人可以查看平台服务总览' });
+      const cusAll = customs.list('*');
+      const cusByStatus = { draft: 0, submitted: 0, released: 0 };
+      for (const b of cusAll) { const st = String((b && b.status) || 'draft'); if (cusByStatus[st] === undefined) cusByStatus[st] = 0; cusByStatus[st]++; }
+      const carriers = carrierIntegrations.listMasked();
+      return send(res, 200, {
+        ok: true, updatedAt: platformServiceCatalog.UPDATED_AT,
+        logistics: { providers: carriers.providers || [] },
+        pingpong: {
+          stats: pingpongInStore.platformStats(),
+          services: platformServiceCatalog.PINGPONG.services,
+          reconciliation: platformServiceCatalog.PINGPONG.reconciliation,
+          officialLinks: platformServiceCatalog.PINGPONG.officialLinks,
+          summary: platformServiceCatalog.PINGPONG.summary,
+          note: '终端收款凭证由各商家自行加密保存，平台只查看汇总数量与状态；SFTP 对账服务需先向 PingPong 申请开通。'
+        },
+        customs: {
+          adapter: customs.adapterStatus(),
+          stats: { batches: cusAll.length, byStatus: cusByStatus, attempts: cusAll.reduce((n, b) => n + (Array.isArray(b.declarationAttempts) ? b.declarationAttempts.length : 0), 0) },
+          guide: platformServiceCatalog.SINGLE_WINDOW,
+          note: '9610 报关批次按商家隔离；平台只查看汇总数量与申报通道状态，不展示其他敏感资料。'
+        }
+      });
     }
     if (req.method === 'POST' && p === '/api/logistics/yunexpress/credentials') {
       return doWrite(req, res, url, {

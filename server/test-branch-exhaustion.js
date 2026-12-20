@@ -422,6 +422,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/settlement/pingpong/verify', {});
   setValid('GET', '/api/settlement/pingpong/instore/list', null);
   setValid('GET', '/api/settlement/pingpong/instore/credentials', null);
+  setValid('GET', '/api/settlement/pingpong/reconciliation', null);
   setValid('POST', '/api/settlement/pingpong/instore/credentials', { environment: 'branch-invalid-env', accId: 'branch-acc', clientId: 'branch-client', secretKey: 'branch-secret' });
   setValid('POST', '/api/settlement/pingpong/instore/pay', { amount: '10.00', currency: 'USD', paymentMethod: 'QR Payment', tradeCountry: 'US' });
   setValid('POST', '/api/settlement/pingpong/instore/query', { merchantTransactionId: 'BRANCH-NO-SUCH' });
@@ -443,6 +444,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/customs/retry', { id: CID });
   setValid('POST', '/api/customs/receipt', { id: CID, receiptNo: 'BRANCH-OFFICIAL-1', status: 'submitted' });
   setValid('GET', '/api/customs/adapter', null);
+  setValid('GET', '/api/customs/guide', null);
   setValid('GET', '/api/customs/manifest', null);
   setValid('GET', '/api/customs/list', null);
   setValid('GET', '/api/customs/summary', null);
@@ -461,6 +463,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/logistics/freight/quote', { weightKg: 1, toCountry: 'US' });
   setValid('GET', '/api/logistics/yunexpress/credentials', null);
   setValid('GET', '/api/admin/carriers', null);
+  setValid('GET', '/api/admin/services/overview', null);
   setValid('POST', '/api/logistics/yunexpress/credentials', { environment: 'branch-invalid-env', appId: 'branch-app', appSecret: 'branch-secret', sourceKey: 'branch-src' });
   setValid('POST', '/api/logistics/yunexpress/verify', {});
   setValid('POST', '/api/logistics/yunexpress/products', { country_code: 'US' });

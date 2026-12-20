@@ -146,13 +146,13 @@ async function main() {
     ok(!!okAccount && okAccount.status === 'verified' && okAccount.fields.appId === 'app-ok', '从门户金库读取当前商家自己的 PingPong 账户');
     const v1 = await pingpongApi.verifyAccount('pp.ok@example.test');
     ok(v1.ok && v1.verified === true && v1.environment === 'sandbox' && v1.expiresIn > 0 && !('accessToken' in v1), 'verifyAccount 返回已验证状态，不向前端返回 access_token');
-    ok(/官方授权验证/.test(v1.note || '') && /CSV/.test(v1.note || ''), '验证成功说明当前批量对账单仍需 CSV 导入');
+    ok(/官方授权验证/.test(v1.note || '') && /SFTP/.test(v1.note || '') && /表格导入/.test(v1.note || ''), '验证成功说明官方对账通过 SFTP 提供且当前以表格导入兜底');
     const vBad = await pingpongApi.verifyAccount('pp.bad@example.test');
     ok(!vBad.ok && vBad.code === 'PINGPONG_AUTH_FAILED', '错误凭证验证失败，不报成功');
     const vNone = await pingpongApi.verifyAccount('pp.none@example.test');
     ok(!vNone.ok && vNone.code === 'NO_CREDENTIAL', '未录入 PingPong 账户返回 NO_CREDENTIAL');
     const syncOk = await pingpongApi.fetchStatements({ owner: 'pp.ok@example.test', from: '2026-12-01', to: '2026-12-20' });
-    ok(!syncOk.ok && syncOk.code === 'NOT_IMPLEMENTED' && syncOk.authVerified === true, '已通过官方凭证验证后，批量对账单仍诚实返回 NOT_IMPLEMENTED');
+    ok(!syncOk.ok && syncOk.code === 'NOT_IMPLEMENTED' && syncOk.authVerified === true && syncOk.officialChannel === 'sftp' && /SFTP/.test(syncOk.msg || ''), '已通过官方凭证验证后，自动 SFTP 拉取未开通仍诚实返回 NOT_IMPLEMENTED 并指向官方 SFTP 服务');
     const syncUnv = await pingpongApi.fetchStatements({ owner: 'pp.unverified@example.test' });
     ok(!syncUnv.ok && syncUnv.code === 'ACCOUNT_UNVERIFIED', '门户未验证账户不允许同步');
     const syncNone = await pingpongApi.fetchStatements({ owner: 'pp.none@example.test' });

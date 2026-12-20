@@ -12,6 +12,7 @@
 - 成功示例：`{ "code": 0, "message": "ok", "data": { "access_token": "...", "expires_in": 7200 } }`
 - 后续请求头：`Authorization: Bearer <access_token>`
 - 错误/限流：401 凭证错误、429 频繁请求、5xx 服务不可用；业务非 0 code 不是成功。
+- 官方对账服务（PingPongCheckout 公开文档，核对日期 2026-12-20）：通过 SFTP 下发 zip 对账文件，不是公开 REST 下载地址；申请邮箱 `acq-tech-mc@pingpongx.com` 并抄送 `acq-ts@pingpongx.com`，需提交商户服务器 IP（白名单）、RSA 公钥、ClientId；测试 `test-ppsftp.pingpongx.com:22222`、生产 `ppsftp.pingpongx.com:22222`；目录按 `clientId/登录名`、日 `YYYYMMDD`、周 `YYYYMMDD-YYYYMMDD`、月 `YYYYMM`；周期含 CYCLE (D+N)、WEEKLY、MONTHLY（UTC+0）；工作表含 Settlement Report / Purchase / Refund / Chargeback / Reserve / Deposit / Withdrawal / Other Fee / Adjustment。
 
 ## 2. 当前已实现
 
@@ -29,9 +30,11 @@
   - 调官方 token 接口验证
   - 返回 `{ok:true, verified:true, environment, expiresIn, note}`，不返回 access_token/appSecret
   - 未录入凭证返回 `NO_CREDENTIAL`
+- `GET /api/settlement/pingpong/reconciliation`：返回官方 SFTP 对账指南（申请邮箱、材料、地址、路径、周期、工作表、边界），并明确 `sftpConfigured:false` / `autoPullAvailable:false`，不冒充已开通自动对账。
+- 平台管理新增「平台支付与对账服务（PingPong）」卡片：读取 `GET /api/admin/services/overview`（仅平台负责人），显示已配置终端收款商家数、终端交易/退款汇总数量、官方服务目录状态（已接入/需申请/未接入）、SFTP 官方说明与官方入口；不展示商家密钥或订单明细。
 - `fetchStatements({owner,from,to})`：
   - 先校验凭证存在、门户已验证、官方 token 验证成功
-  - **官方公开文档未提供批量对账单下载接口**，所以验证成功后仍如实返回 `NOT_IMPLEMENTED` + `authVerified:true`；批量对账继续走商家从 PingPong 后台导出 CSV 后通过 `/api/settlement/pingpong/import` 导入，绝不编造交易接口或回款数据
+  - 官方对账单通过 **SFTP 对账服务**提供（需先申请开通白名单、RSA 公钥与 ClientId）；当前系统尚未配置 SFTP 账号/私钥，因此验证成功后自动拉取仍如实返回 `NOT_IMPLEMENTED` + `authVerified:true` + `officialChannel:'sftp'`，并提示官方申请渠道；批量对账继续走商家从 PingPong 后台导出表格后通过 `/api/settlement/pingpong/import` 导入，绝不编造下载结果或回款数据
 - HTTP 接口：`POST /api/settlement/pingpong/verify`（已登记 dedicated-routes，登录且非只读成员可用）；只返回验证状态，不返回或落盘密钥。
 
 ## 3. 前端 / 后台 / 服务商全链路
@@ -47,7 +50,7 @@
 - 服务商边界：
   - 调用 PingPong 官方 test/sandbox/production 域名
   - 不伪造 PingPong 交易明细、余额或回款
-- 测试：`server/test-pingpong-api.js`（33 项）覆盖：
+- 测试：`server/test-pingpong-api.js`（33 / 0）覆盖：
   - 官方域名/路径/有效期常量
   - token 成功、缓存、401/429/5xx/业务错误/缺字段/断网
   - 门户凭证读取

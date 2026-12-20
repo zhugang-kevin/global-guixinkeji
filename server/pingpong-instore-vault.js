@@ -134,6 +134,11 @@ function findByMerchant(accId, clientId) {
   return null;
 }
 
+function countConfigured() {
+  const all = loadAll();
+  return Object.keys(all).filter(k => all[k] && all[k].secretKeyEnc).length;
+}
+
 function remove(owner) {
   const key = ownerKey(owner);
   if (!key) return { ok: false, code: 'OWNER_REQUIRED' };
@@ -144,4 +149,4 @@ function remove(owner) {
   return { ok: true, removed: 1 };
 }
 
-module.exports = { FILE, ENVIRONMENTS, getMasked, save, resolve, findByMerchant, remove };
+module.exports = { FILE, ENVIRONMENTS, getMasked, save, resolve, findByMerchant, countConfigured, remove };

@@ -1414,10 +1414,15 @@
     host.appendChild(el('div', '<div class="card" id="pp_verify_card"><header><h2>PingPong 官方凭证验证</h2>' +
       '<span class="desc">验证你在规芯门户登记的 PingPong 开放平台凭证</span></header><div class="body">' +
       '<div class="hint" style="margin-bottom:8px">系统使用当前账号在规芯门户「收款账户 → PingPong」登记的 appId/appSecret，向 PingPong 官方做授权验证；通过后显示环境与授权有效期，不显示密钥。' +
-      '官方公开文档未提供批量对账单下载，对账仍以表格导入为准，不会伪造交易或回款数据。</div>' +
+      '官方对账单通过 SFTP 对账服务提供（需向 PingPong 申请开通），当前自动拉取未开通时仍使用表格导入，不会伪造交易或回款数据。</div>' +
       '<div class="row">' + btn('验证 PingPong 凭证', 'act.pp.verify', 'teal') + '</div>' +
       '<div id="pp_verify_out" class="hidden" style="margin-top:10px"></div>' +
       '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card" id="pp_recon_card"><header><h2>PingPong 官方对账服务（SFTP）</h2>' +
+      '<span class="desc">官方对账文件通过安全文件服务下发，需先向 PingPong 申请开通</span></header><div class="body">' +
+      '<div id="pp_recon_status" class="hint" style="margin-bottom:8px">正在读取 PingPong 官方对账服务说明…</div>' +
+      '<div id="pp_recon_guide"></div></div></div>'));
 
     host.appendChild(el('div', '<div class="card" id="pp_instore_card"><header><h2>PingPong 终端收款（云 MIS）</h2>' +
       '<span class="desc">按官方 V4 签名规范连接线下 POS / 扫码终端；每个商家使用自己的终端凭证</span></header><div class="body">' +
@@ -1458,6 +1463,7 @@
     showAdminCards();
     loadSettlements();
     loadPingPongInstore();
+    loadPingPongReconciliation();
   }
 
   var lastInstoreOrders = [];
@@ -1586,6 +1592,11 @@
     host.appendChild(el('div', '<div class="card"><header><h2>外部申报通道</h2>' +
       '<span class="desc" id="cu_adapter_desc">正在读取当前申报通道…</span></header><div class="body" id="cu_adapter"></div></div>'));
 
+    host.appendChild(el('div', '<div class="card" id="cu_guide_card"><header><h2>单一窗口官方办事指南（跨境电商 9610）</h2>' +
+      '<span class="desc">按中国国际贸易单一窗口与海关公开规则整理；具体以所在地电子口岸和海关确认结果为准</span></header><div class="body">' +
+      '<div id="cu_guide_status" class="hint" style="margin-bottom:8px">正在读取单一窗口办事要点…</div>' +
+      '<div id="cu_guide"></div></div></div>'));
+
     host.appendChild(el('div', '<div class="card"><header><h2>① 新建一票报关</h2></header><div class="body">' +
       '<div class="form-grid">' +
       '<div class="stack">' +
@@ -1655,6 +1666,7 @@
     loadCustoms();
     loadCustomsAdapter();
     loadHs();
+    loadCustomsGuide();
   }
 
   var lastCustomsRows = [];
@@ -1880,6 +1892,143 @@
     loadLogistics();
   }
 
+  function serviceLinksHtml(links) {
+    return (links || []).map(function (l) {
+      return '<a href="' + OPC.esc(l.url || '') + '" target="_blank" rel="noopener">' + OPC.esc(l.label || '') + '</a>';
+    }).join(' · ');
+  }
+  function renderServiceList(items) {
+    return '<div style="display:grid;gap:8px;margin-bottom:8px">' + (items || []).map(function (s) {
+      var cls = s.state === 'implemented' ? 'ok' : (s.state === 'application_required' ? 'warn' : '');
+      return '<div><span class="pill ' + cls + '">' + OPC.esc(s.stateLabel || '') + '</span> <b>' + OPC.esc(s.name || '') + '</b>' +
+        '<div class="hint">' + OPC.esc(s.desc || '') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function pingpongReconHtml(guide) {
+    if (!guide) return '';
+    var html = '<details style="margin-top:8px"><summary>查看 PingPong 官方对账服务（SFTP）申请与账单说明</summary>' +
+      '<div class="hint" style="margin-top:6px">' + OPC.esc(guide.applyNote || '') + '</div>' +
+      '<div class="hint">申请材料：' + (guide.materials || []).map(OPC.esc).join('；') + '</div>' +
+      '<div class="hint">测试地址：' + OPC.esc((guide.sftp && guide.sftp.test) || '') + '；生产地址：' + OPC.esc((guide.sftp && guide.sftp.production) || '') + '</div>' +
+      '<div class="hint">目录规则：' + OPC.esc(guide.pathRule || '') + '</div>';
+    if (guide.cycles && guide.cycles.length) {
+      html += '<div class="hint">账单周期：' + guide.cycles.map(function (c) {
+        return OPC.esc((c.type || '') + '（' + (c.when || '') + '，' + (c.range || '') + '）：' + (c.note || ''));
+      }).join('；') + '</div>';
+    }
+    html += '<div class="hint">' + OPC.esc(guide.cyclesNote || '') + '</div>' +
+      '<div class="hint">对账单包含：' + (guide.sheets || []).map(OPC.esc).join('；') + '</div>' +
+      '<div class="hint">' + OPC.esc(guide.fieldNote || '') + '</div>' +
+      '<div class="hint">' + OPC.esc(guide.boundary || '') + '</div></details>';
+    return html;
+  }
+  function singleWindowGuideHtml(guide) {
+    if (!guide) return '';
+    var ex = guide.export9610 || {};
+    var html = '<details style="margin-top:8px"><summary>查看单一窗口官方服务目录与跨境电商 9610 办事要点</summary>' +
+      '<div class="hint" style="margin-top:6px">' + OPC.esc(guide.summary || '') + '</div>' +
+      '<div class="hint">公开服务类别：' + (guide.categories || []).map(OPC.esc).join('、') + '。' + OPC.esc(guide.scopeNote || '') + '</div>';
+    if (ex.qualificationSteps && ex.qualificationSteps.length) {
+      html += '<div class="hint"><b>企业资质与备案：</b><ul style="margin:4px 0 0 18px">' +
+        ex.qualificationSteps.map(function (x) { return '<li>' + OPC.esc(x) + '</li>'; }).join('') + '</ul></div>';
+    }
+    if (ex.declarationSteps && ex.declarationSteps.length) {
+      html += '<div class="hint"><b>申报流程：</b><ul style="margin:4px 0 0 18px">' +
+        ex.declarationSteps.map(function (x) { return '<li>' + OPC.esc(x) + '</li>'; }).join('') + '</ul></div>';
+    }
+    if (ex.eightSame && ex.eightSame.length) {
+      html += '<div class="hint"><b>“八同原则”：</b>' + ex.eightSame.map(OPC.esc).join('、') + '</div>';
+    }
+    if (ex.statisticsModes && ex.statisticsModes.length) {
+      html += '<div class="hint"><b>业务类型：</b><ul style="margin:4px 0 0 18px">' +
+        ex.statisticsModes.map(function (m) { return '<li>' + OPC.esc((m.label || '') + '：' + (m.rule || '')) + '</li>'; }).join('') + '</ul></div>';
+    }
+    if (ex.policies && ex.policies.length) {
+      html += '<div class="hint"><b>公开政策依据：</b><ul style="margin:4px 0 0 18px">' +
+        ex.policies.map(function (x) { return '<li>' + OPC.esc(x) + '</li>'; }).join('') + '</ul></div>';
+    }
+    if (ex.contacts && ex.contacts.length) {
+      html += '<div class="hint"><b>官方联系方式：</b>' + ex.contacts.map(function (c) { return OPC.esc((c.name || '') + ' ' + (c.value || '')); }).join('；') + '</div>';
+    }
+    var ad = guide.adapter || {};
+    if (ad.boundary) html += '<div class="hint">' + OPC.esc(ad.boundary) + '</div>';
+    html += '</details>';
+    return html;
+  }
+  function loadPlatformServices() {
+    var ppStatus = document.getElementById('admin_pingpong_status');
+    var cusStatus = document.getElementById('admin_customs_status');
+    if (!ppStatus && !cusStatus) return;
+    OPC.apiGet('/api/admin/services/overview').then(function (res) {
+      if (!res || !res.ok) return;
+      var pp = res.pingpong || {}, cus = res.customs || {};
+      if (ppStatus) {
+        var st = pp.stats || {};
+        ppStatus.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>PingPong 平台服务</b>　已配置终端收款的商家：' +
+          OPC.esc(String(st.configuredMerchants || 0)) + ' 家；终端收款记录：' + OPC.esc(String(st.orders || 0)) + ' 笔；退款记录：' +
+          OPC.esc(String(st.refunds || 0)) + ' 笔。' + OPC.esc(pp.note || '') + '</div></div>';
+      }
+      var ppBody = document.getElementById('admin_pingpong_body');
+      if (ppBody) {
+        var st2 = pp.stats || {}, by = st2.byStatus || {};
+        ppBody.innerHTML = '<div class="hint" style="margin-bottom:8px">' + OPC.esc(pp.summary || '') + '</div>' +
+          '<div class="hint" style="margin-bottom:8px">终端交易状态：成功 ' + OPC.esc(String(by.SUCCESS || 0)) + ' 笔；处理中 ' +
+          OPC.esc(String(by.PROCESSING || 0)) + ' 笔；失败 ' + OPC.esc(String(by.FAILED || 0)) + ' 笔；已关闭或撤销 ' +
+          OPC.esc(String((by.CLOSED || 0) + (by.CANCEL || 0))) + ' 笔。</div>' +
+          renderServiceList(pp.services || []) +
+          pingpongReconHtml(pp.reconciliation) +
+          '<div class="hint" style="margin-top:8px">官方入口：' + serviceLinksHtml(pp.officialLinks || []) + '</div>';
+      }
+      if (cusStatus) {
+        var ad = cus.adapter || {}, cs = cus.stats || {};
+        cusStatus.innerHTML = '<div class="alert ' + (ad.configured ? 'ok' : 'info') + '" style="margin:0"><span class="ico">' + (ad.configured ? '✓' : 'i') + '</span><div><b>' +
+          OPC.esc(ad.configured ? '自动申报通道已开启' : '当前未开启自动申报通道') + '</b>　通道：' + OPC.esc(ad.label || ad.mode || '') +
+          '；申报程序版本：' + OPC.esc(ad.version || '') + '；平台报关批次：' + OPC.esc(String(cs.batches || 0)) +
+          ' 票；提交尝试：' + OPC.esc(String(cs.attempts || 0)) + ' 次。' + OPC.esc(cus.note || '') + '</div></div>';
+      }
+      var cusBody = document.getElementById('admin_customs_body');
+      if (cusBody) {
+        var ad2 = cus.adapter || {};
+        cusBody.innerHTML = '<div class="hint" style="margin-bottom:8px">' + OPC.esc(ad2.hint || '') + '</div>' +
+          singleWindowGuideHtml(cus.guide) +
+          '<div class="hint" style="margin-top:8px">官方入口：' + serviceLinksHtml((cus.guide || {}).officialLinks || []) + '</div>';
+      }
+    }).catch(function (e) {
+      var msg = OPC.explain(e && e.code, e && e.msg);
+      if (ppStatus) ppStatus.innerHTML = '<div class="alert warn" style="margin:0">PingPong 平台服务状态读取失败：' + OPC.esc(msg) + '</div>';
+      if (cusStatus) cusStatus.innerHTML = '<div class="alert warn" style="margin:0">平台报关服务状态读取失败：' + OPC.esc(msg) + '</div>';
+    });
+  }
+  function loadPingPongReconciliation() {
+    var box = document.getElementById('pp_recon_status');
+    var guideBox = document.getElementById('pp_recon_guide');
+    if (!box && !guideBox) return;
+    OPC.apiGet('/api/settlement/pingpong/reconciliation').then(function (res) {
+      if (!res || !res.ok) return;
+      if (box) box.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div>' + OPC.esc(res.note || '') + '</div></div>';
+      if (guideBox) guideBox.innerHTML = pingpongReconHtml(res.guide) +
+        '<div class="hint" style="margin-top:8px">官方入口：' + serviceLinksHtml(res.officialLinks || []) + '</div>';
+    }).catch(function (e) {
+      var msg = OPC.explain(e && e.code, e && e.msg);
+      if (box) box.innerHTML = '<div class="alert warn" style="margin:0">PingPong 对账服务说明读取失败：' + OPC.esc(msg) + '</div>';
+    });
+  }
+  function loadCustomsGuide() {
+    var box = document.getElementById('cu_guide_status');
+    var guideBox = document.getElementById('cu_guide');
+    if (!box && !guideBox) return;
+    OPC.apiGet('/api/customs/guide').then(function (res) {
+      if (!res || !res.ok) return;
+      var g = res.guide || {};
+      if (box) box.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div>' + OPC.esc(g.summary || '') + '</div></div>';
+      if (guideBox) guideBox.innerHTML = singleWindowGuideHtml(g) +
+        '<div class="hint" style="margin-top:8px">官方入口：' + serviceLinksHtml(g.officialLinks || []) + '</div>';
+    }).catch(function (e) {
+      var msg = OPC.explain(e && e.code, e && e.msg);
+      if (box) box.innerHTML = '<div class="alert warn" style="margin:0">单一窗口办事要点读取失败：' + OPC.esc(msg) + '</div>';
+    });
+  }
+
   var yunCreds = { configured: false };
   function loadYunexpress() {
     var mbox = document.getElementById('yx_status');
@@ -1987,7 +2136,7 @@
   }
   function viewAdmin(host) {
     host.innerHTML = pageHead('平台管理',
-      '管理入驻商家、套餐、收款方式与安全状态；关键操作会自动留下记录，事后查得到。');
+      '管理入驻商家、平台物流、支付与对账、跨境电商 9610 报关、套餐、收款方式与安全状态；关键操作会自动留下记录，事后查得到。');
 
     host.appendChild(el('div', '<div class="card" id="admin_carrier_card"><header><h2>平台物流通道</h2>' +
       '<span class="desc">平台统一接入货代物流服务商，全部入驻商家共享；当前已接入云途物流</span></header><div class="body">' +
@@ -1995,6 +2144,20 @@
       '<div id="yx_msg" class="hidden" style="margin-bottom:10px"></div>' +
       '<div class="row" style="margin-bottom:10px">' + btn('配置云途物流（平台级）', 'act.yx.config', 'teal') + btn('验证云途通道', 'act.yx.verify', 'ghost') + btn('刷新通道状态', 'act.yx.reload', 'ghost') + '</div>' +
       '<div class="hint">平台级配置会用于所有入驻商家的云途产品查询、运费试算、下单、轨迹与面单服务；各商家的运单与轨迹记录仍按商家账号隔离。后续可在此继续接入其他货代物流服务商。</div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card" id="admin_pingpong_card"><header><h2>平台支付与对账服务（PingPong）</h2>' +
+      '<span class="desc">PingPong 官方公开服务目录与已接入状态；终端收款凭证由各商家自行保存，SFTP 官方对账需向 PingPong 申请开通</span></header><div class="body">' +
+      '<div id="admin_pingpong_status" class="hint" style="margin-bottom:8px">正在读取 PingPong 平台服务状态…</div>' +
+      '<div id="admin_pingpong_body"></div>' +
+      '<div class="row" style="margin-top:10px">' + btn('刷新平台服务状态', 'act.admin.servicesRefresh', 'ghost') + '</div>' +
+      '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card" id="admin_customs_card"><header><h2>平台报关服务（跨境电商 9610 / 单一窗口）</h2>' +
+      '<span class="desc">查看平台跨境电商 9610 出口报关通道状态与单一窗口官方办事要点；各商家报关资料按账号隔离</span></header><div class="body">' +
+      '<div id="admin_customs_status" class="hint" style="margin-bottom:8px">正在读取平台报关通道状态…</div>' +
+      '<div id="admin_customs_body"></div>' +
+      '<div class="row" style="margin-top:10px">' + btn('刷新平台服务状态', 'act.admin.servicesRefresh', 'ghost') + '</div>' +
       '</div></div>'));
 
     host.appendChild(el('div', '<div class="card" id="admin_ratecard_card"><header><h2>手动运费参考费率</h2>' +
@@ -2088,6 +2251,7 @@
     loadAdminSecurity();
     loadYunexpress();
     loadRatecard();
+    loadPlatformServices();
   }
 
   function loadAdminSecurity() {
@@ -3702,7 +3866,7 @@
     });
 
     /* 收款 */
-    A('act.settlement.reload', loadSettlements);
+    A('act.settlement.reload', function () { loadSettlements(); loadPingPongInstore(); loadPingPongReconciliation(); });
     A('act.settlement.add', function () {
       function numOrUndef(id) { var v = OPC.value(id); return v === '' ? undefined : Number(v); }
       var gross = numOrUndef('se_gross');
@@ -3946,7 +4110,7 @@
     });
 
     /* 报关 */
-    A('act.customs.reload', loadCustoms);
+    A('act.customs.reload', function () { loadCustoms(); loadCustomsAdapter(); loadCustomsGuide(); });
     A('act.customs.add', function () {
       var items = OPC.value('cu_items').split(/\n+/).filter(Boolean).map(function (ln) {
         var p = ln.split('|').map(function (s) { return s.trim(); });
@@ -4466,6 +4630,7 @@
         loadAdmin();
       });
     });
+    A('act.admin.servicesRefresh', loadPlatformServices);
     A('act.admin.savebrand', function () {
       var body = {
         title: OPC.value('bg_title'), mark: OPC.value('bg_mark'),

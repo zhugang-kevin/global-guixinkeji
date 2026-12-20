@@ -155,9 +155,25 @@
   - 前端：商家「发货与物流 → 云途物流官方连接」仅显示平台统一开通状态与全部业务操作按钮，无凭证配置/验证按钮；平台管理「平台物流通道」卡片提供配置云途物流（平台级）、验证云途通道、刷新通道状态，说明平台级配置作用于全部入驻商家且数据按商家隔离、后续可扩展其他货代。
 - 验证结果：
   - `server/test-yunexpress.js`：**137 / 0**，覆盖官方常量、签名结果、官方 schema 合法/非法校验、平台级凭证加密/脱敏/环境切换/非法输入保护、验证状态标记/清除/修改凭证重置、角色权限差异、令牌缓存/过期刷新一次/错误映射、全部业务服务、本地运单同步/幂等/终态保护、两商家共享平台通道但运单/轨迹隔离、HTTP 全链路与密钥零泄露。
-  - 完整 `cd server && npm test` 退出码 **0**；`server/test-branch-exhaustion.js` **252 / 0**（269 条路由 × 1539 声明分支，V8 块覆盖率 **60.16%**）；`test-endpoint-coverage.js` **155 / 0**（267 条路由全部被测试引用）；`test-ux-language.js` **18 / 0**；`test-reality-audit.js` **150 / 0**；`test-platform-surface.js` **14 / 0**；`audit-platform-surface.js --check` 通过（269 固定入口、98 写契约全部匹配、未匹配 0、未登记 0、专用入口测试引用缺失 0）。
+  - 完整 `cd server && npm test` 退出码 **0**；`server/test-branch-exhaustion.js` **252 / 0**（272 条路由 × 1554 声明分支，V8 块覆盖率 **60.15%**）；`test-endpoint-coverage.js` **155 / 0**（272 条路由全部被测试引用）；`test-ux-language.js` **18 / 0**；`test-reality-audit.js` **150 / 0**；`test-platform-services.js` **32 / 0**；`test-platform-surface.js` **14 / 0**；`audit-platform-surface.js --check` 通过（272 固定入口、98 写契约全部匹配、未匹配 0、未登记 0、专用入口测试引用缺失 0）。
 - 生产部署：提交 `6441e18` 已推送；本轮备份 `deploy-backups/pre-logistics-verify-20261220171257-existing.tgz`；15 个文件本地与生产 SHA-256 全部一致（`HASH_MATCH_15_15`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220yunexpress3`；旧 `server/yunexpress-vault.js` 已从生产移除，物流边界已注册 `carrier_integrations` 与 `yunexpress_subscriptions`，未登录读取 `/api/logistics/yunexpress/credentials` 与 `/api/admin/carriers` 均返回 401；生产 `OPC_DATA_KEY` 已注入（未回显值）。此前提交 `bd4374e` 已部署平台级架构并被本轮提交覆盖（备份 `deploy-backups/pre-platform-carrier-20261220163111-existing.tgz`）。
 - 真实浏览器验收：
   - 生产 KEVIN PROFILE Chrome（平台负责人「凯文」）：平台管理页显示「平台物流通道」与新增「手动运费参考费率」卡片；观察到平台负责人已在生产保存云途沙盒配置，但状态为「已配置（尚未验证）」，点击「验证云途通道」后云途官方返回 `0200412101：应用id或应用秘钥错误`，系统如实显示失败且未标记已验证；当前保存的来源标识脱敏为「云途 ***T团队」，与先前记录的沙盒来源标识不一致，需平台负责人重新核对并填写。
   - 本地隔离真实 Chrome：平台负责人页面保存凭证后显示「尚未验证」，点击验证（使用本地签名桩）后状态变为「已验证」并显示验证结果，「手动运费参考费率」卡片可用且示例模板可填入；商家页面显示「平台已开通并验证云途官方物流（沙盒）」，无配置/验证按钮、无密钥回显、无可误操作费率导入卡片；所有检查 14/14 通过，无脚本异常/控制台错误/失败请求/4xx/5xx。
 - 当前外部边界：生产平台级云途配置已保存但尚未验证通过（官方返回 `0200412101`）。需平台负责人在云途开放平台核对当前沙盒应用的 appId、完整 appSecret 与 sourceKey（此前记录的 sourceKey 为 `dgsr3qaq`，当前生产脱敏显示不一致），在真实浏览器「平台管理 → 平台物流通道」重新填写保存后点击「验证云途通道」；敏感密钥由本人在浏览器输入，不发送到聊天，本轮未代填或回显密钥。此前商家级初版提交 `d701e74` 已被本轮平台级架构取代，不可再按商家级部署对待。真实沙盒/生产联调仍需平台方到 `open.yunexpress.cn` 注册/管理应用并申请权限、到云途用户中心申请生产 APPID/API 密钥；系统不代替账号注册或验证码操作。事件订阅加密回调（Encrypt Key）、B2B 大货、退件、异常工单、账单、IOSS/VAT/CPSC 与面单文件下载代理未纳入本次实现，不冒充已接通。
+
+### 8. 超级管理员平台服务内容补齐：PingPong 与单一窗口（2026-12-20）
+
+- 按官方公开页面核对并补齐平台管理缺失服务内容：
+  - PingPong Checkout 官方文档（`acquirer-api-docs-v4-en.pingpongx.com/notes/zh/...`）公开列出云 MIS 终端、GMC 串口、在线支付多种接入方式、支付后处理/订阅/Tokenization/争议/Marketplaces 与 SFTP 对账服务。此前“官方未提供批量对账单下载”的表述不准确，实际官方通过 **SFTP 对账服务**下发 zip 文件：申请邮箱 `acq-tech-mc@pingpongx.com`（抄送 `acq-ts@pingpongx.com`），需提交服务器 IP 白名单、RSA 公钥、ClientId；测试地址 `test-ppsftp.pingpongx.com:22222`、生产 `ppsftp.pingpongx.com:22222`；目录规则 `clientId/登录名`、日 `YYYYMMDD`、周 `YYYYMMDD-YYYYMMDD`、月 `YYYYMM`；结算周期 CYCLE (D+N)/WEEKLY/MONTHLY（UTC+0）；对账单工作表含 Settlement Report / Purchase / Refund / Chargeback / Reserve / Deposit / Withdrawal / Other Fee / Adjustment。
+  - 中国国际贸易单一窗口官方门户与公开办事指南（`www.singlewindow.cn`、`cq.singlewindow.cn`、`zj.singlewindow.cn`）核对：公开服务覆盖货物申报、舱单、运输工具、企业资质、监管证件、原产地证、税费、出口退税、跨境电商等 25 大类 1010 项服务；9610 需办理海关注册登记/跨境电商企业资质、电子口岸 IC 卡/数字证书、申报主体备案与传输 ID；清单核放后于次月 15 日前按“八同原则”汇总申报，综试区符合条件（单票 5000 元以内等）可清单核放、汇总统计；2024 年第 167 号公告明确 9610 零售出口无需传输收款单电子信息。
+- 新增平台与服务能力：
+  - 新增 `server/platform-service-catalog.js` 固化官方公开资料、官方链接、PingPong 服务目录与 SFTP 对账指南、单一窗口服务目录与 9610 办事要点。
+  - 新增 `GET /api/admin/services/overview`（仅超级管理员）：汇总平台物流通道、PingPong 终端配置商家数/交易/退款数量与官方服务目录、报关通道状态与批次/提交尝试汇总、单一窗口指南；普通商家 403、未登录 401，不返回任何商家密钥或订单明细。
+  - 新增 `GET /api/settlement/pingpong/reconciliation`（登录后）：返回 PingPong 官方 SFTP 对账指南并明确 `sftpConfigured:false` / `autoPullAvailable:false`；修正 `pingpong-api.js` 验证与同步提示，不再误称官方没有对账文件，自动 SFTP 拉取未开通时保持诚实 `NOT_IMPLEMENTED` 并继续表格导入兜底。
+  - 新增 `GET /api/customs/guide`（登录后）：返回单一窗口官方服务目录、企业资质/备案、清单核放/汇总申报/汇总统计/八同原则/政策依据与当前 9610 通道状态。
+  - 平台管理新增「平台支付与对账服务（PingPong）」「平台报关服务（跨境电商 9610 / 单一窗口）」卡片与刷新按钮；商家「收款与结汇」新增「PingPong 官方对账服务（SFTP）」卡片并修正凭证验证说明；商家「出口报关」新增「单一窗口官方办事指南（跨境电商 9610）」卡片。
+- 验证：
+  - `server/test-platform-services.js` **32 / 0**；`test-pingpong-api.js` **33 / 0**；完整 `npm test` 退出码 **0**；`test-branch-exhaustion.js` **252 / 0**（272 条路由 × 1554 声明分支，V8 覆盖率 **60.15%**）；`test-endpoint-coverage.js` **155 / 0**（272 条路由全部引用）；`test-ux-language.js` **18 / 0**；`audit-platform-surface.js --check` 通过（272 固定入口、98 写契约全部匹配）。
+  - 本地真实 Chrome 隔离验收 **8 / 8**：平台管理显示 PingPong 服务目录/终端汇总/SFTP 官方说明与单一窗口 9610 办事指南，不泄露终端密钥；商家收款页显示官方 SFTP 对账指南且无旧错误说法；商家报关页显示单一窗口官方指南与官方入口；无脚本异常/控制台错误/失败请求/4xx/5xx。
+- 外部边界（不冒充完成）：PingPong 在线收银台、GMC 串口、订阅/Tokenization/争议与自动 SFTP 对账拉取尚未接入，需官方凭据/开通或另行接入；PingPong SFTP 需先按官方指南申请开通；单一窗口实际自动申报仍需企业资质、电子口岸卡介质/数字证书与所在地电子口岸或报关行网关联调，未配置时仅导出清单与人工录入官方回执。

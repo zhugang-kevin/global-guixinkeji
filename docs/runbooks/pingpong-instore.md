@@ -33,6 +33,7 @@
 - GMC 串口 API、`cmdDeclare` POS 功能指令接口未接入；本系统只覆盖云 MIS API。
 - 预授权请款 Capture / Void 未接入；因此下单固定 `captureDelayHours=0`（立即扣款），`-1` 手动请款在本地直接拒绝并说明。
 - 不根据终端收款自动生成结算回款记录；回款对账仍以官方查询结果与商家实际对账单为准。
+- PingPongCheckout 官方对账服务通过 SFTP 下发 zip 对账文件（需申请 IP 白名单、RSA 公钥与 ClientId）；当前系统未配置 SFTP 账号/私钥，自动拉取未开通，商家端「PingPong 官方对账服务（SFTP）」卡片与平台管理支付卡片展示官方申请说明、目录/周期/工作表规则，并保留表格导入兜底。
 
 ## 2. 官方环境域名
 

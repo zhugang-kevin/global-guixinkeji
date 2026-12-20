@@ -640,10 +640,34 @@ function list(owner) {
   return { ok: true, orders, credentials: vault.getMasked(owner) };
 }
 
+// 平台级只读汇总：仅输出数量与状态分布，不携带商家身份、订单号或任何凭证明细。
+function platformStats() {
+  const db = loadDb();
+  const orders = Object.values(db.orders || {});
+  const refunds = Object.values(db.refunds || {});
+  const byStatus = {};
+  for (const o of orders) {
+    const s = String((o && o.status) || 'UNKNOWN');
+    byStatus[s] = (byStatus[s] || 0) + 1;
+  }
+  const refundByStatus = {};
+  for (const r of refunds) {
+    const s = String((r && r.status) || 'UNKNOWN');
+    refundByStatus[s] = (refundByStatus[s] || 0) + 1;
+  }
+  return {
+    configuredMerchants: vault.countConfigured(),
+    orders: orders.length,
+    byStatus,
+    refunds: refunds.length,
+    refundByStatus
+  };
+}
+
 module.exports = {
   FILE, DEFAULT_NOTIFY_URL, ENDPOINTS, PATHS, METHODS, OK_CODES,
   ORDER_QUERY_STATUSES, ORDER_NOTIFY_STATUSES, REFUND_CREATE_STATUSES, REFUND_QUERY_STATUSES,
   signContent, verifySignedObject, signRequest, callApi,
-  pay, query, refund, refundQuery, cancel, handleNotify, list,
+  pay, query, refund, refundQuery, cancel, handleNotify, list, platformStats,
   loadDb, saveDb, publicOrder, publicRefund
 };

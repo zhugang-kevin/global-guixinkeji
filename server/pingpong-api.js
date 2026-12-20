@@ -8,16 +8,19 @@
 //   获取 token GET {endpoint}/v2/token/get?app_id={app_id}&app_secret={app_secret}
 //   响应 { code:0, message:"ok", data:{ access_token, expires_in:7200 } }
 //   后续请求 Authorization: Bearer <access_token>
+//   对账服务：PingPongCheckout 官方通过 SFTP 提供 zip 对账文件（需申请开通白名单 IP、
+//   RSA 公钥与 ClientId，路径与账单周期见 platform-service-catalog.js）。
 // 边界：
 //   · 每个客户使用自己的门户收款账户凭证，不使用平台共用账号；
 //   · access_token 只缓存在进程内存，不落盘、不返回前端、不写日志；
-//   · 官方公开文档未提供批量对账单下载接口，因此 fetchStatements 在凭证验证
-//     成功后仍如实返回 NOT_IMPLEMENTED，对账走 CSV 导入，绝不编造交易接口。
+//   · 官方对账单通过 SFTP 下发，不是公开 REST 下载地址；在取得并配置 SFTP 账号/私钥前，
+//     fetchStatements 如实返回 NOT_IMPLEMENTED，对账走 CSV 导入，绝不编造下载结果。
 // ============================================================
 'use strict';
 
 const crypto = require('crypto');
 const accountClient = require('./account-client');
+const catalog = require('./platform-service-catalog');
 
 const ENDPOINTS = {
   test: 'https://test-gateway.pingpongx.com',
@@ -137,7 +140,7 @@ async function verifyAccount(owner, opts) {
     ok: true, verified: true, environment: auth.environment,
     expiresIn: auth.expiresIn, cached: auth.cached || false,
     checkedAt: new Date((o.now && o.now()) || Date.now()).toISOString(),
-    note: 'PingPong appId/appSecret 已通过官方授权验证；官方公开文档未提供批量对账单下载，对账请继续使用 CSV 导入。'
+    note: 'PingPong appId/appSecret 已通过官方授权验证；官方对账单通过 SFTP 对账服务提供（需向 PingPong 申请开通），当前自动拉取未开通，对账请继续使用表格导入。'
   };
 }
 
@@ -167,17 +170,20 @@ async function fetchStatements({ from, to, owner } = {}) {
   }
   const auth = await getAccessToken(account, {});
   if (!auth.ok) return auth;
-  // 官方公开文档提供 token 与账户/交易类接口说明入口，但批量对账单下载需在
-  // 签约后由 PingPong 提供专属接口文档；未取得正式文档前绝不编造 endpoint。
+  // 官方对账文件通过 SFTP 提供，需先向 PingPong 申请开通 IP 白名单、RSA 公钥与 ClientId；
+  // 当前系统尚未配置 SFTP 账号与私钥，不能伪造下载结果，保持表格导入兜底。
+  const rec = catalog.PINGPONG.reconciliation;
   return {
     ok: false, code: 'NOT_IMPLEMENTED',
     authVerified: true, environment: auth.environment,
-    msg: 'PingPong 官方凭证已通过授权验证；官方公开文档未提供批量对账单下载，请使用 CSV 导入对账',
-    hint: '门户已验证你的 appId/appSecret；对账单请在 PingPong 后台导出 CSV 后导入'
+    officialChannel: 'sftp', sftp: rec.sftp, applyTo: rec.applyTo, applyCc: rec.applyCc,
+    msg: 'PingPong 官方凭证已通过授权验证；官方对账单通过 SFTP 服务提供（需申请开通），当前自动拉取未开通，请使用表格导入对账',
+    hint: '门户已验证你的 appId/appSecret；官方对账需按 SFTP 申请指南开通白名单、RSA 公钥与 ClientId，未开通前沿用表格导入'
   };
 }
 
 module.exports = {
   ENDPOINTS, TOKEN_PATH, TOKEN_TTL_DEFAULT, TOKEN_CACHE,
+  RECONCILIATION: catalog.PINGPONG.reconciliation,
   getCreds, hasCreds, endpointFor, getAccessToken, verifyAccount, fetchStatements, clearTokenCache
 };
