@@ -34,7 +34,7 @@ function getCreds(provider) {
   return process.env[envKeyFor(provider)] || '';
 }
 
-// 真实查价：云途已按官方 OpenAPI 实现（需当前商家自己的凭证）；
+// 真实查价：云途已按官方 OpenAPI 实现（使用平台级共享加密配置，全部入驻商家共享）；
 // 4PX / 燕文仍保持诚实骨架，凭证就绪前明确返回 NO_CREDENTIAL / NOT_IMPLEMENTED。
 async function queryQuote({ provider, service, weightKg, toCountry, owner, postalCode, packageType, pieces, length, width, height }) {
   const pid = resolveProvider(provider);

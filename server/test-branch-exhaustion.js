@@ -1690,6 +1690,13 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
       !yxv.save('yunexpress', { environment: 'mars', appId: 'BR-APP', appSecret: 'X', sourceKey: 'BR-SRC' }).ok &&
       !yxv.save('yunexpress', { environment: 'sandbox', appId: 'BR-<', appSecret: 'X', sourceKey: 'BR-SRC' }).ok &&
       yxv.listMasked().providers.some(p => p.id === 'yunexpress' && p.configured && p.platformManaged) && yxv.getMasked('unknown').configured === false);
+    const yxMvBad = yxv.markVerified('unknown', {});
+    const yxMvMismatch = yxv.markVerified('yunexpress', { environment: 'production' });
+    const yxMvOk = yxv.markVerified('yunexpress', { environment: 'sandbox', actor: 'branch' });
+    const yxMvView = yxv.getMasked('yunexpress');
+    const yxCvOk = yxv.clearVerification('yunexpress');
+    const yxCvBad = yxv.clearVerification('unknown');
+    ok('云途平台通道验证状态标记与清除分支实测', yxMvBad.code === 'INVALID' && yxMvMismatch.code === 'INVALID' && yxMvOk.ok && yxMvView.verified === true && yxMvView.verifiedBy === 'branch' && yxCvOk.ok && yxCvBad.code === 'INVALID');
     const yxEnv = { YUNEXPRESS_API_BASE: 'http://127.0.0.1:1' };
     const yxFixed = { env: yxEnv, now: () => Date.now() };
     ok('云途签名/查询串/常量分支实测', yx.signContent('1', 'POST', '/a', '{}') === 'body={}&date=1&method=POST&uri=/a' &&
@@ -1797,7 +1804,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
       yxCr.shipment && yxTr.shipment && yxCc.shipment && yxCc.shipment.status === 'cancelled');
     yxv.remove('yunexpress'); yx.clearTokenCache();
     const yxNoCred = await yx.listProducts('yx-branch-none@example.test', {}, yxOpts);
-    ok('云途无凭证分支', yxNoCred.code === 'NO_CREDENTIAL' && (await yx.verifyAccount(yxOpts)).code === 'NO_CREDENTIAL');
+    ok('云途无凭证分支', yxNoCred.code === 'NO_CREDENTIAL' && (await yx.verifyAccount(yxOpts)).code === 'NO_CREDENTIAL' && yxv.markVerified('yunexpress', {}).code === 'NO_CREDENTIAL' && yxv.clearVerification('yunexpress').cleared === false);
     yxv.save('yunexpress', yxCreds); yx.clearTokenCache();
     yxMode.mode = 'ok';
     for (const [mode, code] of [['throw', 'YUNEXPRESS_UNAVAILABLE'], ['429', 'YUNEXPRESS_RATE_LIMITED'], ['500', 'YUNEXPRESS_UNAVAILABLE'], ['auth', 'YUNEXPRESS_AUTH_FAILED'], ['ip', 'YUNEXPRESS_API_ERROR'], ['perm', 'YUNEXPRESS_API_ERROR'], ['biz', 'YUNEXPRESS_API_ERROR'], ['badjson', 'YUNEXPRESS_UNAVAILABLE']]) {

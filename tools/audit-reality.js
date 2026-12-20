@@ -515,8 +515,8 @@ check('反假象', '演示流水不得生成资金记录，dryRun 预览可留�
 check('反假象', '人工导入费率一律 verified=false 且前端不再宣称「真实费率」',
   /verified: false/.test(logSrc2) && /manual-csv-import/.test(logSrc2) &&
   /getRateMeta/.test(logSrc2) && viewsSrc.indexOf('真实费率') < 0 &&
-  /你录入的报价（未核对）/.test(viewsSrc),
-  '后端元数据=' + /getRateMeta/.test(logSrc2) + ' 前端口径=' + /你录入的报价（未核对）/.test(viewsSrc));
+  /平台录入的报价（未核对）/.test(viewsSrc),
+  '后端元数据=' + /getRateMeta/.test(logSrc2) + ' 前端口径=' + /平台录入的报价（未核对）/.test(viewsSrc));
 check('反假象', '报关状态显式人工标记、无官方回执（后端 + 前端一致）',
   /officialReceipt: false/.test(customsSrc2) && /local-manual-state/.test(customsSrc2) &&
   /只有收到外部申报回执/.test(viewsSrc) && /本地标记（非官方）/.test(viewsSrc) &&

@@ -103,7 +103,9 @@
 - `POST /api/logistics/yunexpress/verify`：仅平台负责人可执行，普通商家 403；验证平台通道凭证能否换取官方访问令牌。
 - `GET /api/admin/carriers`：仅平台负责人可读，返回平台货代通道列表（当前含云途的脱敏配置与接入状态，后续扩展 4PX/燕文等在此列出），普通商家 403。
 - 加密与落盘：`appSecret`、`sourceKey`、默认发件人 JSON 使用 AES-256-GCM 加密保存于 `carrier_integrations.json`（`pii-crypto.js`，密钥来自 `OPC_DATA_KEY` / `SSO_SECRET`；生产使用 `NODE_ENV=production` 时必须有 `OPC_DATA_KEY`）。明文密钥不落盘、不回显日志或响应。
+- 验证状态：平台负责人点击「验证云途通道」成功后，系统在平台通道记录 `verifiedAt/verifiedBy/verifiedEnvironment`，脱敏状态返回 `verified: true`；验证失败或修改了环境/appId/appSecret/sourceKey 时自动清除验证标记，商家端与平台端分别显示「尚未验证」与「已验证」，不会把仅保存凭证误报成已开通。仅修改默认发件人且凭证未变时保留原验证状态。
 - 权限与契约：`logistics.yunexpress.credentials` 契约声明 `requireSuperAdmin: true`；`ecosystem-bootstrap.js` 物流边界将原 `yunexpress_credentials` 更新为 `carrier_integrations`。
+- 手动运费参考费率：平台管理页新增「手动运费参考费率」卡片，平台负责人可查看示例格式并导入货代书面报价（调用既有 `POST /api/logistics/ratecard/import`，仅超级管理员可写）。商家端只看到当前费率来源提示，不再看到无法提交的费率导入卡片；未导入真实报价前明确显示「示例数字（不是报价）」。
 
 ## 4. 校验规则与官方文档差异处理
 
@@ -153,8 +155,8 @@
 
 ## 8. 自动化与上线检查
 
-- `server/test-yunexpress.js`：**133 / 0**，覆盖官方常量、HMAC-SHA256 签名原文与结果、官方 schema 合法/非法校验、平台级凭证加密保存/脱敏/环境切换拒绝/非法输入不覆盖、平台管理员与普通商家权限差异、令牌认证/缓存/过期刷新一次/错误映射、产品/试算/下单/详情/面单/轨迹/订阅/取消订阅/撤销全链路、本地运单同步与幂等、终态保护、多商家共享平台通道但运单/轨迹严格隔离、HTTP 全链路与密钥零泄露。
-- `server/test-branch-exhaustion.js`：平台级云途路由进入 267 条路由 × 1528 分支矩阵，并增加云途纯函数与签名桩业务分支实测；V8 块覆盖率 ≥ 60%。
+- `server/test-yunexpress.js`：**137 / 0**，覆盖官方常量、HMAC-SHA256 签名原文与结果、官方 schema 合法/非法校验、平台级凭证加密保存/脱敏/环境切换拒绝/非法输入不覆盖、验证状态标记/清除/改凭证重置、平台管理员与普通商家权限差异、令牌认证/缓存/过期刷新一次/错误映射、产品/试算/下单/详情/面单/轨迹/订阅/取消订阅/撤销全链路、本地运单同步与幂等、终态保护、多商家共享平台通道但运单/轨迹严格隔离、HTTP 全链路与密钥零泄露。
+- `server/test-branch-exhaustion.js`：**252 / 0**（269 条路由 × 1539 声明分支，V8 块覆盖率 **60.16%**），并增加云途平台通道验证状态标记/清除分支实测。
 - 上线前确认：
   1. 生产已注入 `OPC_DATA_KEY`（系统未回显值）。
   2. `Nginx` 不缓存 `/api/logistics/yunexpress/*`；登录后平台负责人可配置/验证，入驻商家可只读查看平台开通状态并使用业务服务。

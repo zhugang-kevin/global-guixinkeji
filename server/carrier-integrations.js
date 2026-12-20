@@ -91,6 +91,9 @@ function safeView(rec, meta) {
     hasAppSecret: !!rec.appSecretEnc,
     hasSourceKey: !!rec.sourceKeyEnc,
     defaultSender: sender,
+    verified: !!(rec.verifiedAt && rec.verifiedEnvironment === rec.environment),
+    verifiedAt: (rec.verifiedAt && rec.verifiedEnvironment === rec.environment) ? rec.verifiedAt : '',
+    verifiedBy: (rec.verifiedAt && rec.verifiedEnvironment === rec.environment) ? (rec.verifiedBy || '') : '',
     updatedBy: rec.updatedBy || '',
     updatedAt: rec.updatedAt || ''
   };
@@ -144,6 +147,12 @@ function save(providerId, input, meta) {
     if (cleaned && cleaned.error) return { ok: false, code: 'INVALID', msg: cleaned.error };
     senderEnc = cleaned ? pii.encryptText(JSON.stringify(cleaned)) : '';
   }
+  let prevSourceKey = '';
+  let prevAppSecret = '';
+  try { if (prev && prev.sourceKeyEnc) prevSourceKey = pii.decryptText(prev.sourceKeyEnc); } catch (e) { prevSourceKey = ''; }
+  try { if (prev && prev.appSecretEnc) prevAppSecret = pii.decryptText(prev.appSecretEnc); } catch (e) { prevAppSecret = ''; }
+  const credsChanged = !prev || envChanged || appId !== prev.appId || sourceKey !== prevSourceKey || (!!newAppSecret && newAppSecret !== prevAppSecret);
+  const keepVerified = !credsChanged && prev && prev.verifiedAt && prev.verifiedEnvironment === environment;
   const rec = {
     provider: p.id,
     environment,
@@ -153,6 +162,9 @@ function save(providerId, input, meta) {
     appSecretEnc: newAppSecret ? pii.encryptText(newAppSecret) : (prev && prev.appSecretEnc),
     defaultSenderEnc: senderEnc,
     sourceKeyPreview: maskValue(sourceKey),
+    verifiedAt: keepVerified ? prev.verifiedAt : '',
+    verifiedEnvironment: keepVerified ? prev.verifiedEnvironment : '',
+    verifiedBy: keepVerified ? (prev.verifiedBy || '') : '',
     updatedBy: (meta && meta.actor) || (prev && prev.updatedBy) || 'platform',
     createdAt: (prev && prev.createdAt) || new Date().toISOString(),
     updatedAt: new Date().toISOString()
@@ -185,6 +197,34 @@ function resolve(providerId) {
     };
   } catch (e) { return null; }
 }
+function markVerified(providerId, meta) {
+  const p = providerOf(providerId);
+  if (!p) return { ok: false, code: 'INVALID', msg: '不支持的物流服务商' };
+  const d = loadAll();
+  const rec = d.providers[p.id];
+  if (!rec) return { ok: false, code: 'NO_CREDENTIAL', msg: '尚未配置该物流通道' };
+  const env = (meta && meta.environment) || rec.environment;
+  if (env !== rec.environment) return { ok: false, code: 'INVALID', msg: '验证环境与当前配置环境不一致' };
+  rec.verifiedAt = new Date().toISOString();
+  rec.verifiedEnvironment = rec.environment;
+  rec.verifiedBy = (meta && meta.actor) || 'platform';
+  d.providers[p.id] = rec;
+  saveAll(d);
+  return { ok: true, verifiedAt: rec.verifiedAt };
+}
+function clearVerification(providerId) {
+  const p = providerOf(providerId);
+  if (!p) return { ok: false, code: 'INVALID', msg: '不支持的物流服务商' };
+  const d = loadAll();
+  const rec = d.providers[p.id];
+  if (!rec) return { ok: true, cleared: false };
+  rec.verifiedAt = '';
+  rec.verifiedEnvironment = '';
+  rec.verifiedBy = '';
+  d.providers[p.id] = rec;
+  saveAll(d);
+  return { ok: true, cleared: true };
+}
 function remove(providerId) {
   const p = providerOf(providerId);
   if (!p) return { ok: false, code: 'INVALID', msg: '不支持的物流服务商' };
@@ -197,5 +237,5 @@ function remove(providerId) {
 
 module.exports = {
   FILE, ENVIRONMENTS, PROVIDERS, SENDER_STRING_KEYS,
-  providerOf, getMasked, listMasked, save, resolve, remove, maskValue
+  providerOf, getMasked, listMasked, save, resolve, remove, markVerified, clearVerification, maskValue
 };

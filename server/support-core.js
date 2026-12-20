@@ -967,8 +967,8 @@ const SCRIPTS = {
   },
   YUNEXPRESS_AUTH_FAILED: {
     scene: '云途开放平台凭证或请求签名验证失败',
-    reply: '云途没有认可当前商家保存的 appId / appSecret / sourceKey，或请求签名未通过。系统没有拿到业务结果，也没有保存或回显访问令牌。请核对环境、凭证以及服务器时间是否准确。',
-    steps: ['进入发货与物流 → 云途官方连接，核对环境、appId、appSecret、sourceKey 是否同一应用', '确认沙盒凭证只用于沙盒环境、生产凭证只用于生产环境', '检查服务器时间同步与 IP 白名单；仍失败时联系云途技术支持'],
+    reply: '云途没有认可平台保存的 appId / appSecret / sourceKey，或请求签名未通过。系统没有拿到业务结果，也没有保存或回显访问令牌。请平台负责人核对环境、凭证以及服务器时间是否准确。',
+    steps: ['平台负责人进入平台管理 → 平台物流通道，核对环境、appId、appSecret、sourceKey 是否同一应用', '确认沙盒凭证只用于沙盒环境、生产凭证只用于生产环境', '检查服务器时间同步与 IP 白名单；仍失败时联系云途技术支持'],
     escalate: true
   },
   YUNEXPRESS_RATE_LIMITED: {

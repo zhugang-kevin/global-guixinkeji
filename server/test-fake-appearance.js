@@ -186,7 +186,7 @@ async function main() {
   ok(quote.body.ok === true && Number.isFinite(quote.body.costCny) && quote.body.verified === false &&
     quote.body.rateSource === 'manual-csv-import',
     '运费估算结果携带 verified=false / 来源，不伪装成货代核验报价', JSON.stringify(quote.body).slice(0, 170));
-  ok(VIEWS.indexOf('真实费率') < 0 && /你录入的报价（未核对）/.test(VIEWS) &&
+  ok(VIEWS.indexOf('真实费率') < 0 && /平台录入的报价（未核对）/.test(VIEWS) &&
     /直接导入会被拒绝/.test(VIEWS),
     '前端不再显示「当前：真实费率」，并显式说明示例会被拒绝', 'views.js');
 

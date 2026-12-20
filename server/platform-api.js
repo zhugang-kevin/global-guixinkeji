@@ -3288,10 +3288,12 @@ const requestHandler = async (req, res) => {
       if (sa.ok) return send(res, 200, m);
       return send(res, 200, {
         ok: true, providerId: 'yunexpress', providerName: '云途物流', platformManaged: true,
-        configured: !!m.configured, environment: m.environment || '',
-        note: m.configured
-          ? '云途官方物流由平台统一开通，全部入驻商家可直接使用；商家无需填写或查看平台凭证。'
-          : '平台尚未开通云途官方物流，请联系平台负责人配置。'
+        configured: !!m.configured, verified: !!m.verified, environment: m.environment || '',
+        note: m.configured && m.verified
+          ? '云途官方物流由平台统一开通并已通过验证，全部入驻商家可直接使用；商家无需填写或查看平台凭证。'
+          : (m.configured
+            ? '平台已填写云途物流通道凭证，但尚未完成通道验证；请联系平台负责人验证后再使用。'
+            : '平台尚未开通云途官方物流，请联系平台负责人配置。')
       });
     }
     if (req.method === 'GET' && p === '/api/admin/carriers') {
@@ -3316,7 +3318,7 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/logistics/yunexpress/verify') {
       const sa = auth.requireSuperAdmin(getToken(req));
       if (!sa.ok) return send(res, 403, { ok: false, code: 'FORBIDDEN', msg: '只有平台负责人可以验证平台级云途物流通道' });
-      const r = await yunexpressApi.verifyAccount();
+      const r = await yunexpressApi.verifyAccount({ actor: (sa.ok && sa.session && sa.session.username) || 'platform' });
       return send(res, r.ok ? 200 : statusFor(r), r);
     }
     if (req.method === 'POST' && p === '/api/logistics/yunexpress/products') {

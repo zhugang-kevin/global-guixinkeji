@@ -6,7 +6,7 @@
 // 认证：POST /openapi/oauth2/token（grantType/appId/appSecret/sourceKey）
 // 请求头：token / date（13 位毫秒）/ sign / Content-Type / Accept-Language
 // 签名：HMAC-SHA256(appSecret, 正序拼接 body,date,method,uri)，Base64
-// 边界：只用当前商家自己的加密凭证；不内置官方密钥；不伪造订单/轨迹/报价；
+// 边界：只使用平台级加密通道凭证（全部入驻商家共享）；不内置官方密钥；不伪造订单/轨迹/报价；
 //       不返回 token/sign/appSecret；业务写操作只调用官方真实接口。
 // ============================================================
 'use strict';
@@ -421,8 +421,9 @@ async function verifyAccount(opts) {
   const c = requireCreds();
   if (c.error) return c.error;
   const tk = await getAccessToken(c.creds, Object.assign({}, opts || {}, { force: true }));
-  if (!tk.ok) return tk;
+  if (!tk.ok) { vault.clearVerification('yunexpress'); return tk; }
   const base = getBase(c.creds, (opts && opts.env) || process.env);
+  vault.markVerified('yunexpress', { environment: c.creds.environment, actor: (opts && opts.actor) || 'platform' });
   return {
     ok: true, verified: true, environment: c.creds.environment, baseHost: base.replace(/^https?:\/\//, ''),
     expiresIn: tk.expiresIn,

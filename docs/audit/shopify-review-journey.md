@@ -144,6 +144,7 @@
   - 验证平台通道、查询物流产品、运费试算、单票寄件、查询运单详情、获取运单标签、撤销运单、查询运单轨迹/全程轨迹、按运单号订阅/取消订阅/查询订阅关系、按物流产品订阅/取消订阅/查询订阅关系。
   - 平台级凭证与默认发件人加密保存于独立的 `carrier_integrations.json`（AES-256-GCM），接口不回显 `appSecret`/`sourceKey` 明文；切换沙盒/生产环境强制重填该环境 `appId`/`appSecret`，避免混用；非法更新不会覆盖已有配置。
   - 权限控制：保存/验证平台通道仅超级管理员可用，普通商家 403；商家读取同一凭证入口只得到平台开通状态（无 `appId`/`appSecret`/`sourceKey`）；新增 `GET /api/admin/carriers` 仅平台负责人可读；合同 `logistics.yunexpress.credentials` 声明 `requireSuperAdmin: true`；物流边界由 `yunexpress_credentials` 调整为 `carrier_integrations`。
+  - 验证状态与入口完善：平台通道持久化 `verifiedAt/verifiedBy/verifiedEnvironment`，验证成功才显示「平台已开通并验证」；未验证、验证失败或修改凭证后显示「尚未验证」并自动清除旧验证标记。平台管理新增「手动运费参考费率」卡片供平台负责人维护全局参考费率，商家端移除无法提交的费率导入卡片；手动轨迹卡片文案修正为指向云途官方轨迹入口；客服授权失败话术改指「平台管理 → 平台物流通道」。
   - 按官方 schema 递归校验必填、类型、长度、数值范围与枚举，多余项剔除后再发官方；补充校验多包裹时 `sku_code` 必填、订阅最多 50 个、订阅模式/查询类型枚举。
   - 核对并注明官方文档内部不一致：`declaration_info.unit_price/unit_weight` 的 schema 最小值写 1，而 constraint 与说明写 0.01/0.001，按说明精度执行；`sensitive_type` 枚举描述归一为 `W/D/F/L`；`label_type`/单位枚举按文档文字补足；试算 `LB/LBS` 与大小写单位归一。
 - 本地系统联动：

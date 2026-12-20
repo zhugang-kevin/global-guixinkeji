@@ -304,7 +304,7 @@ async function main() {
       environment: 'sandbox', appId: 'APP-SBX', appSecret: 'SECRET-SBX', sourceKey: 'SRC-SHARED',
       defaultSender: { first_name: 'Warehouse', last_name: 'One', company: 'Guixin', country_code: 'CN', province: 'Guangdong', city: 'Shenzhen', address_lines: ['No.1 Road'], postal_code: '518000', phone_number: '13800000000', email: 'ship@example.test' }
     }, { actor: 'superadmin' });
-    ok(svA.ok && svA.credentials.configured && svA.credentials.platformManaged === true && svA.credentials.environment === 'sandbox' && svA.credentials.appId === 'APP-SBX' && svA.credentials.hasAppSecret && svA.credentials.hasSourceKey && !('appSecret' in svA.credentials) && !('sourceKey' in svA.credentials), '保存平台级云途凭证成功，只返回脱敏视图');
+    ok(svA.ok && svA.credentials.configured && svA.credentials.platformManaged === true && svA.credentials.environment === 'sandbox' && svA.credentials.appId === 'APP-SBX' && svA.credentials.hasAppSecret && svA.credentials.hasSourceKey && svA.credentials.verified === false && !('appSecret' in svA.credentials) && !('sourceKey' in svA.credentials), '保存平台级云途凭证成功，只返回脱敏视图且初始未验证');
     ok(svA.credentials.sourceKeyMasked === 'SRC***RED' && svA.credentials.defaultSender && svA.credentials.defaultSender.city === 'Shenzhen' && svA.credentials.updatedBy === 'superadmin', '来源标识只显示脱敏片段，默认发件人与最近修改人可核对');
     const resolvedA = vault.resolve('yunexpress');
     ok(resolvedA.appSecret === 'SECRET-SBX' && resolvedA.sourceKey === 'SRC-SHARED' && resolvedA.defaultSender.first_name === 'Warehouse', '服务端可解密得到平台真实凭证与默认发件人');
@@ -330,6 +330,8 @@ async function main() {
     const beforeTok = stub.state.tokenRequests.length;
     const va = await api.verifyAccount(FIXED);
     ok(va.ok && va.verified === true && va.environment === 'sandbox' && va.expiresIn === 7200 && va.baseHost === '127.0.0.1:' + stub.port && JSON.stringify(va).indexOf('SECRET-SBX') < 0 && !('accessToken' in va), '验证云途授权成功且不返回令牌/密钥');
+    const marked = vault.getMasked('yunexpress');
+    ok(marked.verified === true && marked.verifiedBy === 'platform' && !!marked.verifiedAt, '验证通过后平台通道记录已通过验证状态与验证人');
     const treq = stub.state.tokenRequests[stub.state.tokenRequests.length - 1];
     ok(treq.grantType === 'client_credentials' && treq.appId === 'APP-SBX' && treq.appSecret === 'SECRET-SBX' && treq.sourceKey === 'SRC-SHARED', '换取令牌请求体严格按官方字段 grantType/appId/appSecret/sourceKey');
     const tokenErrCases = [
@@ -481,6 +483,9 @@ async function main() {
     ok(hUnauth.status === 401, '未登录读取平台云途通道状态返回 401');
     const hMerchantStatus = await request(PORT, 'GET', '/api/logistics/yunexpress/credentials', null, TOK1);
     ok(hMerchantStatus.status === 200 && hMerchantStatus.body.ok && hMerchantStatus.body.configured === true && hMerchantStatus.body.platformManaged === true && !('appId' in hMerchantStatus.body) && !('appSecret' in hMerchantStatus.body) && !('sourceKey' in hMerchantStatus.body) && !('sourceKeyMasked' in hMerchantStatus.body) && /平台统一/.test(hMerchantStatus.body.note || ''), '商家只能看到平台统一开通状态，看不到平台凭证明细');
+    vault.clearVerification('yunexpress');
+    const hMerchantUnverified = await request(PORT, 'GET', '/api/logistics/yunexpress/credentials', null, TOK1);
+    ok(hMerchantUnverified.body.verified === false && /尚未完成通道验证/.test(hMerchantUnverified.body.note || ''), '平台仅保存凭证未验证时，商家看到尚未验证提示而不是已开通');
     const hCarriersForbidden = await request(PORT, 'GET', '/api/admin/carriers', null, TOK1);
     ok(hCarriersForbidden.status === 403 && hCarriersForbidden.body.code === 'FORBIDDEN', '商家不能查看平台货代通道配置列表');
     const hCarriersAdmin = await request(PORT, 'GET', '/api/admin/carriers', null, SA);
@@ -504,6 +509,8 @@ async function main() {
     ok(hVerifyMerchant.status === 403 && hVerifyMerchant.body.code === 'FORBIDDEN', '普通商家不能操作平台通道验证');
     const hVerify = await request(PORT, 'POST', '/api/logistics/yunexpress/verify', {}, SA);
     ok(hVerify.status === 200 && hVerify.body.ok && hVerify.body.verified === true && hVerify.body.environment === 'sandbox' && JSON.stringify(hVerify.body).indexOf('SECRET-SBX') < 0 && JSON.stringify(hVerify.body).indexOf('TK-') < 0, '平台负责人验证平台云途通道通过且不泄露令牌/密钥');
+    const hMerchantVerified = await request(PORT, 'GET', '/api/logistics/yunexpress/credentials', null, TOK1);
+    ok(hMerchantVerified.status === 200 && hMerchantVerified.body.verified === true && /已通过验证/.test(hMerchantVerified.body.note || '') && !('appId' in hMerchantVerified.body) && !('appSecret' in hMerchantVerified.body), '验证通过后商家状态显示已通过验证且仍不泄露凭证明细');
     const hProducts = await request(PORT, 'POST', '/api/logistics/yunexpress/products', { country_code: 'US' }, TOK1);
     const hProducts2 = await request(PORT, 'POST', '/api/logistics/yunexpress/products', { country_code: 'US' }, TOK2);
     ok(hProducts.status === 200 && hProducts.body.ok && hProducts.body.count === 2 && hProducts2.status === 200 && hProducts2.body.ok && hProducts2.body.count === 2, '全部入驻商家无需自配凭证即可查询平台云途物流产品');
@@ -552,8 +559,11 @@ async function main() {
     ok(hFreight.status === 200 && hFreight.body.ok && hFreight.body.official === true && hFreight.body.quotes.length === 1 && hFreight2.status === 200 && hFreight2.body.ok && hFreight2.body.official === true, '全部入驻商家均可通过平台货运查价入口获取官方试算');
     const hFreight4 = await request(PORT, 'POST', '/api/logistics/freight/quote', { provider: '4px', service: 'standard', weightKg: 0.5, toCountry: 'US' }, TOK1);
     ok(hFreight4.status === 412 && hFreight4.body.code === 'NO_CREDENTIAL', 'HTTP 4PX 查价骨架仍诚实返回 NO_CREDENTIAL');
-    const allH = JSON.stringify([hMerchantStatus.body, hCarriersAdmin.body, hCredSave.body, hVerify.body, hProducts.body, hPrice.body, hOrder.body, hOrder2.body, hTrack.body, hInfo.body, hLabel.body, hSub.body, hSubShip.body, hGetSub.body, hGetSubShip.body, hCancel.body, hFreight.body]);
+    const allH = JSON.stringify([hMerchantStatus.body, hMerchantUnverified.body, hMerchantVerified.body, hCarriersAdmin.body, hCredSave.body, hVerify.body, hProducts.body, hPrice.body, hOrder.body, hOrder2.body, hTrack.body, hInfo.body, hLabel.body, hSub.body, hSubShip.body, hGetSub.body, hGetSubShip.body, hCancel.body, hFreight.body]);
     ok(allH.indexOf('SECRET-SBX') < 0 && allH.indexOf('SRC-SHARED') < 0 && allH.indexOf('TK-') < 0, '所有 HTTP 响应不泄露平台云途应用密钥、来源标识或访问令牌');
+    const hCredReset = await request(PORT, 'POST', '/api/logistics/yunexpress/credentials', { environment: 'sandbox', appId: 'APP-SBX', appSecret: 'SECRET-NEW', sourceKey: 'SRC-SHARED' }, SA);
+    const hAfterReset = await request(PORT, 'GET', '/api/logistics/yunexpress/credentials', null, TOK1);
+    ok(hCredReset.status === 200 && hAfterReset.body.verified === false && /尚未完成通道验证/.test(hAfterReset.body.note || ''), '修改平台凭证后验证状态自动清除，需重新验证');
   } catch (e) {
     fail++;
     console.log('  ❌ 未捕获异常：' + (e && e.stack || e));

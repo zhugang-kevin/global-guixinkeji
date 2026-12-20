@@ -1863,7 +1863,7 @@
 
     host.appendChild(el('div', '<div class="card"><header><h2>③ 记一下货到哪了</h2>' +
       '<span class="desc">你自己记的进度，不是物流公司的实时轨迹</span></header><div class="body">' +
-      '<div class="hint" style="margin-bottom:8px">这里只是你自己做记录：改状态、写地点和备注。系统没有连物流公司的系统，不会自动拉轨迹，也不会把这里的改动传给物流公司。</div>' +
+      '<div class="hint" style="margin-bottom:8px">这张卡片只是人工记录：改状态、写地点和备注，不会自动拉取物流公司轨迹，也不会把这里的改动传给物流公司。云途官方轨迹请使用上方「云途物流官方连接 → 查官方轨迹」。</div>' +
       '<div class="form-grid c4">' +
       field('哪张运单', input('lo_sid', 'SHP-...')) +
       field('现在到哪一步了', '<select id="lo_status"><option value="created">刚建好，还没交寄</option><option value="in_transit">在路上</option><option value="delivered">已签收</option><option value="exception">出问题了</option></select>') +
@@ -1873,14 +1873,6 @@
       '</div></div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>④ 我的运单</h2></header><div class="body tight" id="lo_tbl"></div></div>'));
-
-    host.appendChild(el('div', '<div class="card" id="rc_card"><header><h2>把货代给你的报价录进来</h2>' +
-      '<span class="desc">你自己录的，系统不会替你核对报价真假</span></header><div class="body">' +
-      '<div class="hint" style="margin-bottom:8px">需要这七列：物流公司、服务名、首重基础费（元）、续重每公斤（元）、美国系数、欧洲系数、其它地区系数。' +
-      '示例里的数字只是让你看清格式，<b>不是报价</b>，直接导入会被拒绝。请照着货代给你的书面报价填，录完也请再跟报价单逐项核对一遍。</div>' +
-      '<textarea id="rc_csv" rows="4" placeholder="物流公司,服务名,首重基础费,续重每公斤,美国系数,欧洲系数,其它系数"></textarea>' +
-      '<div class="row" style="margin-top:10px">' + btn('看示例格式', 'act.rc.template', 'ghost') + btn('保存这份报价', 'act.rc.import', 'teal') + '</div>' +
-      '<div id="rc_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
 
     showAdminCards();
     loadYunexpress();
@@ -1896,22 +1888,27 @@
     OPC.apiGet('/api/logistics/yunexpress/credentials').then(function (c) {
       yunCreds = c || { configured: false };
       if (mbox) {
-        if (c && c.configured) {
-          mbox.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>平台已开通云途官方物流</b>　环境：' +
+        if (c && c.configured && c.verified) {
+          mbox.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>平台已开通并验证云途官方物流</b>　环境：' +
             OPC.esc(c.environment === 'production' ? '生产' : '沙盒') + '；由平台统一提供，全部入驻商家共享使用；本商家无需填写凭证。</div></div>';
+        } else if (c && c.configured) {
+          mbox.innerHTML = '<div class="alert warn" style="margin:0"><span class="ico">!</span><div><b>平台已配置云途官方物流（尚未完成通道验证）</b>　环境：' +
+            OPC.esc(c.environment === 'production' ? '生产' : '沙盒') + '；请提醒平台负责人在「平台管理 → 平台物流通道」点击「验证云途通道」。验证通过前请先不要提交正式运单。</div></div>';
         } else {
           mbox.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>平台暂未开通云途官方物流</b>　请联系平台负责人在「平台管理 → 平台物流通道」配置云途凭证后再使用。</div></div>';
         }
       }
       if (abox) {
         if (c && c.configured) {
-          abox.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>平台云途通道已配置</b>　环境：' +
+          var vtxt = c.verified ? '已验证' : '尚未验证';
+          abox.innerHTML = '<div class="alert ' + (c.verified ? 'ok' : 'warn') + '" style="margin:0"><span class="ico">' + (c.verified ? '✓' : '!') + '</span><div><b>平台云途通道已配置（' + vtxt + '）</b>　环境：' +
             OPC.esc(c.environment === 'production' ? '生产' : '沙盒') + '；应用编号：' + OPC.esc(c.appId || '') +
             '；来源标识：' + OPC.esc(c.sourceKeyMasked || '已保存') + '；应用密钥：已加密保存（不显示）' +
+            (c.verified && c.verifiedAt ? '；验证时间：' + OPC.esc(String(c.verifiedAt).replace('T', ' ').slice(0, 16)) : '；尚未验证，请点击「验证云途通道」') +
             (c.defaultSender ? '；默认发件人：' + OPC.esc([c.defaultSender.first_name, c.defaultSender.last_name].filter(Boolean).join(' ') || '已保存') : '；尚未保存默认发件人') +
             (c.updatedBy ? '；最近修改：' + OPC.esc(c.updatedBy) : '') + '</div></div>';
         } else {
-          abox.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>平台尚未配置云途官方物流</b>　点击「配置云途物流」填写沙盒或生产环境的应用编号、应用密钥、来源标识与默认发件人；保存后全部入驻商家即可使用。</div></div>';
+          abox.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>平台尚未配置云途官方物流</b>　点击「配置云途物流（平台级）」填写沙盒或生产环境的应用编号、应用密钥、来源标识与默认发件人；保存后请点击「验证云途通道」，验证通过后全部入驻商家即可使用。</div></div>';
         }
       }
     }).catch(function (e) {
@@ -1930,8 +1927,14 @@
       if (b) {
         b.className = 'pill ' + (res.placeholder || !res.verified ? 'warn' : 'ok');
         b.textContent = res.placeholder ? '现在用的是示例数字（不是报价）'
-          : (res.verified ? '现在用的是已核对的报价' : '现在用的是你录入的报价（未核对）');
+          : (res.verified ? '现在用的是已核对的报价' : '现在用的是平台录入的报价（未核对）');
         b.title = res.note || '';
+      }
+      var ab = document.getElementById('admin_ratecard_status');
+      if (ab) {
+        ab.innerHTML = res.placeholder
+          ? '<div class="alert warn" style="margin:0"><span class="ico">!</span><div><b>当前仍是系统示例数字（不是报价）</b>　商家页面「算一下运费」和手工建运单会显示示例费用；请导入货代书面报价后再作为成本参考。</div></div>'
+          : '<div class="alert info" style="margin:0"><span class="ico">i</span><div><b>当前已保存手工录入的运费参考</b>　系统无法核对报价真伪，请与货代书面报价逐项核对；商家的费率估算按这份数据计算。</div></div>';
       }
       fillServices('lo_service', 'lo_carrier');
       fillServices('lo_s2', 'lo_c2');
@@ -1993,6 +1996,15 @@
       '<div class="row" style="margin-bottom:10px">' + btn('配置云途物流（平台级）', 'act.yx.config', 'teal') + btn('验证云途通道', 'act.yx.verify', 'ghost') + btn('刷新通道状态', 'act.yx.reload', 'ghost') + '</div>' +
       '<div class="hint">平台级配置会用于所有入驻商家的云途产品查询、运费试算、下单、轨迹与面单服务；各商家的运单与轨迹记录仍按商家账号隔离。后续可在此继续接入其他货代物流服务商。</div>' +
       '</div></div>'));
+
+    host.appendChild(el('div', '<div class="card" id="admin_ratecard_card"><header><h2>手动运费参考费率</h2>' +
+      '<span class="desc">平台统一维护，用于商家页面的「算一下运费」和手工建运单；系统不会把示例数字当成真实报价</span></header><div class="body">' +
+      '<div id="admin_ratecard_status" class="hint" style="margin-bottom:8px">正在读取运价…</div>' +
+      '<div class="hint" style="margin-bottom:8px">需要这七列：物流公司、服务名、首重基础费（元）、续重每公斤（元）、美国系数、欧洲系数、其它地区系数。' +
+      '示例里的数字只是让你看清格式，<b>不是报价</b>，直接导入会被拒绝。请照着货代给你的书面报价填，录完也请再跟报价单逐项核对一遍。</div>' +
+      '<textarea id="rc_csv" rows="4" placeholder="物流公司,服务名,首重基础费,续重每公斤,美国系数,欧洲系数,其它系数"></textarea>' +
+      '<div class="row" style="margin-top:10px">' + btn('看示例格式', 'act.rc.template', 'ghost') + btn('保存这份报价', 'act.rc.import', 'teal') + '</div>' +
+      '<div id="rc_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>收款概览（你自己登记的）</h2>' +
       '<span class="desc">不是银行流水，也没和收款账户核对过</span></header><div class="body" id="admin_rev"></div></div>'));
@@ -2075,6 +2087,7 @@
     loadAdmin();
     loadAdminSecurity();
     loadYunexpress();
+    loadRatecard();
   }
 
   function loadAdminSecurity() {
@@ -4189,6 +4202,7 @@
         if (!r || !r.ok) return;
         if (out) out.innerHTML = '<div class="alert ok" style="margin:0"><span class="ico">✓</span><div><b>云途授权验证通过</b>　环境：' + OPC.esc(r.environment === 'production' ? '生产' : '沙盒') + '；官方地址：' + OPC.esc(r.baseHost || '') + '；有效期：' + OPC.esc(r.expiresIn || '') + ' 秒。' + OPC.esc(r.note || '') + '</div></div>';
         OPC.toastOk('云途授权验证通过');
+        loadYunexpress();
       }).catch(function (e) {
         if (out) out.innerHTML = '<div class="alert warn" style="margin:0">' + OPC.esc(OPC.explain(e && e.code, e && e.msg)) + '</div>';
         OPC.toastErr(OPC.explain(e && e.code, e && e.msg));
@@ -4938,7 +4952,7 @@
 
   function showAdminCards() {
     var sa = (OPC.session.user() || {}).role === 'superadmin';
-    ['rc_card', 'pp_card'].forEach(function (id) {
+    ['pp_card'].forEach(function (id) {
       var e = document.getElementById(id);
       if (e) e.style.display = sa ? '' : 'none';
     });
