@@ -28,8 +28,12 @@ function ok(cond, name, extra) {
 console.log('\n== 套餐目录 ==');
 const catalog = planLimits.listPublic();
 ok(catalog.length === 3, '对外只展示三个套餐', catalog.map(x => x.id));
-ok(catalog.map(x => x.label).join('/') === '启航版/成长版/旗舰版 / 服务机构版', '套餐名称正确', catalog.map(x => x.label));
-ok(catalog[0].limits.stores === 3 && catalog[1].limits.stores === 10 && catalog[2].limits.stores === 30, '店铺上限 3/10/30');
+ok(catalog.map(x => x.label).join('/') === '启航版/成长版/专业版 / 服务机构版', '套餐名称正确', catalog.map(x => x.label));
+ok(catalog[0].limits.stores === 1 && catalog[1].limits.stores === 3 && catalog[2].limits.stores === 10, '店铺上限 1/3/10');
+ok(catalog[0].limits.users === 3 && catalog[1].limits.users === 10 && catalog[2].limits.users === 30, '用户上限 3/10/30');
+ok(catalog[0].limits.textTokens === 100000 && catalog[1].limits.textTokens === 300000 && catalog[2].limits.textTokens === 1000000, '文本 tokens 月度额度 10万/30万/100万');
+ok(catalog[0].limits.imageGenerations === 20 && catalog[1].limits.imageGenerations === 80 && catalog[2].limits.imageGenerations === 300, 'AI 图片月度额度 20/80/300');
+ok(catalog[0].price.monthly === 299 && catalog[0].price.yearly === 2980 && catalog[1].price.monthly === 699 && catalog[1].price.yearly === 6980 && catalog[2].price.monthly === 1999 && catalog[2].price.yearly === 19980, '套餐价格为 299/699/1999 元每月');
 ok(catalog[0].limits.landingPages === 3 && catalog[1].limits.landingPages === 15 && catalog[2].limits.landingPages === 50, '落地页上限 3/15/50');
 ok(catalog[0].limits.distributionItems === 20 && catalog[1].limits.distributionItems === 200 && catalog[2].limits.distributionItems === 500, '内容分发上限 20/200/500');
 ok(catalog.every(p => p.price && p.price.monthly > 0 && p.price.yearly > 0), '套餐含价格配置');
@@ -49,9 +53,9 @@ for (const [owner, lim] of [['starter@test.local', 3], ['pro@test.local', 15], [
 }
 const distQ = planLimits.assertQuota('starter@test.local', 'distributionItems', 20);
 ok(distQ.ok === false && distQ.code === 'PLAN_LIMIT_DISTRIBUTION_ITEMS', '内容分发达上限被拒', distQ);
-const ownerQ = planLimits.assertQuota('flagship@test.local', 'stores', 30);
-ok(ownerQ.ok === false && ownerQ.code === 'PLAN_LIMIT_STORES', '旗舰版店铺达上限被拒', ownerQ);
-ok(planLimits.assertQuota('flagship@test.local', 'stores', 29).ok === true, '未达上限允许继续');
+const ownerQ = planLimits.assertQuota('flagship@test.local', 'stores', 10);
+ok(ownerQ.ok === false && ownerQ.code === 'PLAN_LIMIT_STORES', '专业版店铺达上限被拒', ownerQ);
+ok(planLimits.assertQuota('flagship@test.local', 'stores', 9).ok === true, '未达上限允许继续');
 
 console.log('\n== 落地页额度真实生效 ==');
 const owner = 'starter@test.local';

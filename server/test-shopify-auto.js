@@ -17,6 +17,8 @@ const stores = require('./store-core');
 const auto = require('./shopify-auto');
 
 const owner = 'merchant@example.com';
+fs.mkdirSync(tmp, { recursive: true });
+fs.writeFileSync(path.join(tmp, 'users.json'), JSON.stringify([{ username: owner, email: owner, plan: 'pro', authorized: true }]), 'utf8');
 let pass = 0, fail = 0;
 const ok = (c, n, d) => {
   if (c) { pass++; console.log('  ✓ ' + n); }

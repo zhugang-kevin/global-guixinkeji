@@ -110,7 +110,9 @@ test('登录后：质量颜色进度、套餐用量、经营复盘都能真实�
   assert.match(planText, /落地页/);
   assert.match(planText, /内容分发/);
   assert.match(planText, /启航版/);
-  assert.match(planText, /旗舰版/);
+  assert.match(planText, /专业版/);
+  assert.match(planText, /文本 tokens/);
+  assert.match(planText, /AI 图片/);
 
   const invalid = await api('POST', '/api/admin/authorize', { username: email, authorized: true, plan: 'platform-owner' }, sa.body.token);
   assert.equal(invalid.body.code, 'PLAN_INVALID');
@@ -193,9 +195,9 @@ test('三档切换按月或年续期，月末不溢出、降档保留数据且�
   assert.equal(change('platform-owner', 12).ok, false);
   assert.equal(change('pro', 0.5).ok, false);
   assert.equal(change('pro', 1, -1).ok, false);
-  for (let i = 0; i < 11; i++) assert.ok(stores.addStore({ name: 'Store ' + i, platform: 'Shopify' }, email).ok);
+  for (let i = 0; i < 9; i++) assert.ok(stores.addStore({ name: 'Store ' + i, platform: 'Shopify' }, email).ok);
   assert.equal(change('starter', 1).user.plan, 'starter');
-  assert.equal(stores.list(email).length, 11);
+  assert.equal(stores.list(email).length, 9);
   assert.equal(stores.addStore({ name: 'Extra', platform: 'Shopify' }, email).code, 'PLAN_LIMIT_STORES');
   assert.equal(change('flagship', 1).user.plan, 'flagship');
   assert.ok(stores.addStore({ name: 'Extra', platform: 'Shopify' }, email).ok);

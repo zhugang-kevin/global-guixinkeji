@@ -77,6 +77,13 @@ define({
   response: { required: ['ok', 'user'] }
 });
 define({
+  id: 'auth.extraStores', method: 'POST', path: '/api/admin/extra-stores', write: true,
+  module: 'auth', target: 'users', requireSuperAdmin: true, event: 'auth.extraStoresSet',
+  desc: '平台负责人设置账号的额外店铺数（¥99/店/月加购；实际店铺上限=套餐店铺数+额外店铺数）',
+  body: { username: S(true), extraStores: N(true) },
+  response: { required: ['ok', 'user'] }
+});
+define({
   id: 'auth.config', method: 'POST', path: '/api/admin/config', write: true,
   module: 'auth', target: 'config', requireSuperAdmin: true, event: 'auth.configured',
   desc: '收款码 / 价格 / 有效期配置',

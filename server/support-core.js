@@ -546,8 +546,32 @@ const SCRIPTS = {
   },
   PLAN_LIMIT_STORES: {
     scene: '套餐店铺数已达上限',
-    reply: '当前套餐的店铺/平台数已用完。请升级套餐或停用不再使用的店铺后再添加；系统不会让低档套餐无限建店。',
-    steps: ['核对当前套餐与店铺数', '升级套餐或停用旧店铺', '重新添加'],
+    reply: '当前套餐的店铺数已用完（含已购买的额外店铺）。请升级套餐或加购额外店铺后再添加；系统不会让套餐无限建店。',
+    steps: ['核对当前套餐与店铺数', '升级套餐或购买额外店铺', '重新添加'],
+    escalate: false
+  },
+  PLAN_LIMIT_USERS: {
+    scene: '套餐用户数已达上限',
+    reply: '当前套餐的用户席位数已用完（含所有者）。请升级套餐后再添加团队成员。',
+    steps: ['核对当前套餐与团队成员数', '升级套餐后重试'],
+    escalate: false
+  },
+  QUOTA_TEXT_EXCEEDED: {
+    scene: '本月文本生成 token 额度已用完',
+    reply: '本月文本生成额度已用完，系统没有继续调用大模型。请等待下个自然月重置，或购买文本加量包后再使用。',
+    steps: ['查看「套餐与用量」中的剩余额度', '购买文本加量包或下月再试'],
+    escalate: false
+  },
+  QUOTA_IMAGE_EXCEEDED: {
+    scene: '本月 AI 图片生成额度已用完',
+    reply: '本月 AI 图片额度已用完，系统没有继续调用图片模型，也没有伪造图片。请等待下个自然月重置，或购买 AI 图片加量包后再使用。',
+    steps: ['查看「套餐与用量」中的剩余图片额度', '购买图片加量包或下月再试'],
+    escalate: false
+  },
+  AI_DISABLED: {
+    scene: '平台已暂停 AI 文本或图片生成',
+    reply: '平台已临时关闭对应 AI 生成能力以控制成本。已有数据和草稿不会丢失，待平台恢复后再试。',
+    steps: ['稍后再试', '联系平台负责人确认恢复时间'],
     escalate: false
   },
   ACCOUNT_UNVERIFIED: {
@@ -1841,6 +1865,10 @@ const SCRIPT_LABELS = {
   KEY_REJECTED: '模型 Key 被服务商拒绝',
   ACCOUNT_UNVERIFIED: '收款账户还没验证',
   PLAN_LIMIT_STORES: '店铺数已到套餐上限',
+  PLAN_LIMIT_USERS: '用户数已到套餐上限',
+  QUOTA_TEXT_EXCEEDED: '本月文本生成额度已用完',
+  QUOTA_IMAGE_EXCEEDED: '本月 AI 图片额度已用完',
+  AI_DISABLED: '平台已暂停 AI 生成',
   PLAN_LIMIT_LANDING_PAGES: '落地页数量已到套餐上限',
   PLAN_LIMIT_DISTRIBUTION_ITEMS: '内容分发数量已到套餐上限',
   RETROSPECTIVE_CONTENT_REQUIRED: '复盘没有写结论或下一步动作',

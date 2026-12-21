@@ -45,6 +45,7 @@ const pingpongApi = require('./pingpong-api');
 const pingpongInStore = require('./pingpong-instore');
 const store = require('./store');
 const planLimits = require('./plan-limits');
+const quotaCore = require('./quota-core');
 const security = require('./security-core');
 const backup = require('./backup-core');
 const shopifyJobs = require('./shopify-jobs');
@@ -1854,16 +1855,20 @@ const requestHandler = async (req, res) => {
       const plan = planLimits.getPlan(planId);
       const localUser = auth.loadUsers().find(u => String(u.username || '').toLowerCase() === String(planOwner || '').toLowerCase() || String(u.email || '').toLowerCase() === String(planOwner || '').toLowerCase());
       const planUser = localUser ? auth.publicUser(localUser) : null;
+      const quotaUsage = quotaCore.summary(planOwner);
       const usage = {
         stores: storeCore.list(planOwner).length,
         landingPages: merchantLanding.list(planOwner).length,
-        distributionItems: contentDistribution.list(planOwner).length
+        distributionItems: contentDistribution.list(planOwner).length,
+        textTokens: quotaUsage.textTokens,
+        imageGenerations: quotaUsage.imageGenerations
       };
       return send(res, 200, {
         ok: true, plans: planLimits.listPublic(),
         current: {
           id: plan.id, label: plan.label, tagline: plan.tagline, price: plan.price,
-          limits: plan.limits, services: plan.services, notes: plan.notes,
+          limits: Object.assign({}, plan.limits, planLimits.limitsFor(planOwner)),
+          services: plan.services, notes: plan.notes,
           authorized: planUser ? planUser.authorized : false,
           activatedAt: planUser ? planUser.activatedAt : null,
           authorizedAt: planUser ? planUser.authorizedAt : null,
@@ -1871,7 +1876,7 @@ const requestHandler = async (req, res) => {
           expired: planUser ? planUser.expired : false,
           daysLeft: planUser ? planUser.daysLeft : null
         },
-        usage, service: planService.read(ctxBase)
+        usage, quota: quotaUsage, service: planService.read(ctxBase)
       });
     }
     if (req.method === 'POST' && p === '/api/plans/service') {
@@ -2552,6 +2557,12 @@ const requestHandler = async (req, res) => {
         contextTitle: (b) => '订阅续期：' + b.username,
         contextWhy: (b) => '平台主核对续费记录后操作（付款备注：' + (b.paymentNote || '无') + '）',
         contextImpact: (b) => ('账号 ' + b.username + ' 的订阅到期日顺延 ' + b.months + ' 个月')
+      });
+    }
+    if (req.method === 'POST' && p === '/api/admin/extra-stores') {
+      return doWrite(req, res, url, {
+        contractId: 'auth.extraStores', superAdmin: true,
+        handler: (b) => auth.setExtraStores(getToken(req), b)
       });
     }
     if (req.method === 'POST' && p === '/api/admin/config') {
@@ -3726,6 +3737,8 @@ const requestHandler = async (req, res) => {
           const locale = languagePolicy.normalizeLocale(b.locale, 'en');
           if (!locale) return { ok: false, code: 'LANGUAGE_UNSUPPORTED', msg: '仅支持联合国六种官方语言：阿拉伯语、中文、英语、法语、俄语、西班牙语' };
           b.locale = locale;
+          const qCheck = quotaCore.assertTextQuota(ctxBase.owner);
+          if (!qCheck.ok) return qCheck;
           const keyCfg = await aiKey.resolveAiKey(ctxBase.owner);
           const r = await ai.enhance({
             listing: L, locale: b.locale, tone: b.tone, html: b.html, url: b.url,
@@ -3733,6 +3746,7 @@ const requestHandler = async (req, res) => {
             pack: rulepacks.packForOwner(ctxBase.owner).pack
           });
           if (!r.ok) return r;
+          if (r.aiVerified) quotaCore.recordTextUsage(ctxBase.owner, r.usage);
           const run = ai.recordRun({
             owner: ctxBase.owner, actor: ctxBase.actor,
             listingId: b.listingId || null,
@@ -3764,7 +3778,11 @@ const requestHandler = async (req, res) => {
         contractId: 'image.generate',
         handler: async (b) => {
           if (ctxBase.dataRole === 'viewer') return { ok: false, code: 'FORBIDDEN', msg: '只读成员不能生成图片' };
-          return imageAi.generate(b, { owner: ctxBase.owner });
+          const qCheck = quotaCore.assertImageQuota(ctxBase.owner, Math.max(1, Math.min(4, Number(b.n) || 1)));
+          if (!qCheck.ok) return qCheck;
+          const out = await imageAi.generate(b, { owner: ctxBase.owner });
+          if (out && out.ok) quotaCore.recordImageUsage(ctxBase.owner, (out.images && out.images.length) || 1);
+          return Object.assign({}, out, { quota: quotaCore.summary(ctxBase.owner) });
         }
       });
     }
@@ -3781,6 +3799,10 @@ const requestHandler = async (req, res) => {
       const keyCfg = b.field === 'category' ? null : await aiKey.resolveAiKey(ctxBase.owner);
       const photo = b.type === 'product' && b.field === 'photo_bundle';
       if (photo && locale !== 'en') return send(res, 400, { ok: false, code: 'LANGUAGE_UNSUPPORTED', msg: '原图识图建品当前只支持英语（属联合国六种官方语言之一）' });
+      if (b.field !== 'category') {
+        const qCheck = quotaCore.assertTextQuota(ctxBase.owner);
+        if (!qCheck.ok) return send(res, 429, qCheck);
+      }
       const rr = photo ? await photoWorkflow.generate({
         owner: ctxBase.owner, keyCfg, pack: rulepacks.packForOwner(ctxBase.owner).pack,
         source: b.source || {}, photos: b.photos, consent: b.consent, storeId: b.storeId, locale
@@ -3805,6 +3827,7 @@ const requestHandler = async (req, res) => {
       } catch (e) { /* 留痕失败不影响结果 */ }
       if (rr.aiVerified || (photo && rr.usage)) {
         try {
+          quotaCore.recordTextUsage(ctxBase.owner, rr.usage);
           if (photo) ai.recordRun({ owner: ctxBase.owner, actor: ctxBase.actor, provider: rr.provider,
             model: rr.model, aiVerified: rr.aiVerified === true, usage: rr.usage, costCny: rr.costCny,
             kind: 'photo_bundle', rejected: rr.ok ? null : rr.code });
@@ -3880,6 +3903,8 @@ const requestHandler = async (req, res) => {
       return doWrite(req, res, url, {
         contractId: 'content.batch.generate',
         handler: async (b) => {
+          const qCheck = quotaCore.assertTextQuota(ctxBase.owner);
+          if (!qCheck.ok) return qCheck;
           const pack = rulepacks.packForOwner(ctxBase.owner).pack;
           let keyCfg = null;
           try { keyCfg = await aiKey.resolveAiKey(ctxBase.owner); } catch (e) { keyCfg = null; }
@@ -3890,6 +3915,7 @@ const requestHandler = async (req, res) => {
             for (const row of (out.results || [])) {
               if (!row || !row.ok || !row.aiVerified) continue;
               try {
+                quotaCore.recordTextUsage(ctxBase.owner, row.usage);
                 usageClient.reportUsage({
                   owner: ctxBase.owner, system: ssoAppKeyOf(req), kind: 'llm',
                   provider: row.provider || 'ai', model: row.model || '',

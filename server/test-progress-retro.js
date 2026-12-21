@@ -8,7 +8,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'guixin-progress-'));
 process.env.OPC_DATA_DIR = tmp;
 const owner = 'owner@test.local';
 fs.writeFileSync(path.join(tmp, 'users.json'), JSON.stringify([
-  { username: owner, email: owner, plan: 'starter', authorized: true, role: 'user' }
+  { username: owner, email: owner, plan: 'pro', authorized: true, role: 'user' }
 ]), 'utf8');
 
 const progress = require('./onboarding-progress');

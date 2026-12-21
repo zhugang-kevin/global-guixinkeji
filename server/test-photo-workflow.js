@@ -1,6 +1,6 @@
 'use strict';
 require('./test-setup');
-require('./test-isolate');
+const { dataDir: photoDataDir } = require('./test-isolate');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,6 +16,7 @@ const upload = require('./shopify-upload');
 const photo = () => require('./photo-workflow');
 const media = () => require('./photo-media');
 const owner = 'photo-workflow-test';
+fs.writeFileSync(path.join(photoDataDir, 'users.json'), JSON.stringify([{ username: owner, email: owner, plan: 'pro', authorized: true }]), 'utf8');
 const keyCfg = { provider: 'deepseek', model: 'deepseek-flash', apiKey: 'offline-mock' };
 // Structural JPEG fixture only. No product photograph, model request or external upload in tests.
 function jpeg(size = 640, id = 1) {

@@ -291,7 +291,7 @@ test('customer entry: register URL opens register tab and pending page lists thr
   assert.ok(Array.isArray(cfg.plans) && cfg.plans.length === 3, '公开配置返回三档套餐');
   const pending = page({ storage: { opc_pending: 'new-customer@example.test' }, publicSite: true });
   await until(() => pending.doc.querySelectorAll('#pending_price .plan-card').length === 3, '等待开通页显示三档套餐');
-  assert.match(pending.get('pending_price').textContent, /启航版|成长版|旗舰版/);
+  assert.match(pending.get('pending_price').textContent, /启航版|成长版|专业版/);
   assert.match(pending.get('pending_price').textContent, /在线工单/);
   assert.match(pending.get('pending_price').textContent, /一次上线实施/);
   assert.match(pending.get('pending_price').textContent, /阶段复盘/);

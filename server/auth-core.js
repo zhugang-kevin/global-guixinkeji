@@ -555,6 +555,7 @@ function publicUser(u) {
     expiresAt: u.expiresAt || null,
     paymentAmount: (u.paymentAmount === undefined ? null : u.paymentAmount),
     plan: (() => { try { return require('./plan-limits').canonical(u.plan || 'starter'); } catch (e) { return u.plan || 'starter'; } })(),
+    extraStores: (() => { try { return require('./plan-limits').clampExtraStores(u.extraStores); } catch (e) { return Math.max(0, Math.floor(Number(u.extraStores) || 0)); } })(),
     // 是否用的还是别人给的临时密码（负责人重置后置位，本人改密后清除）
     mustChangePassword: !!u.mustChangePassword,
     authProvider: u.authProvider || 'local', shopifyShop: u.shopifyShop || null,
@@ -1179,6 +1180,25 @@ function renewUser(token, { username, months, paymentAmount, paymentMethod, paym
   return { ok: true, user: publicUser(u) };
 }
 
+function setExtraStores(token, { username, extraStores }) {
+  const chk = requireSuperAdmin(token);
+  if (!chk.ok) return chk;
+  const users = loadUsers();
+  const u = users.find(x => x.username === username);
+  if (!u) return { ok: false, code: 'NOT_FOUND', msg: '用户不存在' };
+  if (u.role === 'superadmin') return { ok: false, code: 'FORBIDDEN', msg: '不能修改超级管理员额外店铺' };
+  const plans = require('./plan-limits');
+  const n = Number(extraStores);
+  if (!Number.isFinite(n) || n < 0 || n > plans.MAX_EXTRA_STORES) {
+    return { ok: false, code: 'INVALID', msg: '额外店铺数必须是 0–' + plans.MAX_EXTRA_STORES + ' 的整数' };
+  }
+  u.extraStores = Math.floor(n);
+  u.extraStoresUpdatedAt = new Date().toISOString();
+  u.extraStoresUpdatedBy = chk.session.username;
+  saveUsers(users);
+  return { ok: true, user: publicUser(u), limits: plans.limitsFor(username) };
+}
+
 // 收入概览（Super Admin）：按平台主**手工登记**的授权金额汇总。
 // 反假象：系统只记录对公转账的人工确认，不碰钱、不接支付网关，也没有银行流水。
 //         这里统计的是 users.json 里人工填写的 paymentAmount，必须与
@@ -1475,7 +1495,7 @@ module.exports = {
   completeMfa, mfaStatus, beginMfaSetup, enableMfa, disableMfa, issueSession,
   listPasswordResets, setUserEmail, loadResets, RESET_TTL_MS,
   authenticateToken, requireSuperAdmin, requireSession, requireAnySession,
-  listUsers, createUser, authorizeUser, renewUser, revenueSummary,
+  listUsers, createUser, authorizeUser, renewUser, setExtraStores, revenueSummary,
   getConfig, saveConfig, setConfig, publicUser, defaultConfig,
   isExpired, daysLeft, hashPassword, verifyPassword,
   flushSessions, revokeUserSessions, revokeOtherSessions,

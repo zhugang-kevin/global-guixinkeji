@@ -13,6 +13,8 @@ const ok = (c, n, d) => { if (c) { pass++; console.log('  ✓ ' + n); } else { f
 (async () => {
   console.log('\n== 批量无人值守自动上架 ==\n');
   const owner = 'batch-auto@example.com';
+  fs.mkdirSync(tmp, { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'users.json'), JSON.stringify([{ username: owner, email: owner, plan: 'pro', authorized: true }]), 'utf8');
   const store = stores.addStore({ name: 'Auto Shop', platform: 'Shopify', status: 'active', shopUrl: 'https://batch-auto.myshopify.com', shopifyDomain: 'batch-auto.myshopify.com', shopifyPublicationId: 'gid://shopify/Publication/1', shopifyLocationId: 'gid://shopify/Location/1', shopifyAutoPublish: true }, owner).store;
   const draftStore = stores.addStore({ name: 'Draft Shop', platform: 'Shopify', status: 'active', shopUrl: 'https://draft-auto.myshopify.com', shopifyDomain: 'draft-auto.myshopify.com', shopifyPublicationId: 'gid://shopify/Publication/2', shopifyLocationId: 'gid://shopify/Location/2', shopifyAutoPublish: false }, owner).store;
   const make = (extra) => listing.add(Object.assign({

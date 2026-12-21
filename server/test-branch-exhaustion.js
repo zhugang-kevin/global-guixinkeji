@@ -290,6 +290,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/admin/users', { username: 'branch_admin_' + Date.now(), password: 'branch-admin-pwd-2026' });
   setValid('POST', '/api/admin/authorize', { username: 'branch_tenant', authorized: true, months: 1, paymentAmount: 0 });
   setValid('POST', '/api/admin/renew', { username: 'branch_tenant', months: 1, paymentAmount: 0 });
+  setValid('POST', '/api/admin/extra-stores', { username: 'branch_tenant', extraStores: 1 });
   setValid('POST', '/api/admin/config', { paymentNote: '分支回归' });
   setValid('GET', '/api/admin/revenue', null);
   setValid('GET', '/api/admin/config', null);

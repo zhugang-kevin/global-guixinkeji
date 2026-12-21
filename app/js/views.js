@@ -2294,7 +2294,7 @@
      页面 7：平台管理
      ========================================================= */
   function planLabel(id) {
-    var map = { standard: '启航版', starter: '启航版', basic: '启航版', pro: '成长版', professional: '成长版', flagship: '旗舰版 / 服务机构版', 'platform-owner': '平台内部账号' };
+    var map = { standard: '启航版', starter: '启航版', basic: '启航版', pro: '成长版', professional: '成长版', flagship: '专业版 / 服务机构版', 'platform-owner': '平台内部账号' };
     return map[id] || id;
   }
   function viewAdmin(host) {
@@ -2533,13 +2533,14 @@
               var pay = '<input data-pay="' + OPC.esc(r.username) + '" placeholder="对公流水号/备注" style="width:96px;padding:3px 6px;font-size:11.5px">';
               var amt = '<input data-amt="' + OPC.esc(r.username) + '" placeholder="实收金额" style="width:76px;padding:3px 6px;font-size:11.5px">';
               var curPlan = r.plan === 'standard' || r.plan === 'basic' ? 'starter' : (r.plan === 'professional' ? 'pro' : (r.plan || 'starter'));
-              var planSel = '<select data-plan="' + OPC.esc(r.username) + '" style="padding:3px 4px;font-size:11.5px">' + [['starter', '启航版'], ['pro', '成长版'], ['flagship', '旗舰版 / 服务机构版']].map(function (x) { return '<option value="' + x[0] + '"' + (curPlan === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
+              var planSel = '<select data-plan="' + OPC.esc(r.username) + '" style="padding:3px 4px;font-size:11.5px">' + [['starter', '启航版'], ['pro', '成长版'], ['flagship', '专业版']].map(function (x) { return '<option value="' + x[0] + '"' + (curPlan === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
               var termSel = '<select aria-label="订阅周期" data-term="' + OPC.esc(r.username) + '"><option value="1">月付 · 1 个月</option><option value="12">年付 · 12 个月</option></select>';
+              var extraStores = '<input data-extra="' + OPC.esc(r.username) + '" type="number" min="0" max="100" value="' + OPC.esc(String(r.extraStores || 0)) + '" title="额外店铺数（¥99/店/月）" style="width:52px;padding:3px 4px;font-size:11.5px">' + btn('存加店', 'act.admin.extraStores', 'ghost sm', r.username);
               var acts = (r.authorized
                 ? btn('停用', 'act.admin.authorize', 'danger sm', r.username + '|0') + btn('续期', 'act.admin.renew', 'teal sm', r.username)
                 : btn('开通', 'act.admin.authorize', 'teal sm', r.username + '|1')) +
                 btn('重置密码', 'act.admin.resetpwd', 'ghost sm', r.username);
-              return '<div class="row tight" style="justify-content:flex-end">' + planSel + termSel + pay + amt + acts + '</div>';
+              return '<div class="row tight" style="justify-content:flex-end">' + planSel + termSel + extraStores + pay + amt + acts + '</div>';
             }
           }
         ]
@@ -4975,6 +4976,16 @@
         loadAdmin();
       });
     });
+    A('act.admin.extraStores', function (username) {
+      var el = document.querySelector('[data-extra="' + username + '"]');
+      var n = el ? Number(el.value) : NaN;
+      if (!Number.isFinite(n) || n < 0 || n > 100 || Math.floor(n) !== n) { OPC.toastWarn('额外店铺数请填 0–100 的整数'); return; }
+      OPC.guard(OPC.apiPostCtx('/api/admin/extra-stores', { username: username, extraStores: n }, '设置额外店铺')).then(function (res) {
+        if (!res) return;
+        OPC.toastOk('已设置 ' + username + ' 额外店铺 ' + n + ' 家，当前店铺上限 ' + ((res.limits && res.limits.stores) || '—'));
+        loadAdmin();
+      });
+    });
     A('act.customs.channelConfig', function () {
       OPC.guard(OPC.apiGet('/api/customs/channel')).then(function (res) {
         if (!res || !res.ok) return;
@@ -6685,6 +6696,8 @@
         usageRow('店铺', usage.stores || 0, (cur.limits || {}).stores) +
         usageRow('落地页', usage.landingPages || 0, (cur.limits || {}).landingPages) +
         usageRow('内容分发', usage.distributionItems || 0, (cur.limits || {}).distributionItems) +
+        usageRow('文本 tokens（本月）', usage.textTokens || 0, (cur.limits || {}).textTokens) +
+        usageRow('AI 图片（本月）', usage.imageGenerations || 0, (cur.limits || {}).imageGenerations) +
         '</div>' +
         '<div class="plan-services"><b>当前套餐包含的服务</b><ul>' + (cur.services || []).map(function (s) { return '<li>' + OPC.esc(s) + '</li>'; }).join('') + '</ul>' +
         (cur.notes ? '<div class="hint">' + OPC.esc(cur.notes) + '</div>' : '') + '</div>' +
@@ -6694,7 +6707,7 @@
           var lim = p.limits || {};
           return '<div class="plan-card' + (p.id === cur.id ? ' current' : '') + '"><div class="plan-card-head"><h3>' + OPC.esc(p.label) + '</h3>' + pr + '</div>' +
             '<div class="hint">' + OPC.esc(p.tagline) + '</div>' +
-            '<ul class="plan-limits"><li>店铺上限：' + OPC.esc(lim.stores) + '</li><li>落地页上限：' + OPC.esc(lim.landingPages) + '</li><li>内容分发上限：' + OPC.esc(lim.distributionItems) + '</li></ul>' +
+            '<ul class="plan-limits"><li>店铺上限：' + OPC.esc(lim.stores) + '</li><li>用户上限：' + OPC.esc(lim.users) + '</li><li>文本 tokens/月：' + OPC.esc(lim.textTokens) + '</li><li>AI 图片/月：' + OPC.esc(lim.imageGenerations) + '</li><li>落地页上限：' + OPC.esc(lim.landingPages) + '</li><li>内容分发上限：' + OPC.esc(lim.distributionItems) + '</li></ul>' +
             '<ul>' + (p.services || []).map(function (s) { return '<li>' + OPC.esc(s) + '</li>'; }).join('') + '</ul>' +
             (p.notes ? '<div class="hint">' + OPC.esc(p.notes) + '</div>' : '') + '</div>';
         }).join('') + '</div>';
