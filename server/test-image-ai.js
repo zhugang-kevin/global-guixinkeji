@@ -58,7 +58,7 @@ const KEY = { provider: 'generic', service: 'ima_image', source: 'portal:ima_ima
   const tr = await imageAi.generate({ prompt: 'Translate visible text into English, keep layout', purpose: 'translate', image: img1 }, { owner: 'merchant@example.test', keyCfg: KEY, fetchImpl: mockEdit });
   ok(tr.ok && tr.purpose === 'translate' && tr.mode === 'edit', '图片文字翻译走真实原图编辑接口并标记用途', tr.meta);
 
-  const src = require('fs').readFileSync(path.resolve(__dirname, '..', 'app', 'js', 'image-ai.js'), 'utf8');
+  const src = require('fs').readFileSync(path.resolve(__dirname, '..', 'app', 'js', 'ai-image-ui.js'), 'utf8');
   ok(/AI 配图 \/ 换背景 \/ 图片翻译/.test(src) && /\/api\/image-ai\/generate/.test(src) && /不得冒充商品实拍/.test(src), '前端图片工具包含三种用途与真实边界提示');
   console.log('\n======== 结果：PASS ' + pass + ' / FAIL ' + fail + ' ========');
   process.exit(fail ? 1 : 0);
