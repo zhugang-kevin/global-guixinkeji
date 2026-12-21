@@ -75,6 +75,7 @@ const merchantLanding = require('./merchant-landing');
 const contentDistribution = require('./content-distribution');
 const appRecommendations = require('./app-recommendations');
 const productSchema = require('./product-schema');
+const aiVisibility = require('./ai-visibility-center');
 const contentScore = require('./content-score');
 const onboardingProgress = require('./onboarding-progress');
 const retrospective = require('./retrospective');
@@ -3940,6 +3941,29 @@ const requestHandler = async (req, res) => {
     if (req.method === 'POST' && p === '/api/copy/seo-score') {
       const b = await readBody(req);
       return send(res, 200, contentScore.scoreContent(b));
+    }
+    if (req.method === 'GET' && p === '/api/ai-visibility/engines') {
+      return send(res, 200, { ok: true, engines: aiVisibility.AI_ENGINES, boundary: aiVisibility.BASE_BOUNDARY });
+    }
+    if (req.method === 'GET' && p === '/api/ai-visibility/products') {
+      const rows = listing.list(ctxBase.owner).slice(0, 100);
+      return send(res, 200, { ok: true, products: rows.map(x => aiVisibility.summarize(x, {})), boundary: aiVisibility.BASE_BOUNDARY });
+    }
+    if (req.method === 'GET' && p === '/api/ai-visibility/product') {
+      const L = listing.get(String(url.searchParams.get('id') || ''), ctxBase.owner);
+      if (!L) return send(res, 404, { ok: false, code: 'NOT_FOUND', msg: '商品不存在或不属于当前账号' });
+      let derivedUrl = '';
+      if (L.storeId) {
+        const st = storeCore.get(L.storeId, ctxBase.owner);
+        if (st && /^[a-z0-9][a-z0-9-]*.myshopify.com$/i.test(String(st.shopifyDomain || '')) && L.shopifyHandle) {
+          derivedUrl = 'https://' + String(st.shopifyDomain).toLowerCase() + '/products/' + encodeURIComponent(String(L.shopifyHandle));
+        }
+      }
+      const out = aiVisibility.buildProductProfile(L, {
+        url: url.searchParams.get('url') || derivedUrl, market: url.searchParams.get('market') || '',
+        locale: url.searchParams.get('locale') || '', brand: url.searchParams.get('brand') || '', currency: url.searchParams.get('currency') || ''
+      });
+      return send(res, out.ok ? 200 : 400, out);
     }
     if (req.method === 'GET' && p === '/api/seo/product-schema') {
       const L = listing.get(String(url.searchParams.get('listingId') || ''), ctxBase.owner);

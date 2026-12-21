@@ -113,7 +113,7 @@
     const d = drafts[kind];
     const spec = sources(kind);
     host.innerHTML = `<div class="ed" id="cp_workspace">
-      ${heading('内容工场', '从资料到草稿。这里只生成和检查内容，不会覆盖店铺。', button('商品库', 'go.listings') + button('批量内容', 'go.batchcopy') + button('博客库', 'go.blog'))}
+      ${heading('内容工场', '从资料到草稿。这里只生成和检查内容，不会覆盖店铺。', button('商品库', 'go.listings') + button('批量内容', 'go.batchcopy') + button('AI 可见度', 'go.aivisibility') + button('博客库', 'go.blog'))}
       <div class="ed-bar"><div class="ed-tabs">${tabs(modes, kind, 'act.copy.type')}</div>
         <div class="ed-actions">${button('清空本稿', 'act.copy.clear') + button('下载审稿包', 'act.copy.export', '', 'ghost')}</div>
       </div>

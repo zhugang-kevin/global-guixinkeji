@@ -3165,6 +3165,7 @@
       Shell.navigate('stores');
     });
     if (global.OPCContentBatch) global.OPCContentBatch.install();
+    if (global.OPCAiVisibility) global.OPCAiVisibility.install();
     if (global.OPCEditorial) global.OPCEditorial.install({
       navigate: Shell.navigate, download: hoDownload,
       listing: function (id) { return S.listings.rows.find(function (r) { return String(r.id) === id; }); },
@@ -3173,7 +3174,7 @@
     });
 
     /* 导航 */
-    ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash', 'console', 'copy', 'batchcopy', 'blog', 'landing', 'distribution', 'retrospective', 'plan']
+    ['factory', 'listings', 'stores', 'settlement', 'customs', 'logistics', 'eco', 'rpa', 'support', 'changes', 'nodes', 'ai', 'admin', 'dash', 'console', 'copy', 'batchcopy', 'aivisibility', 'blog', 'landing', 'distribution', 'retrospective', 'plan']
       .forEach(function (id) { A('go.' + id, function () { Shell.navigate(id); }); });
 
     /* 规则切换（按当前登录账号，服务端不信任请求体里的身份） */
@@ -6479,6 +6480,7 @@
   function viewBlog(host) { global.OPCEditorial.viewBlog(host); }
   function viewCopy(host) { global.OPCEditorial.viewCopy(host); }
   function viewContentBatch(host) { if (global.OPCContentBatch) global.OPCContentBatch.view(host); }
+  function viewAiVisibility(host) { if (global.OPCAiVisibility) global.OPCAiVisibility.view(host); }
 
   var serviceStates = { submitted: '待接单', claimed: '处理中', delivered: '待商家确认', confirmed: '已验收' };
   var serviceActions = { create: '提交申请', claim: '接单', deliver: '提交交付结果', reopen: '请补充', confirm: '确认验收' };
@@ -6808,6 +6810,7 @@
     Shell.register('blog', viewBlog);
     Shell.register('copy', viewCopy);
     Shell.register('batchcopy', viewContentBatch);
+    Shell.register('aivisibility', viewAiVisibility);
     Shell.register('landing', viewLanding);
     Shell.register('distribution', viewDistribution);
     Shell.register('support', viewSupport);
@@ -6820,6 +6823,7 @@
       S.factory.batch = []; S.factory.lastSingle = null; S.listings.rows = [];
       if (global.OPCEditorial) global.OPCEditorial.reset();
       if (global.OPCContentBatch) global.OPCContentBatch.reset();
+      if (global.OPCAiVisibility) global.OPCAiVisibility.reset();
       if (global.OPCOutcomes) global.OPCOutcomes.reset();
     },
     state: S

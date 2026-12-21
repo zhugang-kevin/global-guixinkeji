@@ -539,3 +539,45 @@ test('商家界面：批量内容工作区导入、预览、批量修改、保�
   page.doc.querySelector('[data-act="act.bc.push"][data-arg="' + itemId + '|article"]').click();
   await until(() => warns.some(w => /请先勾选确认/.test(w)), '未勾选确认时阻止写入 Shopify');
 });
+
+test('商家界面：AI 可见度中心展示地域、答案与 AI 引用评分、回答块与边界', async () => {
+  const email = 'aiv-ui@example.test';
+  await api('POST', '/api/auth/register', { email, password: 'aiv-ui-pass-1', displayName: 'AI 可见度界面' });
+  const sa = await api('POST', '/api/auth/login', { username: 'superadmin', password: process.env.SUPERADMIN_PWD });
+  await api('POST', '/api/admin/authorize', { username: email, authorized: true, plan: 'pro', months: 12, paymentAmount: 0 }, sa.body.token);
+  const login = await api('POST', '/api/auth/login', { email, password: 'aiv-ui-pass-1' });
+  const token = login.body.token;
+  const add = await api('POST', '/api/listing/save', {
+    title: 'AI Visibility Tea Bowl', desc: 'A hand finished stoneware tea bowl for daily tea service at home.',
+    material: 'stoneware clay', craft: 'wheel thrown', size: '12 cm', use: 'daily tea service',
+    facts: { brand: 'AI Vis Brand' }, priceUsd: 28, destCountry: 'US'
+  }, token);
+  assert.equal(add.status, 200);
+  const page = loadPage({ opc_token: token, opc_user: JSON.stringify(login.body.user) });
+  pages.push(page);
+  page.w.OPC.toastOk = () => {};
+  page.w.OPC.toastErr = () => {};
+  page.w.OPC.toastWarn = () => {};
+  const copied = [];
+  page.w.navigator.clipboard = { writeText: t => { copied.push(String(t)); return Promise.resolve(); } };
+  page.w.OPCShell.navigate('aivisibility');
+  await until(() => page.doc.querySelector('[data-act="act.aiv.open"]'), 'AI 可见度商品列表加载');
+  assert.match(page.doc.getElementById('aiv_workspace').textContent, /AI 可见度（地域 \/ 答案 \/ AI 引用）/);
+  assert.match(page.doc.getElementById('aiv_products').textContent, /AI Visibility Tea Bowl/);
+  assert.match(page.doc.getElementById('aiv_engines').textContent, /OpenAI|Claude|Perplexity/);
+  page.doc.querySelector('[data-act="act.aiv.open"]').click();
+  await until(() => page.doc.getElementById('aiv_detail'), 'AI 可见度商品资料生成');
+  const detail = page.doc.getElementById('aiv_detail').textContent;
+  assert.match(detail, /可引用回答块/);
+  assert.match(detail, /stoneware clay/);
+  assert.match(detail, /不代表任何 AI 引擎已收录/);
+  assert.match(detail, /地域定向/);
+  assert.match(detail, /答案问答/);
+  assert.match(detail, /AI 引用/);
+  page.doc.querySelector('[data-act="act.aiv.copy"][data-arg="answers"]').click();
+  await until(() => copied.length === 1 && /## What material/.test(copied[0]), '复制回答块');
+  page.doc.querySelector('[data-act="act.aiv.copy"][data-arg="product"]').click();
+  await until(() => copied.length === 2 && /"@type": "Product"/.test(copied[1]), '复制商品结构化资料');
+  page.doc.querySelector('[data-act="act.aiv.copy"][data-arg="faq"]').click();
+  await until(() => copied.length === 3 && /"@type": "FAQPage"/.test(copied[2]), '复制常见问答结构化资料');
+});

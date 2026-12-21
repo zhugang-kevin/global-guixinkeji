@@ -240,6 +240,9 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/content/batch/save', { items: [{ id: 'NO-SUCH', outputs: {} }] });
   setValid('POST', '/api/content/batch/generate', { itemIds: ['NO-SUCH'], targets: ['article'] });
   setValid('POST', '/api/content/batch/push', { itemId: 'NO-SUCH', target: 'article', shopDomain: 'branch-test.myshopify.com', confirmed: true });
+  setValid('GET', '/api/ai-visibility/engines', null);
+  setValid('GET', '/api/ai-visibility/products', null);
+  setValid('GET', '/api/ai-visibility/product', null);
   setValid('POST', '/api/shopify/queue', { listingId: 'NO-SUCH-LISTING' });
   setValid('GET', '/api/shopify/delivery', null);
   setValid('POST', '/api/shopify/delivery', { clientName: 'Branch Delivery ' + Date.now() });
@@ -516,6 +519,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/ai/enhance', { listing: { title: 'Handmade Yak Wool Shawl', desc: 'hand woven shawl' } });
 
   const QUERY = {
+    '/api/ai-visibility/product': '?id=' + encodeURIComponent(LID || 'NO-SUCH'),
     '/api/customs/manifest': '?id=' + encodeURIComponent(CID || 'NO-SUCH'),
     '/api/changes/trace': '?id=' + encodeURIComponent(CHID || 'NO-SUCH'),
     '/api/changes/lookup': '?ref=' + encodeURIComponent(LID || 'NO-SUCH'),
@@ -1991,6 +1995,20 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     ok('批量草稿：无 Key 与模型异常如实失败', !noKey.ok && noKey.code === 'KEY_REQUIRED' &&
       !(await cb.generate(owner, { itemIds: [it4.id] }, { generate: async () => { throw new Error('boom'); } })).ok);
     ok('批量草稿：空模型文本不落盘', cb.list(owner).workspace.items.find(x => x.id === it4.id).outputs.article.title === '');
+  }
+  section('C4 商品 AI 可见度资料中心');
+  {
+    const aiv = require('./ai-visibility-center');
+    const lc = require('./listing-core');
+    const owner = 'branch_aiv@example.test';
+    const fullL = lc.add({ title: 'Stoneware Tea Bowl', desc: 'A hand finished stoneware tea bowl for daily tea service at home.', material: 'stoneware clay', craft: 'wheel thrown and hand finished', size: '12 cm diameter', use: 'daily tea service', facts: { brand: 'Branch Brand', origin: 'Jingdezhen, China', region: 'Jiangxi' }, shopifySku: 'SKU-BR-1', shopifyImages: [{ url: 'https://cdn.example.test/bowl.jpg', alt: 'Stoneware tea bowl' }], priceUsd: 38, destCountry: 'US', status: 'listed' }, owner).listing;
+    const full = aiv.buildProductProfile(fullL, { url: 'https://shop.example.test/products/stoneware-tea-bowl' });
+    ok('AI 可见度：完整商品生成回答块、结构化数据与评分', full.ok && full.answerCount >= 5 && full.productSchema && full.faqSchema && full.scores.GEO.score === 100 && !full.blocked && full.engines.length >= 7);
+    const thin = aiv.buildProductProfile(lc.add({ title: 'Plain Bowl', desc: 'A bowl.' }, owner).listing, {});
+    ok('AI 可见度：资料不足逐项列缺口且不编造', thin.ok && thin.missing.some(m => m.key === 'price') && thin.answerCount <= 1 && (!thin.productSchema || !thin.productSchema.offers));
+    const bad = aiv.buildProductProfile(lc.add({ title: 'Certified Bowl', desc: 'Certified stoneware bowl for daily use.', material: 'stoneware', priceUsd: 25 }, owner).listing, {});
+    ok('AI 可见度：禁用宣称被标记', bad.ok && bad.blocked && bad.bannedHits.some(x => /certified/i.test(x)));
+    ok('AI 可见度：缺标题拒绝与摘要隔离', !aiv.buildProductProfile({ desc: 'x' }, {}).ok && aiv.summarize(fullL, {}).ok && aiv.summarize(thin, {}).scores.overall < full.scores.overall);
   }
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();
