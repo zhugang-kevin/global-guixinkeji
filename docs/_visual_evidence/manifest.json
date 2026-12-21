@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T06:17:43.963Z",
+  "generatedAt": "2026-12-21T06:27:43.535Z",
   "tool": "tools/verify-browser.js",
   "node": "v24.16.0",
   "viewportChecks": [
@@ -108,8 +108,8 @@
     },
     {
       "name": "02-dashboard-1440x900.png",
-      "bytes": 164003,
-      "sha256": "96270805c30454a8142aa320dec708ff18ce7534fe0d73b519a5fae295734bb3",
+      "bytes": 164001,
+      "sha256": "5693486d9aba878663d502e6bb49c05ba9c8ed2afdf71c01d8bf1d0a8b1c911c",
       "png": true
     },
     {
