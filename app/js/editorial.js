@@ -123,6 +123,7 @@
         ? '<div class="ed-push">' + input('cp_shop', '店铺域名（更新已有集合用）', 'your-store.myshopify.com').replace('<input ', '<input list="shop_domains" ') + input('cp_collection_handle', '已有集合 handle', '例如 tea-bowls；不会新建集合') + button('更新已有集合', 'act.copy.push', '', 'ghost') + '<span id="cp_push_msg" role="status" class="ed-sub"></span></div><p class="ed-sub" id="cp_push_note">只更新 Shopify 中已存在集合的描述与搜索信息，不会新建集合，也不会把未发布内容直接上线。</p>'
         : '<div class="ed-push">' + input('cp_shop', '店铺域名（推送 Shopify 草稿用）', 'your-store.myshopify.com').replace('<input ', '<input list="shop_domains" ') + button('推送到 Shopify 草稿', 'act.copy.push', '', 'ghost') + '<span id="cp_push_msg" role="status" class="ed-sub"></span></div>'}
       ${kind === 'product' ? '<div id="cp_photos"></div>' : ''}
+      <div id="cp_ai_image"></div>
       <div class="ed-layout"><div>
         <section class="ed-block"><div class="ed-line"><span class="ed-index">01</span><h2>整理资料</h2></div>
           <p class="ed-sub">${esc(d.origin || '可以用中文填写。只写能确认的事实，缺少的部分留空。')}</p>
@@ -157,6 +158,16 @@
           meta_title: row.title, meta_description: row.desc, category: row.facts.category, alt_text: source.alt_hint };
         replaceDraft(article ? 'article' : 'product', { ...emptyDraft(), origin: '图片识别稿 · 仅供编辑，非来源证明', source, output });
       }, bridge.download);
+    }
+    if (global.OPCImageAI) {
+      global.OPCImageAI.mount(el('cp_ai_image'), {
+        contextFn: () => {
+          const cur = drafts[kind];
+          const out = (cur && cur.output) || {};
+          const src = (cur && cur.source) || {};
+          return { title: out.title || out.meta_title || src.title || '', desc: out.desc || out.excerpt || out.meta_description || src.desc || '' };
+        }
+      });
     }
     const bind = (id, group, key) => {
       const node = el(id);

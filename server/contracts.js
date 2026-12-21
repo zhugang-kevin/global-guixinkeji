@@ -835,6 +835,13 @@ define({
   response: { required: ['ok'] }
 });
 define({
+  id: 'image.generate', method: 'POST', path: '/api/image-ai/generate', write: true,
+  module: 'growth', target: 'image_generations', event: 'image.generated',
+  desc: '内容工场 AI 图片：使用门户已配置的图片模型 Key 生成内容配图、基于真实原图换背景或做图片文字翻译',
+  body: { mode: S(false), purpose: S(false), prompt: S(true), size: S(false), n: { type: 'number' }, image: S(false), mask: S(false), target: S(false) },
+  response: { required: ['ok'] }
+});
+define({
   id: 'distribution.create', method: 'POST', path: '/api/distribution/create', write: true,
   module: 'growth', target: 'content_distributions', event: 'distribution.created',
   desc: '生成多渠道内容分发包（平台文案 + UTM + 排期）',

@@ -101,6 +101,7 @@ const nodes = require('./ecosystem-nodes');
 const rpa = require('./rpa-core');
 const ai = require('./ai-core');
 const aiKey = require('./ai-key');
+const imageAi = require('./image-ai');
 const copyEngine = require('./copy-engine');
 const languagePolicy = require('./language-policy');
 const copyDrafts = require('./copy-drafts');
@@ -3752,6 +3753,19 @@ const requestHandler = async (req, res) => {
           return Object.assign({}, r, { runId: run.id });
         },
         refOf: (r) => (r.runId || null)
+      });
+    }
+    if (req.method === 'GET' && p === '/api/image-ai/status') {
+      const st = await imageAi.status(ctxBase.owner);
+      return send(res, 200, Object.assign({ ok: true }, st, { runs: imageAi.listRuns(ctxBase.owner).slice(0, 10) }));
+    }
+    if (req.method === 'POST' && p === '/api/image-ai/generate') {
+      return doWrite(req, res, url, {
+        contractId: 'image.generate',
+        handler: async (b) => {
+          if (ctxBase.dataRole === 'viewer') return { ok: false, code: 'FORBIDDEN', msg: '只读成员不能生成图片' };
+          return imageAi.generate(b, { owner: ctxBase.owner });
+        }
       });
     }
 

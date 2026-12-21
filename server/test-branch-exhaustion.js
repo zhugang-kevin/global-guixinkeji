@@ -521,6 +521,8 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/rpa/run', { type: 'statement.reconcile', input: {} });
   setValid('GET', '/api/ai/status', null);
   setValid('POST', '/api/ai/enhance', { listing: { title: 'Handmade Yak Wool Shawl', desc: 'hand woven shawl' } });
+  setValid('GET', '/api/image-ai/status', null);
+  setValid('POST', '/api/image-ai/generate', { purpose: 'cover', prompt: 'test', target: '商品主图' });
 
   const QUERY = {
     '/api/ai-visibility/product': '?id=' + encodeURIComponent(LID || 'NO-SUCH'),

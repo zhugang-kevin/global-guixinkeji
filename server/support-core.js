@@ -401,6 +401,12 @@ const SCRIPTS = {
     steps: ['打开规芯门户', '选择对应系统与服务商', '填入自己的 Key 并点测试', '测试通过后回到本系统重试'],
     escalate: false
   },
+  KEY_REJECTED: {
+    scene: '图片/模型接口拒绝当前 Key 调用',
+    reply: '模型服务商拒绝了当前 Key：可能是 Key 所属分组未开通图片/对应模型权限、Key 已失效或余额不足。系统没有生成图片，也没有用假图代替。请到中转站后台确认分组权限，或在规芯门户「模型接入」更新对应服务的 Key 并测试。',
+    steps: ['检查中转站后台该 Key 所属分组是否开启图片生成权限', '确认模型名称与分组支持', '在规芯门户重新保存并测试 Key', '再回到本系统重试'],
+    escalate: false
+  },
   DRAFT_REQUIRED: {
     scene: '保存草稿时没有拿到草稿内容',
     reply: '这次没有收到要保存的草稿内容。请刷新页面后重新编辑；反复失败请把操作步骤发给平台支持。',
@@ -1832,6 +1838,7 @@ const SCRIPT_LABELS = {
   MODE_UNSUPPORTED: '请选择生成或润色',
   MODEL_FAILED: '写作服务没有返回结果',
   KEY_REQUIRED: '还没填自己的模型 Key',
+  KEY_REJECTED: '模型 Key 被服务商拒绝',
   ACCOUNT_UNVERIFIED: '收款账户还没验证',
   PLAN_LIMIT_STORES: '店铺数已到套餐上限',
   PLAN_LIMIT_LANDING_PAGES: '落地页数量已到套餐上限',
