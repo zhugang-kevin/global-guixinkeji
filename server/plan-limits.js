@@ -9,6 +9,9 @@ const PUBLIC_PLAN_IDS = ['starter', 'pro', 'flagship'];
 const LEGACY_ALIASES = { standard: 'starter', basic: 'starter', professional: 'pro' };
 const PLAN_IDS = ['starter', 'pro', 'flagship', 'platform-owner', 'standard', 'basic', 'professional'];
 const MAX_EXTRA_STORES = 100;
+const MAX_EXTRA_PACKS = 100;
+const EXTRA_TEXT_PACK_TOKENS = 1000000;
+const EXTRA_IMAGE_PACK_IMAGES = 50;
 
 const PLANS = {
   starter: {
@@ -103,17 +106,36 @@ function clampExtraStores(v) {
   return Math.min(MAX_EXTRA_STORES, Math.floor(n));
 }
 
+function clampPack(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(MAX_EXTRA_PACKS, Math.floor(n));
+}
+
 function extraStoresOf(owner) {
   const u = findLocalUser(owner);
   return clampExtraStores(u && u.extraStores);
+}
+
+function extraPacksOf(owner) {
+  const u = findLocalUser(owner);
+  return {
+    extraTextPacks: clampPack(u && u.extraTextPacks),
+    extraImagePacks: clampPack(u && u.extraImagePacks)
+  };
 }
 
 function limitsFor(owner) {
   const base = getPlan(planOf(owner)).limits;
   const out = Object.assign({}, base);
   const extra = extraStoresOf(owner);
+  const packs = extraPacksOf(owner);
   if (extra > 0 && Number.isFinite(base.stores)) out.stores = base.stores + extra;
+  if (packs.extraTextPacks > 0 && Number.isFinite(base.textTokens)) out.textTokens = base.textTokens + packs.extraTextPacks * EXTRA_TEXT_PACK_TOKENS;
+  if (packs.extraImagePacks > 0 && Number.isFinite(base.imageGenerations)) out.imageGenerations = base.imageGenerations + packs.extraImagePacks * EXTRA_IMAGE_PACK_IMAGES;
   out.extraStores = extra;
+  out.extraTextPacks = packs.extraTextPacks;
+  out.extraImagePacks = packs.extraImagePacks;
   return out;
 }
 
@@ -164,7 +186,7 @@ function assertUserQuota(owner, currentUsersIncludingOwner) {
 }
 
 module.exports = {
-  PLAN_IDS, PUBLIC_PLAN_IDS, PLANS, LIMITS, MAX_EXTRA_STORES,
-  canonical, getPlan, listPublic, planOf, limitsFor, extraStoresOf, clampExtraStores, findLocalUser,
+  PLAN_IDS, PUBLIC_PLAN_IDS, PLANS, LIMITS, MAX_EXTRA_STORES, MAX_EXTRA_PACKS, EXTRA_TEXT_PACK_TOKENS, EXTRA_IMAGE_PACK_IMAGES,
+  canonical, getPlan, listPublic, planOf, limitsFor, extraStoresOf, extraPacksOf, clampExtraStores, clampPack, findLocalUser,
   assertQuota, assertStoreQuota, assertUserQuota, RESOURCE_META
 };

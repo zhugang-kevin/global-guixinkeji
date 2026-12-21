@@ -2535,12 +2535,15 @@
               var curPlan = r.plan === 'standard' || r.plan === 'basic' ? 'starter' : (r.plan === 'professional' ? 'pro' : (r.plan || 'starter'));
               var planSel = '<select data-plan="' + OPC.esc(r.username) + '" style="padding:3px 4px;font-size:11.5px">' + [['starter', '启航版'], ['pro', '成长版'], ['flagship', '专业版']].map(function (x) { return '<option value="' + x[0] + '"' + (curPlan === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
               var termSel = '<select aria-label="订阅周期" data-term="' + OPC.esc(r.username) + '"><option value="1">月付 · 1 个月</option><option value="12">年付 · 12 个月</option></select>';
-              var extraStores = '<input data-extra="' + OPC.esc(r.username) + '" type="number" min="0" max="100" value="' + OPC.esc(String(r.extraStores || 0)) + '" title="额外店铺数（¥99/店/月）" style="width:52px;padding:3px 4px;font-size:11.5px">' + btn('存加店', 'act.admin.extraStores', 'ghost sm', r.username);
+              var addons = '<input data-extra="' + OPC.esc(r.username) + '" type="number" min="0" max="100" value="' + OPC.esc(String(r.extraStores || 0)) + '" title="额外店铺数（¥99/店/月）" style="width:52px;padding:3px 4px;font-size:11.5px">' +
+                '<input data-tpack="' + OPC.esc(r.username) + '" type="number" min="0" max="100" value="' + OPC.esc(String(r.extraTextPacks || 0)) + '" title="文本加量包（¥99/100万 tokens）" style="width:52px;padding:3px 4px;font-size:11.5px">' +
+                '<input data-ipack="' + OPC.esc(r.username) + '" type="number" min="0" max="100" value="' + OPC.esc(String(r.extraImagePacks || 0)) + '" title="图片加量包（¥99/50张）" style="width:52px;padding:3px 4px;font-size:11.5px">' +
+                btn('存加购', 'act.admin.extraStores', 'ghost sm', r.username);
               var acts = (r.authorized
                 ? btn('停用', 'act.admin.authorize', 'danger sm', r.username + '|0') + btn('续期', 'act.admin.renew', 'teal sm', r.username)
                 : btn('开通', 'act.admin.authorize', 'teal sm', r.username + '|1')) +
                 btn('重置密码', 'act.admin.resetpwd', 'ghost sm', r.username);
-              return '<div class="row tight" style="justify-content:flex-end">' + planSel + termSel + extraStores + pay + amt + acts + '</div>';
+              return '<div class="row tight" style="justify-content:flex-end">' + planSel + termSel + addons + pay + amt + acts + '</div>';
             }
           }
         ]
@@ -4977,12 +4980,15 @@
       });
     });
     A('act.admin.extraStores', function (username) {
-      var el = document.querySelector('[data-extra="' + username + '"]');
-      var n = el ? Number(el.value) : NaN;
-      if (!Number.isFinite(n) || n < 0 || n > 100 || Math.floor(n) !== n) { OPC.toastWarn('额外店铺数请填 0–100 的整数'); return; }
-      OPC.guard(OPC.apiPostCtx('/api/admin/extra-stores', { username: username, extraStores: n }, '设置额外店铺')).then(function (res) {
+      var eEl = document.querySelector('[data-extra="' + username + '"]');
+      var tEl = document.querySelector('[data-tpack="' + username + '"]');
+      var iEl = document.querySelector('[data-ipack="' + username + '"]');
+      var body = { username: username, extraStores: eEl ? Number(eEl.value) : 0, extraTextPacks: tEl ? Number(tEl.value) : 0, extraImagePacks: iEl ? Number(iEl.value) : 0 };
+      if ([body.extraStores, body.extraTextPacks, body.extraImagePacks].some(function (n) { return !Number.isFinite(n) || n < 0 || n > 100 || Math.floor(n) !== n; })) { OPC.toastWarn('加购数量请填 0–100 的整数'); return; }
+      OPC.guard(OPC.apiPostCtx('/api/admin/extra-stores', body, '设置加购额度')).then(function (res) {
         if (!res) return;
-        OPC.toastOk('已设置 ' + username + ' 额外店铺 ' + n + ' 家，当前店铺上限 ' + ((res.limits && res.limits.stores) || '—'));
+        var lim = res.limits || {};
+        OPC.toastOk('已保存加购：店铺上限 ' + (lim.stores || '—') + '，文本额度 ' + (lim.textTokens || '—') + '，图片额度 ' + (lim.imageGenerations || '—'));
         loadAdmin();
       });
     });

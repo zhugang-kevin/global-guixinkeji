@@ -8,6 +8,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'guixin-quota-'));
 process.env.OPC_DATA_DIR = tmp;
 fs.writeFileSync(path.join(tmp, 'users.json'), JSON.stringify([
   { username: 'starter@test.local', email: 'starter@test.local', plan: 'starter', extraStores: 2 },
+  { username: 'packs@test.local', email: 'packs@test.local', plan: 'starter', extraTextPacks: 1, extraImagePacks: 2 },
   { username: 'pro@test.local', email: 'pro@test.local', plan: 'pro' },
   { username: 'flagship@test.local', email: 'flagship@test.local', plan: 'flagship' }
 ]), 'utf8');
@@ -26,6 +27,8 @@ function ok(cond, name, extra) {
   const sLim = planLimits.limitsFor('starter@test.local');
   ok(sLim.stores === 3 && sLim.extraStores === 2 && sLim.users === 3 && sLim.textTokens === 100000 && sLim.imageGenerations === 20, '启航版含 1 基础店 + 2 额外店、3 用户、10 万 tokens、20 张图', sLim);
   ok(planLimits.limitsFor('pro@test.local').stores === 3 && planLimits.limitsFor('pro@test.local').users === 10, '成长版 3 店 / 10 用户');
+  const pLim = planLimits.limitsFor('packs@test.local');
+  ok(pLim.textTokens === 1100000 && pLim.imageGenerations === 120 && pLim.extraTextPacks === 1 && pLim.extraImagePacks === 2, '文本加量包 +100万 tokens、图片加量包 +50 张/包', pLim);
   ok(planLimits.limitsFor('flagship@test.local').stores === 10 && planLimits.limitsFor('flagship@test.local').users === 30 && planLimits.limitsFor('flagship@test.local').textTokens === 1000000 && planLimits.limitsFor('flagship@test.local').imageGenerations === 300, '专业版 10 店 / 30 用户 / 100 万 tokens / 300 张图');
   ok(planLimits.assertUserQuota('starter@test.local', 3).ok === false && planLimits.assertUserQuota('starter@test.local', 2).ok === true, '用户席位（含所有者）达 3 后拒绝新增');
   ok(contracts.get('auth.extraStores') && contracts.get('auth.extraStores').path === '/api/admin/extra-stores' && contracts.validate('auth.extraStores', { username: 'x@test.local', extraStores: 2 }).ok, '额外店铺管理契约与 /api/admin/extra-stores 已登记');

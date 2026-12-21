@@ -556,6 +556,8 @@ function publicUser(u) {
     paymentAmount: (u.paymentAmount === undefined ? null : u.paymentAmount),
     plan: (() => { try { return require('./plan-limits').canonical(u.plan || 'starter'); } catch (e) { return u.plan || 'starter'; } })(),
     extraStores: (() => { try { return require('./plan-limits').clampExtraStores(u.extraStores); } catch (e) { return Math.max(0, Math.floor(Number(u.extraStores) || 0)); } })(),
+    extraTextPacks: (() => { try { return require('./plan-limits').clampPack(u.extraTextPacks); } catch (e) { return Math.max(0, Math.floor(Number(u.extraTextPacks) || 0)); } })(),
+    extraImagePacks: (() => { try { return require('./plan-limits').clampPack(u.extraImagePacks); } catch (e) { return Math.max(0, Math.floor(Number(u.extraImagePacks) || 0)); } })(),
     // 是否用的还是别人给的临时密码（负责人重置后置位，本人改密后清除）
     mustChangePassword: !!u.mustChangePassword,
     authProvider: u.authProvider || 'local', shopifyShop: u.shopifyShop || null,
@@ -1180,19 +1182,27 @@ function renewUser(token, { username, months, paymentAmount, paymentMethod, paym
   return { ok: true, user: publicUser(u) };
 }
 
-function setExtraStores(token, { username, extraStores }) {
+function setExtraStores(token, { username, extraStores, extraTextPacks, extraImagePacks }) {
   const chk = requireSuperAdmin(token);
   if (!chk.ok) return chk;
   const users = loadUsers();
   const u = users.find(x => x.username === username);
   if (!u) return { ok: false, code: 'NOT_FOUND', msg: '用户不存在' };
-  if (u.role === 'superadmin') return { ok: false, code: 'FORBIDDEN', msg: '不能修改超级管理员额外店铺' };
+  if (u.role === 'superadmin') return { ok: false, code: 'FORBIDDEN', msg: '不能修改超级管理员加购额度' };
   const plans = require('./plan-limits');
-  const n = Number(extraStores);
-  if (!Number.isFinite(n) || n < 0 || n > plans.MAX_EXTRA_STORES) {
-    return { ok: false, code: 'INVALID', msg: '额外店铺数必须是 0–' + plans.MAX_EXTRA_STORES + ' 的整数' };
+  const fields = [
+    ['extraStores', extraStores, plans.MAX_EXTRA_STORES, '额外店铺数'],
+    ['extraTextPacks', extraTextPacks, plans.MAX_EXTRA_PACKS, '文本加量包数'],
+    ['extraImagePacks', extraImagePacks, plans.MAX_EXTRA_PACKS, '图片加量包数']
+  ];
+  for (const [key, value, max, label] of fields) {
+    if (value === undefined || value === null || value === '') continue;
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0 || n > max || Math.floor(n) !== n) {
+      return { ok: false, code: 'INVALID', msg: label + '必须是 0–' + max + ' 的整数' };
+    }
+    u[key] = n;
   }
-  u.extraStores = Math.floor(n);
   u.extraStoresUpdatedAt = new Date().toISOString();
   u.extraStoresUpdatedBy = chk.session.username;
   saveUsers(users);

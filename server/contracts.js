@@ -79,8 +79,8 @@ define({
 define({
   id: 'auth.extraStores', method: 'POST', path: '/api/admin/extra-stores', write: true,
   module: 'auth', target: 'users', requireSuperAdmin: true, event: 'auth.extraStoresSet',
-  desc: '平台负责人设置账号的额外店铺数（¥99/店/月加购；实际店铺上限=套餐店铺数+额外店铺数）',
-  body: { username: S(true), extraStores: N(true) },
+  desc: '平台负责人设置账号的加购额度（额外店铺 ¥99/店/月、文本包 ¥99/100万 tokens、图片包 ¥99/50张）',
+  body: { username: S(true), extraStores: N(false), extraTextPacks: N(false), extraImagePacks: N(false) },
   response: { required: ['ok', 'user'] }
 });
 define({
