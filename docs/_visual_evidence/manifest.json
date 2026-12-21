@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T01:52:03.136Z",
+  "generatedAt": "2026-12-21T04:01:39.688Z",
   "tool": "tools/verify-browser.js",
   "node": "v24.16.0",
   "viewportChecks": [
@@ -114,14 +114,14 @@
     },
     {
       "name": "03-business-view-1440x900.png",
-      "bytes": 164377,
-      "sha256": "5a042259416975f767c7bbeb8e7afad273304c04702a1072a29db695ad020fc5",
+      "bytes": 164251,
+      "sha256": "1efb04c81b108c2e21e9d7d309c143bc9d07ab5b287d511c8a9d03531f2ce6da",
       "png": true
     },
     {
       "name": "04-dashboard-1024x768.png",
-      "bytes": 118684,
-      "sha256": "5639f5837347e2474b0241c8b4480e42f7338aa0ffecbe70691b24dbaeb4818e",
+      "bytes": 118515,
+      "sha256": "e9173e29a007bf739d663504a281c476796e9d372a94f1c6e20fd5f5bec0dd49",
       "png": true
     }
   ],
@@ -146,7 +146,7 @@
       "view": "eco",
       "label": "◈经营数据体检⌃0",
       "title": "经营数据体检",
-      "contentLen": 9783,
+      "contentLen": 10123,
       "active": 1,
       "ok": true
     }
