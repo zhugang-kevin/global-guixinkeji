@@ -4,9 +4,9 @@
 
 ## 1. 当前已核实状态
 
-- 前台首页：`https://1veziq-va.myshopify.com/` 302 → `/password`（**仍开启密码保护，未公开**）。
+- 前台首页：`https://1veziq-va.myshopify.com/` 2026-12-17 实测 302 → `/password`；2026-12-21 再次实测店铺与 `/policies/*`、`/pages/*` 均返回 HTTP 402（商店不可用/账单状态需商家处理），**仍未公开**。主体与别名核验见 `docs/runbooks/cutetalkers-identity-verification.md`。
 - 自定义域名：`https://cutetalkers.com/` DNS 无法解析（`Could not resolve host`），**未生效**。
-- Shopify 后台提示：`Trial ends in 1 day · Subscribe for ¥8`，**商店仍处于试用，需商户本人完成订阅/付款**（支付信息由用户处理）。
+- Shopify 后台提示：`Trial ends in 1 day · Subscribe for ¥8`，**商店仍处于试用/不可用状态，需商户本人完成订阅/付款**（支付信息由用户处理）。
 - 平台官网示例 `/site/cutetalkers` 可访问，产品卡与商品链接指向 Shopify 店铺；官网模板与 Shopify 店铺是两套独立资产，不互相替代。
 
 ## 2. 上线前必须完成（商户侧/需外部操作）
