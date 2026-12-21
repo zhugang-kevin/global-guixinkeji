@@ -155,7 +155,9 @@ function llms() {
     '',
     '## Operator',
     '- Legal entity: 江西规芯智能科技有限公司 (Jiangxi Guixin Intelligent Technology Co., Ltd.).',
-    '- Role: third-party service platform for Shopify independent stores. Merchants remain the owners of their stores, products, collections, blogs and customer data.',
+    '- Role: third-party platform and technology service provider for Shopify independent stores. Merchants remain the owners of their stores, products, collections, blogs and customer data.',
+    '- Role boundary: the platform does not own goods, sign trade contracts, act as import/export consignee, customs broker, customs declarant or cross-border e-commerce marketplace operator; it only provides authorized integration, document preparation, data transfer and receipt retention.',
+    '- 9610 fulfillment paths: small parcels may go directly through a qualified logistics company, or through a foreign trade / export-agent company; the qualified party handles customs declaration while the platform only prepares documents and integrates systems under merchant authorization.',
     '- Official domains: [global.guixinkeji.cn](' + BASE_URL + '/) (platform), [guixinkeji.cn](https://guixinkeji.cn) (company information).',
     '- Support email: ' + SUPPORT_EMAIL + '.',
     '',
@@ -208,8 +210,10 @@ function aiTxt() {
     '- The crawler allowlist is listed explicitly in robots.txt; access does not guarantee inclusion, ranking or citation by any AI platform.',
     '',
     '## Entity boundaries',
-    '- Guixin is a third-party platform operator; merchant tenants own their stores, products, collections, blogs and customer data.',
+    '- Guixin is a third-party platform and technology service provider; merchant tenants own their stores, products, collections, blogs and customer data.',
     '- Product facts, prices and merchant identity remain owned by the relevant merchant.',
+    '- The platform does not act as merchant, goods owner, import/export consignee, customs broker, customs declarant or cross-border e-commerce marketplace operator.',
+    '- Small parcels may go through a qualified logistics company (direct) or a foreign trade / export-agent company; the qualified party completes customs declaration, while the platform only provides authorized integration, document preparation, data transfer and receipt retention.',
     '- No MFi, CE, FCC or factory/OEM/ODM claim is made unless verified evidence is published for the relevant merchant or product.',
     ''
   ];
@@ -230,8 +234,19 @@ function aiJson() {
     description: 'Multi-tenant cross-border commerce platform focused on Shopify independent stores. Third-party merchants are tenants, not owned by Guixin.',
     languages: ['ar', 'zh-CN', 'en', 'fr', 'ru', 'es'],
     operatorLegalName: OPERATOR_LEGAL_NAME + ' (' + OPERATOR_LEGAL_NAME_EN + ')',
-    role: 'Third-party service platform for Shopify independent stores; merchants own their store, product, collection and blog data.',
-    knowsAbout: ['Shopify independent stores', 'cross-border e-commerce', 'product content operations', 'search and AI visibility', 'logistics', 'payment and settlement', 'China 9610 customs declaration'],
+    role: 'Third-party platform and technology service provider for Shopify independent stores; merchants own their store, product, collection and blog data; the platform does not act as merchant, consignee, customs broker, customs declarant or cross-border e-commerce marketplace operator.',
+    platformRole: {
+      model: 'third-party platform / technology service provider',
+      isMerchant: false,
+      ownsGoods: false,
+      isImportExportConsignee: false,
+      isCustomsBroker: false,
+      isCustomsDeclarant: false,
+      isCrossBorderEcommercePlatformOperator: false,
+      authorizedIntegrationOnly: true,
+      fulfillmentPaths: ['logistics_direct', 'foreign_trade_agent']
+    },
+    knowsAbout: ['Shopify independent stores', 'cross-border e-commerce', 'product content operations', 'search and AI visibility', 'logistics', 'payment and settlement', 'China 9610 export document preparation and authorized integration'],
     aiCrawlerAllowlist: AI_CRAWLERS,
     pages: listPublicRoutes().map(r => ({
       url: urlOf(r.loc),
@@ -244,7 +259,7 @@ function aiJson() {
     support: BASE_URL + '/support',
     privacy: BASE_URL + '/privacy',
     terms: BASE_URL + '/terms',
-    updated: '2026-12-21'
+    updated: '2026-12-22'
   }, null, 2) + '\n';
 }
 

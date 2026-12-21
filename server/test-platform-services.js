@@ -11,8 +11,11 @@
 require('./test-setup');
 process.env.SSO_SECRET = process.env.SSO_SECRET || 'platform-services-test-sso';
 require('./test-isolate');
+const fs = require('fs');
+const path = require('path');
 const http = require('http');
 const catalog = require('./platform-service-catalog');
+const rolePolicy = require('./platform-role-policy');
 const pingpongApi = require('./pingpong-api');
 const pingpongInStore = require('./pingpong-instore');
 
@@ -70,6 +73,12 @@ function request(port, method, p, body, token) {
     ok(ex.declarationSteps.some(x => /次月 15 日前/.test(x)) && ex.declarationSteps.some(x => /无需传输收款单电子信息/.test(x)), '9610 汇总申报时限与 2024 年第 167 号简化规则已写明');
     ok(ex.policies.some(x => /2018 年第 194 号/.test(x)) && ex.policies.some(x => /2018 年第 113 号/.test(x)), '单一窗口官方政策依据（194/113 号公告）已固化');
     ok(sw.adapter && /CEB603Message/.test(sw.adapter.standard) && sw.adapter.modes.length === 3, '9610 CEB603/CEB604 适配器与三种通道模式说明已固化');
+    ok(rolePolicy.ROLE.label === '第三方平台/技术服务商' && rolePolicy.ROLE.isMerchant === false && rolePolicy.ROLE.ownsGoods === false && rolePolicy.ROLE.isImportExportConsignee === false && rolePolicy.ROLE.isCustomsBroker === false && rolePolicy.ROLE.isCustomsDeclarant === false && rolePolicy.ROLE.isCrossBorderEcommercePlatformOperator === false && rolePolicy.ROLE.platformOwn9610RegistrationRequired === false && rolePolicy.ROLE.authorizedIntegrationOnly === true, '模式 A 角色边界：平台是第三方平台/技术服务商，不是商家、货主、收发货人、报关企业、跨境电商交易平台或申报主体');
+    ok(rolePolicy.FULFILLMENT_PATHS.length === 2 && rolePolicy.FULFILLMENT_PATHS.some(p => p.id === 'logistics_direct' && /物流/.test(p.declaringParty || '')) && rolePolicy.FULFILLMENT_PATHS.some(p => p.id === 'foreign_trade_agent' && /外贸公司/.test(p.declaringParty || '')), '9610 双路径：物流公司直发与外贸公司/代理出口，并明确各自实际申报主体');
+    ok(rolePolicy.FULFILLMENT_PATHS.every(p => Array.isArray(p.platformMustNot) && p.platformMustNot.length > 0 && Array.isArray(p.platformRole) && p.platformRole.length > 0), '双路径均写明平台职责与禁止事项');
+    ok(ex.platformRole && ex.platformBoundary && ex.fulfillmentPaths && ex.fulfillmentPaths.length === 2 && ex.qualificationSteps.some(x => /物流公司直发/.test(x)) && ex.qualificationSteps.some(x => /外贸公司\/代理出口/.test(x)) && ex.qualificationSteps.some(x => /不注册为进出口货物收发货人/.test(x)) && !ex.qualificationSteps.some(x => /平台.*应.*注册为/.test(x)), '公开服务目录明确平台不注册为收发货人/报关企业，并覆盖物流直发与外贸代理出口双路径');
+    const viewsSrc = fs.readFileSync(path.resolve(__dirname, '..', 'app', 'js', 'views.js'), 'utf8');
+    ok(/cu_role_card/.test(viewsSrc) && /平台角色与两条履约路径/.test(viewsSrc) && /物流公司直发/.test(viewsSrc) && /外贸公司\/代理出口/.test(viewsSrc) && /平台不冒充任何申报主体/.test(viewsSrc), '商家「出口报关」页面展示平台角色与双履约路径，不把平台写成申报主体');
 
     section('B. 权限与平台服务总览');
     const sa = await request(port, 'POST', '/api/auth/login', { username: 'superadmin', password: process.env.SUPERADMIN_PWD });
@@ -92,7 +101,8 @@ function request(port, method, p, body, token) {
     ok(Array.isArray(o.logistics && o.logistics.providers) && o.logistics.providers.some(p => p.id === 'yunexpress'), '总览包含平台物流通道（云途）');
     ok(o.pingpong && o.pingpong.stats && typeof o.pingpong.stats.configuredMerchants === 'number' && typeof o.pingpong.stats.orders === 'number' && typeof o.pingpong.stats.refunds === 'number', '总览包含 PingPong 平台汇总数量且不含商家明细');
     ok(o.pingpong && Array.isArray(o.pingpong.services) && o.pingpong.services.length >= 5 && o.pingpong.reconciliation && o.pingpong.reconciliation.sftp && JSON.stringify(o.pingpong).indexOf('secretKey') < 0 && JSON.stringify(o.pingpong).indexOf('appSecret') < 0, '总览包含 PingPong 官方服务目录、SFTP 指南且无密钥');
-    ok(o.customs && o.customs.adapter && o.customs.adapter.mode === 'manual' && o.customs.adapter.configured === false && o.customs.guide && o.customs.guide.export9610, '总览包含 9610 报关通道状态与单一窗口指南');
+    ok(o.customs && o.customs.adapter && o.customs.adapter.mode === 'manual' && o.customs.adapter.configured === false && o.customs.guide && o.customs.guide.export9610, '总览包含 9610 授权通道状态与单一窗口指南');
+    ok(o.customs.adapter.authorizationOnly === true && o.customs.adapter.platformIsDeclarant === false && /平台不作为申报主体/.test(o.customs.adapter.hint || ''), '适配器状态明确仅限实际申报主体授权、平台不是申报主体');
     ok(o.customs && o.customs.stats && typeof o.customs.stats.batches === 'number' && typeof o.customs.stats.attempts === 'number', '总览包含报关批次与提交尝试汇总数量');
     const ps = pingpongInStore.platformStats();
     ok(ps && ps.configuredMerchants === o.pingpong.stats.configuredMerchants && ps.orders === o.pingpong.stats.orders && ps.refunds === o.pingpong.stats.refunds, 'PingPong 汇总数量来自真实本地台账统计');
@@ -113,6 +123,7 @@ function request(port, method, p, body, token) {
     const cMerchant = await request(port, 'GET', '/api/customs/guide', undefined, mToken);
     ok(cUnauth.status === 401, '未登录读取单一窗口指南返回 401');
     ok(cMerchant.status === 200 && cMerchant.body.ok === true && cMerchant.body.guide && cMerchant.body.guide.export9610 && cMerchant.body.guide.export9610.eightSame.length === 8 && cMerchant.body.adapter && cMerchant.body.adapter.mode === 'manual', '商家可读取单一窗口官方指南与 9610 通道状态');
+    ok(cMerchant.body.guide.export9610.platformRole && cMerchant.body.guide.export9610.platformRole.isCustomsDeclarant === false && cMerchant.body.guide.export9610.fulfillmentPaths.length === 2 && /平台只做授权对接/.test(cMerchant.body.guide.export9610.platformBoundary || ''), '商家端指南返回模式 A 角色边界与双履约路径');
     ok(JSON.stringify(rMerchant.body).indexOf('SSO_SECRET') < 0 && JSON.stringify(o).indexOf('SSO_SECRET') < 0, '服务总览与指南不泄露服务器密文/密钥配置');
 
     section('D. PingPong 适配器边界文案与官方资料一致');

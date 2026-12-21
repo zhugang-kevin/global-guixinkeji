@@ -3278,9 +3278,9 @@ const requestHandler = async (req, res) => {
           const r = customsChannelConfig.save(b, { actor: (sa.ok && sa.session && sa.session.username) || 'platform' });
           return r.ok ? Object.assign({}, r, { adapter: customs.adapterStatus() }) : r;
         },
-        contextTitle: () => '配置平台级报关 / 单一窗口通道',
-        contextWhy: () => '平台负责人统一配置 9610 报关通道模式、签名服务与访问令牌，为全部入驻商家提供报关通道',
-        contextImpact: () => '影响全平台商家的外部申报通道；不修改任何商家的历史报关批次和数据归属'
+        contextTitle: () => '配置平台级报关 / 单一窗口授权通道',
+        contextWhy: () => '平台负责人保存实际申报主体授权的 9610 通道模式、签名服务与访问令牌；平台只做系统集成与授权对接，不作为收发货人、报关企业或申报主体',
+        contextImpact: () => '影响全平台商家的外部授权申报通道配置；不改变任何商家的货权、报关批次归属或实际申报主体'
       });
     }
     if (req.method === 'GET' && p === '/api/customs/ceb603') {

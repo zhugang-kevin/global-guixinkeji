@@ -115,6 +115,7 @@ const FULL_BATCH = {
     section('A. 平台报关通道加密金库（校验 / 加密落盘 / 不回显）');
     const init = channel.getMasked();
     ok(init.ok && init.configured === false && init.mode === 'manual' && init.hasBrokerToken === false, '默认未配置、manual 模式、无令牌');
+    ok(init.authorizationOnly === true && init.platformIsDeclarant === false && /不作为.*申报主体/.test(init.authorizationNote || '') && /不作为.*申报主体/.test(channel.AUTHORIZATION_NOTE || ''), '授权通道配置明确平台只做授权集成、不是申报主体');
     ok(channel.save({ mode: 'auto_fake' }).code === 'INVALID', '拒绝未知通道模式');
     ok(channel.save({ mode: 'broker_http' }).code === 'INVALID', 'broker_http 缺网关地址/令牌被拒绝');
     ok(channel.save({ mode: 'single_window_http', singleWindowUrl: 'http://127.0.0.1:1/sw' }).code === 'INVALID', 'single_window_http 缺访问令牌被拒绝');

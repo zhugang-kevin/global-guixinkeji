@@ -73,6 +73,7 @@ function request(port, method, p, body, token) {
     ok(byId.pingpong_open_platform.state === 'not_configured' && byId.pingpong_open_platform.actionView === 'settlement', '未保存 PingPong 开放平台凭证时如实显示未配置');
     ok(byId.pingpong_sftp.state === 'external_required' && /官方/.test(byId.pingpong_sftp.externalRequirement || ''), 'PingPong SFTP 未配置时标为待官方开通并说明外部条件');
     ok(byId.customs_9610.state === 'manual_fallback' && /兜底/.test(byId.customs_9610.stateLabel), '单一窗口未配置时明确使用清单导出/回执导入兜底');
+    ok(byId.customs_9610.platformIsDeclarant === false && byId.customs_9610.authorizationOnly === true && Array.isArray(byId.customs_9610.fulfillmentPaths) && byId.customs_9610.fulfillmentPaths.length === 2 && /物流公司/.test(byId.customs_9610.description || '') && /外贸公司/.test(byId.customs_9610.description || '') && /不作为.*申报主体/.test(byId.customs_9610.externalRequirement || ''), '9610 接入项明确平台非申报主体并覆盖物流直发与外贸代理出口双路径');
     ok(byId.logistics_yunexpress.scope === 'platform' && ['not_configured', 'pending_verification', 'verified'].includes(byId.logistics_yunexpress.state), '云途平台级共享通道状态来源真实');
     ok(mres.body.services.every(s => Array.isArray(s.guide) && s.guide.length > 0), '每项服务都给出可执行接入步骤');
     const dump = JSON.stringify(mres.body);

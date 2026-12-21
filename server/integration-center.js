@@ -17,6 +17,7 @@ const pingpongApi = require('./pingpong-api');
 const pingpongInstoreVault = require('./pingpong-instore-vault');
 const aiKey = require('./ai-key');
 const ai = require('./ai-core');
+const rolePolicy = require('./platform-role-policy');
 
 function trim(v) { return v === undefined || v === null ? '' : String(v).trim(); }
 
@@ -142,20 +143,25 @@ async function buildIntegrationCenter({ owner, role }) {
     externalRequirement: '需要 PingPong 官方开通 SFTP、IP 白名单、RSA 公钥与 ClientId；未开通前使用表格导入兜底'
   });
 
-  // 9) 9610 报关 / 单一窗口通道
+  // 9) 9610 授权报关 / 单一窗口通道（平台不是申报主体）
   const ch = customsChannelConfig.getMasked();
   const chAuto = ch.configured && ch.mode && ch.mode !== 'manual';
   services.push({
-    id: 'customs_9610', group: '履约与合规', name: '9610 报关与单一窗口通道',
+    id: 'customs_9610', group: '履约与合规', name: '9610 授权申报通道集成（平台不作申报主体）',
     scope: 'platform', requiredBy: 'external',
     state: chAuto ? 'configured' : 'manual_fallback',
-    stateLabel: chAuto ? ('平台通道已配置 · ' + ch.mode) : '当前使用清单导出 / 回执导入兜底',
-    description: '已实现 CEB603 导出、CEB604 回执导入、三种通道模式与八同原则汇总参考；未配置真实网关前不伪造官方回执。',
-    actionView: isAdmin ? 'admin' : 'customs', actionLabel: isAdmin ? '平台管理配置报关通道' : '查看报关与回执导入',
+    stateLabel: chAuto ? ('授权通道已配置 · ' + ch.mode) : '当前使用清单导出 / 回执导入兜底',
+    description: '平台只做授权对接、单证准备、CEB603/CEB604 报文生成与回执留存；实际申报由具备资质的商家、物流公司、外贸公司/外综服企业或报关企业完成。小件可走物流公司直发，也可走外贸公司/代理出口；平台不作为收发货人、报关企业、跨境电商交易平台或申报主体。',
+    platformRole: rolePolicy.ROLE,
+    platformBoundary: rolePolicy.BOUNDARY,
+    platformIsDeclarant: false,
+    authorizationOnly: true,
+    fulfillmentPaths: rolePolicy.FULFILLMENT_PATHS.map(p => ({ id: p.id, name: p.name, declaringParty: p.declaringParty })),
+    actionView: isAdmin ? 'admin' : 'customs', actionLabel: isAdmin ? '平台管理查看授权通道' : '查看报关与回执导入',
     guide: isAdmin
-      ? ['平台管理 → 平台报关服务 → 配置平台报关通道', '填写 dxpId/copCode/copName 与报关行或单一窗口网关地址、令牌或签名服务', '先用测试批次核对 CEB603/CEB604，再切换生产']
-      : ['出口报关 → 补齐 CEB603 资料并导出清单', '收到 CEB604 回执后导入或人工录入，保留原件', '汇总申报前使用「汇总申报（八同原则）」生成参考'],
-    externalRequirement: '自动申报需要企业海关注册/跨境电商备案、电子口岸 IC 卡/数字证书、传输 ID、正式网关或报关行地址与令牌'
+      ? ['平台管理 → 平台报关服务 → 配置授权通道（仅限实际申报主体授权）', '凭据与 dxpId/copCode/copName 属于实际申报主体或其授权服务商；平台不把自己登记为申报主体', '先用测试批次核对 CEB603/CEB604，再切换生产']
+      : ['出口报关 → 由实际申报主体（物流公司/外贸公司/报关行）补充 CEB603 资料', '收到 CEB604 回执后导入或人工录入，保留原件', '汇总申报前使用「汇总申报（八同原则）」生成参考'],
+    externalRequirement: '需要实际履约/申报主体（商家、物流公司、外贸公司或报关企业）具备对应海关注册/备案、电子口岸卡介质或数字证书、DXPID 或授权网关；平台自身不作为申报主体，不办理也不冒用申报主体资质'
   });
 
   // 10) 统一账号与密钥金库

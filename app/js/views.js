@@ -1690,12 +1690,16 @@
      ========================================================= */
   function viewCustoms(host) {
     host.innerHTML = pageHead('出口报关（跨境电商 9610）',
-      '把货合法送出中国需要的单据。具体怎么报、按什么税则，以报关行和海关的确认结果为准 —— 系统不替你做税务判断。',
+      '平台只做授权对接、单证准备、资料流转与系统集成，不作为收发货人、报关企业、跨境电商交易平台或申报主体；实际申报由具备资质的商家、物流公司、外贸公司或报关企业完成。具体税则以报关行和海关确认结果为准。',
       btn('刷新', 'act.customs.reload', 'ghost'));
 
     host.appendChild(el('div', '<div class="alert warn" style="margin-bottom:12px"><span class="ico">!</span><div>' +
       '<b>只有收到外部申报回执，系统才会记为「已申报 / 已放行」。</b>' +
-      '未开启自动申报通道时请导出清单交报关行；拿到官方回执后点「录入官方回执」。旧的本地人工标记仅保留历史兼容，不代表官方结果。</div></div>'));
+      '未开启授权申报通道时请导出清单交实际申报主体或报关行；拿到官方回执后点「录入官方回执」。旧的本地人工标记仅保留历史兼容，不代表官方结果。</div></div>'));
+
+    host.appendChild(el('div', '<div class="card" id="cu_role_card"><header><h2>平台角色与两条履约路径</h2>' +
+      '<span class="desc">小件可走物流公司直发，也可走外贸公司/代理出口；平台不冒充任何申报主体</span></header><div class="body">' +
+      '<div id="cu_role" class="hint">正在读取平台角色边界与履约路径…</div></div></div>'));
 
     host.appendChild(el('div', '<div class="card"><header><h2>外部申报通道</h2>' +
       '<span class="desc" id="cu_adapter_desc">正在读取当前申报通道…</span></header><div class="body" id="cu_adapter"></div></div>'));
@@ -1721,8 +1725,8 @@
       '<div class="row" style="margin-top:12px">' + btn('建好这一票', 'act.customs.add', 'teal') + '</div>' +
       '<div id="cu_msg" class="hidden" style="margin-top:10px"></div></div></div>'));
 
-    host.appendChild(el('div', '<div class="card"><header><h2>② 报关资料（报关行会要）</h2>' +
-      '<span class="desc">缺了不会拦住草稿，但会在“资料完整度”里标出来；正式申报仍以报关行/单一窗口为准</span></header><div class="body">' +
+    host.appendChild(el('div', '<div class="card"><header><h2>② 报关资料（报关行/实际申报主体会要）</h2>' +
+      '<span class="desc">缺了不会拦住草稿，但会在“资料完整度”里标出来；资料属于实际申报主体，正式申报仍以报关行/单一窗口为准</span></header><div class="body">' +
       '<div class="form-grid c3">' +
       field('境内收发货人', input('cu_consignor', '公司/个体户全称')) +
       field('统一社会信用代码', input('cu_consignor_code', '营业执照上的代码')) +
@@ -1763,7 +1767,7 @@
       field('出口日期（YYYYMMDD）', input('cu_export_date', '不填取申报日期')) +
       field('清单备注', input('cu_note', '可留空')) +
       '</div>' +
-      '<div class="hint">以上带“海关代码”的资料用于生成 9610 出口清单 CEB603 报文；提交外部申报时必填。商品编码按 B 汇总申报填 10 位、A 简化申报填 4 位；同一批次只放同一订单号。系统不做税则判断，也不冒充官方申报。</div>' +
+      '<div class="hint">以上带“海关代码”的资料用于生成 9610 出口清单 CEB603 报文；提交外部申报时必填。资料应属于实际履约/申报主体（商家、物流公司、外贸公司或报关企业），平台不冒充收发货人、电商平台或申报企业。商品编码按 B 汇总申报填 10 位、A 简化申报填 4 位；同一批次只放同一订单号。系统不做税则判断，也不冒充官方申报。</div>' +
       '</div></div>'));
 
     host.appendChild(el('div', '<div class="card" id="cu_summary_card"><header><h2>汇总申报（八同原则）</h2>' +
@@ -1791,11 +1795,11 @@
       var box = document.getElementById('cu_adapter');
       var desc = document.getElementById('cu_adapter_desc');
       if (!box || !res) return;
-      if (desc) desc.textContent = '当前通道：' + (res.label || res.mode || '未知');
+      if (desc) desc.textContent = '当前通道：' + (res.label || res.mode || '未知') + '（仅限实际申报主体授权）';
       box.innerHTML = '<div class="alert ' + (res.configured ? 'ok' : 'info') + '" style="margin:0"><span class="ico">i</span><div>' +
-        '<b>' + (res.configured ? '自动申报通道已开启' : '当前未开启自动申报通道') + '</b>　' +
+        '<b>' + (res.configured ? '授权申报通道已开启' : '当前未开启授权申报通道') + '</b>　' +
         OPC.esc(res.hint || '') +
-        '<div class="hint" style="margin-top:6px">适配器版本：' + OPC.esc(res.version || '') + '；提交失败会保留原始请求与回执，可在「提交记录」里查看并重试或人工录入官方回执。</div></div></div>';
+        '<div class="hint" style="margin-top:6px">平台只做授权对接与单证流转，不作为收发货人、报关企业或申报主体。适配器版本：' + OPC.esc(res.version || '') + '；提交失败会保留原始请求与回执，可在「提交记录」里查看并重试或人工录入官方回执。</div></div></div>';
     }).catch(function () {
       var box = document.getElementById('cu_adapter');
       if (box) box.innerHTML = '<div class="alert warn" style="margin:0">自动申报通道状态读取失败，仍可导出清单交报关行并人工录入官方回执。</div>';
@@ -2039,6 +2043,23 @@
       '<div class="hint">' + OPC.esc(guide.boundary || '') + '</div></details>';
     return html;
   }
+  function platformRoleHtml(ex) {
+    var role = (ex && ex.platformRole) || {};
+    var paths = (ex && ex.fulfillmentPaths) || [];
+    var html = '<div class="hint"><b>' + OPC.esc(role.label || '第三方平台/技术服务商') + '</b>：' + OPC.esc((ex && ex.platformBoundary) || '') + '</div>';
+    if (paths.length) {
+      html += '<div class="hint" style="margin-top:8px"><b>两条履约路径（可并行，但每票订单只能有一个实际履约/申报主体）：</b><ul style="margin:4px 0 0 18px">';
+      paths.forEach(function (p) {
+        html += '<li><b>' + OPC.esc(p.name || '') + '</b>：' + OPC.esc(p.scene || '') +
+          ' 申报主体：' + OPC.esc(p.declaringParty || '') +
+          '；平台职责：' + OPC.esc((p.platformRole || []).join('；')) +
+          '；平台禁止：' + OPC.esc((p.platformMustNot || []).join('；')) + '</li>';
+      });
+      html += '</ul></div>';
+    }
+    if (ex && ex.qualificationScopeNote) html += '<div class="hint">' + OPC.esc(ex.qualificationScopeNote) + '</div>';
+    return html;
+  }
   function singleWindowGuideHtml(guide) {
     if (!guide) return '';
     var ex = guide.export9610 || {};
@@ -2046,7 +2067,7 @@
       '<div class="hint" style="margin-top:6px">' + OPC.esc(guide.summary || '') + '</div>' +
       '<div class="hint">公开服务类别：' + (guide.categories || []).map(OPC.esc).join('、') + '。' + OPC.esc(guide.scopeNote || '') + '</div>';
     if (ex.qualificationSteps && ex.qualificationSteps.length) {
-      html += '<div class="hint"><b>企业资质与备案：</b><ul style="margin:4px 0 0 18px">' +
+      html += '<div class="hint"><b>实际履约/申报主体资质与备案（平台自身不作为申报主体）：</b><ul style="margin:4px 0 0 18px">' +
         ex.qualificationSteps.map(function (x) { return '<li>' + OPC.esc(x) + '</li>'; }).join('') + '</ul></div>';
     }
     if (ex.declarationSteps && ex.declarationSteps.length) {
@@ -2098,10 +2119,10 @@
       }
       if (cusStatus) {
         var ad = cus.adapter || {}, cs = cus.stats || {}, ch = cus.channel || {};
-        var chMode = ch.mode === 'broker_http' ? '报关行网关' : (ch.mode === 'single_window_http' ? '单一窗口网关' : '人工/清单导出');
-        var chSaved = ch.configured ? ('平台报关通道配置：' + chMode + '；签名：' + (ch.signatureMode === 'signer_http' ? '独立签名服务' : '由网关完成') + '；访问令牌：' + ((ch.hasBrokerToken || ch.hasSingleWindowToken || ch.hasSignerToken) ? '已加密保存' : '未保存')) : '尚未保存平台报关通道配置（可使用服务器环境配置或人工/清单导出）';
+        var chMode = ch.mode === 'broker_http' ? '报关行/外综服/物流授权网关' : (ch.mode === 'single_window_http' ? '实际申报主体授权的单一窗口网关' : '人工/清单导出');
+        var chSaved = ch.configured ? ('平台报关授权通道配置：' + chMode + '；签名：' + (ch.signatureMode === 'signer_http' ? '独立签名服务' : '由授权网关完成') + '；访问令牌：' + ((ch.hasBrokerToken || ch.hasSingleWindowToken || ch.hasSignerToken) ? '已加密保存' : '未保存')) : '尚未保存平台报关授权通道配置（可使用服务器环境配置或人工/清单导出）';
         cusStatus.innerHTML = '<div class="alert ' + (ad.configured ? 'ok' : 'info') + '" style="margin:0"><span class="ico">' + (ad.configured ? '✓' : 'i') + '</span><div><b>' +
-          OPC.esc(ad.configured ? '自动申报通道已开启' : '当前未开启自动申报通道') + '</b>　通道：' + OPC.esc(ad.label || ad.mode || '') +
+          OPC.esc(ad.configured ? '授权申报通道已开启（平台不是申报主体）' : '当前未开启授权申报通道') + '</b>　通道：' + OPC.esc(ad.label || ad.mode || '') +
           '；申报程序版本：' + OPC.esc(ad.version || '') + '；平台报关批次：' + OPC.esc(String(cs.batches || 0)) +
           ' 票；提交尝试：' + OPC.esc(String(cs.attempts || 0)) + ' 次。' + OPC.esc(chSaved) + '。' + OPC.esc(cus.note || '') + '</div></div>';
       }
@@ -2155,16 +2176,19 @@
   function loadCustomsGuide() {
     var box = document.getElementById('cu_guide_status');
     var guideBox = document.getElementById('cu_guide');
-    if (!box && !guideBox) return;
+    var roleBox = document.getElementById('cu_role');
+    if (!box && !guideBox && !roleBox) return;
     OPC.apiGet('/api/customs/guide').then(function (res) {
       if (!res || !res.ok) return;
       var g = res.guide || {};
       if (box) box.innerHTML = '<div class="alert info" style="margin:0"><span class="ico">i</span><div>' + OPC.esc(g.summary || '') + '</div></div>';
+      if (roleBox) roleBox.innerHTML = platformRoleHtml(g.export9610 || {});
       if (guideBox) guideBox.innerHTML = singleWindowGuideHtml(g) +
         '<div class="hint" style="margin-top:8px">官方入口：' + serviceLinksHtml(g.officialLinks || []) + '</div>';
     }).catch(function (e) {
       var msg = OPC.explain(e && e.code, e && e.msg);
       if (box) box.innerHTML = '<div class="alert warn" style="margin:0">单一窗口办事要点读取失败：' + OPC.esc(msg) + '</div>';
+      if (roleBox) roleBox.innerHTML = '<div class="alert warn" style="margin:0">平台角色与履约路径读取失败：' + OPC.esc(msg) + '</div>';
     });
   }
 
@@ -2292,9 +2316,10 @@
       '<div class="row" style="margin-top:10px">' + btn('刷新平台服务状态', 'act.admin.servicesRefresh', 'ghost') + '</div>' +
       '</div></div>'));
 
-    host.appendChild(el('div', '<div class="card" id="admin_customs_card"><header><h2>平台报关服务（跨境电商 9610 / 单一窗口）</h2>' +
-      '<span class="desc">查看平台跨境电商 9610 出口报关通道状态与单一窗口官方办事要点；各商家报关资料按账号隔离</span></header><div class="body">' +
-      '<div id="admin_customs_status" class="hint" style="margin-bottom:8px">正在读取平台报关通道状态…</div>' +
+    host.appendChild(el('div', '<div class="card" id="admin_customs_card"><header><h2>平台报关服务（跨境电商 9610 / 单一窗口授权通道）</h2>' +
+      '<span class="desc">平台只做授权对接、单证准备与回执流转，不作为收发货人、报关企业、跨境电商交易平台或申报主体；各商家报关资料按账号隔离</span></header><div class="body">' +
+      '<div class="hint" style="margin-bottom:8px">小件可走物流公司直发，也可走外贸公司/代理出口；实际申报由具备资质的商家、物流公司、外贸公司或报关企业完成。</div>' +
+      '<div id="admin_customs_status" class="hint" style="margin-bottom:8px">正在读取授权报关通道状态…</div>' +
       '<div id="admin_customs_body"></div>' +
       '<div class="row" style="margin-top:10px">' + btn('配置平台报关通道', 'act.customs.channelConfig', 'teal') + btn('刷新平台服务状态', 'act.admin.servicesRefresh', 'ghost') + '</div>' +
       '</div></div>'));
@@ -4958,8 +4983,8 @@
         var modeOpts = [['manual', '人工/清单导出（默认）'], ['broker_http', '报关行 / 外综服网关'], ['single_window_http', '单一窗口 / 电子口岸网关']].map(function (x) { return '<option value="' + x[0] + '"' + ((cfg.mode || 'manual') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
         var sigOpts = [['gateway', '由网关完成电子签名'], ['signer_http', '使用独立电子签名服务']].map(function (x) { return '<option value="' + x[0] + '"' + ((cfg.signatureMode || 'gateway') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
         OPC.openModal({
-          title: '平台管理 → 配置平台级报关 / 单一窗口通道', wide: true,
-          body: '<div class="hint" style="margin-bottom:10px">这里保存的是平台级报关通道配置，保存后对全部入驻商家生效；各商家的报关批次仍按账号隔离。访问令牌只加密保存，不回显。</div>' +
+          title: '平台管理 → 配置平台级报关 / 单一窗口授权通道', wide: true,
+          body: '<div class="alert info" style="margin-bottom:10px"><span class="ico">i</span><div>这里保存的是平台级报关授权通道配置，仅用于实际申报主体（商家、物流公司、外贸公司或报关企业）授权的系统集成；平台自身不作为收发货人、报关企业、跨境电商交易平台或申报主体。保存后对全部入驻商家生效，各商家的报关批次仍按账号隔离。访问令牌只加密保存，不回显。</div></div>' +
             '<div class="form-grid c2">' +
             field('通道模式', '<select id="cu_ch_mode">' + modeOpts + '</select>') +
             field('报文格式', '<select id="cu_ch_format"><option value="xml"' + ((cfg.format || 'xml') === 'xml' ? ' selected' : '') + '>标准格式（XML）</option><option value="' + fmtJson + '"' + (cfg.format === fmtJson ? ' selected' : '') + '>简化数据格式</option></select>') +
@@ -4971,18 +4996,18 @@
             '<div class="form-grid c2">' +
             field('签名服务地址', '<input id="cu_ch_signer_url" value="' + OPC.esc(cfg.signerUrl || '') + '" placeholder="https://...">') +
             field('签名服务访问令牌', '<input id="cu_ch_signer_token" type="password" autocomplete="new-password" placeholder="' + (cfg.hasSignerToken ? '已加密保存，留空保持' : '只加密保存，不回显') + '">') +
-            '</div><div class="hint" style="margin:12px 0 6px">报关行 / 外综服网关</div>' +
+            '</div><div class="hint" style="margin:12px 0 6px">报关行 / 外综服 / 物流授权网关（由实际申报主体或其授权服务商提供）</div>' +
             '<div class="form-grid c2">' +
-            field('报关行网关地址', '<input id="cu_ch_broker_url" value="' + OPC.esc(cfg.brokerUrl || '') + '" placeholder="https://...">') +
-            field('报关行访问令牌', '<input id="cu_ch_broker_token" type="password" autocomplete="new-password" placeholder="' + (cfg.hasBrokerToken ? '已加密保存，留空保持' : '只加密保存，不回显') + '">') +
-            '</div><div class="hint" style="margin:12px 0 6px">单一窗口 / 电子口岸网关</div>' +
+            field('授权报关行网关地址', '<input id="cu_ch_broker_url" value="' + OPC.esc(cfg.brokerUrl || '') + '" placeholder="https://...">') +
+            field('授权报关行访问令牌', '<input id="cu_ch_broker_token" type="password" autocomplete="new-password" placeholder="' + (cfg.hasBrokerToken ? '已加密保存，留空保持' : '只加密保存，不回显') + '">') +
+            '</div><div class="hint" style="margin:12px 0 6px">实际申报主体授权的单一窗口 / 电子口岸网关</div>' +
             '<div class="form-grid c2">' +
-            field('单一窗口网关地址', '<input id="cu_ch_sw_url" value="' + OPC.esc(cfg.singleWindowUrl || '') + '" placeholder="https://...">') +
-            field('单一窗口访问令牌', '<input id="cu_ch_sw_token" type="password" autocomplete="new-password" placeholder="' + (cfg.hasSingleWindowToken ? '已加密保存，留空保持' : '只加密保存，不回显') + '">') +
+            field('授权单一窗口网关地址', '<input id="cu_ch_sw_url" value="' + OPC.esc(cfg.singleWindowUrl || '') + '" placeholder="https://...">') +
+            field('授权单一窗口访问令牌', '<input id="cu_ch_sw_token" type="password" autocomplete="new-password" placeholder="' + (cfg.hasSingleWindowToken ? '已加密保存，留空保持' : '只加密保存，不回显') + '">') +
             '</div><div id="cu_ch_err" class="alert" style="display:none;margin-top:10px"></div>',
           actions: [
             { label: '取消', kind: 'ghost' },
-            { label: '保存平台报关通道配置', kind: 'primary', onClick: function (h) {
+            { label: '保存平台报关授权通道配置', kind: 'primary', onClick: function (h) {
               var body = {
                 mode: OPC.value('cu_ch_mode'), format: OPC.value('cu_ch_format'), signatureMode: OPC.value('cu_ch_sig'),
                 dxpId: OPC.value('cu_ch_dxp'), copCode: OPC.value('cu_ch_copcode'), copName: OPC.value('cu_ch_copname'),
@@ -4990,10 +5015,10 @@
                 brokerUrl: OPC.value('cu_ch_broker_url'), brokerToken: OPC.value('cu_ch_broker_token'),
                 singleWindowUrl: OPC.value('cu_ch_sw_url'), singleWindowToken: OPC.value('cu_ch_sw_token')
               };
-              OPC.apiPostCtx('/api/customs/channel', body, '保存平台报关通道配置').then(function (r) {
+              OPC.apiPostCtx('/api/customs/channel', body, '保存平台报关授权通道配置').then(function (r) {
                 if (!r || !r.ok) return;
                 h.close();
-                OPC.toastOk('平台报关通道配置已保存并加密存储');
+                OPC.toastOk('平台报关授权通道配置已保存并加密存储（平台不是申报主体）');
                 loadPlatformServices();
               }).catch(function (e) {
                 var box = document.getElementById('cu_ch_err');

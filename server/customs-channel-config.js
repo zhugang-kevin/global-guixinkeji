@@ -1,9 +1,11 @@
 // ============================================================
-// customs-channel-config.js — 平台级单一窗口 / 报关通道加密配置
+// customs-channel-config.js — 平台级报关/单一窗口授权通道加密配置
 // ------------------------------------------------------------
-// 平台负责人可在「平台管理 → 平台报关服务」统一配置单一窗口、
-// 电子签名服务或报关行网关；敏感令牌使用 AES-256-GCM 加密保存，
-// 不回显到前端或日志。未配置平台通道时，仍可回退到环境变量/手工导出。
+// 平台负责人可在「平台管理 → 平台报关服务」保存单一窗口、
+// 电子签名服务或报关行/物流/外贸公司授权网关的接入配置；这些配置
+// 仅用于实际申报主体授权的系统集成，平台不作为收发货人、报关企业
+// 或 9610 申报主体。敏感令牌使用 AES-256-GCM 加密保存，不回显到
+// 前端或日志。未配置平台通道时，仍可回退到环境变量/手工导出。
 // ============================================================
 'use strict';
 const store = require('./store');
@@ -13,6 +15,7 @@ const FILE = 'customs_channel.json';
 const MODES = ['manual', 'broker_http', 'single_window_http'];
 const FORMATS = ['xml', 'json'];
 const SIGNATURE_MODES = ['gateway', 'signer_http'];
+const AUTHORIZATION_NOTE = '平台报关通道仅用于实际申报主体（商家、物流公司、外贸公司或报关企业）授权的系统集成；平台自身不作为收发货人、报关企业或 9610 申报主体。';
 
 function trim(v) { return v === undefined || v === null ? '' : String(v).trim(); }
 function hasUnsafe(v) { return /[<>\u0000-\u001f\u007f]/.test(v === undefined || v === null ? '' : String(v)); }
@@ -26,11 +29,12 @@ function loadRecord() {
 function saveRecord(rec) { store.save(FILE, { channel: rec }, { redaction: true }); }
 
 function safeView(rec) {
-  if (!rec) return {
+  const policy = { authorizationOnly: true, platformIsDeclarant: false, authorizationNote: AUTHORIZATION_NOTE };
+  if (!rec) return Object.assign({
     configured: false, mode: 'manual', format: 'xml', signatureMode: 'gateway',
     hasBrokerToken: false, hasSingleWindowToken: false, hasSignerToken: false
-  };
-  return {
+  }, policy);
+  return Object.assign({
     configured: true,
     mode: rec.mode,
     format: rec.format || 'xml',
@@ -40,7 +44,7 @@ function safeView(rec) {
     singleWindowUrl: rec.singleWindowUrl || '', hasSingleWindowToken: !!rec.singleWindowTokenEnc, singleWindowTimeoutMs: rec.singleWindowTimeoutMs || 20000,
     signerUrl: rec.signerUrl || '', hasSignerToken: !!rec.signerTokenEnc,
     updatedBy: rec.updatedBy || '', updatedAt: rec.updatedAt || ''
-  };
+  }, policy);
 }
 function getMasked() { return Object.assign({ ok: true }, safeView(loadRecord())); }
 
@@ -95,7 +99,7 @@ function save(input, meta) {
     updatedAt: new Date().toISOString()
   };
   saveRecord(rec);
-  return { ok: true, config: safeView(rec), note: '平台报关通道配置已保存；敏感访问令牌只加密保存，不回显。' };
+  return { ok: true, config: safeView(rec), note: '平台报关授权通道配置已保存（仅用于实际申报主体授权的系统集成，平台不是申报主体）；敏感访问令牌只加密保存，不回显。' };
 }
 
 function resolve() {
@@ -116,4 +120,4 @@ function remove() {
   return { ok: true, removed: true };
 }
 
-module.exports = { FILE, MODES, FORMATS, SIGNATURE_MODES, getMasked, save, resolve, remove };
+module.exports = { FILE, MODES, FORMATS, SIGNATURE_MODES, AUTHORIZATION_NOTE, getMasked, save, resolve, remove };

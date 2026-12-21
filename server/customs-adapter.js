@@ -116,13 +116,14 @@ function config(opts) {
 function adapterStatus(opts) {
   const c = config(opts);
   const hint = c.configured
-    ? '自动申报通道已开启：按 CEB603 出口清单报文提交，只有收到 CEB604 官方回执（海关入库/审结/放行/结关）才更新状态。'
+    ? '自动申报通道已开启（仅限实际申报主体授权；平台不作为收发货人、报关企业或申报主体）：按 CEB603 出口清单报文提交，只有收到 CEB604 官方回执（海关入库/审结/放行/结关）才更新状态。'
     : (c.mode === 'manual'
-      ? '未开启自动申报通道：请导出清单交报关行；收到官方回执后在记录里人工录入回执号。'
-      : '自动申报通道缺少网址、令牌或签名配置：不会发起申报，请补齐后再试。');
+      ? '未开启自动申报通道：请导出清单交实际申报主体或报关行；收到官方回执后在记录里人工录入回执号。平台只做单证准备与授权对接，平台不作为申报主体。'
+      : '自动申报通道缺少网址、令牌或签名配置：不会发起申报，请补齐后再试；通道仅可由实际申报主体授权使用，平台不作为申报主体。');
   return {
     ok: true, mode: c.mode, label: c.label, configured: c.configured,
     format: c.format, signatureMode: c.signatureMode, signatureConfigured: c.signatureConfigured,
+    authorizationOnly: true, platformIsDeclarant: false,
     version: ADAPTER_VERSION, hint
   };
 }
