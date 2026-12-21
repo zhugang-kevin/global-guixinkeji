@@ -367,7 +367,7 @@ test('preview preflights a merchant photo locally without attributing sample tex
   select({ type: 'image/png', size: 200, width: 150, height: 120 });
   await until(() => /480/.test(p.get('try_image').textContent), '低清图反馈');
   select({ type: 'image/jpeg', size: 10240, width: 4096, height: 3000 });
-  await until(() => /2048 × 1500/.test(p.get('try_image').textContent), '压缩尺寸');
+  await until(() => /1600 × 1600/.test(p.get('try_image').textContent), '压缩尺寸');
   assert.equal(closed, 2);
   assert.equal(p.get('try_result').textContent, before);
   assert.ok(p.get('try_image').querySelector('img'));

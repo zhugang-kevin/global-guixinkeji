@@ -243,6 +243,10 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('GET', '/api/ai-visibility/engines', null);
   setValid('GET', '/api/ai-visibility/products', null);
   setValid('GET', '/api/ai-visibility/product', null);
+  setValid('GET', '/api/ai-visibility/external/status', null);
+  setValid('GET', '/api/ai-visibility/external/check', null);
+  setValid('POST', '/api/listing/import-url', { url: 'https://example.com/product', html: '<html></html>' });
+  setValid('POST', '/api/automation/batch-publish', { storeId: 'NO-SUCH-STORE', listingIds: ['NO-SUCH'], confirmed: true });
   setValid('POST', '/api/shopify/queue', { listingId: 'NO-SUCH-LISTING' });
   setValid('GET', '/api/shopify/delivery', null);
   setValid('POST', '/api/shopify/delivery', { clientName: 'Branch Delivery ' + Date.now() });

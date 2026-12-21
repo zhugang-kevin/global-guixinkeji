@@ -29,6 +29,8 @@ const platformServiceCatalog = require('./platform-service-catalog');
 const customsChannelConfig = require('./customs-channel-config');
 const listing = require('./listing-core');
 const catalogImport = require('./catalog-import');
+const supplierImport = require('./supplier-import');
+const batchAutoPublish = require('./batch-auto-publish');
 const review = require('./review-core');
 const signoff = require('./signoff-core');
 const storeCore = require('./store-core');
@@ -76,6 +78,7 @@ const contentDistribution = require('./content-distribution');
 const appRecommendations = require('./app-recommendations');
 const productSchema = require('./product-schema');
 const aiVisibility = require('./ai-visibility-center');
+const aiVisibilityMonitor = require('./ai-visibility-monitor');
 const contentScore = require('./content-score');
 const onboardingProgress = require('./onboarding-progress');
 const retrospective = require('./retrospective');
@@ -2685,6 +2688,37 @@ const requestHandler = async (req, res) => {
         eventPayload: (b) => ({ fileName: b.fileName || 'demo-catalog-template.xlsx' })
       });
     }
+    if (req.method === 'POST' && p === '/api/automation/batch-publish') {
+      return doWrite(req, res, url, {
+        contractId: 'listing.batchAutoPublish',
+        handler: (b) => batchAutoPublish.runBatch(ctxBase.owner, b),
+        refOf: () => null,
+        eventPayload: (b) => ({ storeId: b.storeId, count: Array.isArray(b.listingIds) ? b.listingIds.length : 0, publish: b.publish !== false })
+      });
+    }
+    if (req.method === 'POST' && p === '/api/listing/import-url') {
+      return doWrite(req, res, url, {
+        contractId: 'listing.importUrl',
+        handler: async (b) => {
+          const parsed = await supplierImport.importSupplierInput(b);
+          if (!parsed.ok) return parsed;
+          const title = parsed.title || (parsed.desc ? parsed.desc.slice(0, 60) : '');
+          if (!title) return { ok: false, code: 'PARSE_FAILED', msg: '没有解析到标题，请粘贴页面 HTML 或手工录入' };
+          const rec = {
+            title, desc: parsed.desc || '', platform: 'Shopify', storeId: b.storeId || '',
+            source: 'supplier-url', supplyId: parsed.sourceUrl || parsed.finalUrl || '',
+            shopifySku: parsed.sku || '', priceUsd: parsed.price,
+            shopifyImages: (parsed.images || []).map(u => ({ url: u, alt: parsed.title ? parsed.title.slice(0, 120) : '' })),
+            facts: { supplierImport: { sourceUrl: parsed.sourceUrl || parsed.finalUrl || '', sourcePlatform: parsed.sourcePlatform || 'generic', via: parsed.via || 'url', fetchedAt: parsed.fetchedAt || '', price: parsed.price, currency: parsed.currency || null, brand: parsed.brand || '', keywords: parsed.keywords || '', warnings: parsed.warnings || [] } }
+          };
+          const added = listing.add(rec, ctxBase.owner, rulepacks.packForOwner(ctxBase.owner).pack, { merchantEdit: true });
+          if (!added.ok) return added;
+          return { ok: true, listing: added.listing, parsed: { sourcePlatform: parsed.sourcePlatform, warnings: parsed.warnings, note: parsed.note, images: parsed.images.length } };
+        },
+        refOf: (r) => (r.listing ? r.listing.id : null),
+        eventPayload: (b) => ({ source: 'supplier-url' })
+      });
+    }
     if (req.method === 'POST' && p === '/api/listing/save') {
       return doWrite(req, res, url, {
         contractId: 'listing.save',
@@ -3967,6 +4001,16 @@ const requestHandler = async (req, res) => {
         locale: url.searchParams.get('locale') || '', brand: url.searchParams.get('brand') || '', currency: url.searchParams.get('currency') || ''
       });
       return send(res, out.ok ? 200 : 400, out);
+    }
+    if (req.method === 'GET' && p === '/api/ai-visibility/external/status') {
+      return send(res, 200, aiVisibilityMonitor.providerStatus());
+    }
+    if (req.method === 'GET' && p === '/api/ai-visibility/external/check') {
+      const out = await aiVisibilityMonitor.check(url.searchParams.get('provider') || '', {
+        query: url.searchParams.get('query') || '', url: url.searchParams.get('url') || ''
+      });
+      const status = out.ok ? 200 : (['QUERY_REQUIRED','NO_CREDENTIAL','UNKNOWN_PROVIDER'].includes(out.code) ? 400 : 502);
+      return send(res, status, out);
     }
     if (req.method === 'GET' && p === '/api/seo/product-schema') {
       const L = listing.get(String(url.searchParams.get('listingId') || ''), ctxBase.owner);

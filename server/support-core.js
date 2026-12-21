@@ -1586,7 +1586,26 @@ const SCRIPTS = {
   FILE_TOO_LARGE: { scene: 'Excel 文件过大', reply: 'Excel 文件超过 5 MB 上限，系统没有读取或导入。请精简或分批上传。', steps: ['拆分商品表格', '压缩图片或移除无关内容后重试'], escalate: false },
   DUPLICATE_IN_FILE: { scene: '商品 SKU 或 handle 重复', reply: '这一行的 SKU 或 handle 与已有商品或本表前面的行重复，系统没有覆盖原商品。请核对后修改。', steps: ['检查 sku 与 handle 是否重复', '修改后重新导入'], escalate: false },
   COLLECTION_HANDLE_REQUIRED: { scene: '集合更新缺少 handle', reply: '更新已有集合必须填写 Shopify 中已存在的集合 handle；平台不会自动新建集合。', steps: ['到 Shopify 后台复制已有集合的 handle', '填写后重新更新'], escalate: false },
-  COLLECTION_NOT_FOUND: { scene: '要更新的集合不存在', reply: '没有找到这个 handle 对应的已有 Shopify 集合，平台不会自动新建集合，也没有修改任何内容。', steps: ['核对集合 handle', '如尚未创建，请先在 Shopify 后台创建集合'], escalate: false }
+  COLLECTION_NOT_FOUND: { scene: '要更新的集合不存在', reply: '没有找到这个 handle 对应的已有 Shopify 集合，平台不会自动新建集合，也没有修改任何内容。', steps: ['核对集合 handle', '如尚未创建，请先在 Shopify 后台创建集合'], escalate: false },
+  INVALID_URL: { scene: '供应商链接无效', reply: '请输入 http/https 的公开商品链接，且链接不能包含账号密码。', steps: ['检查链接格式', '重新粘贴公开商品页链接'], escalate: false },
+  EMPTY_HTML: { scene: '粘贴的页面内容为空', reply: '没有收到可解析的页面内容，系统没有创建商品草稿。', steps: ['在商品页复制页面 HTML', '重新粘贴并提交'], escalate: false },
+  QUERY_REQUIRED: { scene: '外部可见度查询词为空', reply: '请填写真实查询词后再检查，系统不会用空查询伪造收录结果。', steps: ['填写查询词', '重新检查'], escalate: false },
+  SSRF_BLOCKED: { scene: '链接指向本机或内网', reply: '为保护服务器安全，不能抓取本机、内网或解析到私有地址的链接。请使用公开互联网商品页。', steps: ['换用公开链接', '或粘贴页面 HTML'], escalate: false },
+  DNS_FAILED: { scene: '链接域名无法解析', reply: '这个链接的域名无法解析，系统没有抓取也没有创建草稿。请检查链接是否拼写正确。', steps: ['核对域名', '重新提交'], escalate: false },
+  FETCH_FAILED: { scene: '抓取供应商页面失败', reply: '抓取供应商页面失败或超时，系统没有创建商品草稿，也没有伪造数据。可以稍后重试或粘贴页面 HTML。', steps: ['检查网络后重试', '或粘贴页面 HTML'], escalate: false },
+  FETCH_BLOCKED: { scene: '供应商页面要求登录或验证码', reply: '供应商页面返回 401/403/429，通常需要登录、验证码或反爬验证。平台不会绕过这些限制；请自己打开页面并粘贴 HTML，或手动录入商品资料。', steps: ['在浏览器打开商品页', '复制页面 HTML 粘贴到导入框', '或手动录入'], escalate: false },
+  TOO_MANY_REDIRECTS: { scene: '供应商页面跳转次数过多', reply: '页面跳转超过上限，系统已停止抓取，没有创建草稿。请粘贴最终商品页的链接或 HTML。', steps: ['复制最终商品页链接', '重新导入'], escalate: false },
+  PARSE_FAILED: { scene: '页面没有可识别的商品信息', reply: '页面里没有识别到商品标题或描述，可能不是商品页或需要登录。系统没有编造内容；请粘贴页面 HTML 或手动填写。', steps: ['确认是商品详情页', '粘贴商品页 HTML 或手动录入'], escalate: false },
+  URL_REQUIRED: { scene: '导入供应商商品缺少链接', reply: '请粘贴供应商商品链接，或粘贴页面 HTML 后再导入。', steps: ['填写商品链接或 HTML'], escalate: false },
+  EMPTY_SELECTION: { scene: '批量自动上架未选择商品', reply: '请至少选择一个草稿商品后再执行批量自动上架。', steps: ['勾选或筛选商品后重试'], escalate: false },
+  BATCH_TOO_LARGE: { scene: '批量自动上架数量过多', reply: '单次最多处理 50 个商品，请分批执行，系统未开始处理。', steps: ['分批选择商品', '每次不超过 50 个'], escalate: false },
+  AUTO_PUBLISH_NOT_ENABLED: { scene: '店铺未开启自动发布', reply: '该店铺当前是仅草稿模式，不能无人值守对买家发布。请到“我的店铺”把上架方式改为上传并对买家发布，或选择仅自动提交草稿。', steps: ['打开我的店铺', '修改上架设置并保存', '重新执行'], escalate: false },
+  PHOTO_REQUIRES_MANUAL: { scene: '原图建品不能直接自动发布', reply: '原图建品涉及商家图片和真实店铺授权核对，不能直接进入无人值守发布，请先完成原图建品的审核流程。', steps: ['在原图建品流程核对图片', '完成签收后再提交'], escalate: false },
+  TITLE_INVALID: { scene: '商品标题长度不合格', reply: '自动上架要求商品标题 5-140 个字符，当前不合格，系统没有提交该商品。', steps: ['修改标题长度', '重新执行'], escalate: false },
+  DESCRIPTION_REQUIRED: { scene: '商品描述不足', reply: '自动上架要求商品有真实描述；描述为空或过短的商品不会自动提交。', steps: ['补充商品描述', '重新执行'], escalate: false },
+  IMAGE_REQUIRED: { scene: '自动上架缺少商品图片', reply: '自动发布至少需要一张商品图片。请先补充图片，或只对已有图片的商品执行自动上架。', steps: ['补充商品图片', '重新执行'], escalate: false },
+  AUTO_APPROVE_FAILED: { scene: '自动签收失败', reply: '系统未能为这个商品生成自动签收记录，未提交 Shopify，请查看原因后重试。', steps: ['查看失败原因', '修正商品资料后重试'], escalate: true },
+  AUTH_FAILED: { scene: '外部 AI 搜索服务认证失败', reply: '外部可见度服务凭证认证未通过（HTTP 401），没有取得任何结果，也不会伪造引用。请检查平台配置的官方 API 凭证。', steps: ['检查对应官方 API 密钥', '更新环境变量后重试'], escalate: true }
 };
 
 // ---------- 检索 ----------
@@ -1964,7 +1983,26 @@ const SCRIPT_LABELS = {
   UNKNOWN_JOB_TYPE: '没有这个自动任务',
   UNKNOWN_PROVIDER: '没有这家物流或服务商',
   VARIANCE: '对账对不上',
-  WEAK_PASSWORD: '新密码太简单'
+  WEAK_PASSWORD: '新密码太简单',
+  INVALID_URL: '供应商链接格式不对',
+  EMPTY_HTML: '粘贴的页面内容为空',
+  QUERY_REQUIRED: '查询词还没填',
+  SSRF_BLOCKED: '链接指向内网或本机',
+  DNS_FAILED: '链接域名无法解析',
+  FETCH_FAILED: '抓取供应商页面失败',
+  FETCH_BLOCKED: '供应商页面要求登录或验证码',
+  TOO_MANY_REDIRECTS: '页面跳转次数太多',
+  PARSE_FAILED: '页面识别不到商品信息',
+  URL_REQUIRED: '还没填供应商链接',
+  EMPTY_SELECTION: '没有选择商品',
+  BATCH_TOO_LARGE: '一次选择商品太多',
+  AUTO_PUBLISH_NOT_ENABLED: '店铺还没开启自动发布',
+  PHOTO_REQUIRES_MANUAL: '原图商品不能直接自动发布',
+  TITLE_INVALID: '商品标题长度不对',
+  DESCRIPTION_REQUIRED: '商品描述不足',
+  IMAGE_REQUIRED: '商品缺少图片',
+  AUTO_APPROVE_FAILED: '自动签收失败',
+  AUTH_FAILED: '外部服务认证失败'
 };
 
 const SCRIPT_VAR_FALLBACK = {

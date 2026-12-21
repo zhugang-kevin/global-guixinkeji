@@ -171,6 +171,44 @@ function submit(owner, source, reviewerUsername, listingId) {
   return { ok: true, status: statusOfRecord(rec, hash) };
 }
 
+/* 无人值守自动上架授权：仅在商家显式确认的批量自动化规则下调用。
+   记录中明确标记 automation，并绑定同一内容核对码；内容改动后旧自动签收同样失效。 */
+function autoApprove(owner, source, listingId, rule) {
+  const r = rule || {};
+  if (r.confirmed !== true) return bad('CONFIRM_REQUIRED', '需要商家明确确认无人值守自动上架');
+  const snapshot = snapshotFor(owner, source);
+  if (!snapshot.title) return bad('INVALID', '标题不能为空');
+  const hash = review.contentHash(snapshot);
+  const arr = loadAll();
+  let rec = arr.find(x => x.owner === owner && x.contentHash === hash && x.listingId === String(listingId || ''));
+  if (rec && rec.ownerSign && !rec.automation) return bad('ALREADY_SIGNED', '这一版已经有人工双签，不需要再创建自动签收');
+  if (!rec) {
+    rec = {
+      id: nextId(), owner, listingId: String(listingId || ''), contentHash: hash,
+      title: snapshot.title, snapshot, reviewerUser: '__automation__', submittedBy: owner,
+      submittedAt: nowIso(), reviewer: null, ownerSign: null, createdAt: nowIso(), updatedAt: nowIso()
+    };
+    arr.push(rec);
+  }
+  const ruleId = String(r.ruleId || 'batch-auto-publish').slice(0, 80);
+  const checks = Array.isArray(r.checks) ? r.checks.slice(0, 30).map(x => String(x).slice(0, 120)) : [];
+  rec.snapshot = snapshot;
+  rec.title = snapshot.title;
+  rec.reviewerUser = '__automation__';
+  rec.automation = { ruleId, at: nowIso(), checks };
+  rec.reviewer = {
+    username: '__automation__', decision: 'approved',
+    note: '商家已确认无人值守自动上架；系统完成字段与红线检查', at: nowIso()
+  };
+  rec.ownerSign = {
+    username: owner, note: '商家授权批量自动上架', at: nowIso(),
+    automation: true, ruleId
+  };
+  rec.updatedAt = nowIso();
+  saveAll(arr);
+  return { ok: true, status: statusOfRecord(rec, hash), record: publicRecord(rec), automated: true };
+}
+
 function reviewBy(actor, recordId, decision, note) {
   if (decision !== 'approved' && decision !== 'rejected') return bad('INVALID', '审稿结论只能是 approved / rejected');
   const arr = loadAll();
@@ -214,7 +252,7 @@ function publicRecord(rec) {
   return Object.assign(
     rec.snapshot?.source === 'merchant-photos' ? { photo: true } : {},
     rec.snapshot?.shopifyTarget ? { shopifyTarget: rec.snapshot.shopifyTarget } : {},
-    { id: rec.id, owner: rec.owner, listingId: rec.listingId, title: rec.title, updatedAt: rec.updatedAt },
+    { id: rec.id, owner: rec.owner, listingId: rec.listingId, title: rec.title, updatedAt: rec.updatedAt, automated: !!rec.automation },
     statusOfRecord(rec, rec.contentHash)
   );
 }
@@ -269,6 +307,6 @@ function summarize(owner) {
 }
 
 module.exports = {
-  FILE, statusFor, submit, reviewBy, ownerSignBy,
+  FILE, statusFor, submit, autoApprove, reviewBy, ownerSignBy,
   list, inbox, pendingOwner, summarize, statusOfRecord, preview
 };

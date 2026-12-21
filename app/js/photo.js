@@ -44,6 +44,9 @@
     return output;
   }
   async function prepare(file) {
+    if (root.OPCImageOptimizer && typeof root.OPCImageOptimizer.optimizeFile === 'function') {
+      return await root.OPCImageOptimizer.optimizeFile(file);
+    }
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) {
       throw Error('图片仅支持不超过 20 MB 的 JPG、PNG 或 WebP');
     }

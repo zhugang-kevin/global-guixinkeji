@@ -507,7 +507,9 @@
       '<a class="btn ghost sm" href="/downloads/demo-catalog-template.xlsx" download>下载商品表格模板</a>' +
       '<label class="btn ghost sm" for="lst_import_file">导入 Excel 商品</label>' +
       '<input type="file" id="lst_import_file" accept=".xlsx" style="display:none">' +
-      '<span class="hint" id="lst_import_msg" role="status">模板列说明、tag 词表和证据清单都在 Excel 里的说明页；导入后先成为商品草稿，仍需质检和双签。</span></div>' +
+      btn('导入供应商链接', 'act.listings.importUrl', 'ghost sm') +
+      btn('批量自动上架', 'act.listings.autoPublish', 'teal sm') +
+      '<span class="hint" id="lst_import_msg" role="status">导入后先成为商品草稿；自动上架需勾选确认，并在店铺设置开启自动发布。</span></div>' +
       '</div><div id="lst_priorities"></div><div class="body tight" id="lst_tbl"></div></div>' +
       '<div class="card"><header><h2>Shopify 刊登任务</h2></header><div class="body" id="sh_jobs">正在读取…</div></div>'));
 
@@ -536,6 +538,53 @@
       reader.readAsDataURL(file);
       imp.value = '';
     };
+  }
+  function openSupplierImportModal() {
+    var storeId = OPC.value('lf_store') || (S.listings.filter && S.listings.filter.storeId) || '';
+    OPC.openModal({
+      title: '导入供应商商品链接', wide: true,
+      body: '<p class="hint">只解析公开商品页里的标题、描述、图片和价格；需要登录、验证码或反爬时不会绕过，可把页面 HTML 粘贴到下方兜底。导入结果是待核对的商品草稿，不会自动发布。</p>' +
+        field('商品链接', '<input id="sup_url" placeholder="https://…">') +
+        field('或粘贴页面 HTML（可选）', '<textarea id="sup_html" rows="5" placeholder="在商品页查看源代码后粘贴部分/全部 HTML"></textarea>') +
+        '<div class="hint">当前目标店铺：' + (storeId ? '已选择商品清单里的店铺' : '未选择，可在商品清单先选「哪家店」；也可先保存为未归店草稿') + '</div>',
+      actions: [{ label: '取消', kind: 'ghost' }, { label: '解析并保存草稿', kind: 'primary', onClick: function (h) {
+        var url = OPC.value('sup_url').trim();
+        var html = OPC.value('sup_html');
+        if (!url && !html.trim()) { OPC.toastWarn('请粘贴商品链接或页面 HTML'); return; }
+        OPC.guard(OPC.apiPost('/api/listing/import-url', { url: url, html: html, storeId: storeId })).then(function (res) {
+          if (!res || !res.ok) return;
+          h.close();
+          var warns = (res.parsed && res.parsed.warnings || []).slice(0, 3).join('；');
+          OPC.toastOk('已保存商品草稿' + (warns ? '（' + warns + '）' : ''));
+          loadListings();
+        }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+      } }]
+    });
+  }
+  function openBatchAutoPublish() {
+    var storeId = OPC.value('lf_store') || (S.listings.filter && S.listings.filter.storeId) || '';
+    if (!storeId) { OPC.toastWarn('请先在「哪家店」里选择一个 Shopify 店铺，再点批量自动上架'); return; }
+    var rows = (S.listings.rows || []).filter(function (r) { return r.platform === 'Shopify' && r.storeId === storeId && r.status === 'draft'; });
+    if (!rows.length) { OPC.toastWarn('当前筛选下没有这个店的草稿商品'); return; }
+    var ids = rows.slice(0, 50).map(function (r) { return r.id; });
+    OPC.openModal({
+      title: '批量自动上架确认', wide: true,
+      body: '<p class="hint">将对当前店铺的 <b>' + ids.length + '</b> 个草稿商品逐个检查标题、描述、价格、图片和规则红线，通过后生成自动签收记录并进入 Shopify 队列；不通过的商品保持草稿并列出原因。</p>' +
+        field('上架方式', '<select id="ap_mode"><option value="publish">自动上架并对买家发布（需店铺已开启自动发布）</option><option value="draft">仅自动提交为 Shopify 草稿</option></select>') +
+        '<label style="display:block;margin-top:10px"><input id="ap_confirm" type="checkbox"> 我明确确认无人值守批量自动上架，并理解系统会在通过检查后按上述方式提交 Shopify</label>' +
+        '<p class="hint">内容改动、红线命中或店铺未开启自动发布时不会强行发布。</p>',
+      actions: [{ label: '取消', kind: 'ghost' }, { label: '确认执行', kind: 'primary', onClick: function (h) {
+        var confirmBox = document.getElementById('ap_confirm'); if (!confirmBox || !confirmBox.checked) { OPC.toastWarn('请先勾选确认无人值守批量自动上架'); return; }
+        var mode = OPC.value('ap_mode');
+        OPC.guard(OPC.apiPost('/api/automation/batch-publish', { storeId: storeId, listingIds: ids, confirmed: true, publish: mode === 'publish' })).then(function (res) {
+          if (!res || !res.ok) return;
+          h.close();
+          var bad = (res.results || []).filter(function (x) { return !x.ok; }).slice(0, 3).map(function (x) { return x.code || x.msg; }).join('；');
+          OPC.toastOk('自动上架完成：入队 ' + res.queued + '，未通过 ' + res.failed + (bad ? '（' + bad + '）' : ''));
+          loadListings();
+        }).catch(function (e) { OPC.toastErr(OPC.explain(e && e.code, e && e.msg)); });
+      } }]
+    });
   }
   function listingFilterQuery() {
     var f = S.listings.filter;
@@ -3402,6 +3451,8 @@
       S.listings.filter = { storeId: '', platform: '', status: '', from: '', to: '', sort: 'date' };
       Shell.navigate('listings');
     });
+    A('act.listings.importUrl', openSupplierImportModal);
+    A('act.listings.autoPublish', openBatchAutoPublish);
 
     A('act.listing.store', function (id) { openStoreAssign('listing', id); });
     A('act.listing.edit', function (id) {

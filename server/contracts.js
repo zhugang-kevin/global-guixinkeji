@@ -179,6 +179,20 @@ define({
   response: { required: ['ok'] }
 });
 define({
+  id: 'listing.importUrl', method: 'POST', path: '/api/listing/import-url', write: true,
+  module: 'listing', target: 'listings', entity: 'listing', event: 'listing.imported',
+  desc: '从供应商公开商品链接（支持粘贴页面 HTML 兜底）解析并保存商品草稿；失败如实返回，不编造',
+  body: { url: S(false), html: S(false), storeId: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'listing.batchAutoPublish', method: 'POST', path: '/api/automation/batch-publish', write: true,
+  module: 'listing', target: 'listings', entity: 'listing', event: 'listing.batch.auto_published',
+  desc: '商家确认后批量无人值守自动上架：逐项校验、自动签收并入 Shopify 队列；不开自动发布时只提交草稿',
+  body: { storeId: S(true), listingIds: A(S(true), true), confirmed: { type: 'bool', required: true }, publish: { type: 'bool' }, ruleId: S(false) },
+  response: { required: ['ok'] }
+});
+define({
   id: 'listing.update', method: 'POST', path: '/api/listing/update', write: true,
   module: 'listing', target: 'listings', entity: 'listing', event: 'listing.updated', partial: true,
   desc: '修改 Listing',
