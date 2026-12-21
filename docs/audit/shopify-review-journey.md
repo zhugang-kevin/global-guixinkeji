@@ -310,3 +310,5 @@
   - ChatGPT 已登录 `dorjea.design`（免费版），可加载历史会话列表（含 Shopify Store Blueprint、App Development Issues Fix 等），未改写任何会话；二者仅作为工具/资料，不作为产品事实来源。
 - **Shopify App Store 浏览器实测**：
   - 在中文 App Store 实际搜索 `Guixin Connector`：页面显示约 **1,054 个应用**结果，列表中未出现 Guixin Connector；`https://apps.shopify.com/guixin-connector` 404；CUTETALKERS 邮箱标签标题“Guixin Connector withdrawn from review”，与仓库记录（已撤回至 Draft）一致；仍非公开可安装状态。
+
+- **补记（同轮继续）**：点击 PingPong 首页「申请一次收款服务 → 立即前往」跳转到 `/store/apply/normal/amazon-na`（随后被要求登录 `/entrance/signin?redirecturl=...`，属于金融申请前的重新认证）；其他已登录标签（消息中心/我的智+）仍可读取，说明账号会话未丢失，但金融申请步骤必须由用户在真实浏览器输入登录凭据完成，Agent 未读取/填写密码或验证码。PingPong 收款服务/提现账户与 SFTP ClientId 仍待此步完成后继续。
