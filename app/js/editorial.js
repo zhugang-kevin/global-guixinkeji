@@ -127,6 +127,7 @@
         <section class="ed-block"><div class="ed-line"><span class="ed-index">01</span><h2>整理资料</h2></div>
           <p class="ed-sub">${esc(d.origin || '可以用中文填写。只写能确认的事实，缺少的部分留空。')}</p>
           <div class="ed-grid">${spec.map(([key, ...opts]) => input('cp_' + key, ...opts)).join('')}</div>
+          ${kind === 'article' ? '<div class="ed-grid"><div class="ed-field"><label for="cp_page_type">文章类型（AI 搜索写作结构）</label><select id="cp_page_type"><option value="">默认：操作指南</option><option value="guide">操作指南 guide</option><option value="comparison">对比/怎么选 comparison</option><option value="use_case">使用场景 use_case</option><option value="definition">概念/是什么 definition</option><option value="faq">问答/疑虑 faq</option></select></div>' + input('cp_target_prompt', '目标 AI 提问（只作写作目标，不作事实来源）', '例如：What should I check before choosing a daily tea bowl?', 2) + '</div>' : ''}
           <div class="ed-run"><div class="ed-line">
             ${button('补齐空白项', 'act.copy.fill', '', 'teal') + button('停止后续生成', 'act.copy.stop')}
             <span id="cp_calls"></span></div>
@@ -174,6 +175,14 @@
     };
     spec.forEach(([k]) => bind('cp_' + k, 'source', k));
     keys(kind).forEach(k => bind('cp_out_' + k, 'output', k));
+    if (kind === 'article') {
+      const ptNode = el('cp_page_type');
+      if (ptNode) {
+        ptNode.value = d.source.page_type || '';
+        ptNode.addEventListener('change', () => { d.source.page_type = ptNode.value; d.revision++; update(d); schedulePersist(kind); });
+      }
+      bind('cp_target_prompt', 'source', 'target_prompt');
+    }
     if (kind === 'article') ['blog_handle', 'tags'].forEach(k => bind('cp_' + k, 'output', k));
     if (kind === 'collection') bind('cp_collection_handle', 'output', 'collection_handle');
     const localeNode = el('cp_locale');
@@ -263,6 +272,8 @@
         update(d);
         try {
           const result = await OPC.apiPost('/api/copy/generate', { type: kind, field, mode, locale: d.locale || 'en',
+            pageType: kind === 'article' ? (d.source.page_type || 'guide') : undefined,
+            targetPrompt: kind === 'article' ? (d.source.target_prompt || '') : undefined,
             source: { ...source, existing: mode === 'polish' ? before : '' } });
           if (!result || result.ok === false) throw result || new Error('没有收到结果');
           if (!active() || (d.output[field] || '') !== before) {

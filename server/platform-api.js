@@ -3744,6 +3744,8 @@ const requestHandler = async (req, res) => {
         source: b.source || {},
         tone: b.tone,
         locale: b.locale,
+        pageType: b.pageType,
+        targetPrompt: b.targetPrompt,
         keyCfg,
       });
       try {

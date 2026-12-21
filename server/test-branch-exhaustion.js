@@ -2010,6 +2010,35 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     ok('AI 可见度：禁用宣称被标记', bad.ok && bad.blocked && bad.bannedHits.some(x => /certified/i.test(x)));
     ok('AI 可见度：缺标题拒绝与摘要隔离', !aiv.buildProductProfile({ desc: 'x' }, {}).ok && aiv.summarize(fullL, {}).ok && aiv.summarize(thin, {}).scores.overall < full.scores.overall);
   }
+  section('C5 GEO / AEO / AIEO 写作质量');
+  {
+    const q = require('./geo-content-quality');
+    const ce = require('./copy-engine');
+    const good = [
+      'A stoneware tea bowl is a durable daily vessel for tea drinkers who want a simple cup for home use. The direct answer is to check the clay body and measured size before choosing.',
+      '', '## What material is the stoneware tea bowl made of?', '',
+      'The confirmed material is stoneware clay. The bowl is wheel thrown and hand finished, so the product page should state those exact production facts rather than generic claims.',
+      '', '## What are the measurements of the stoneware tea bowl?', '',
+      'The listed measurement is 12 cm in diameter. Check that number against your usual tea tray or shelf before ordering, and confirm final shipping details at checkout.'
+    ].join(String.fromCharCode(10));
+    const rep = q.qualityReport(good, { title: 'Stoneware Tea Bowl Guide', pageType: 'guide' });
+    ok('GEO 写作质量：合格文章结构得分高', rep.ok && rep.score >= 80 && rep.checks.every(c => c.ok) && rep.questionHeadings >= 2);
+    const slopText = [
+      "In today's fast-paced world, experts say we should delve into the ever-evolving landscape.",
+      '', '## Overview', '', 'Experts say this is a common approach. Experts say this is a common approach.',
+      '', '## Summary', '', 'In conclusion, take it to the next level.'
+    ].join(String.fromCharCode(10));
+    const slop = q.qualityReport(slopText, { title: 'Other Topic', pageType: 'comparison' });
+    ok('GEO 写作质量：空泛开场/套话/无来源归因被扣分', slop.score < 60 && slop.fillerHits.length > 0 && slop.warnings.length > 0);
+    const badHierarchy = q.qualityReport(['## A', '', '#### B', '', 'text'].join(String.fromCharCode(10)), {});
+    ok('GEO 写作质量：标题层级与类型校验', !badHierarchy.checks.find(c => c.id === 'heading_hierarchy').ok && q.normalizePageType('faq') === 'faq' && !q.normalizePageType('x'));
+    const prompt = ce.buildPrompt({ type: 'article', field: 'content', mode: 'write', locale: 'en', pageType: 'comparison', targetPrompt: 'How to compare bowls?', source: { title: 'Stoneware Bowl', desc: 'Stoneware bowl for daily tea.' } });
+    ok('GEO 写作质量：文章 prompt 带 GEO 规则、类型与目标提问', /GEO \/ AEO \/ AIEO/.test(prompt) && /Page type: comparison/.test(prompt) && /Target GEO user question/.test(prompt));
+    const gen = await ce.generate({ owner: 'branch-geo@example.test', type: 'article', field: 'content', mode: 'write', locale: 'en', pageType: 'guide', source: { title: 'Stoneware Tea Bowl', desc: 'Stoneware clay bowl for daily tea service.', measurements: '12 cm' } }, { callModel: async () => ({ ok: true, text: good, model: 'offline', usage: {} }) });
+    ok('GEO 写作质量：自动生成返回质量报告与提醒', gen.ok && gen.quality && gen.quality.score >= 80);
+    const badGen = await ce.generate({ owner: 'branch-geo@example.test', type: 'article', field: 'content', mode: 'write', locale: 'en', pageType: 'guide', source: { title: 'Stoneware Tea Bowl', desc: 'Stoneware clay bowl.' } }, { callModel: async () => ({ ok: true, text: slopText, model: 'offline', usage: {} }) });
+    ok('GEO 写作质量：低质量输出返回写作提醒', badGen.ok && badGen.warnings.some(w => /GEO\/AEO 写作提醒/.test(w)));
+  }
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();
   const covDir = process.env.OPC_BRANCH_COV_DIR;
