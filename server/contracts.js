@@ -793,6 +793,34 @@ define({
   body: { id: S(true), shopDomain: S(false), publish: { type: 'bool' } }, response: { required: ['ok'] }
 });
 define({
+  id: 'content.batch.import', method: 'POST', path: '/api/content/batch/import', write: true,
+  module: 'growth', target: 'content_batch_drafts', event: 'content.batch.imported',
+  desc: '批量内容工作区：从当前账号已归属商品导入事实资料成为内容草稿',
+  body: { listingIds: A('string', true), locale: S(false), shopDomain: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'content.batch.save', method: 'POST', path: '/api/content/batch/save', write: true,
+  module: 'growth', target: 'content_batch_drafts', event: 'content.batch.saved',
+  desc: '批量内容工作区：保存批量编辑后的英文文章、SEO 与落地页草稿并保留历史版本',
+  body: { items: A('object', true) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'content.batch.generate', method: 'POST', path: '/api/content/batch/generate', write: true,
+  module: 'growth', target: 'content_batch_drafts', event: 'content.batch.generated',
+  desc: '批量内容工作区：按商品事实生成或重新生成英文文章、SEO 与落地页草稿',
+  body: { itemIds: A('string', true), targets: A('string', false), overwrite: { type: 'bool' }, polish: { type: 'bool' }, tone: S(false) },
+  response: { required: ['ok'] }
+});
+define({
+  id: 'content.batch.push', method: 'POST', path: '/api/content/batch/push', write: true,
+  module: 'growth', target: 'content_batch_drafts', event: 'content.batch.pushed',
+  desc: '批量内容工作区：经确认后把文章写入 Shopify 未发布草稿或把落地页写入隐藏页面，不公开发布',
+  body: { itemId: S(true), target: S(true), shopDomain: S(true), confirmed: { type: 'bool' }, templateSlug: S(false) },
+  response: { required: ['ok'] }
+});
+define({
   id: 'distribution.create', method: 'POST', path: '/api/distribution/create', write: true,
   module: 'growth', target: 'content_distributions', event: 'distribution.created',
   desc: '生成多渠道内容分发包（平台文案 + UTM + 排期）',

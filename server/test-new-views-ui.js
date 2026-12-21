@@ -469,3 +469,73 @@ test('平台后台：建店交付展示多行业主题画廊与 UI/UX 增值服�
   assert.deepEqual(options, ['not_sure', 'theme_only', 'brand_visual', 'ux_plus']);
   assert.match(page.doc.getElementById('dlv_design_service').textContent, /高级 UI\/UX 陪跑/);
 });
+
+test('商家界面：批量内容工作区导入、预览、批量修改、保存版本与写入确认', async () => {
+  const email = 'batch-ui@example.test';
+  await api('POST', '/api/auth/register', { email, password: 'batch-ui-pass-1', displayName: '批量界面' });
+  const sa = await api('POST', '/api/auth/login', { username: 'superadmin', password: process.env.SUPERADMIN_PWD });
+  await api('POST', '/api/admin/authorize', { username: email, authorized: true, plan: 'pro', months: 12, paymentAmount: 0 }, sa.body.token);
+  const login = await api('POST', '/api/auth/login', { email, password: 'batch-ui-pass-1' });
+  const token = login.body.token;
+  const listingAdd = await api('POST', '/api/listing/save', {
+    title: 'Batch UI Stoneware Bowl', desc: 'A stoneware bowl for daily tea service.',
+    material: 'stoneware clay', craft: 'wheel thrown', size: '12 cm', use: 'daily tea', facts: { brand: 'Batch UI Brand' }
+  }, token);
+  assert.equal(listingAdd.status, 200);
+  const listingId = listingAdd.body.listing.id;
+  const page = loadPage({ opc_token: token, opc_user: JSON.stringify(login.body.user) });
+  pages.push(page);
+  const warns = [];
+  page.w.OPC.toastOk = () => {};
+  page.w.OPC.toastErr = () => {};
+  page.w.OPC.toastWarn = msg => warns.push(String(msg));
+  page.w.OPCShell.navigate('batchcopy');
+  await until(() => page.doc.querySelector('.bc-listing-check'), '批量内容商品列表加载');
+  assert.match(page.doc.getElementById('bc_workspace').textContent, /批量内容与搜索草稿/);
+  assert.match(page.doc.getElementById('bc_listings').textContent, /Batch UI Stoneware Bowl/);
+  const lc = page.doc.querySelector('.bc-listing-check[data-listing-id="' + listingId + '"]');
+  lc.checked = true;
+  page.doc.querySelector('[data-act="act.bc.import"]').click();
+  await until(() => page.doc.querySelector('.bc-item'), '导入商品后出现草稿条目');
+  const itemNode = page.doc.querySelector('.bc-item');
+  const itemId = itemNode.getAttribute('data-item-id');
+  assert.ok(itemId, '草稿条目有编号');
+  assert.match(itemNode.textContent, /搜索结果预览/);
+  assert.match(itemNode.textContent, /完整度/);
+  assert.equal(page.doc.querySelector('[data-bc-edit][data-id="' + itemId + '"][data-area="landing"][data-key="brandName"]').value, 'Batch UI Brand', '落地页品牌名来自商品事实');
+  const titleInput = page.doc.querySelector('[data-bc-edit][data-id="' + itemId + '"][data-area="article"][data-key="title"]');
+  const contentInput = page.doc.querySelector('[data-bc-edit][data-id="' + itemId + '"][data-area="article"][data-key="content"]');
+  const seoTitle = page.doc.querySelector('[data-bc-edit][data-id="' + itemId + '"][data-area="seo"][data-key="meta_title"]');
+  const seoDesc = page.doc.querySelector('[data-bc-edit][data-id="' + itemId + '"][data-area="seo"][data-key="meta_description"]');
+  titleInput.value = 'A practical guide to choosing a stoneware tea bowl';
+  titleInput.dispatchEvent({ type: 'input' });
+  contentInput.value = 'A stoneware tea bowl is a useful daily vessel for people who want a simple tea service at home.\n\n## What the facts say\nThis bowl is made from stoneware clay and is suitable for daily tea service. Check the listed measurements before choosing it for your table ritual. Keep the care simple and follow the confirmed product notes.';
+  contentInput.dispatchEvent({ type: 'input' });
+  seoTitle.value = 'Stoneware Tea Bowl Guide';
+  seoTitle.dispatchEvent({ type: 'input' });
+  seoDesc.value = 'A practical guide to choosing a stoneware tea bowl by size and use. Review the confirmed material and measurements before you decide.';
+  seoDesc.dispatchEvent({ type: 'input' });
+  page.doc.querySelector('[data-act="act.bc.save"]').click();
+  await until(() => /已保存 1 条修改/.test((page.doc.getElementById('bc_ws_status') || {}).textContent || ''), '保存后提示保存条数');
+  await until(() => /Stoneware Tea Bowl Guide/.test((page.doc.querySelector('.bc-item .ed-result') || {}).textContent || ''), '搜索预览刷新为已保存内容');
+  assert.match(page.doc.querySelector('.bc-item').textContent, /已保存 2 版/);
+  const itemCheck = page.doc.querySelector('.bc-item-check[data-item-id="' + itemId + '"]');
+  itemCheck.checked = true;
+  page.doc.getElementById('bc_batch_shop').value = 'shop-batch.myshopify.com';
+  page.doc.getElementById('bc_batch_cta').value = 'Ask a question';
+  page.doc.querySelector('[data-act="act.bc.apply"]').click();
+  await until(() => page.doc.querySelector('.bc-item').textContent.includes('shop-batch.myshopify.com'), '批量应用店铺域名到选中草稿');
+  await until(() => {
+    const input = page.doc.querySelector('[data-bc-edit][data-id="' + itemId + '"][data-area="landing"][data-key="ctaLabel"]');
+    return input && input.value === 'Ask a question';
+  }, '批量应用按钮文字到选中草稿');
+  await until(() => /批量应用/.test((page.doc.getElementById('bc_ws_status') || {}).textContent || ''), '批量应用后自动保存');
+  page.doc.querySelector('[data-act="act.bc.generate"]').click();
+  await until(() => /生成未完成/.test((page.doc.getElementById('bc_generate_msg') || {}).textContent || ''), '没有模型 Key 时批量生成如实提示失败');
+  const titleAfter = page.doc.querySelector('[data-bc-edit][data-id="' + itemId + '"][data-area="article"][data-key="title"]');
+  assert.equal(String(titleAfter.value || titleAfter.textContent).trim(), 'A practical guide to choosing a stoneware tea bowl', '模型未配置时不会伪造覆盖草稿');
+  const confirmBox = page.doc.getElementById('bc_confirm_' + itemId);
+  assert.ok(confirmBox && /不公开发布/.test(page.doc.querySelector('.bc-item').textContent), '写入前有明确的未发布确认选项');
+  page.doc.querySelector('[data-act="act.bc.push"][data-arg="' + itemId + '|article"]').click();
+  await until(() => warns.some(w => /请先勾选确认/.test(w)), '未勾选确认时阻止写入 Shopify');
+});

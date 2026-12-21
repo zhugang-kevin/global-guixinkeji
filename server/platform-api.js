@@ -100,6 +100,7 @@ const aiKey = require('./ai-key');
 const copyEngine = require('./copy-engine');
 const languagePolicy = require('./language-policy');
 const copyDrafts = require('./copy-drafts');
+const contentBatch = require('./content-batch');
 const shopifyDraftPush = require('./shopify-draft-push');
 const photoWorkflow = require('./photo-workflow');
 const usageClient = require('./usage-client');
@@ -3799,6 +3800,78 @@ const requestHandler = async (req, res) => {
           : '推送失败：' + (m.slice(0, 200) || '请稍后重试');
         return send(res, 409, { ok: false, code: 'SHOPIFY_NOT_READY', msg });
       }
+    }
+
+    // ============================================================
+    // 批量内容 / SEO 草稿工作区
+    // ============================================================
+    if (req.method === 'GET' && p === '/api/content/batch') {
+      const pack = rulepacks.packForOwner(ctxBase.owner).pack;
+      const out = contentBatch.list(ctxBase.owner, pack);
+      return send(res, out.ok ? 200 : 400, out);
+    }
+    if (req.method === 'POST' && p === '/api/content/batch/import') {
+      return doWrite(req, res, url, {
+        contractId: 'content.batch.import',
+        handler: (b) => contentBatch.importListings(ctxBase.owner, b, rulepacks.packForOwner(ctxBase.owner).pack),
+        refOf: () => null
+      });
+    }
+    if (req.method === 'POST' && p === '/api/content/batch/save') {
+      return doWrite(req, res, url, {
+        contractId: 'content.batch.save',
+        handler: (b) => contentBatch.save(ctxBase.owner, b, rulepacks.packForOwner(ctxBase.owner).pack),
+        refOf: () => null
+      });
+    }
+    if (req.method === 'POST' && p === '/api/content/batch/generate') {
+      return doWrite(req, res, url, {
+        contractId: 'content.batch.generate',
+        handler: async (b) => {
+          const pack = rulepacks.packForOwner(ctxBase.owner).pack;
+          let keyCfg = null;
+          try { keyCfg = await aiKey.resolveAiKey(ctxBase.owner); } catch (e) { keyCfg = null; }
+          const out = await contentBatch.generate(ctxBase.owner, b, {
+            generate: (spec) => copyEngine.generate(Object.assign({}, spec, { keyCfg }))
+          }, pack);
+          if (out && out.ok) {
+            for (const row of (out.results || [])) {
+              if (!row || !row.ok || !row.aiVerified) continue;
+              try {
+                usageClient.reportUsage({
+                  owner: ctxBase.owner, system: ssoAppKeyOf(req), kind: 'llm',
+                  provider: row.provider || 'ai', model: row.model || '',
+                  units: { tokensIn: (row.usage || {}).promptTokens, tokensOut: (row.usage || {}).completionTokens },
+                  costCny: row.costCny == null ? null : row.costCny, ref: row.itemId || null
+                });
+              } catch (e) { /* 用量上报失败不影响草稿结果 */ }
+            }
+            try { obs.log('info', 'content.batch.generate', { owner: ctxBase.owner, changed: out.changed || 0, fields: (out.results || []).length }); } catch (e) { /* 留痕失败不影响结果 */ }
+          }
+          return out;
+        },
+        refOf: () => null
+      });
+    }
+    if (req.method === 'POST' && p === '/api/content/batch/push') {
+      return doWrite(req, res, url, {
+        contractId: 'content.batch.push',
+        handler: async (b) => {
+          const pack = rulepacks.packForOwner(ctxBase.owner).pack;
+          const templates = merchantLanding.templates();
+          const out = await contentBatch.push(ctxBase.owner, b, {
+            pushDraft: shopifyDraftPush.pushDraft,
+            saveLanding: merchantLanding.save,
+            publishLandingShopify: merchantLanding.publishShopify,
+            defaultTemplateSlug: () => (templates[0] && templates[0].slug) || ''
+          }, pack);
+          if (out && out.ok) {
+            try { obs.log('info', 'content.batch.push', { owner: ctxBase.owner, itemId: b.itemId || null, target: b.target || null, reused: out.reused === true }); } catch (e) { /* 留痕失败不影响结果 */ }
+          }
+          return out;
+        },
+        refOf: (r) => (r && r.receipt ? r.receipt.receiptRowId : null)
+      });
     }
 
     // ---- 商家自助落地页 ----

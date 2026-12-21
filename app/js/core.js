@@ -313,6 +313,11 @@
     RULEPACK_NOT_FOUND: '没有这个规则包，设置没有改动。',
     RULEPACK_NOT_COVERED: '这批内容没有被生成：当前规则明确不包含这类商品的合规判断，系统不会在没有依据的情况下放行。',
     NO_RATE: '这条线路还没有报价。请先录入货代给你的书面报价。',
+    LIMIT_EXCEEDED: '一次处理的内容太多了，请先减少数量再试。',
+    MODEL_UNAVAILABLE: '内容生成服务暂时不可用，没有改动任何草稿。',
+    TARGET_UNSUPPORTED: '这里只支持写入未发布文章草稿或隐藏落地页。',
+    PUSH_UNAVAILABLE: '暂时连不上 Shopify 草稿写入服务，没有写入也没有生成回执。',
+    PUBLISHED_UNEXPECTED: '远端状态显示内容可能已公开，请先到 Shopify 后台核对，不要当作草稿回执。',
     NOT_SUPPORTED: '当前版本还做不到这件事，系统不会给你一个假结果。',
     TIMEOUT: '这次操作等太久了，请重试一次。',
     FAILED: '这次操作没有成功，请检查填写内容后重试。'

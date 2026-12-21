@@ -235,6 +235,11 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('GET', '/api/copy/drafts', null);
   setValid('POST', '/api/copy/drafts', { type: 'product', draft: { source: { title: 'Incense sticks' }, output: {} } });
   setValid('POST', '/api/copy/push-draft', { type: 'product', shop: 'branch-test.myshopify.com', fields: { title: 'Incense sticks', content: 'A short line.' } });
+  setValid('GET', '/api/content/batch', null);
+  setValid('POST', '/api/content/batch/import', { listingIds: ['NO-SUCH'], locale: 'en' });
+  setValid('POST', '/api/content/batch/save', { items: [{ id: 'NO-SUCH', outputs: {} }] });
+  setValid('POST', '/api/content/batch/generate', { itemIds: ['NO-SUCH'], targets: ['article'] });
+  setValid('POST', '/api/content/batch/push', { itemId: 'NO-SUCH', target: 'article', shopDomain: 'branch-test.myshopify.com', confirmed: true });
   setValid('POST', '/api/shopify/queue', { listingId: 'NO-SUCH-LISTING' });
   setValid('GET', '/api/shopify/delivery', null);
   setValid('POST', '/api/shopify/delivery', { clientName: 'Branch Delivery ' + Date.now() });
@@ -1890,6 +1895,102 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
     yxMode.mode = 'ok';
     const yxBadPrice = await yx.trialFreight(yxOwner, { country_code: 'US', weight: 0 }, yxOpts);
     ok('云途非法试算拒绝分支', yxBadPrice.code === 'INVALID');
+  }
+  section('C3 批量内容 / 搜索草稿工作区');
+  {
+    const cb = require('./content-batch');
+    const listingCore = require('./listing-core');
+    const owner = 'branch_content_batch@example.test';
+    const other = 'branch_content_other@example.test';
+    const mk = n => listingCore.add({ title: 'Branch CB Bowl ' + n, desc: 'A stoneware bowl for daily tea service.',
+      material: 'stoneware clay', craft: 'wheel thrown', size: '12 cm', use: 'daily tea', facts: { brand: 'Branch Brand' } }, owner).listing;
+    const l1 = mk(1), l2 = mk(2);
+    const l3 = listingCore.add({ title: 'Other Owner Bowl', desc: 'Other owner product.', material: 'clay' }, other).listing;
+    const good = {
+      article: { title: 'A practical guide to choosing a stoneware tea bowl', excerpt: 'A clear guide to choosing a stoneware tea bowl by size and use, using only confirmed product facts.',
+        content: 'A stoneware tea bowl is a useful daily vessel for people who want a simple tea service at home.\n\n## What the facts say\nThis bowl is made from stoneware clay and is suitable for daily tea service. Check the listed measurements before choosing it for your table ritual. Keep the care simple and follow the confirmed product notes.',
+        blog_handle: 'journal', tags: 'Guides, Tea' },
+      seo: { meta_title: 'Stoneware Tea Bowl Guide', meta_description: 'A practical guide to choosing a stoneware tea bowl by size and use. Review the confirmed material and measurements before you decide.' },
+      landing: { brandName: 'Branch Brand', title: 'Stoneware tea bowls for daily tea service', subtitle: 'A simple guide to size and use based on confirmed product facts.',
+        ctaLabel: 'Contact us', seoTitle: 'Stoneware Tea Bowl Guide', seoDescription: 'A practical guide to choosing a stoneware tea bowl by size and use. Review confirmed facts before you decide.' }
+    };
+    ok('批量草稿：空导入和非法语言被拒绝', !cb.importListings(owner, { listingIds: [] }).ok && cb.importListings(owner, { listingIds: [l1.id], locale: 'xx' }).code === 'LANGUAGE_UNSUPPORTED');
+    const imp = cb.importListings(owner, { listingIds: [l1.id, l2.id, l3.id], locale: 'en', shopDomain: 'bad' });
+    ok('批量草稿：导入自己商品并跳过他人商品', imp.ok && imp.added === 2 && imp.skipped === 1 && imp.workspace.items.length === 2);
+    ok('批量草稿：重复导入不重复建稿', cb.importListings(owner, { listingIds: [l1.id] }).code === 'NOT_FOUND');
+    const it1 = imp.workspace.items.find(x => x.listingId === l1.id);
+    const it2 = imp.workspace.items.find(x => x.listingId === l2.id);
+    ok('批量草稿：资料提取与初始完整度', it1.source.material === 'stoneware clay' && it1.analysis.completeness.article.score === 0 && it1.analysis.blocked === false);
+    ok('批量草稿：空保存/不存在/跨账号与非法设置被拒绝',
+      !cb.save(owner, { items: [] }).ok && cb.save(owner, { items: [{ id: 'NO-SUCH' }] }).code === 'NOT_FOUND' &&
+      !cb.save('', { items: [{ id: it1.id }] }).ok && cb.save(owner, { items: [{ id: it1.id, locale: 'xx' }] }).code === 'LANGUAGE_UNSUPPORTED' &&
+      cb.save(owner, { items: [{ id: it1.id, shopDomain: 'bad domain' }] }).code === 'INVALID_SHOP_DOMAIN');
+    let sv = cb.save(owner, { items: [{ id: it1.id, outputs: good, shopDomain: 'branch-cb.myshopify.com' }] });
+    ok('批量草稿：保存修改生成版本并可重复保存不增版', sv.ok && sv.changed === 1 && sv.workspace.items.find(x => x.id === it1.id).versions.length === 2 &&
+      cb.save(owner, { items: [{ id: it1.id, outputs: good, shopDomain: 'branch-cb.myshopify.com' }] }).changed === 0);
+    const badOut = Object.assign({}, good, { article: Object.assign({}, good.article, { content: good.article.content + ' certified 99 cm' }) });
+    ok('批量草稿：禁用词与编造数字被识别', cb.save(owner, { items: [{ id: it1.id, outputs: badOut }] }).workspace.items.find(x => x.id === it1.id).analysis.blocked === true);
+    cb.save(owner, { items: [{ id: it1.id, outputs: good }] });
+    const noDeps = await cb.push(owner, { itemId: it1.id, target: 'article', shopDomain: 'branch-cb.myshopify.com', confirmed: true });
+    ok('批量草稿：没有写入依赖时如实拒绝', !noDeps.ok && noDeps.code === 'PUSH_UNAVAILABLE');
+    let articleCalls = 0;
+    const depsA = { pushDraft: async () => { articleCalls++; return { ok: true, id: '9001', handle: 'branch-article', adminUrl: 'https://admin.shopify.com/store/branch/content/articles/9001', hidden: true, isPublished: false, warnings: [] }; } };
+    ok('批量草稿：写入前置校验覆盖确认/目标/域名/归属/命中禁用词',
+      (await cb.push(owner, { itemId: it1.id, target: 'article', shopDomain: 'branch-cb.myshopify.com' }, depsA)).code === 'CONFIRM_REQUIRED' &&
+      (await cb.push(owner, { itemId: it1.id, target: 'bad', shopDomain: 'branch-cb.myshopify.com', confirmed: true }, depsA)).code === 'TARGET_UNSUPPORTED' &&
+      (await cb.push(owner, { itemId: it1.id, target: 'article', shopDomain: 'bad', confirmed: true }, depsA)).code === 'INVALID_SHOP_DOMAIN' &&
+      (await cb.push(other, { itemId: it1.id, target: 'article', shopDomain: 'branch-cb.myshopify.com', confirmed: true }, depsA)).code === 'NOT_FOUND');
+    const pushJob = await cb.push(owner, { itemId: it1.id, target: 'article', shopDomain: 'branch-cb.myshopify.com', confirmed: true }, depsA);
+    ok('批量草稿：文章草稿回执有效且重复提交复用', pushJob.ok && pushJob.receipt.fresh && articleCalls === 1 &&
+      (await cb.push(owner, { itemId: it1.id, target: 'article', shopDomain: 'branch-cb.myshopify.com', confirmed: true }, depsA)).reused === true && articleCalls === 1);
+    const pubUnexpected = await cb.push(owner, { itemId: it1.id, target: 'article', shopDomain: 'branch-cb2.myshopify.com', confirmed: true }, { pushDraft: async () => ({ ok: true, id: '1', isPublished: true }) });
+    ok('批量草稿：远端显示已公开时不当作草稿成功', !pubUnexpected.ok && pubUnexpected.code === 'PUBLISHED_UNEXPECTED');
+    ok('批量草稿：模型写入失败不伪造', !(await cb.push(owner, { itemId: it1.id, target: 'article', shopDomain: 'branch-cb3.myshopify.com', confirmed: true }, { pushDraft: async () => ({ ok: false, code: 'SHOPIFY_NOT_READY', msg: 'x' }) })).ok);
+    const edited = Object.assign({}, good, { article: Object.assign({}, good.article, { title: 'A practical guide to choosing a daily stoneware tea bowl' }) });
+    cb.save(owner, { items: [{ id: it1.id, outputs: edited }] });
+    ok('批量草稿：修改后旧回执标记过期并可重写', cb.list(owner).workspace.items.find(x => x.id === it1.id).receipts[0].stale === true &&
+      (await cb.push(owner, { itemId: it1.id, target: 'article', shopDomain: 'branch-cb.myshopify.com', confirmed: true }, depsA)).ok && articleCalls === 2);
+    cb.save(owner, { items: [{ id: it1.id, outputs: badOut }] });
+    ok('批量草稿：命中禁用词拒绝写入', (await cb.push(owner, { itemId: it1.id, target: 'article', shopDomain: 'branch-cb.myshopify.com', confirmed: true }, depsA)).code === 'REDLINE_BLOCKED' && articleCalls === 2);
+    cb.save(owner, { items: [{ id: it1.id, outputs: good }] });
+    let landCalls = [];
+    const depsL = {
+      defaultTemplateSlug: () => 'editorial',
+      saveLanding: async (o, input) => { landCalls.push(input); return { ok: true, page: { id: input.id || 'LDP-BR-1', publicSlug: 'branch-cb' } }; },
+      publishLandingShopify: async (o, id, input) => { landCalls.push({ id, publish: input.publish }); return { ok: true, page: { id }, shopify: { id: 'gid://shopify/Page/77', handle: 'landing-branch', isPublished: false, adminUrl: 'https://admin.shopify.com/store/branch/pages/77' } }; }
+    };
+    const land = await cb.push(owner, { itemId: it1.id, target: 'landing', shopDomain: 'branch-cb.myshopify.com', confirmed: true }, depsL);
+    ok('批量草稿：隐藏落地页写入与更新', land.ok && land.receipt.hidden && land.receipt.isPublished === false && landCalls.some(x => x.publish === false) &&
+      (await cb.push(owner, { itemId: it1.id, target: 'landing', shopDomain: 'branch-cb.myshopify.com', confirmed: true }, depsL)).reused === true);
+    const landBad = await cb.push(owner, { itemId: it1.id, target: 'landing', shopDomain: 'branch-cb4.myshopify.com', confirmed: true }, Object.assign({}, depsL, { saveLanding: async () => ({ ok: false, msg: 'x' }) }));
+    ok('批量草稿：落地页保存失败如实返回', !landBad.ok);
+    const landUnexpected = await cb.push(owner, { itemId: it1.id, target: 'landing', shopDomain: 'branch-cb5.myshopify.com', confirmed: true }, Object.assign({}, depsL, {
+      publishLandingShopify: async () => ({ ok: true, page: { id: 'LDP-BR-1' }, shopify: { id: 'gid://shopify/Page/78', handle: 'h', isPublished: true } })
+    }));
+    ok('批量草稿：隐藏页面未确认隐藏时拒绝回执', !landUnexpected.ok && landUnexpected.code === 'PUBLISHED_UNEXPECTED');
+    let genCount = 0;
+    const genStub = async spec => {
+      genCount++;
+      if (spec.source.title === 'FAIL_KEY') return { ok: false, code: 'KEY_REQUIRED', msg: 'no key' };
+      const m = { title: 'A simple guide to daily tea service', excerpt: 'A clear summary based on confirmed product facts for daily tea service.',
+        content: 'A clear lead paragraph based on confirmed facts.\n\n## Details\nUse the confirmed material, finish and measurements before choosing this bowl for daily tea service. Keep care simple and follow the product facts.',
+        meta_title: 'Daily Tea Bowl Guide', meta_description: 'A clear guide to daily tea service based on confirmed product facts. Review the confirmed material and measurements before choosing.' };
+      return { ok: true, text: m[spec.field], aiVerified: true, provider: 'ai', model: 'stub', warnings: [], costCny: 0.01, usage: { promptTokens: 1, completionTokens: 1 } };
+    };
+    ok('批量草稿：生成前置校验', !(await cb.generate(owner, { itemIds: [] }, { generate: genStub })).ok && !(await cb.generate(owner, { itemIds: [it2.id], targets: ['bad'] }, { generate: genStub })).ok &&
+      (await cb.generate(owner, { itemIds: [it2.id] }, {})).code === 'MODEL_UNAVAILABLE' && (await cb.generate(owner, { itemIds: ['NO-SUCH'] }, { generate: genStub })).code === 'NOT_FOUND');
+    const gen1 = await cb.generate(owner, { itemIds: [it2.id], targets: ['article', 'seo', 'landing'], overwrite: false }, { generate: genStub });
+    ok('批量草稿：批量生成三类内容', gen1.ok && gen1.changed === 1 && gen1.results.length === 9 && gen1.workspace.items.find(x => x.id === it2.id).outputs.landing.title === 'A simple guide to daily tea service');
+    ok('批量草稿：已填写项跳过与重新生成替换', (await cb.generate(owner, { itemIds: [it2.id], targets: ['article'], overwrite: false }, { generate: genStub })).changed === 0 &&
+      (await cb.generate(owner, { itemIds: [it2.id], targets: ['article'], overwrite: true }, { generate: genStub })).changed === 1);
+    await cb.generate(owner, { itemIds: [it2.id], targets: ['article'], overwrite: true, polish: true }, { generate: genStub });
+    const l4 = mk(4);
+    const imp4 = cb.importListings(owner, { listingIds: [l4.id] });
+    const it4 = imp4.workspace.items.find(x => x.listingId === l4.id);
+    const noKey = await cb.generate(owner, { itemIds: [it4.id] }, { generate: async () => ({ ok: false, code: 'KEY_REQUIRED', msg: 'no key' }) });
+    ok('批量草稿：无 Key 与模型异常如实失败', !noKey.ok && noKey.code === 'KEY_REQUIRED' &&
+      !(await cb.generate(owner, { itemIds: [it4.id] }, { generate: async () => { throw new Error('boom'); } })).ok);
+    ok('批量草稿：空模型文本不落盘', cb.list(owner).workspace.items.find(x => x.id === it4.id).outputs.article.title === '');
   }
   section('D V8 实测代码分支覆盖率（不冒充 100%）');
   v8.takeCoverage();
