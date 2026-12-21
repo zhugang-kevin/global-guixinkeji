@@ -360,6 +360,13 @@ test('商家界面：PingPong 开放平台凭证弹窗、CEB603 查看、CEB604 
   page.w.OPC.toastErr = () => {};
   page.w.OPC.toastWarn = () => {};
   const get = id => page.doc.getElementById(id);
+  const downloads = [];
+  const copied = [];
+  page.w.Blob = class { constructor(parts, opts) { this.parts = parts || []; this.type = (opts && opts.type) || ''; } };
+  page.w.URL.createObjectURL = function (blob) { downloads.push(blob); return 'blob:ui-test'; };
+  page.w.navigator.clipboard = { writeText: function (t) { copied.push(String(t)); return Promise.resolve(); } };
+  const modalBtn = label => Array.from(page.doc.querySelectorAll('.modal footer .btn')).find(b => (b.textContent || '').trim() === label);
+  const blobText = blob => (blob && blob.parts ? blob.parts.join('') : '');
 
   page.w.OPCShell.navigate('settlement');
   await until(() => /还没有保存 PingPong 开放平台凭证/.test((get('pp_account_status') || {}).textContent || ''), 'PingPong 开放平台凭证初始状态');
@@ -390,6 +397,14 @@ test('商家界面：PingPong 开放平台凭证弹窗、CEB603 查看、CEB604 
   await until(() => page.doc.querySelector('.modal pre.code'), 'CEB603 报文弹窗');
   assert.match(page.doc.querySelector('.modal pre.code').textContent, /<ceb:CEB603Message/);
   assert.match(page.doc.querySelector('.modal').textContent, /不代表申报成功/);
+  assert.ok(modalBtn('下载 XML') && modalBtn('复制 XML'), 'CEB603 弹窗提供下载与复制按钮');
+  modalBtn('下载 XML').click();
+  assert.equal(downloads.length, 1, 'CEB603 下载触发文件保存');
+  assert.match(downloads[0].type, /application\/xml/);
+  assert.match(blobText(downloads[0]), /<ceb:CEB603Message/);
+  modalBtn('复制 XML').click();
+  await until(() => copied.length === 1, 'CEB603 复制到剪贴板');
+  assert.match(copied[0], /<ceb:CEB603Message/);
   page.doc.querySelector('.modal-back .modal .x').click();
   await until(() => !page.doc.querySelector('.modal-back'), '关闭 CEB603 弹窗');
 
@@ -400,6 +415,18 @@ test('商家界面：PingPong 开放平台凭证弹窗、CEB603 查看、CEB604 
   await until(() => !get('cu_ri_raw'), '回执导入后关闭弹窗');
   await until(() => /UIINV120001/.test((get('cu_tbl') || {}).textContent || '') && /已申报（官方回执）/.test(get('cu_tbl').textContent), '回执导入后列表刷新为已申报（官方回执）');
 
+  page.doc.querySelector('[data-act="act.customs.manifest"][data-arg="' + draft.id + '"]').click();
+  await until(() => page.doc.querySelector('.modal pre.code'), '报关清单弹窗');
+  assert.ok(modalBtn('下载清单') && modalBtn('复制清单'), '报关清单弹窗提供下载与复制按钮');
+  modalBtn('下载清单').click();
+  const manBlob = downloads[downloads.length - 1];
+  assert.match(blobText(manBlob), /# 报关清单/);
+  assert.match(blobText(manBlob), /订单号/);
+  modalBtn('复制清单').click();
+  await until(() => copied.some(x => /# 报关清单/.test(x)), '报关清单复制到剪贴板');
+  page.doc.querySelector('.modal-back .modal .x').click();
+  await until(() => !page.doc.querySelector('.modal-back'), '关闭报关清单弹窗');
+
   get('cu_sum_month').value = '2026-12';
   page.doc.querySelector('[data-act="act.customs.summaryDecl"]').click();
   await until(() => /汇总申报参考已生成/.test((get('cu_summary_out') || {}).textContent || ''), '八同原则汇总结果渲染');
@@ -409,6 +436,16 @@ test('商家界面：PingPong 开放平台凭证弹窗、CEB603 查看、CEB604 
   assert.doesNotMatch(summaryText, new RegExp(draft.batchNo), '未放行批次不纳入 2026-12 汇总');
   assert.match(summaryText, /7117190000/);
   assert.match(summaryText, /USD/);
+  const sumCsvBtn = page.doc.querySelector('[data-act="act.customs.summaryCsv"]');
+  const sumCopyBtn = page.doc.querySelector('[data-act="act.customs.summaryCopy"]');
+  assert.ok(sumCsvBtn && sumCopyBtn, '汇总申报结果提供下载与复制清单');
+  sumCsvBtn.click();
+  const sumBlob = downloads[downloads.length - 1];
+  assert.match(blobText(sumBlob), /^\ufeff"收发货人",/);
+  assert.match(blobText(sumBlob), new RegExp(rel.batchNo));
+  assert.match(blobText(sumBlob), /7117190000/);
+  sumCopyBtn.click();
+  await until(() => copied.some(x => /^"收发货人",/.test(x)), '汇总明细复制到剪贴板');
 });
 
 test('平台后台：建店交付展示多行业主题画廊与 UI/UX 增值服务选择', async () => {

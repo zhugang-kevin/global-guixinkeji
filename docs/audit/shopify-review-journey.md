@@ -314,3 +314,20 @@
 - **补记（同轮继续）**：点击 PingPong 首页「申请一次收款服务 → 立即前往」跳转到 `/store/apply/normal/amazon-na`（随后被要求登录 `/entrance/signin?redirecturl=...`，属于金融申请前的重新认证）；其他已登录标签（消息中心/我的智+）仍可读取，说明账号会话未丢失，但金融申请步骤必须由用户在真实浏览器输入登录凭据完成，Agent 未读取/填写密码或验证码。PingPong 收款服务/提现账户与 SFTP ClientId 仍待此步完成后继续。
 
 - **补记（用户称已登录后复测）**：在受 Qoder Browser Connector 控制的 KEVIN Chrome 中新建标签访问 `https://us.pingpongx.com/dashboard/account` 与 `/store/apply/normal/amazon-na` 均被 PingPong 重定向到 `/entrance/signin?redirecturl=...`；消息中心/我的智+标签为先前已加载页面，重新点击菜单也跳登录，说明当前受控窗口的 PingPong 登录会话已过期/未生效。未读取或代填密码，已将标签保留在申请跳转登录地址；在带 Browser Connector 提示条的 KEVIN Chrome 中重新输入登录后即可继续收款服务申请与 ClientId 获取。
+
+### 16. 三条待收口线真实验收：物流、9610 报关、PingPong 收款（2026-12-21）
+
+- **云途物流（生产真实只读 smoke）**：
+  - 生产 `carrier_integrations.json` 保持 `configured=true, verified=true, environment=sandbox, appId=85e338f10089, sourceKeyMasked=dgs***qaq`；未再改动任何密钥。
+  - `listProducts({})` 生产只读返回 `ok:true`、**635** 个产品条目（`PK00012`、`BPA`、`TKBKZX`、`AYPZXR` 等）；说明签名、token、接口权限与 IP 白名单已打通。
+  - `trialFreight` 按官方 schema 测试 8 组合法参数（US/GB/CA/AU，0.1–1.3kg/KG 或 500g/G，C/E 包裹类型，含/不含 `product_group_code`），全部为云途业务错误 `02060015` 或 `02060012`：`Sorry, we could not recommend a suitable price to you. please contact customer service.` 未创建任何运单、未伪造运费。当前阻塞是云途沙盒账号未配置可报价线路/价格，需云途客户经理开通后复测试算与后续下单/面单/轨迹接口。
+- **9610 / 单一窗口（平台侧离线交付闭环补齐）**：
+  - 前端 `app/js/views.js`：CEB603 弹窗新增「复制 XML / 下载 XML」；报关清单弹窗新增「复制清单 / 下载清单」；八同原则汇总结果新增「下载汇总明细表 / 复制汇总明细表」。
+  - 服务端 `server/customs-core.js` 的 `summaryGroups` 新增 `csv` 字段，统一调用 `server/csv-core.js` 生成（UTF-8 BOM、全字段引号与公式注入防护），前端不再自行拼 CSV；`app/index.html` 资源版本更新为 `views.js?v=20261221customsexport1`。
+  - 测试：`test-customs-channel.js` **74 / 0**（新增服务端汇总表格断言）、`test-customs-declaration.js` **59 / 0**、`test-new-views-ui.js` **7 / 0**（真实点击下载/复制按钮并捕获 Blob/剪贴板内容）、`test-review-core.js` **37 / 0**（前端不拼 CSV）、`test-frontend-integration.js` **96 / 0**、`test-ux-language.js` **18 / 0**、完整 `npm test` 退出码 **0**。运行文档已补充 `docs/runbooks/single-window-9610-onboarding.md` 第 8 节。
+  - 外部阻塞不变：生产未创建 `customs_channel.json`，仍缺企业海关注册/跨境电商备案、电子口岸 IC 卡/数字证书、传输 ID、正式网关/报关行地址与令牌；未宣称已自动申报。
+- **PingPong 支付 / 收款服务（真实登录态复核，不代替用户提交金融申请）**：
+  - KEVIN Chrome 中已恢复可用的 PingPong 登录会话（`loyalty/myZhiPlus` → `/dashboard/account`）：企业主体「江西规芯智能科技有限公司」，实名认证 **已完成**；仍余 3 步：**申请一次收款服务 / 添加第一个提现账户 / 收到一笔入账**；总资产 `≈0.00 USD`，近一年无交易。
+  - 已实际进入 `/storeBind/group` → 选择平台 `Shopify` → 站点列表包含 `Shopify 欧洲` 与 `Shopify`（选择通用 `Shopify`）：表单显示 `剩余可申请：2`；申请记录为空（`共 0 条`）；持有人管理列表为空（`共 0 条`）。表单要求真实资料：Shopify 名称、`https://____.myshopify.com`、自定义域名（可空）、收款账户地区/币种/支付服务商、持有人（需与平台侧注册主体一致）及持有人资料。上述属于真实主体/店铺业务信息，未经用户确认不擅自填写或提交，因此申请记录仍为 0。
+  - 运营商侧准备已就绪：生产机 `/etc/guixin/pingpong-sftp/id_rsa`（600）与公钥已生成，出口 IP `47.93.122.222` 已确认；SFTP 申请邮件模板与配置说明在 `docs/runbooks/pingpong-sftp-application.md`。待真实收款服务申请完成并取得 ClientId/商户登录名后再发送申请并配置生产 SFTP 环境变量；当前接入中心与对账页如实显示 `待官方开通与平台配置`，不伪造对账文件。
+  - 云途开放平台浏览器标签在核对时回到 `/openApi/login`，未读取或代填凭据；生产接口凭证与验证状态已由服务器侧只读 smoke 独立确认。

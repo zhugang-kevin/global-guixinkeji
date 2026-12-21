@@ -993,6 +993,32 @@
     }
   }
 
+  function copyPlain(text, okMsg) {
+    var s = String(text === undefined || text === null ? '' : text);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(s).then(function () {
+          OPC.toastOk(okMsg || '已复制');
+          return true;
+        }, function () {
+          copyPlainFallback(s);
+          return false;
+        });
+      }
+    } catch (e) { /* fall through */ }
+    copyPlainFallback(s);
+    return false;
+  }
+
+  function copyPlainFallback(text) {
+    OPC.openModal({
+      title: '请手动复制', wide: true,
+      body: '<div class="hint" style="margin-bottom:8px">当前窗口不能自动复制，请全选下面的内容复制：</div>' +
+        '<textarea rows="12" style="width:100%;font-size:12px">' + OPC.esc(text) + '</textarea>',
+      actions: [{ label: '关闭', kind: 'ghost' }]
+    });
+  }
+
   function renderHandoffResult(pack) {
     var box = document.getElementById('ho_result');
     if (!box || !pack) return;
@@ -1710,6 +1736,7 @@
   }
 
   var lastCustomsRows = [];
+  var lastCustomsSummary = null;
   function loadCustomsAdapter() {
     OPC.apiGet('/api/customs/adapter').then(function (res) {
       var box = document.getElementById('cu_adapter');
@@ -4374,10 +4401,17 @@
     A('act.customs.ceb603', function (id) {
       OPC.guard(OPC.apiGet('/api/customs/ceb603?id=' + encodeURIComponent(id))).then(function (res) {
         if (!res) return;
+        var xml = String(res.xml || '');
+        var file = 'CEB603-' + String(res.batchNo || 'batch').replace(/[^\w.-]+/g, '_') + '.xml';
         OPC.openModal({
           title: 'CEB603 出口清单报文 ' + (res.batchNo || ''), wide: true,
           body: '<div class="hint" style="margin-bottom:8px">按公开 CEB603 规范生成，仅用于交给报关行或已授权网关提交；系统尚未向海关发送，不代表申报成功。</div>' +
-            '<pre class="code">' + OPC.esc(res.xml || '') + '</pre>'
+            '<pre class="code">' + OPC.esc(xml) + '</pre>',
+          actions: [
+            { label: '关闭', kind: 'ghost' },
+            { label: '复制 XML', kind: 'ghost', onClick: function () { copyPlain(xml, 'CEB603 XML 已复制'); } },
+            { label: '下载 XML', kind: 'primary', onClick: function () { hoDownload(file, xml, 'application/xml;charset=utf-8'); } }
+          ]
         });
       });
     });
@@ -4416,6 +4450,7 @@
         box.classList.remove('hidden');
         var groups = res.groups || [];
         var totals = res.totals || {};
+        lastCustomsSummary = { month: res.month || month || '', groups: groups, totals: totals, csv: String(res.csv || '') };
         var amounts = Object.keys(totals.amountByCurrency || {}).map(function (c) { return c + ' ' + totals.amountByCurrency[c]; }).join('；') || '0';
         if (!groups.length) {
           box.innerHTML = '<div class="alert info" style="margin:0">当前没有符合条件的已放行、已取得官方回执的汇总申报批次。' + OPC.esc(res.note || '') + '</div>';
@@ -4425,19 +4460,41 @@
           return '<tr><td>' + OPC.esc(g.consignor || '—') + '</td><td>' + OPC.esc(g.transportMode || '—') + '</td><td>' + OPC.esc(g.producer || '—') + '</td><td>' + OPC.esc(g.destCountry || '—') + '</td><td>' + OPC.esc(g.customsCode || '—') + '</td><td>' + OPC.esc(g.itemDestCountry || '—') + '</td><td class="mono">' + OPC.esc(g.hsCode || '—') + '</td><td>' + OPC.esc(g.currency || '') + '</td><td class="num">' + OPC.esc(String(g.lines)) + '</td><td class="num">' + OPC.esc(String(g.qty)) + '</td><td class="num">' + OPC.esc(String(g.weightKg)) + '</td><td class="num">' + OPC.esc(String(g.amount)) + '</td><td class="mono">' + OPC.esc((g.sourceBatches || []).join('、')) + '</td></tr>';
         }).join('');
         box.innerHTML = '<div class="alert ok" style="margin-bottom:10px"><span class="ico">✓</span><div><b>汇总申报参考已生成</b>　共 ' + OPC.esc(String(groups.length)) + ' 组，' + OPC.esc(String(totals.lines || 0)) + ' 行商品，件数 ' + OPC.esc(String(totals.qty || 0)) + '，净重 ' + OPC.esc(String(totals.weightKg || 0)) + 'kg，金额 ' + OPC.esc(amounts) + '。</div></div>' +
+          '<div class="row" style="margin-bottom:10px">' + btn('下载汇总明细表', 'act.customs.summaryCsv', 'teal sm') + btn('复制汇总明细表', 'act.customs.summaryCopy', 'ghost sm') + '</div>' +
           '<div class="table-wrap"><table class="dt"><thead><tr><th>收发货人</th><th>运输方式</th><th>生产销售单位</th><th>运抵国</th><th>出境关别</th><th>最终目的国</th><th>商品编码</th><th>币制</th><th>行数</th><th>数量</th><th>净重 kg</th><th>金额</th><th>来源批次</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
           '<div class="hint" style="margin-top:8px">' + OPC.esc(res.note || '') + ' 排除：未放行/无官方回执 ' + OPC.esc(String((res.excluded && res.excluded.unreleased) || 0)) + ' 票；非 B 业务类型 ' + OPC.esc(String((res.excluded && res.excluded.nonB) || 0)) + ' 票。</div>';
       }).catch(function (e) {
         OPC.toastErr(OPC.explain(e && e.code, e && e.msg));
       });
     });
+    function summaryCsvText() {
+      return lastCustomsSummary && lastCustomsSummary.csv ? String(lastCustomsSummary.csv) : '';
+    }
+    A('act.customs.summaryCsv', function () {
+      var csv = summaryCsvText();
+      if (!csv) { OPC.toastWarn('请先生成汇总申报参考'); return; }
+      var m = lastCustomsSummary && lastCustomsSummary.month ? lastCustomsSummary.month : 'all';
+      hoDownload('summary-declaration-' + m + '.csv', csv, 'text/csv;charset=utf-8');
+    });
+    A('act.customs.summaryCopy', function () {
+      var csv = summaryCsvText();
+      if (!csv) { OPC.toastWarn('请先生成汇总申报参考'); return; }
+      copyPlain(csv.replace(/^\ufeff/, ''), '汇总明细已复制');
+    });
     A('act.customs.manifest', function (id) {
       OPC.guard(OPC.apiGet('/api/customs/manifest?id=' + encodeURIComponent(id))).then(function (res) {
         if (!res) return;
+        var csv = String(res.csv || '');
+        var file = 'manifest-' + String(res.batchNo || 'batch').replace(/[^\w.-]+/g, '_') + '.csv';
         OPC.openModal({
           title: '报关清单 ' + res.batchNo, wide: true,
           body: '<div class="hint" style="margin-bottom:8px">这张清单是给你交给报关行用的，不是申报结果。</div>' +
-            '<pre class="code">' + OPC.esc(res.csv) + '</pre>'
+            '<pre class="code">' + OPC.esc(csv) + '</pre>',
+          actions: [
+            { label: '关闭', kind: 'ghost' },
+            { label: '复制清单', kind: 'ghost', onClick: function () { copyPlain(csv, '报关清单已复制'); } },
+            { label: '下载清单', kind: 'primary', onClick: function () { hoDownload(file, csv, 'text/csv;charset=utf-8'); } }
+          ]
         });
       });
     });

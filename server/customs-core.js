@@ -11,6 +11,7 @@
 const store = require('./store');
 const adapter = require('./customs-adapter');
 const channelConfig = require('./customs-channel-config');
+const csvCore = require('./csv-core');
 const FILE = 'customs.json';
 
 const MANUAL_DECLARATION = {
@@ -835,8 +836,17 @@ function summaryGroups(owner, opts) {
     acc.amountByCurrency[g.currency] = Math.round((t + g.amount) * 100000) / 100000;
     return acc;
   }, { lines: 0, qty: 0, weightKg: 0, amountByCurrency: {} });
+  const csvRows = [
+    ['收发货人', '运输方式', '生产销售单位', '运抵国', '出境关别', '最终目的国', '商品编码', '币制', '行数', '数量', '净重kg', '金额', '来源批次'],
+    ...groups.map(g => [
+      g.consignor || '', g.transportMode || '', g.producer || '', g.destCountry || '', g.customsCode || '',
+      g.itemDestCountry || '', g.hsCode || '', g.currency || '', g.lines || 0, g.qty || 0,
+      g.weightKg || 0, g.amount || 0, (g.sourceBatches || []).join('、')
+    ])
+  ];
   return {
     ok: true, month: month || '', rule: '八同原则', groups, totals,
+    csv: csvCore.toCsv(csvRows),
     sourceBatches: eligible.length, excluded: { nonB: excludedA, unreleased: excludedDraft },
     note: '仅纳入已放行、已取得官方回执且业务类型为 B（汇总申报）的 9610 批次；按公开八同原则归并，供报关行/单一窗口汇总申报复核，系统不会自动代替正式申报。'
   };

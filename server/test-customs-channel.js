@@ -276,6 +276,7 @@ const FULL_BATCH = {
     ok(!allSource.includes(b1.id) && !allSource.some(x => x === b1.batchNo), '未申报/草稿批次不纳入汇总');
     ok(sum.body.excluded && sum.body.excluded.nonB >= 1 && sum.body.excluded.unreleased >= 1, '汇总结果如实给出被排除的 A 模式与未放行数量', sum.body.excluded);
     ok(sum.body.totals && sum.body.totals.amountByCurrency && sum.body.totals.amountByCurrency.USD === gMain.amount + gOther.amount && sum.body.totals.lines === gMain.lines + gOther.lines, '汇总合计按币种统计且与分组一致', sum.body.totals);
+    ok(typeof sum.body.csv === 'string' && sum.body.csv.startsWith('\ufeff') && sum.body.csv.includes('"收发货人"') && sum.body.csv.includes(gMain.hsCode) && sum.body.csv.includes(gMain.sourceBatches[0]), '汇总申报同时返回服务端生成的表格（带 BOM、表头与八同分组数据）');
     const sumNov = await request(PORT, 'GET', '/api/customs/summary-declaration?month=2026-11', undefined, m1Token);
     const novSource = sumNov.body.groups.reduce((acc, g) => acc.concat(g.sourceBatches), []);
     ok(sumNov.status === 200 && novSource.includes(bNov.batchNo) && !novSource.includes(bG2.batchNo), '按月份筛选能正确取到 2026-11 的放行批次');
