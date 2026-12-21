@@ -2968,6 +2968,11 @@ const requestHandler = async (req, res) => {
       });
     }
 
+    // ---- 统一服务接入中心：平台级 + 商家级 + 外部审批依赖如实汇总 ----
+    if (req.method === 'GET' && p === '/api/services/integration-center') {
+      const out = await require('./integration-center').buildIntegrationCenter({ owner: ctxBase.owner, role: ctxBase.role });
+      return send(res, 200, out);
+    }
     // ---- 真实 KPI ----
     if (req.method === 'GET' && p === '/api/dashboard/kpi') {
       const ls = listing.summarize(scope);

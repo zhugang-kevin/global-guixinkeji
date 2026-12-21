@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T23:44:38.909Z",
+  "generatedAt": "2026-12-21T01:10:54.193Z",
   "tool": "tools/verify-browser.js",
   "node": "v24.16.0",
   "viewportChecks": [
@@ -108,20 +108,20 @@
     },
     {
       "name": "02-dashboard-1440x900.png",
-      "bytes": 164001,
-      "sha256": "5693486d9aba878663d502e6bb49c05ba9c8ed2afdf71c01d8bf1d0a8b1c911c",
+      "bytes": 162476,
+      "sha256": "360a76de6bf77c9022df9de5ddc3e769f6b3542e4557dee4fb93f4eddd82e016",
       "png": true
     },
     {
       "name": "03-business-view-1440x900.png",
-      "bytes": 158023,
-      "sha256": "a1c337f36a2bf2ee91d0e2a0fa76fed00dc7138fa29743adf32923966719fbc1",
+      "bytes": 158013,
+      "sha256": "c1e62c9e9730b2560dc1da1a255a5b69876a1404dbb213de2438a005a98e2a28",
       "png": true
     },
     {
       "name": "04-dashboard-1024x768.png",
-      "bytes": 118515,
-      "sha256": "e9173e29a007bf739d663504a281c476796e9d372a94f1c6e20fd5f5bec0dd49",
+      "bytes": 118518,
+      "sha256": "cae1d1a14e807d6fd9be331dfc6a3716451646d6c7d1ef7da9c4098398b41db9",
       "png": true
     }
   ],

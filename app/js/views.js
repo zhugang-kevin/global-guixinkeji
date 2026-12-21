@@ -188,6 +188,8 @@
       '<div class="card"><header><h2>还差这些</h2><span class="desc" id="dash_todo_n"></span></header><div class="body" id="dash_todo"></div></div>' +
       '</div>'));
 
+    host.appendChild(el('div', '<div class="card" style="margin-top:14px" id="dash_integrations_card"><header><h2>服务接入中心</h2><span class="desc">平台统一接入 + 商家凭证 + 外部审批进度，全部如实展示</span></header><div class="body" id="dash_integrations">正在读取各服务接入状态…</div></div>'));
+
     host.appendChild(el('div', '<div class="card" style="margin-top:14px"><header><h2>快捷入口</h2></header><div class="body"><div class="dash-links">' +
       [['我的商品', 'listings'], ['内容工场', 'copy'], ['博客', 'blog'], ['文案润色', 'ai'], ['我的店铺', 'stores'], ['建店交付', 'delivery'], ['增长工作台', 'growth'], ['学习与问答', 'support']]
         .map(function (p) { return '<button type="button" class="dash-link" data-act="go.' + p[1] + '"><span>' + OPC.esc(p[0]) + '</span><b>→</b></button>'; }).join('') +
@@ -196,6 +198,33 @@
     host.appendChild(el('div', '<div class="company-foot" id="dash_company"></div>'));
     loadDashCompany();
     loadDash();
+  }
+
+
+  function renderIntegrationCenter(res) {
+    var box = document.getElementById('dash_integrations');
+    if (!box) return;
+    if (!res || !res.ok || !Array.isArray(res.services)) {
+      box.innerHTML = '<div class="alert warn" style="margin:0">服务接入中心暂不可用，请稍后刷新重试。</div>';
+      return;
+    }
+    var sm = res.summary || {};
+    var stateClass = function (st) { return (st === 'ready' || st === 'available' || st === 'connected' || st === 'verified' || st === 'configured') ? 'ok' : ((st === 'manual_fallback' || st === 'pending_verification' || st === 'action_required') ? 'warn' : 'info'); };
+    var rows = (res.services || []).map(function (x) {
+      var actions = x.actionView ? '<button type="button" class="btn ghost sm" data-act="go.' + OPC.esc(x.actionView) + '">' + OPC.esc(x.actionLabel || '去处理') + '</button>' : '';
+      var guide = (x.guide || []).map(function (g) { return '<li>' + OPC.esc(g) + '</li>'; }).join('');
+      return '<div style="border:1px solid var(--line,#d9e0da);border-radius:10px;padding:12px;margin-bottom:8px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<div><b>' + OPC.esc(x.name) + '</b> <span class="pill ' + stateClass(x.state) + '">' + OPC.esc(x.stateLabel || x.state) + '</span> ' +
+        '<span class="hint">' + OPC.esc(x.group || '') + ' · ' + (x.scope === 'platform' ? '平台统一接入' : '商家自助接入') + '</span></div>' + actions + '</div>' +
+        '<div class="hint" style="margin-top:6px">' + OPC.esc(x.description || '') + '</div>' +
+        (x.externalRequirement ? '<div class="hint" style="margin-top:4px"><b>外部条件：</b>' + OPC.esc(x.externalRequirement) + '</div>' : '') +
+        (guide ? '<ul style="margin:6px 0 0 18px;line-height:1.7;font-size:12.5px">' + guide + '</ul>' : '') + '</div>';
+    }).join('');
+    box.innerHTML = '<div class="alert info" style="margin:0 0 10px"><div><b>接入概览</b>　共 ' + OPC.esc(String(sm.total || 0)) + ' 项服务；已可用的 ' + OPC.esc(String(sm.ready || 0)) +
+      ' 项；待配置/待验证 ' + OPC.esc(String(sm.actionRequired || 0)) + ' 项；待官方审核或资质 ' + OPC.esc(String(sm.externalPending || 0)) + ' 项。' +
+      '未配置或待审核的服务不会被写成已接入。</div></div>' + rows +
+      '<div class="hint" style="margin-top:8px">' + OPC.esc(res.note || '') + '</div>';
   }
 
   function loadDashCompany() {
@@ -229,7 +258,8 @@
       safeGet('/api/onboarding/progress'),
       safeGet('/api/ai/status'),
       safeGet('/api/shopify/delivery'),
-      OPC.refreshSession ? OPC.refreshSession() : Promise.resolve(null)
+      OPC.refreshSession ? OPC.refreshSession() : Promise.resolve(null),
+      safeGet('/api/services/integration-center')
     ]).then(function (all) {
       if (!target || target !== document.getElementById('dash_hero')) return;
       var kres = all[0] || {}, sres = all[1] || {}, pg = all[2] || {}, ares = all[3] || {}, dres = all[4] || {};
@@ -333,6 +363,8 @@
       var dnn = document.getElementById('dash_done_n'), dtn = document.getElementById('dash_todo_n');
       if (dnn) dnn.textContent = validProgress ? done.length + ' 步' : '—';
       if (dtn) dtn.textContent = validProgress ? todo.length + ' 步' : '—';
+
+      renderIntegrationCenter(all[6]);
 
       Shell.setStatus([
         { k: '当前', v: '仪表盘' },

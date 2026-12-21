@@ -452,6 +452,7 @@ function setValid(method, p, payload) { VALID.set(method + ' ' + p, payload); }
   setValid('POST', '/api/customs/receipt-import', { id: 'NO-SUCH-BATCH', raw: 'not-a-receipt' });
   setValid('GET', '/api/customs/summary-declaration', null);
   setValid('GET', '/api/customs/guide', null);
+  setValid('GET', '/api/services/integration-center', null);
   setValid('GET', '/api/customs/manifest', null);
   setValid('GET', '/api/customs/list', null);
   setValid('GET', '/api/customs/summary', null);

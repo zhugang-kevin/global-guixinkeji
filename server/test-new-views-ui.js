@@ -80,6 +80,10 @@ test('登录后：质量颜色进度、套餐用量、经营复盘都能真实�
   const page = loadPage({ opc_token: login.body.token, opc_user: JSON.stringify(staleUser) });
   pages.push(page);
   await until(() => page.doc.getElementById('dash_progress') && /入驻进度/.test(page.doc.getElementById('dash_progress').textContent), '仪表盘进度渲染');
+  await until(() => { const box = page.doc.getElementById('dash_integrations'); return box && /接入概览/.test(box.textContent || ''); }, '服务接入中心渲染');
+  const integ = page.doc.getElementById('dash_integrations').textContent;
+  assert.match(integ, /服务接入中心|主题库|PingPong/);
+  assert.match(integ, /已可用|待配置|待官方/);
   const progressText = page.doc.getElementById('dash_progress').textContent;
   assert.match(progressText, /入驻进度/);
   assert.match(progressText, /颜色代表完成质量/);
