@@ -287,3 +287,26 @@
 - **验证结果**：`server/test-integration-center.js` **20 / 0**（角色权限、10 项服务覆盖、状态随真实配置变化、零密钥泄露）；`test-frontend-integration.js` **96 / 0**（发现并修复商家仪表盘误引导到 console 平台页问题）；`test-new-views-ui.js` **7 / 0**；`test-branch-exhaustion.js` **253 / 0**（280 条路由 × 1597 声明分支）；`test-ux-language.js` **18 / 0**；完整 `npm test` 退出码 **0**；真实 Chrome `verify-browser.js` **73 / 0**。
 - **生产部署**：提交 `8906b1f` 已推送；备份 `deploy-backups/pre-integration-center-20261221091201-existing.tgz`；10 个文件生产 SHA-256 全部一致（`HASH_OK=10`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220integration1`；未登录访问 `/api/services/integration-center` 返回 401。
 - **交叉验证补充**：云途生产通道已由 platform-cross-verify 修正 sourceKey 并通过官方验证（详见第 13 节，`verified=true`）；该状态会在接入中心向商家如实显示为平台级已可用。PingPong SFTP、9610 自动申报等外部依赖项在接入中心明确标注外部条件与兜底路径，不伪装完成。
+
+### 15. 桌面解锁后的真实浏览器交叉核验结果（2026-12-21）
+
+- 浏览器连接已恢复，直接读取真实登录页面（不是公共占位文本），不再让用户代为操作；登录密码/验证码/Cookie 未读取或输出。
+- **云途开放平台（已验证并修复）**：
+  - 个人中心可见：公司名称江西规芯智能科技有限公司、联系人朱钢、`sourcekey: dgsr3qaq`；与生产配置修正一致。
+  - 生产 `verifyAccount` 已成功（`verified=true`）；进一步通过生产进程环境执行只读业务查询 `listProducts({country_code:"US"})`，官方返回 `ok:true`，共 **598** 个物流产品（样例 `SMT-XSA`），证明凭据、签名、token 与产品查询接口权限/IP 白名单已实际打通；其余下单/面单/轨迹/取消接口未逐项真实下单。
+- **PingPong（真实账户状态，修正此前“KYC 待审核”的过时判断）**：
+  - 账户：江西规芯智能科技有限公司；首页显示三项首次平台收款步骤：
+    1. 提交实名认证信息：**已完成**（消息中心 2026/12/20 有实名认证任务奖励通知，说明实名认证已通过）
+    2. 申请一次收款服务：未完成（入口“立即前往”）
+    3. 添加第一个提现账户：未完成；收到一笔入账：未完成
+  - 余额 `≈0.00 USD`，无近一年交易；「我的智+」页面可访问：白银会员、0 加币；任务列出“首次申请收款账号 +10 加币 / 首笔入账 +50 加币”等未完成。
+  - 因此真实阻塞不是企业实名 KYC，而是：尚未申请收款服务/添加提现账户/产生首笔入账，且尚未取得 SFTP 申请所需 ClientId/登录名；SFTP 邮件尚未发送，生产 SFTP 环境变量未配置。
+- **Google Search Console（`dorjea.com`，DORJEA 第三方资产，只读）**：
+  - Overview：过去 3 个月 **0 次搜索点击**；索引 **6 个已收录 / 37 个未收录**；Core Web Vitals 无数据；HTTPS 1 / 非 HTTPS 0；Enhancements：**No enhancements yet**（未识别到结构化数据增强）；Messages 7。
+  - Pages 报告未收录原因：Page with redirect **7**；Blocked by robots.txt **4**；Not found (404) **2**；Discovered - currently not indexed **16**；Crawled - currently not indexed **7**；Duplicate, Google chose different canonical **1**。
+  - Sitemap：`https://dorjea.com/sitemap.xml` 已提交且状态 Success，last read 12/19/26，discovered pages 21（4 个子 sitemap）。公开 `robots.txt`/`sitemap.xml`/首页 200；脚本访问 4 个 collection URL 返回 429，需要在真实浏览器与 GSC URL Inspection 复核。以上为 DORJEA 站点 SEO 问题，不与 GLOBAL 平台数据混用，也尚未修改 DORJEA 线上内容。
+- **Copilot / ChatGPT**：
+  - Copilot 已登录 Zhugang（Microsoft 365 免费版），主页可加载，无进行中会话，未发送/修改任何消息。
+  - ChatGPT 已登录 `dorjea.design`（免费版），可加载历史会话列表（含 Shopify Store Blueprint、App Development Issues Fix 等），未改写任何会话；二者仅作为工具/资料，不作为产品事实来源。
+- **Shopify App Store 浏览器实测**：
+  - 在中文 App Store 实际搜索 `Guixin Connector`：页面显示约 **1,054 个应用**结果，列表中未出现 Guixin Connector；`https://apps.shopify.com/guixin-connector` 404；CUTETALKERS 邮箱标签标题“Guixin Connector withdrawn from review”，与仓库记录（已撤回至 Draft）一致；仍非公开可安装状态。
