@@ -312,3 +312,5 @@
   - 在中文 App Store 实际搜索 `Guixin Connector`：页面显示约 **1,054 个应用**结果，列表中未出现 Guixin Connector；`https://apps.shopify.com/guixin-connector` 404；CUTETALKERS 邮箱标签标题“Guixin Connector withdrawn from review”，与仓库记录（已撤回至 Draft）一致；仍非公开可安装状态。
 
 - **补记（同轮继续）**：点击 PingPong 首页「申请一次收款服务 → 立即前往」跳转到 `/store/apply/normal/amazon-na`（随后被要求登录 `/entrance/signin?redirecturl=...`，属于金融申请前的重新认证）；其他已登录标签（消息中心/我的智+）仍可读取，说明账号会话未丢失，但金融申请步骤必须由用户在真实浏览器输入登录凭据完成，Agent 未读取/填写密码或验证码。PingPong 收款服务/提现账户与 SFTP ClientId 仍待此步完成后继续。
+
+- **补记（用户称已登录后复测）**：在受 Qoder Browser Connector 控制的 KEVIN Chrome 中新建标签访问 `https://us.pingpongx.com/dashboard/account` 与 `/store/apply/normal/amazon-na` 均被 PingPong 重定向到 `/entrance/signin?redirecturl=...`；消息中心/我的智+标签为先前已加载页面，重新点击菜单也跳登录，说明当前受控窗口的 PingPong 登录会话已过期/未生效。未读取或代填密码，已将标签保留在申请跳转登录地址；在带 Browser Connector 提示条的 KEVIN Chrome 中重新输入登录后即可继续收款服务申请与 ClientId 获取。
