@@ -61,7 +61,9 @@ function extractImage(j) {
   for (const item of arr) {
     if (!item || typeof item !== 'object') continue;
     if (typeof item.b64_json === 'string' && item.b64_json.trim()) {
-      images.push('data:image/png;base64,' + item.b64_json.replace(/\s+/g, ''));
+      const mime = String(item.mime_type || item.mimeType || j.mime_type || j.mimeType || 'image/png').toLowerCase();
+      const safeMime = /^image\/[a-z0-9.+-]+$/.test(mime) ? mime : 'image/png';
+      images.push('data:' + safeMime + ';base64,' + item.b64_json.replace(/\s+/g, ''));
     } else if (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) {
       images.push(item.url);
     }
@@ -133,7 +135,7 @@ async function generate(input, deps) {
       res = await fetchImpl(base + '/images/generations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + keyCfg.apiKey },
-        body: JSON.stringify({ model, prompt, size, n, response_format: 'b64_json', output_format: 'png' }),
+        body: JSON.stringify({ model, prompt, size, n, response_format: 'b64_json' }),
         signal: AbortSignal.timeout(timeout)
       });
       text = await res.text();

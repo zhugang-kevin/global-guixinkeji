@@ -30,7 +30,9 @@ const KEY = { provider: 'generic', service: 'ima_image', source: 'portal:ima_ima
   };
   const gen = await imageAi.generate({ prompt: 'White ceramic mug, studio background', purpose: 'cover', size: '1024x1536', n: 1 }, { owner: 'merchant@example.test', keyCfg: KEY, fetchImpl: mockOk });
   ok(gen.ok && gen.image === 'data:image/png;base64,iVBORw0KGgo=' && gen.meta.aiGenerated === true && gen.meta.model === 'gpt-image-2.6', '文生图成功解析 b64_json 并标记 AI 生成', gen);
-  ok(seen && seen.url === 'https://relay.test/v1/images/generations' && seen.method === 'POST' && seen.auth === 'Bearer test-relay-key' && seen.body.model === 'gpt-image-2.6' && seen.body.size === '1024x1536' && seen.body.response_format === 'b64_json', '文生图请求地址、鉴权与参数正确', seen && { url: seen.url, model: seen.body && seen.body.model });
+  ok(seen && seen.url === 'https://relay.test/v1/images/generations' && seen.method === 'POST' && seen.auth === 'Bearer test-relay-key' && seen.body.model === 'gpt-image-2.6' && seen.body.size === '1024x1536' && seen.body.response_format === 'b64_json' && seen.body.output_format === undefined, '文生图请求地址、鉴权与参数正确，且不发送 Gemini 不支持的 output_format', seen && { url: seen.url, model: seen.body && seen.body.model });
+  const mimeRes = await imageAi.generate({ prompt: 'test', purpose: 'cover' }, { keyCfg: KEY, fetchImpl: async () => jres(200, { data: [{ b64_json: 'iVBORw0KGgo=', mime_type: 'image/webp' }] }) });
+  ok(mimeRes.ok && /^data:image\/webp;base64,/.test(mimeRes.image), '上游返回 mime_type 时按真实 MIME 类型包装图片', mimeRes && mimeRes.image && mimeRes.image.slice(0,30));
 
   const mock403 = async () => jres(403, { error: { message: 'Image generation is not enabled for this group' } });
   const rej = await imageAi.generate({ prompt: 'test' }, { owner: 'merchant@example.test', keyCfg: KEY, fetchImpl: mock403 });
