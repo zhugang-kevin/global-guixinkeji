@@ -4,8 +4,18 @@ let pass = 0, fail = 0;
 function ok(c, name, extra) { if (c) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra).slice(0, 240) : '')); } }
 console.log('\n== AI Visibility Baseline ==\n');
 const qs = b.listQueries();
-ok(qs.length >= 7 && qs.every(q => q.id && q.query && q.target && q.requiredPoints.length), '固定查询集含目标页面与要点', qs.length);
+ok(qs.length >= 11 && qs.every(q => q.id && q.query && q.target && q.requiredPoints.length), '固定查询集含目标页面与要点', qs.length);
+ok(['cutetalkers-brand', 'cutetalkers-broad-wholesale', 'cutetalkers-quality-docs', 'cutetalkers-carry-format'].every(id => qs.some(q => q.id === id)), '覆盖品牌直查、宽泛批发、品控资料与非精确型号用途查询');
 ok(b.gaps().some(g => g.id === 'gap-3c-compatibility-hub') && b.gaps().some(g => g.id === 'gap-eu-locale'), '未上线能力明确列为缺口，不伪造覆盖');
+ok(b.gaps().some(g => g.id === 'gap-mfi-licensee') && b.gaps().some(g => g.id === 'gap-oem-odm-factory') && b.gaps().some(g => g.id === 'gap-ai-citation-monitor'), 'MFi 资质、OEM/ODM 工厂能力与外部 AI 引用监测列为真实缺口');
+const sites = require('./official-sites');
+const site = sites.get('cutetalkers');
+for (const id of ['cutetalkers-brand', 'cutetalkers-broad-wholesale', 'cutetalkers-quality-docs', 'cutetalkers-carry-format']) {
+  const q = qs.find(x => x.id === id);
+  const page = id === 'cutetalkers-brand' ? '' : (id === 'cutetalkers-quality-docs' ? 'manufacturing' : 'products');
+  const ev = b.evaluateText(id, sites.renderPage(site, page));
+  ok(ev.ok && ev.coverage === 100 && ev.missing.length === 0, '真实页面覆盖查询要点：' + q.query, ev);
+}
 const okEval = b.evaluateText('platform-growth-system', 'SIX GROWTH CENTERS with 90 天 plan and 30 天 revenue 计算');
 ok(okEval.ok && okEval.coverage === 100 && okEval.missing.length === 0, '要点全覆盖时覆盖率 100%', okEval);
 const partial = b.evaluateText('cutetalkers-usb4-flat', 'USB4 cable with 40Gbps data');

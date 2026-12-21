@@ -64,6 +64,43 @@ function sitemap() {
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows.join('\n') + '\n</urlset>\n';
 }
 
+function absAsset(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (/^https:\/\//i.test(s)) return s;
+  if (/^\/[^/]/.test(s)) return BASE_URL + s;
+  return '';
+}
+
+function officialSiteRecord(s) {
+  const full = officialSites.get(s.slug) || {};
+  const br = full.brand || {};
+  const name = br.name || full.name || s.name || s.slug;
+  const keywords = Array.isArray(full.seo && full.seo.keywords) ? full.seo.keywords.filter(Boolean) : [];
+  const series = (Array.isArray(full.series) ? full.series : []).map(x => ({
+    key: x.key || '', name: x.title || '', description: x.desc || '',
+    url: BASE_URL + '/site/' + s.slug + '/products#series-' + encodeURIComponent(String(x.key || ''))
+  }));
+  const products = (Array.isArray(full.products) ? full.products : []).map(p => ({
+    sku: p.sku || '', name: p.title || '', description: p.desc || '', spec: p.spec || '',
+    series: p.series || '', category: p.category || full.industry || '',
+    url: absAsset(p.shopUrl) || (BASE_URL + '/site/' + s.slug + '/products#' + encodeURIComponent(String(p.sku || ''))),
+    image: absAsset(p.image),
+    keywords: [p.title, p.series, p.spec].filter(Boolean).join(', ')
+  }));
+  return {
+    slug: s.slug, name, url: BASE_URL + '/site/' + s.slug,
+    description: String(s.summary || (full.seo && full.seo.description) || '').trim(),
+    industry: full.industry || s.industry || '',
+    keywords,
+    sameAs: absAsset(br.shopUrl) ? [absAsset(br.shopUrl)] : [],
+    pages: officialSites.PAGES.map(p => ({
+      key: p.key, label: (full.pageLabels || {})[p.key] || p.label,
+      url: BASE_URL + '/site/' + s.slug + (p.key ? '/' + p.key : '')
+    })),
+    series, products
+  };
+}
+
 function llms() {
   const lines = [
     '# Guixin Global Commerce Platform',
@@ -85,8 +122,13 @@ function llms() {
   if (sites.length) {
     lines.push('## Official website templates');
     for (const s of sites) {
-      const desc = String(s.summary || s.industry || 'Brand official website template').replace(/[.\s]+$/, '');
-      lines.push('- [' + (s.name || s.slug) + '](' + BASE_URL + '/site/' + s.slug + '): ' + desc + '.');
+      const rec = officialSiteRecord(s);
+      const desc = String(rec.description || rec.industry || 'Brand official website template').replace(/[.\s]+$/, '');
+      lines.push('- [' + rec.name + '](' + rec.url + '): ' + desc + '.');
+      if (rec.keywords.length) lines.push('  - Keywords: ' + rec.keywords.join(', ') + '.');
+      if (rec.series.length) lines.push('  - Product series: ' + rec.series.map(x => x.name + ' (' + x.url + ')').join('; ') + '.');
+      if (rec.products.length) lines.push('  - Product models (' + rec.products.length + '): ' + rec.products.map(p => p.name + ' [' + p.sku + '] — ' + p.url).join('; ') + '.');
+      lines.push('  - Site pages: ' + rec.pages.map(p => p.label + ' (' + p.url + ')').join('; ') + '.');
     }
     lines.push('');
   }
@@ -109,10 +151,11 @@ function aiJson() {
       changefreq: r.changefreq,
       priority: r.priority
     })),
+    officialSites: officialSites.list().map(officialSiteRecord),
     support: BASE_URL + '/support',
     privacy: BASE_URL + '/privacy',
     terms: BASE_URL + '/terms',
-    updated: '2026-12-20'
+    updated: '2026-12-21'
   }, null, 2) + '\n';
 }
 

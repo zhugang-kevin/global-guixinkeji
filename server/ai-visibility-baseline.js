@@ -51,13 +51,44 @@ const QUERIES = [
     target: '/site/cutetalkers/news', intent: 'informational',
     requiredPoints: ['charging', 'data', 'cable'],
     note: '基础指南存在，仍需按季度复核实测/认证依据。'
+  },
+  {
+    id: 'cutetalkers-brand', market: 'global', locale: 'en',
+    query: 'CUTETALKERS official website USB-C charging data cables',
+    target: '/site/cutetalkers', intent: 'navigational',
+    requiredPoints: ['CUTETALKERS', 'USB-C', 'charging', 'Shopify'],
+    note: '品牌名直查：验证官网实体、品类词与自营商城连接是否同时出现。'
+  },
+  {
+    id: 'cutetalkers-broad-wholesale', market: 'global', locale: 'en',
+    query: 'USB-C cable wholesale distribution corporate gifting project',
+    target: '/site/cutetalkers/products', intent: 'commercial',
+    requiredPoints: ['wholesale', 'distribution', 'corporate gifting', 'USB-C'],
+    note: '宽泛 B2B/批发查询：验证不依赖精确 SKU 也能命中官网产品页。'
+  },
+  {
+    id: 'cutetalkers-quality-docs', market: 'global', locale: 'en',
+    query: 'CUTETALKERS USB-C cable quality test report certification batch documents',
+    target: '/site/cutetalkers/manufacturing', intent: 'commercial',
+    requiredPoints: ['quality', 'test', 'documents', 'batch'],
+    note: '品控与资料查询：只说明可按 SKU/批次申请文件，不宣称未证实认证。'
+  },
+  {
+    id: 'cutetalkers-carry-format', market: 'US', locale: 'en',
+    query: 'short keychain lanyard USB-C cable travel',
+    target: '/site/cutetalkers/products', intent: 'transactional',
+    requiredPoints: ['keychain', 'lanyard', 'travel', 'USB-C'],
+    note: '用途/形态查询：验证系列目录能覆盖非精确型号搜索。'
   }
 ];
 
 const KNOWN_GAPS = [
   { id: 'gap-3c-compatibility-hub', query: 'USB-C cable compatibility check laptop monitor', reason: 'CUTETALKERS 官网当前无独立兼容性查询页；需接入 3C 兼容性引擎后补页面。' },
   { id: 'gap-3c-compare', query: 'compare 60W vs 100W vs 240W USB-C cables', reason: '官网当前无对比页；需由商家提供事实后上线。' },
-  { id: 'gap-eu-locale', query: 'USB-C Kabel 240W Display kaufen', reason: 'EU 多语言页面尚未建立，需商家确认投放国与翻译/合规。' }
+  { id: 'gap-eu-locale', query: 'USB-C Kabel 240W Display kaufen', reason: 'EU 多语言页面尚未建立，需商家确认投放国与翻译/合规。' },
+  { id: 'gap-mfi-licensee', query: 'MFi authorized manufacturer USB-C cable', reason: '尚未配置可核验的 MFi 授权/证书记录（持证人、证号、官方查询链接）；未证实前不得宣称 MFi。' },
+  { id: 'gap-oem-odm-factory', query: 'OEM ODM USB-C cable factory manufacturer', reason: '当前没有经核实的工厂/OEM/ODM 能力资料；页面仅陈述品控流程与可申请文件，需商家补充佐证后再扩展。' },
+  { id: 'gap-ai-citation-monitor', query: 'ChatGPT Perplexity Google AI Overviews citation', reason: '本地只验证抓取许可、结构化数据与页面事实；外部 AI 收录与引用必须在平台侧用真实查询持续监测。' }
 ];
 
 function listQueries() { return QUERIES.map(q => Object.assign({}, q)); }

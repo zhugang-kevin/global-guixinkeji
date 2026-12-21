@@ -24,6 +24,101 @@ function list() { return loadAll().map(s => ({ slug: s.slug, name: s.name, indus
 function get(slug) { return loadAll().find(s => s.slug === slug) || null; }
 function basePath(site) { return '/site/' + encodeURIComponent(site.slug); }
 function pageUrl(site, page) { return basePath(site) + (page ? '/' + page : ''); }
+function absHttp(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (/^https:\/\//i.test(s)) return s;
+  if (/^\/[^/]/.test(s)) return BASE_URL + s;
+  return '';
+}
+function keywordsOf(site) {
+  const raw = (site && ((site.seo && site.seo.keywords) || (site.brand && site.brand.keywords))) || [];
+  const out = [];
+  for (const k of Array.isArray(raw) ? raw : [raw]) {
+    const s = String(k || '').trim();
+    if (s && out.indexOf(s) < 0) out.push(s);
+  }
+  return out;
+}
+function brandName(site) { return (site && site.brand && site.brand.name) || (site && site.name) || ''; }
+function jsonLdScript(obj) {
+  return '<script type="application/ld+json">' + JSON.stringify(obj).replace(/</g, '\\u003c') + '</script>';
+}
+function productGraph(site) {
+  const orgUrl = BASE_URL + basePath(site);
+  const orgName = brandName(site);
+  const canonical = BASE_URL + pageUrl(site, 'products');
+  const listId = canonical + '#product-list';
+  const brandId = orgUrl + '#brand';
+  const shopRoot = absHttp((site.brand || {}).shopUrl);
+  const products = Array.isArray(site.products) ? site.products : [];
+  const rows = products.map((p, i) => {
+    const sku = String(p.sku || ('item-' + (i + 1)));
+    const localUrl = canonical + '#' + encodeURIComponent(sku);
+    const shopUrl = absHttp(p.shopUrl) || shopRoot;
+    const url = shopUrl || localUrl;
+    const image = absHttp(p.image);
+    const node = {
+      '@type': 'Product', '@id': url + '#product', name: p.title, sku,
+      description: p.desc || '', category: p.category || site.industry || 'Products',
+      brand: { '@type': 'Brand', '@id': brandId, name: orgName },
+      url
+    };
+    if (image) node.image = image;
+    const keywords = [p.title, p.series, p.spec].filter(Boolean);
+    if (keywords.length) node.keywords = keywords.join(', ');
+    if (p.spec) node.additionalProperty = { '@type': 'PropertyValue', name: 'Specification', value: p.spec };
+    return { node, localUrl };
+  });
+  return {
+    listId,
+    brandNode: Object.assign({ '@type': 'Brand', '@id': brandId, name: orgName, url: orgUrl }, shopRoot ? { sameAs: [shopRoot] } : {}),
+    productNodes: rows.map(r => r.node),
+    itemList: {
+      '@type': 'ItemList', '@id': listId, name: orgName + ' product catalogue',
+      numberOfItems: rows.length,
+      itemListElement: rows.map((r, i) => {
+        const item = { '@type': 'ListItem', position: i + 1, name: r.node.name, url: r.node.url, item: { '@id': r.node['@id'] } };
+        return item;
+      })
+    }
+  };
+}
+function orgNode(site, description) {
+  const orgUrl = BASE_URL + basePath(site);
+  const orgName = brandName(site);
+  const br = site.brand || {};
+  const lang = site.lang || 'zh-CN';
+  const node = {
+    '@type': 'Organization', '@id': orgUrl + '#organization', name: orgName, url: orgUrl,
+    description: (site.seo && site.seo.description) || description || '', inLanguage: lang,
+    contactPoint: { '@type': 'ContactPoint', contactType: 'sales', url: orgUrl + '/contact' }
+  };
+  if (br.legalName) node.legalName = String(br.legalName);
+  if (br.alternateName) node.alternateName = br.alternateName;
+  const logo = absHttp(br.logo);
+  if (logo) node.logo = { '@type': 'ImageObject', url: logo };
+  const sameAs = [];
+  const shopUrl = absHttp(br.shopUrl);
+  if (shopUrl) sameAs.push(shopUrl);
+  for (const u of Array.isArray(br.sameAs) ? br.sameAs : [br.sameAs]) {
+    const a = absHttp(u);
+    if (a && sameAs.indexOf(a) < 0) sameAs.push(a);
+  }
+  if (sameAs.length) node.sameAs = sameAs;
+  const keywords = keywordsOf(site);
+  if (keywords.length) node.knowsAbout = keywords;
+  const series = Array.isArray(site.series) ? site.series : [];
+  if (series.length) {
+    node.hasOfferCatalog = {
+      '@type': 'OfferCatalog', '@id': orgUrl + '#catalog', name: orgName + ' product catalogue', url: orgUrl + '/products',
+      itemListElement: series.map(s => ({
+        '@type': 'OfferCatalog', name: s.title, description: s.desc || '',
+        url: orgUrl + '/products#series-' + encodeURIComponent(String(s.key || ''))
+      }))
+    };
+  }
+  return node;
+}
 
 const PAGES = [
   { key: '', label: 'Home' },
@@ -146,6 +241,10 @@ img{max-width:100%;display:block}a{color:inherit;text-decoration:none}button,inp
 .os-page-hero p{color:var(--os-muted);font-size:15.5px;line-height:1.8;max-width:640px;margin:0}
 .os-filter{display:flex;flex-wrap:wrap;gap:9px;margin-top:24px}
 .os-chip{border:1px solid var(--os-line);border-radius:999px;padding:7px 13px;font-size:11.5px;color:var(--os-muted)}
+a.os-chip:hover{border-color:var(--os-accent);color:var(--os-accent)}
+.os-dir-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.os-dir-list a{font-size:12px;color:var(--os-accent)}
+.os-dir-list a:hover{color:#fff}
 .os-prod-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .os-prod{display:flex;flex-direction:column;border:1px solid var(--os-line);background:var(--os-panel);overflow:hidden;border-radius:3px;transition:border-color .2s,transform .2s}
 .os-prod:hover{border-color:rgba(215,179,106,.5);transform:translateY(-4px)}
@@ -217,29 +316,38 @@ function footer(site) {
 </div></footer>`;
 }
 
-function pageShell(site, pageKey, title, description, bodyHtml) {
+function pageShell(site, pageKey, title, description, bodyHtml, options) {
   const br = site.brand || {};
+  const opts = options || {};
   const canonical = BASE_URL + pageUrl(site, pageKey);
   const orgUrl = BASE_URL + basePath(site);
   const orgName = br.name || site.name;
   const lang = site.lang || 'zh-CN';
   const pageType = pageKey === 'products' ? 'CollectionPage' : (pageKey === 'contact' ? 'ContactPage' : (pageKey === 'news' ? 'Blog' : (pageKey === 'manufacturing' ? 'AboutPage' : 'WebPage')));
-  const ogImage = site.hero && site.hero.image ? new URL(safeUrl(site.hero.image), BASE_URL).href : '';
-  const ld = `<script type="application/ld+json">${JSON.stringify({
-    '@context': 'https://schema.org',
-    '@graph': [
-      { '@type': 'Organization', '@id': orgUrl + '#organization', name: orgName, url: orgUrl, description: (site.seo && site.seo.description) || description, inLanguage: lang },
-      { '@type': 'WebSite', '@id': orgUrl + '#website', name: orgName, url: orgUrl, inLanguage: lang, publisher: { '@id': orgUrl + '#organization' } },
-      { '@type': pageType, '@id': canonical + '#webpage', url: canonical, name: title, description, inLanguage: lang, isPartOf: { '@id': orgUrl + '#website' }, about: { '@id': orgUrl + '#organization' } },
-      { '@type': 'BreadcrumbList', itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: orgUrl },
-        { '@type': 'ListItem', position: 2, name: labelOf(site, pageKey), item: canonical }
-      ] }
-    ]
-  }).replace(/</g, '\\u003c')}</script>`;
+  const keywords = keywordsOf(site);
+  const pageNode = Object.assign({
+    '@type': pageType, '@id': canonical + '#webpage', url: canonical, name: title, description, inLanguage: lang,
+    isPartOf: { '@id': orgUrl + '#website' }, about: { '@id': orgUrl + '#organization' }
+  }, keywords.length ? { keywords: keywords.join(', ') } : {}, opts.pageNode || {});
+  const graph = [
+    orgNode(site, description),
+    { '@type': 'WebSite', '@id': orgUrl + '#website', name: orgName, url: orgUrl, inLanguage: lang, publisher: { '@id': orgUrl + '#organization' } },
+    pageNode,
+    { '@type': 'BreadcrumbList', '@id': canonical + '#breadcrumb', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: orgUrl },
+      { '@type': 'ListItem', position: 2, name: labelOf(site, pageKey), item: canonical }
+    ] }
+  ];
+  for (const node of Array.isArray(opts.extraGraph) ? opts.extraGraph : []) {
+    if (node) graph.push(node);
+  }
+  const ld = jsonLdScript({ '@context': 'https://schema.org', '@graph': graph });
+  const heroImage = site.hero && site.hero.image;
+  const fallbackImage = (site.products && site.products[0] && site.products[0].image) || (site.manufacturing && site.manufacturing.image);
+  const ogImage = heroImage || fallbackImage ? new URL(safeUrl(heroImage || fallbackImage), BASE_URL).href : '';
   const js = `<script>(function(){var b=document.getElementById('osBurger'),n=document.getElementById('osNav');if(b&&n){b.addEventListener('click',function(){n.classList.toggle('open');});}})();</script>`;
   return `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="${esc(orgName)}"><link rel="canonical" href="${canonical}">
+<title>${esc(title)}</title><meta name="description" content="${esc(description)}">${keywords.length ? `<meta name="keywords" content="${esc(keywords.join(', '))}">` : ''}<meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="${esc(orgName)}"><link rel="canonical" href="${canonical}">
 <link rel="alternate" hreflang="${esc(lang)}" href="${canonical}"><link rel="alternate" hreflang="x-default" href="${canonical}">
 <meta property="og:site_name" content="${esc(orgName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="${pageKey === 'news' ? 'article' : 'website'}"><meta property="og:url" content="${canonical}"><meta name="twitter:card" content="${ogImage ? 'summary_large_image' : 'summary'}"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}">${ogImage ? `<meta property="og:image" content="${esc(ogImage)}"><meta name="twitter:image" content="${esc(ogImage)}">` : ''}<meta name="theme-color" content="${esc((site.palette || {}).bg || '#0a0c10')}">
 ${ld}<style>${CSS}</style></head><body style="${themeVars(site)}">${header(site, pageKey)}<main>${bodyHtml}</main>${footer(site)}${js}</body></html>`;
@@ -247,11 +355,12 @@ ${ld}<style>${CSS}</style></head><body style="${themeVars(site)}">${header(site,
 
 function renderHome(site) {
   const h = site.hero || {}, br = site.brand || {};
-  const series = (site.series || []).map(s => `<a class="os-series-card" href="${basePath(site)}/products#${esc(s.key)}"><div class="os-series-media"><img src="${esc(safeUrl(s.image))}" alt="${esc(s.imageAlt || s.title)}" loading="lazy"></div><div class="os-series-body"><small>${esc(s.eyebrow || '')}</small><h3>${esc(s.title)}</h3><p>${esc(s.desc || '')}</p><span class="os-arrow">探索系列 →</span></div></a>`).join('');
+  const series = (site.series || []).map(s => `<a class="os-series-card" href="${basePath(site)}/products#series-${esc(s.key)}"><div class="os-series-media"><img src="${esc(safeUrl(s.image))}" alt="${esc(s.imageAlt || s.title)}" loading="lazy"></div><div class="os-series-body"><small>${esc(s.eyebrow || '')}</small><h3>${esc(s.title)}</h3><p>${esc(s.desc || '')}</p><span class="os-arrow">Explore series →</span></div></a>`).join('');
   const strip = (site.strip || []).map((x, i) => `<div class="os-strip-item"><span class="os-strip-num">0${i + 1}</span><span><b>${esc(x.title)}</b>${esc(x.desc)}</span></div>`).join('');
   const process = (site.process || []).map((x, i) => `<div class="os-step"><em>0${i + 1}</em><h3>${esc(x.title)}</h3><p>${esc(x.desc)}</p></div>`).join('');
   const scenes = (site.scenarios || []).map(s => `<div class="os-scene"><small>${esc(s.tag || '')}</small><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p></div>`).join('');
-  const news = (site.news || []).slice(0, 3).map(n => `<a class="os-news-card" href="${basePath(site)}/news#${esc(n.id)}"><span class="os-news-meta">${esc(n.date)} · ${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p>${esc(n.excerpt)}</p><span class="os-arrow">阅读全文 →</span></a>`).join('');
+  const news = (site.news || []).slice(0, 3).map(n => `<a class="os-news-card" href="${basePath(site)}/news#${esc(n.id)}"><span class="os-news-meta">${esc(n.date)} · ${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p>${esc(n.excerpt)}</p><span class="os-arrow">Read article →</span></a>`).join('');
+  const productCount = (site.products || []).length;
   const body = `
 <section class="os-hero"><div class="os-wrap os-hero-grid">
 <div><span class="os-kicker">${esc(h.eyebrow || '')}</span><h1>${esc(h.title || '')}<br><em>${esc(h.accent || '')}</em></h1><p class="lead">${esc(h.subtitle || '')}</p>
@@ -260,7 +369,7 @@ function renderHome(site) {
 <div class="os-visual"><div class="os-visual-main"><img src="${esc(safeUrl(h.image))}" alt="${esc(h.imageAlt || '')}" fetchpriority="high"></div><div class="os-visual-sub"><img src="${esc(safeUrl(h.image2))}" alt="${esc(h.image2Alt || '')}" loading="lazy"></div><div class="os-visual-tag"><strong>${esc(h.tagValue || '240W')}</strong><span>${esc(h.tagLabel || 'PD 3.1 Fast Charging')}</span></div></div>
 </div></section>
 <section class="os-strip"><div class="os-wrap os-strip-in">${strip}</div></section>
-<section class="os-sec" id="series"><div class="os-wrap"><div class="os-sec-head"><div><span class="os-kicker">PRODUCT SERIES</span><h2>Four focused ranges,<br>built around real routines.</h2></div><p>${esc(site.seriesIntro || '')}</p></div><div class="os-series">${series}</div></div></section>
+<section class="os-sec" id="series"><div class="os-wrap"><div class="os-sec-head"><div><span class="os-kicker">PRODUCT SERIES</span><h2>Four focused ranges,<br>built around real routines.</h2></div><div><p>${esc(site.seriesIntro || '')}</p><p style="margin-top:12px"><a class="os-arrow" href="${basePath(site)}/products">View all ${productCount} models →</a></p></div></div><div class="os-series">${series}</div></div></section>
 <section class="os-sec soft"><div class="os-wrap os-story"><div class="os-story-img"><img src="${esc(safeUrl((site.story || {}).image))}" alt="${esc((site.story || {}).imageAlt || '')}" loading="lazy"><div class="os-story-badge"><strong>${esc((site.story || {}).badgeTitle || '')}</strong>${esc((site.story || {}).badgeText || '')}</div></div><div><span class="os-kicker">BRAND STATEMENT</span><h2>${esc((site.story || {}).title || '')}</h2>${((site.story || {}).paragraphs || []).map(p => `<p>${esc(p)}</p>`).join('')}<div class="os-checks">${((site.story || {}).checks || []).map(c => `<div class="os-check">${esc(c)}</div>`).join('')}</div><a class="os-btn gold" href="${basePath(site)}/products">${esc((site.story || {}).ctaLabel || 'View all products')} →</a></div></div></section>
 <section class="os-sec"><div class="os-wrap"><div class="os-sec-head"><div><span class="os-kicker">MANUFACTURING & QUALITY</span><h2>Quality in every step,<br>from material to dispatch.</h2></div><a class="os-btn line" href="${basePath(site)}/manufacturing">Explore quality →</a></div><div class="os-process">${process}</div></div></section>
 <section class="os-sec soft"><div class="os-wrap"><div class="os-sec-head"><div><span class="os-kicker">WHO WE WORK WITH</span><h2>Built for these partners.</h2></div><p>${esc(site.scenariosIntro || '')}</p></div><div class="os-scenes">${scenes}</div></div></section>
@@ -270,17 +379,37 @@ function renderHome(site) {
 }
 
 function renderProducts(site) {
-  const list = (site.products || []).map(p => `<article class="os-prod" id="${esc(p.sku)}"><div class="os-prod-media"><img src="${esc(safeUrl(p.image))}" alt="${esc(p.imageAlt || p.title)}" loading="lazy"></div><div class="os-prod-body"><small>${esc(p.series || '')}</small><h2>${esc(p.title)}</h2><p>${esc(p.desc)}</p><div class="os-prod-foot"><span>${esc(p.spec || '')}</span><a href="${esc(safeUrl(p.shopUrl, (site.brand || {}).shopUrl || '#'))}" target="_blank" rel="noopener">在商城查看 →</a></div></div></article>`).join('');
-  const seriesNav = (site.series || []).map(s => `<span class="os-chip" id="${esc(s.key)}">${esc(s.title)}</span>`).join('');
-  const productList = (site.products || []).map((p, i) => ({
-    '@type': 'ListItem', position: i + 1, name: p.title,
-    url: safeUrl(p.shopUrl, BASE_URL + basePath(site) + '/products#' + encodeURIComponent(String(p.sku || ''))),
-    description: p.desc || ''
-  }));
-  const productLd = productList.length ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', '@id': BASE_URL + pageUrl(site, 'products') + '#itemlist', name: (site.brand || {}).name || site.name, numberOfItems: productList.length, itemListElement: productList }).replace(/</g, '\\u003c')}</script>` : '';
-  const body = `<section class="os-page-hero"><div class="os-wrap"><span class="os-kicker">PRODUCTS</span><h1>Product series and models.</h1><p>Use this official site to explore positioning, specifications and materials. Orders, payment, shipping and after-sales are handled by the separate Shopify store — click “View in store” on any model to continue.</p><div class="os-filter">${seriesNav}</div></div></section>
-<section class="os-sec"><div class="os-wrap"><div class="os-prod-grid">${list}</div></div></section>${productLd}`;
-  return pageShell(site, 'products', 'Products | ' + ((site.brand || {}).name || site.name), site.productsSeo || 'Explore phone data cables: 240W fast charging, digital display, USB4 and travel-ready designs.', body);
+  const products = Array.isArray(site.products) ? site.products : [];
+  const seriesList = Array.isArray(site.series) ? site.series : [];
+  const orgName = brandName(site);
+  const shopRoot = safeUrl((site.brand || {}).shopUrl, '#');
+  const graph = productGraph(site);
+  const list = products.map(p => {
+    const sku = String(p.sku || '');
+    const link = safeUrl(p.shopUrl, shopRoot);
+    return `<article class="os-prod" id="${esc(sku)}"><div class="os-prod-media"><img src="${esc(safeUrl(p.image))}" alt="${esc(p.imageAlt || p.title)}" loading="lazy"></div><div class="os-prod-body"><small>${esc(p.series || '')}${sku ? ' · ' + esc(sku) : ''}</small><h2>${esc(p.title)}</h2><p>${esc(p.desc)}</p><div class="os-prod-foot"><span>${esc(p.spec || '')}</span><a href="${esc(link)}" target="_blank" rel="noopener" aria-label="View ${esc(p.title)} in store">View ${esc(p.title)} in store →</a></div></div></article>`;
+  }).join('');
+  const seriesNav = seriesList.map(s => `<a class="os-chip" href="#series-${esc(s.key)}">${esc(s.title)}</a>`).join('');
+  const seriesDirectory = seriesList.map(s => {
+    const matching = products.filter(p => String(p.series || '').indexOf(String(s.title || '')) >= 0);
+    const links = matching.map(p => `<li><a href="#${esc(p.sku)}">${esc(p.title)}</a></li>`).join('');
+    return `<article class="os-quality-card" id="series-${esc(s.key)}"><h3>${esc(s.title)}</h3><p>${esc(s.desc || '')}</p>${links ? `<ul class="os-dir-list">${links}</ul>` : ''}</article>`;
+  }).join('');
+  const faq = [];
+  if (seriesList.length) faq.push({ q: `What ${orgName} product series are available?`, a: seriesList.map(s => `${s.title}: ${String(s.desc || '').replace(/[.]+$/, '')}`).join('. ') + '.' });
+  if (products.length) faq.push({ q: `Where can I buy ${orgName} products?`, a: `Retail orders, payment and shipping are handled by the separate ${orgName} Shopify store. Each of the ${products.length} models on this page links to its store listing.` });
+  if (site.manufacturing && site.manufacturing.quote) faq.push({ q: `Does ${orgName} claim certifications?`, a: site.manufacturing.quote });
+  if (Array.isArray(site.scenarios) && site.scenarios.length) faq.push({ q: `Does ${orgName} support wholesale, distribution or project enquiries?`, a: site.scenarios.map(s => `${s.title}: ${String(s.desc || '').replace(/[.]+$/, '')}`).join('. ') + '. See the Partners page for details.' });
+  const faqHtml = faq.length ? `<section class="os-sec soft" id="faq"><div class="os-wrap"><div class="os-sec-head"><div><span class="os-kicker">QUICK ANSWERS</span><h2>Product questions, answered.</h2></div><p>Short answers based on the product and quality information on this site.</p></div><div class="os-quality-grid">${faq.map(x => `<div class="os-quality-card"><h3>${esc(x.q)}</h3><p>${esc(x.a)}</p></div>`).join('')}</div></div></section>` : '';
+  const faqLd = faq.length ? { '@type': 'FAQPage', '@id': BASE_URL + pageUrl(site, 'products') + '#faq', mainEntity: faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) } : null;
+  const extraGraph = [graph.brandNode, graph.itemList].concat(graph.productNodes, faqLd ? [faqLd] : []);
+  const body = `<section class="os-page-hero"><div class="os-wrap"><span class="os-kicker">PRODUCTS</span><h1>Product series and models.</h1><p>Use this official site to explore positioning, specifications and materials. Orders, payment, shipping and after-sales are handled by the separate Shopify store — click “View in store” on any model to continue. <a href="${basePath(site)}/manufacturing" style="color:var(--os-accent)">Quality process</a> · <a href="${basePath(site)}/scenarios" style="color:var(--os-accent)">Wholesale &amp; partners</a> · <a href="${basePath(site)}/news" style="color:var(--os-accent)">Cable guides</a></p><div class="os-filter">${seriesNav}</div></div></section>
+<section class="os-sec" style="padding-bottom:42px"><div class="os-wrap"><div class="os-sec-head"><div><span class="os-kicker">FIND BY SERIES</span><h2>Browse the range by use.</h2></div><p>Charging power, digital display, USB4 data and portable formats are grouped so buyers can compare categories before picking a model.</p></div><div class="os-quality-grid">${seriesDirectory}</div></div></section>
+<section class="os-sec" id="all-products" style="padding-top:36px"><div class="os-wrap"><div class="os-sec-head"><div><span class="os-kicker">ALL MODELS</span><h2>${products.length} models in the range.</h2></div><p>Every model lists its series, key specification and direct link to the Shopify store.</p></div><div class="os-prod-grid">${list}</div></div></section>${faqHtml}`;
+  return pageShell(site, 'products', 'Products | ' + orgName, site.productsSeo || 'Explore phone data cables: 240W fast charging, digital display, USB4 and travel-ready designs.', body, {
+    pageNode: { mainEntity: { '@id': graph.listId } },
+    extraGraph
+  });
 }
 
 function renderManufacturing(site) {
@@ -304,10 +433,22 @@ function renderScenarios(site) {
 }
 
 function renderNews(site) {
+  const canonical = BASE_URL + pageUrl(site, 'news');
+  const orgUrl = BASE_URL + basePath(site);
+  const orgName = brandName(site);
+  const lang = site.lang || 'zh-CN';
   const articles = (site.news || []).map(n => `<article class="os-news-card" id="${esc(n.id)}" style="gap:14px"><span class="os-news-meta">${esc(n.date)} · ${esc(n.tag)}</span><h3>${esc(n.title)}</h3><p style="font-size:13.5px">${esc(n.excerpt)}</p>${(n.body || []).slice(1).map(b => `<p style="font-size:13px">${esc(b)}</p>`).join('')}</article>`).join('');
-  const body = `<section class="os-page-hero"><div class="os-wrap"><span class="os-kicker">JOURNAL</span><h1>News & buying guides.</h1><p>Practical cable knowledge for buyers and consumers: charging standards, data rates, materials and use cases. Content is based on published specifications and does not replace test reports or certification documents.</p></div></section>
-<section class="os-sec"><div class="os-wrap"><div class="os-news" style="grid-template-columns:1fr;gap:18px">${articles}</div></div></section>`;
-  return pageShell(site, 'news', 'Journal | ' + ((site.brand || {}).name || site.name), 'Phone data cable buying guides and industry notes.', body);
+  const posts = (site.news || []).map(n => ({
+    '@type': 'BlogPosting', '@id': canonical + '#' + encodeURIComponent(String(n.id || '')), url: canonical + '#' + encodeURIComponent(String(n.id || '')),
+    headline: n.title, description: n.excerpt || '', articleBody: [n.excerpt || ''].concat(Array.isArray(n.body) ? n.body : []).filter(Boolean).join('\n\n'),
+    datePublished: n.date || undefined, inLanguage: lang, articleSection: n.tag || undefined,
+    author: { '@type': 'Organization', '@id': orgUrl + '#organization', name: orgName, url: orgUrl },
+    publisher: { '@id': orgUrl + '#organization' }, isPartOf: { '@id': canonical + '#webpage' }, mainEntityOfPage: canonical + '#' + encodeURIComponent(String(n.id || ''))
+  }));
+  const body = `<section class="os-page-hero"><div class="os-wrap"><span class="os-kicker">JOURNAL</span><h1>News & buying guides.</h1><p>Practical cable knowledge for buyers and consumers: charging standards, data rates, materials and use cases. Content is based on published specifications and does not replace test reports or certification documents.</p><div class="os-filter"><a class="os-chip" href="${basePath(site)}/products">View product catalogue →</a><a class="os-chip" href="${basePath(site)}/manufacturing">Quality & documents →</a></div></div></section>
+<section class="os-sec"><div class="os-wrap"><div class="os-news" style="grid-template-columns:1fr;gap:18px">${articles}</div></div></section>
+<section class="os-cta-band"><div class="os-wrap os-cta-in"><div><h2>Need the matching model?</h2><p>Compare the full ${orgName} range and open the Shopify store listing for the model you need.</p></div><a class="os-btn gold" href="${basePath(site)}/products">Browse all products →</a></div></section>`;
+  return pageShell(site, 'news', 'Journal | ' + orgName, 'Phone data cable buying guides and industry notes.', body, { extraGraph: posts });
 }
 
 function renderContact(site) {
@@ -360,7 +501,7 @@ function renderGallery() {
 <link rel="alternate" hreflang="x-default" href="${BASE_URL}/site">
 <meta property="og:title" content="品牌官网模板库 · 规芯科技"><meta property="og:description" content="规芯科技品牌官网模板库：多页品牌官网模板示例，商品购买链接跳转商家 Shopify 店铺。"><meta property="og:type" content="website"><meta property="og:url" content="${BASE_URL}/site"><meta property="og:image" content="${BASE_URL}/assets/logo-300.png"><meta name="twitter:card" content="summary">
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [
-  { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: '规芯科技', url: BASE_URL + '/', description: '面向 Shopify 独立站的第三方跨境电商服务平台。' },
+  { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: '规芯科技', url: BASE_URL + '/', description: '面向 Shopify 独立站的第三方跨境电商服务平台。', sameAs: ['https://guixinkeji.cn'] },
   { '@type': 'CollectionPage', '@id': BASE_URL + '/site#webpage', url: BASE_URL + '/site', name: '品牌官网模板库', description: '规芯科技品牌官网模板库。', isPartOf: { '@id': BASE_URL + '/#website' } }
 ] }).replace(/</g, '\\u003c')}</script>
 <style>
