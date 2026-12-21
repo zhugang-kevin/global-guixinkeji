@@ -763,12 +763,13 @@ const requestHandler = async (req, res) => {
           }
         }
       }
-      // 公开发现入口：robots.txt / sitemap.xml / llms.txt / ai.json
+      // 公开发现入口：robots.txt / sitemap.xml / llms.txt / ai.txt / ai.json
       if (req.method === 'GET' || req.method === 'HEAD') {
         const disc = p === '/robots.txt' ? { body: publicDiscovery.robots(), type: 'text/plain; charset=utf-8' }
           : p === '/sitemap.xml' ? { body: publicDiscovery.sitemap(), type: 'application/xml; charset=utf-8' }
             : p === '/llms.txt' ? { body: publicDiscovery.llms(), type: 'text/plain; charset=utf-8' }
-              : p === '/ai.json' ? { body: publicDiscovery.aiJson(), type: 'application/json; charset=utf-8' } : null;
+              : p === '/ai.txt' ? { body: publicDiscovery.aiTxt(), type: 'text/plain; charset=utf-8' }
+                : p === '/ai.json' ? { body: publicDiscovery.aiJson(), type: 'application/json; charset=utf-8' } : null;
         if (disc) {
           res.writeHead(200, { 'Content-Type': disc.type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
           if (req.method === 'HEAD') res.end(); else res.end(disc.body);

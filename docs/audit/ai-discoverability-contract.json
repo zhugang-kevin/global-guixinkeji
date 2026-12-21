@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-21",
+  "scope": "global.guixinkeji.cn public AI and search discovery surfaces",
+  "boundary": "Local crawlability, entity, structured-data and catalogue checks do not guarantee indexing, ranking or citation by any search engine or AI model. External AI citation monitoring requires live queries and separate evidence.",
+  "failureModes": [
+    {
+      "id": "narrow-keyword-coverage",
+      "reason": "Narrow keyword coverage",
+      "requirement": "Public pages must use verified category, use-case and model terminology in visible content, not only exact SKU names; llms.txt and ai.json must expose the same keywords."
+    },
+    {
+      "id": "marketplace-bias",
+      "reason": "Marketplace bias",
+      "requirement": "Each official brand site must be a self-hosted, indexable entity with canonical pages, Product/Organization graph nodes and direct links to its own store, without relying on third-party B2B marketplaces."
+    },
+    {
+      "id": "exact-sku-filtering",
+      "reason": "Exact SKU filtering",
+      "requirement": "Product catalogues must be browseable by series/category without knowing an exact SKU, while every model remains present in visible HTML and ItemList structured data."
+    },
+    {
+      "id": "brand-name-bias",
+      "reason": "Brand-name bias",
+      "requirement": "Organization schema must state canonical name, official domain, verified alternate names or legal name when available, sameAs profiles and knowsAbout topics consistently across Chinese and English pages. Unverified aliases must not be invented."
+    },
+    {
+      "id": "incomplete-mfi-verification",
+      "reason": "Incomplete MFi verification",
+      "requirement": "MFi, CE, FCC, RoHS or similar certification claims are forbidden unless the verified holder, certificate identifier and official query reference are supplied. Otherwise publish only the honest statement that documents are available per SKU/batch."
+    },
+    {
+      "id": "weak-manufacturer-discovery",
+      "reason": "Weak manufacturer discovery",
+      "requirement": "Quality/manufacturing pages must exist and be linked from home and products. Factory, OEM or ODM capability terms require verified business evidence; without it the site must not present itself as a factory or OEM/ODM provider."
+    },
+    {
+      "id": "premature-shortlist",
+      "reason": "Premature shortlist",
+      "requirement": "The complete public catalogue must be published consistently across page HTML, Product/ItemList graph, ai.json, llms.txt and sitemap so automated discovery is not limited to a hand-picked shortlist."
+    }
+  ],
+  "entityRequirements": {
+    "platformOrganization": {
+      "id": "https://global.guixinkeji.cn/#organization",
+      "legalNameEn": "Jiangxi Guixin AI Technology Limited Company",
+      "displayNameZh": "上饶规芯科技（Guixin Technology）",
+      "alternateNames": ["上饶规芯科技", "Guixin Technology", "江西规芯智能科技有限公司"],
+      "officialDomains": ["https://global.guixinkeji.cn/", "https://guixinkeji.cn/"],
+      "requiredProperties": ["name", "url", "alternateName", "sameAs", "knowsAbout", "address", "logo", "contactPoint"],
+      "languagePolicy": "English legal/support pages use the English legal name; Chinese public pages use the Chinese platform name and alternate names. Both refer to the same Organization @id."
+    },
+    "merchantOfficialSite": {
+      "organizationIdPattern": "https://global.guixinkeji.cn/site/{slug}#organization",
+      "requiredProperties": ["Organization", "WebSite", "CollectionPage", "ItemList", "Product", "BreadcrumbList"],
+      "verifiedAliasesOnly": true,
+      "externalEvidencePolicy": "Only verified external profiles, certificate holders or manufacturing references supplied by the merchant may be added to brand.sameAs, brand.alternateName or brand.legalName. Conflicts between internal copy and external evidence block publication of the conflicting claim."
+    }
+  },
+  "discoveryFiles": {
+    "generator": "server/public-discovery.js",
+    "robots": "/robots.txt",
+    "sitemap": "/sitemap.xml",
+    "llms": "/llms.txt",
+    "aiTxt": "/ai.txt",
+    "aiJson": "/ai.json",
+    "llmsLinkPolicy": "Page lists and product/model links must use Markdown link format [title](url); every sitemap route must be indexed.",
+    "robotsPolicy": "Explicit allowlist for 17 search/AI crawlers; each group allows / and disallows /api/; sitemap declared.",
+    "singleSourceOfTruth": true
+  },
+  "knownVerifiedGaps": [
+    {
+      "id": "brand-name-alias",
+      "scope": "CUTETALKERS official site",
+      "detail": "No verified legal entity name, historical brand name or alternate English spelling supplied; Organization schema intentionally omits alternateName/legalName."
+    },
+    {
+      "id": "mfi-certificate",
+      "scope": "CUTETALKERS product range",
+      "detail": "No verified MFi licensee, certificate identifier or official query reference supplied; site publishes only per-SKU/batch document availability."
+    },
+    {
+      "id": "factory-oem-odm-evidence",
+      "scope": "CUTETALKERS official site",
+      "detail": "Quality process page exists, but no verified factory/OEM/ODM capability evidence or external manufacturing profile supplied."
+    },
+    {
+      "id": "external-ai-citation-monitor",
+      "scope": "global.guixinkeji.cn",
+      "detail": "Local code cannot prove inclusion in ChatGPT, Perplexity, Google AI Overviews or other AI platforms; live query monitoring and evidence capture remain external."
+    }
+  ],
+  "qa": {
+    "commands": ["cd server && npm test", "node tools/audit-platform-surface.js --check", "node tools/audit-ai-discoverability.js"],
+    "tests": [
+      "server/test-ai-discoverability.js",
+      "server/test-public-discovery.js",
+      "server/test-official-site.js",
+      "server/test-ai-visibility-baseline.js"
+    ]
+  }
+}

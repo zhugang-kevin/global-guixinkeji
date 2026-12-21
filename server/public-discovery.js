@@ -1,5 +1,5 @@
 'use strict';
-/* 公开发现入口：robots.txt / sitemap.xml / llms.txt / ai.json（仅列出真实可访问的公开页面）。 */
+/* 公开发现入口：robots.txt / sitemap.xml / llms.txt / ai.txt / ai.json（仅列出真实可访问的公开页面）。 */
 const landingPages = require('./landing-pages');
 const officialSites = require('./official-sites');
 
@@ -48,7 +48,7 @@ function xmlEsc(v) {
 
 function robots() {
   const lines = ['User-agent: *', 'Allow: /', 'Disallow: /api/', ''];
-  for (const bot of AI_CRAWLERS) lines.push('User-agent: ' + bot, 'Allow: /', '');
+  for (const bot of AI_CRAWLERS) lines.push('User-agent: ' + bot, 'Allow: /', 'Disallow: /api/', '');
   lines.push('Sitemap: ' + BASE_URL + '/sitemap.xml', '');
   return lines.join('\n');
 }
@@ -87,12 +87,19 @@ function officialSiteRecord(s) {
     image: absAsset(p.image),
     keywords: [p.title, p.series, p.spec].filter(Boolean).join(', ')
   }));
+  const sameAs = [];
+  for (const u of [br.shopUrl].concat(Array.isArray(br.sameAs) ? br.sameAs : [br.sameAs])) {
+    const abs = absAsset(u);
+    if (abs && sameAs.indexOf(abs) < 0) sameAs.push(abs);
+  }
   return {
     slug: s.slug, name, url: BASE_URL + '/site/' + s.slug,
     description: String(s.summary || (full.seo && full.seo.description) || '').trim(),
     industry: full.industry || s.industry || '',
     keywords,
-    sameAs: absAsset(br.shopUrl) ? [absAsset(br.shopUrl)] : [],
+    sameAs,
+    ...(br.legalName ? { legalName: String(br.legalName) } : {}),
+    ...(br.alternateName ? { alternateName: Array.isArray(br.alternateName) ? br.alternateName : [String(br.alternateName)] } : {}),
     pages: officialSites.PAGES.map(p => ({
       key: p.key, label: (full.pageLabels || {})[p.key] || p.label,
       url: BASE_URL + '/site/' + s.slug + (p.key ? '/' + p.key : '')
@@ -100,6 +107,42 @@ function officialSiteRecord(s) {
     series, products
   };
 }
+
+function routeInfo(route) {
+  const loc = String(route || '/');
+  if (loc === '/') return { title: 'Guixin Global Commerce Platform', description: 'Platform home for cross-border commerce services, merchant workspaces and platform information.' };
+  if (loc === '/growth-system') return { title: 'Global E-commerce Growth System', description: 'Public blueprint covering six growth centers, app stack, content operations, AI workflows, metrics, 90-day plan and a 30-day revenue mission calculator.' };
+  if (loc === '/lp') return { title: 'Landing Page Template Library', description: 'Multi-industry landing page templates with server-side rendering, structured data and enquiry forms.' };
+  if (loc === '/site') return { title: 'Brand Official Website Template Library', description: 'Multi-page brand official website templates connected to merchant Shopify stores.' };
+  const lp = loc.match(/^\/lp\/([a-z0-9][a-z0-9-]*)$/);
+  if (lp) {
+    const t = landingPages.get(lp[1]) || landingPages.list().find(x => x.slug === lp[1]) || {};
+    return { title: (t.name || lp[1]) + ' Landing Page Template', description: String(t.summary || t.industry || 'Industry landing page template.').replace(/\s+/g, ' ').trim() };
+  }
+  const siteMatch = loc.match(/^\/site\/([a-z0-9][a-z0-9-]*)(?:\/([a-z0-9-]+))?$/);
+  if (siteMatch) {
+    const site = officialSites.get(siteMatch[1]) || {};
+    const pageKey = siteMatch[2] || '';
+    const br = site.brand || {};
+    const labelMap = site.pageLabels || {};
+    const pageDef = officialSites.PAGES.find(p => p.key === pageKey);
+    const label = labelMap[pageKey] || (pageDef && pageDef.label) || (pageKey || 'Home');
+    const name = br.name || site.name || siteMatch[1];
+    let desc = (site.seo && site.seo.description) || '';
+    if (pageKey === 'products') desc = site.productsSeo || desc;
+    else if (pageKey === 'manufacturing') desc = (site.manufacturing && (site.manufacturing.seo || site.manufacturing.subtitle)) || desc;
+    else if (pageKey === 'scenarios') desc = site.scenariosIntro || desc;
+    else if (pageKey === 'news') desc = 'Phone data cable buying guides and industry notes.';
+    else if (pageKey === 'contact') desc = (site.contact && site.contact.subtitle) || desc;
+    return { title: name + ' — ' + label, description: String(desc || '').replace(/\s+/g, ' ').trim() };
+  }
+  if (loc === '/privacy') return { title: 'Privacy Policy — Guixin Connector', description: 'Privacy Policy for the Guixin Connector Shopify app and platform support pages.' };
+  if (loc === '/terms') return { title: 'Terms of Service — Guixin Connector', description: 'Terms of Service for the Guixin Connector Shopify app.' };
+  if (loc === '/support') return { title: 'Support — Guixin Connector', description: 'Support, contact and common questions for the Guixin Connector Shopify app.' };
+  return { title: loc, description: 'Public page.' };
+}
+
+function mdText(v) { return String(v == null ? '' : v).replace(/[\[\]]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
 function llms() {
   const lines = [
@@ -110,28 +153,61 @@ function llms() {
     '## Operator',
     '- Legal entity: Jiangxi Guixin AI Technology Limited Company (上饶规芯科技).',
     '- Role: third-party service platform for Shopify independent stores. Merchants remain the owners of their stores, products, collections, blogs and customer data.',
-    '- Official domains: ' + BASE_URL + ' (platform), https://guixinkeji.cn (company information).',
+    '- Official domains: [global.guixinkeji.cn](' + BASE_URL + '/) (platform), [guixinkeji.cn](https://guixinkeji.cn) (company information).',
     '',
-    '## Core public pages',
-    '- [' + 'Global E-commerce Growth System' + '](' + BASE_URL + '/growth-system): Public blueprint covering six growth centers, app stack, content operations, AI workflows, metrics, 90-day plan and a 30-day revenue mission calculator.',
-    '- [' + 'Landing Page Template Library' + '](' + BASE_URL + '/lp): Multi-industry landing page templates with SSR, structured data and enquiry forms.',
-    '- [' + 'Guixin Connector legal and support pages' + '](' + BASE_URL + '/privacy): Privacy Policy (' + BASE_URL + '/privacy), Terms of Service (' + BASE_URL + '/terms) and Support (' + BASE_URL + '/support) for the Shopify app Guixin Connector.',
+    '## Public pages',
     ''
   ];
+  for (const r of listPublicRoutes()) {
+    const info = routeInfo(r.loc);
+    lines.push('- [' + mdText(info.title) + '](' + urlOf(r.loc) + '): ' + mdText(info.description));
+  }
+  lines.push('');
   const sites = officialSites.list();
   if (sites.length) {
-    lines.push('## Official website templates');
+    lines.push('## Official website templates', '');
     for (const s of sites) {
       const rec = officialSiteRecord(s);
       const desc = String(rec.description || rec.industry || 'Brand official website template').replace(/[.\s]+$/, '');
-      lines.push('- [' + rec.name + '](' + rec.url + '): ' + desc + '.');
-      if (rec.keywords.length) lines.push('  - Keywords: ' + rec.keywords.join(', ') + '.');
-      if (rec.series.length) lines.push('  - Product series: ' + rec.series.map(x => x.name + ' (' + x.url + ')').join('; ') + '.');
-      if (rec.products.length) lines.push('  - Product models (' + rec.products.length + '): ' + rec.products.map(p => p.name + ' [' + p.sku + '] — ' + p.url).join('; ') + '.');
-      lines.push('  - Site pages: ' + rec.pages.map(p => p.label + ' (' + p.url + ')').join('; ') + '.');
+      lines.push('- [' + mdText(rec.name) + '](' + rec.url + '): ' + mdText(desc) + '.');
+      if (rec.legalName || rec.alternateName) {
+        lines.push('  - Verified names: ' + [rec.legalName].concat(rec.alternateName || []).filter(Boolean).map(mdText).join('; ') + '.');
+      }
+      if (rec.keywords.length) lines.push('  - Keywords: ' + rec.keywords.map(mdText).join(', ') + '.');
+      if (rec.series.length) lines.push('  - Product series: ' + rec.series.map(x => '[' + mdText(x.name) + '](' + x.url + ')').join('; ') + '.');
+      if (rec.products.length) lines.push('  - Product models (' + rec.products.length + '): ' + rec.products.map(p => '[' + mdText(p.name) + '](' + p.url + ') (SKU: ' + mdText(p.sku) + ')').join('; ') + '.');
+      lines.push('  - Site pages: ' + rec.pages.map(p => '[' + mdText(p.label) + '](' + p.url + ')').join('; ') + '.');
     }
     lines.push('');
   }
+  return lines.join('\n');
+}
+
+function aiTxt() {
+  const lines = [
+    '# Guixin Global Commerce Platform — AI and Search Discovery',
+    '',
+    'Operator: Guixin Technology (上饶规芯科技) / Jiangxi Guixin AI Technology Limited Company',
+    'Canonical URL: ' + BASE_URL + '/',
+    'Official company domain: https://guixinkeji.cn/',
+    '',
+    '## Discovery files',
+    '- LLM guide: [llms.txt](' + BASE_URL + '/llms.txt)',
+    '- Structured entity manifest: [ai.json](' + BASE_URL + '/ai.json)',
+    '- Sitemap: [sitemap.xml](' + BASE_URL + '/sitemap.xml)',
+    '- Crawl policy: [robots.txt](' + BASE_URL + '/robots.txt)',
+    '',
+    '## Crawl and index policy',
+    '- Public HTML pages, product and collection information may be crawled and indexed for search and answer discovery.',
+    '- API endpoints under /api/ are not public content and are disallowed in robots.txt.',
+    '- The crawler allowlist is listed explicitly in robots.txt; access does not guarantee inclusion, ranking or citation by any AI platform.',
+    '',
+    '## Entity boundaries',
+    '- Guixin is a third-party platform operator; merchant tenants own their stores, products, collections, blogs and customer data.',
+    '- Product facts, prices and merchant identity remain owned by the relevant merchant.',
+    '- No MFi, CE, FCC or factory/OEM/ODM claim is made unless verified evidence is published for the relevant merchant or product.',
+    ''
+  ];
   return lines.join('\n');
 }
 
@@ -140,11 +216,14 @@ function aiJson() {
     schemaVersion: 1,
     name: 'Guixin Global Commerce Platform',
     operator: '上饶规芯科技 (Guixin Technology)',
+    operatorAlternateName: ['上饶规芯科技', 'Guixin Technology'],
     url: BASE_URL,
+    officialDomains: [BASE_URL, 'https://guixinkeji.cn'],
     description: 'Multi-tenant cross-border commerce platform focused on Shopify independent stores. Third-party merchants are tenants, not owned by Guixin.',
     languages: ['ar', 'zh-CN', 'en', 'fr', 'ru', 'es'],
     operatorLegalName: 'Jiangxi Guixin AI Technology Limited Company',
     role: 'Third-party service platform for Shopify independent stores; merchants own their store, product, collection and blog data.',
+    knowsAbout: ['Shopify independent stores', 'cross-border e-commerce', 'product content operations', 'search and AI visibility', 'logistics', 'payment and settlement', 'China 9610 customs declaration'],
     aiCrawlerAllowlist: AI_CRAWLERS,
     pages: listPublicRoutes().map(r => ({
       url: urlOf(r.loc),
@@ -152,6 +231,8 @@ function aiJson() {
       priority: r.priority
     })),
     officialSites: officialSites.list().map(officialSiteRecord),
+    llms: BASE_URL + '/llms.txt',
+    aiTxt: BASE_URL + '/ai.txt',
     support: BASE_URL + '/support',
     privacy: BASE_URL + '/privacy',
     terms: BASE_URL + '/terms',
@@ -159,4 +240,4 @@ function aiJson() {
   }, null, 2) + '\n';
 }
 
-module.exports = { BASE_URL, AI_CRAWLERS, listPublicRoutes, robots, sitemap, llms, aiJson };
+module.exports = { BASE_URL, AI_CRAWLERS, listPublicRoutes, robots, sitemap, llms, aiTxt, aiJson };

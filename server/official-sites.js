@@ -501,7 +501,7 @@ function renderGallery() {
 <link rel="alternate" hreflang="x-default" href="${BASE_URL}/site">
 <meta property="og:title" content="品牌官网模板库 · 规芯科技"><meta property="og:description" content="规芯科技品牌官网模板库：多页品牌官网模板示例，商品购买链接跳转商家 Shopify 店铺。"><meta property="og:type" content="website"><meta property="og:url" content="${BASE_URL}/site"><meta property="og:image" content="${BASE_URL}/assets/logo-300.png"><meta name="twitter:card" content="summary">
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [
-  { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: '规芯科技', url: BASE_URL + '/', description: '面向 Shopify 独立站的第三方跨境电商服务平台。', sameAs: ['https://guixinkeji.cn'] },
+  { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: '规芯科技', url: BASE_URL + '/', description: '面向 Shopify 独立站的第三方跨境电商服务平台。', alternateName: ['上饶规芯科技', 'Guixin Technology'], knowsAbout: ['Shopify app development', 'cross-border e-commerce', 'product content operations', 'search and AI visibility', 'logistics', 'payment and settlement', 'China 9610 customs declaration'], sameAs: ['https://guixinkeji.cn'] },
   { '@type': 'CollectionPage', '@id': BASE_URL + '/site#webpage', url: BASE_URL + '/site', name: '品牌官网模板库', description: '规芯科技品牌官网模板库。', isPartOf: { '@id': BASE_URL + '/#website' } }
 ] }).replace(/</g, '\\u003c')}</script>
 <style>
