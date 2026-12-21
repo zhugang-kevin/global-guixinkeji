@@ -1,8 +1,12 @@
 'use strict';
 /* Public English legal & support pages for the Guixin Connector Shopify app. */
-const COMPANY = 'Jiangxi Guixin AI Technology Limited Company';
-const ADDRESS = 'Xinzhou District, Shangrao, Jiangxi 334000, China';
-const DEFAULT_EMAIL = 'cutetalkers@gmail.com';
+const COMPANY_ZH = '江西规芯智能科技有限公司';
+const COMPANY_EN = 'Jiangxi Guixin Intelligent Technology Co., Ltd.';
+const COMPANY = COMPANY_ZH + ' (' + COMPANY_EN + ')';
+const ADDRESS_ZH = '江西省上饶市广信区三江西大道山茶湾公园管理用房106室';
+const ADDRESS_EN = 'Room 106, Management Building, Shanchawan Park, Sanjiang West Avenue, Guangxin District, Shangrao, Jiangxi 334000, China';
+const ADDRESS = ADDRESS_EN + ' (' + ADDRESS_ZH + ')';
+const DEFAULT_EMAIL = 'zhugang.kevin@gmail.com';
 const email = () => String(process.env.APP_SUPPORT_EMAIL || process.env.SUPPORT_EMAIL || DEFAULT_EMAIL).trim();
 const UPDATED = 'December 20, 2026';
 const BASE_URL = 'https://global.guixinkeji.cn';
@@ -17,7 +21,7 @@ function layout(title, description, body, path) {
   const ld = JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: COMPANY, url: BASE_URL + '/', description: 'Guixin Technology operates the Guixin Connector Shopify app and the Guixin Global Commerce Platform.', alternateName: ['上饶规芯科技', 'Guixin Technology', '江西规芯智能科技有限公司'], knowsAbout: ['Shopify app development', 'cross-border e-commerce', 'product content operations', 'search and AI visibility', 'logistics', 'payment and settlement', 'China 9610 customs declaration'], sameAs: ['https://guixinkeji.cn'], logo: BASE_URL + '/assets/logo-300.png', address: { '@type': 'PostalAddress', addressLocality: 'Shangrao', addressRegion: 'Jiangxi', postalCode: '334000', addressCountry: 'CN' }, email: email(), contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: email() } },
+      { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: COMPANY, legalName: COMPANY_ZH, url: BASE_URL + '/', description: 'Guixin Technology operates the Guixin Connector Shopify app and the Guixin Global Commerce Platform.', alternateName: ['上饶规芯科技', 'Guixin Technology', 'Jiangxi Guixin Intelligent Technology Co., Ltd.'], knowsAbout: ['Shopify app development', 'cross-border e-commerce', 'product content operations', 'search and AI visibility', 'logistics', 'payment and settlement', 'China 9610 customs declaration'], sameAs: ['https://guixinkeji.cn'], logo: BASE_URL + '/assets/logo-300.png', address: { '@type': 'PostalAddress', streetAddress: 'Room 106, Management Building, Shanchawan Park, Sanjiang West Avenue, Guangxin District', addressLocality: 'Shangrao', addressRegion: 'Jiangxi', postalCode: '334000', addressCountry: 'CN' }, email: email(), contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: email() } },
       { '@type': 'WebSite', '@id': BASE_URL + '/#website', url: BASE_URL + '/', name: 'Guixin Connector / Guixin Global Commerce Platform', publisher: { '@id': BASE_URL + '/#organization' } },
       { '@type': 'WebPage', '@id': canonical + '#webpage', url: canonical, name: fullTitle, description: description, inLanguage: 'en', isPartOf: { '@id': BASE_URL + '/#website' } },
       { '@type': 'BreadcrumbList', itemListElement: [ { '@type': 'ListItem', position: 1, name: 'Guixin Connector', item: BASE_URL + '/' }, { '@type': 'ListItem', position: 2, name: title, item: canonical } ] }
@@ -275,4 +279,4 @@ function support() {
   return layout('Support', 'Support and FAQ for the Guixin Connector Shopify app.', body, '/support');
 }
 
-module.exports = { privacy, terms, support, COMPANY, get EMAIL() { return email(); } };
+module.exports = { privacy, terms, support, COMPANY, COMPANY_ZH, COMPANY_EN, ADDRESS, ADDRESS_ZH, ADDRESS_EN, get EMAIL() { return email(); } };

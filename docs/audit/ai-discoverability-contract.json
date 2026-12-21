@@ -43,9 +43,12 @@
   "entityRequirements": {
     "platformOrganization": {
       "id": "https://global.guixinkeji.cn/#organization",
-      "legalNameEn": "Jiangxi Guixin AI Technology Limited Company",
+      "legalNameZh": "江西规芯智能科技有限公司",
+      "legalNameEn": "Jiangxi Guixin Intelligent Technology Co., Ltd.",
       "displayNameZh": "上饶规芯科技（Guixin Technology）",
-      "alternateNames": ["上饶规芯科技", "Guixin Technology", "江西规芯智能科技有限公司"],
+      "alternateNames": ["上饶规芯科技", "Guixin Technology", "Jiangxi Guixin Intelligent Technology Co., Ltd."],
+      "registeredAddress": "Room 106, Management Building, Shanchawan Park, Sanjiang West Avenue, Guangxin District, Shangrao, Jiangxi 334000, China (江西省上饶市广信区三江西大道山茶湾公园管理用房106室)",
+      "supportEmail": "zhugang.kevin@gmail.com",
       "officialDomains": ["https://global.guixinkeji.cn/", "https://guixinkeji.cn/"],
       "requiredProperties": ["name", "url", "alternateName", "sameAs", "knowsAbout", "address", "logo", "contactPoint"],
       "languagePolicy": "English legal/support pages use the English legal name; Chinese public pages use the Chinese platform name and alternate names. Both refer to the same Organization @id."

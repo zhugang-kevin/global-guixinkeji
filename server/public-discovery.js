@@ -4,6 +4,9 @@ const landingPages = require('./landing-pages');
 const officialSites = require('./official-sites');
 
 const BASE_URL = 'https://global.guixinkeji.cn';
+const OPERATOR_LEGAL_NAME = '江西规芯智能科技有限公司';
+const OPERATOR_LEGAL_NAME_EN = 'Jiangxi Guixin Intelligent Technology Co., Ltd.';
+const SUPPORT_EMAIL = 'zhugang.kevin@gmail.com';
 const AI_CRAWLERS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Googlebot', 'Google-Extended', 'Bingbot', 'Applebot', 'Applebot-Extended', 'CCBot', 'meta-externalagent', 'cohere-ai', 'YouBot'];
 
 function urlOf(route) {
@@ -151,9 +154,10 @@ function llms() {
     '> Guixin Technology (上饶规芯科技) is a service provider and platform operator for cross-border independent stores, focused on Shopify. Third-party merchants are tenants of the platform, not owned by Guixin.',
     '',
     '## Operator',
-    '- Legal entity: Jiangxi Guixin AI Technology Limited Company (上饶规芯科技).',
+    '- Legal entity: 江西规芯智能科技有限公司 (Jiangxi Guixin Intelligent Technology Co., Ltd.).',
     '- Role: third-party service platform for Shopify independent stores. Merchants remain the owners of their stores, products, collections, blogs and customer data.',
     '- Official domains: [global.guixinkeji.cn](' + BASE_URL + '/) (platform), [guixinkeji.cn](https://guixinkeji.cn) (company information).',
+    '- Support email: ' + SUPPORT_EMAIL + '.',
     '',
     '## Public pages',
     ''
@@ -187,7 +191,8 @@ function aiTxt() {
   const lines = [
     '# Guixin Global Commerce Platform — AI and Search Discovery',
     '',
-    'Operator: Guixin Technology (上饶规芯科技) / Jiangxi Guixin AI Technology Limited Company',
+    'Operator: 江西规芯智能科技有限公司 (Jiangxi Guixin Intelligent Technology Co., Ltd.)',
+    'Support email: ' + SUPPORT_EMAIL,
     'Canonical URL: ' + BASE_URL + '/',
     'Official company domain: https://guixinkeji.cn/',
     '',
@@ -216,12 +221,15 @@ function aiJson() {
     schemaVersion: 1,
     name: 'Guixin Global Commerce Platform',
     operator: '上饶规芯科技 (Guixin Technology)',
-    operatorAlternateName: ['上饶规芯科技', 'Guixin Technology'],
+    operatorLegalNameZh: OPERATOR_LEGAL_NAME,
+    operatorLegalNameEn: OPERATOR_LEGAL_NAME_EN,
+    operatorAlternateName: ['上饶规芯科技', 'Guixin Technology', OPERATOR_LEGAL_NAME, OPERATOR_LEGAL_NAME_EN],
+    supportEmail: SUPPORT_EMAIL,
     url: BASE_URL,
     officialDomains: [BASE_URL, 'https://guixinkeji.cn'],
     description: 'Multi-tenant cross-border commerce platform focused on Shopify independent stores. Third-party merchants are tenants, not owned by Guixin.',
     languages: ['ar', 'zh-CN', 'en', 'fr', 'ru', 'es'],
-    operatorLegalName: 'Jiangxi Guixin AI Technology Limited Company',
+    operatorLegalName: OPERATOR_LEGAL_NAME + ' (' + OPERATOR_LEGAL_NAME_EN + ')',
     role: 'Third-party service platform for Shopify independent stores; merchants own their store, product, collection and blog data.',
     knowsAbout: ['Shopify independent stores', 'cross-border e-commerce', 'product content operations', 'search and AI visibility', 'logistics', 'payment and settlement', 'China 9610 customs declaration'],
     aiCrawlerAllowlist: AI_CRAWLERS,
@@ -240,4 +248,4 @@ function aiJson() {
   }, null, 2) + '\n';
 }
 
-module.exports = { BASE_URL, AI_CRAWLERS, listPublicRoutes, robots, sitemap, llms, aiTxt, aiJson };
+module.exports = { BASE_URL, OPERATOR_LEGAL_NAME, OPERATOR_LEGAL_NAME_EN, SUPPORT_EMAIL, AI_CRAWLERS, listPublicRoutes, robots, sitemap, llms, aiTxt, aiJson };

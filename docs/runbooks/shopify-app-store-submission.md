@@ -4,6 +4,14 @@
 
 本清单依据 Shopify 官方文档与当前代码对照整理，并记录 2026-12-20 已在浏览器/CLI/生产服务器完成的外部动作。审核结果仍由 Shopify 官方决定，不能把提交等同于通过。
 
+## 0. 2026-12-21 商家主体与合规补正（本地）
+
+- **公司主体统一**：按营业执照统一为 `江西规芯智能科技有限公司 (Jiangxi Guixin Intelligent Technology Co., Ltd.)`，注册地址 `江西省上饶市广信区三江西大道山茶湾公园管理用房106室`；已同步 `/privacy`、`/terms`、`/support`、Organization JSON-LD、`ai.json`、`llms.txt`、`ai.txt` 和 `docs/audit/ai-discoverability-contract.json`。
+- **支持邮箱**：本地默认改为 `zhugang.kevin@gmail.com`（仍支持 `APP_SUPPORT_EMAIL` / `SUPPORT_EMAIL` 覆盖）。需要在 Shopify Partner / Dev Dashboard 联系邮箱、隐私政策 / 支持页与生产环境变量中同步为同一邮箱。
+- **审核锁定项**：未修改 Shopify 已提交的 Listing、名称、视频和核心功能；未修改 Shopify 应用版本；未部署生产。
+- **嵌入界面清理**：本地移除 App Home 中面向 GLOBAL 平台的“打开平台工作台 / 主题库增值服务 / 收款与结汇 / 物流与出口报关”宣传区块，并加回归测试锁定 App 内不出现 GLOBAL-only 物流、报关、收款、收益或排名承诺。
+- **PCD 最终批准**：仍为外部待办；本地补充数据控制者、联系邮箱与未批准时的部分同步口径，需在 Dev Dashboard 查看审批/补充材料并等待 Shopify 决定。
+
 ## 1. 历史排查线索（并非 Shopify 官方拒审意见）
 
 仓库里没有 Shopify 审核团队的原始拒信/Partner Dashboard 反馈，因此不能编造审核员给出的具体理由。按官方硬性要求与旧代码逐条对照，之前存在这些高风险阻断项：

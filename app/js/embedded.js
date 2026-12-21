@@ -186,21 +186,6 @@
       '<div class="stats">' + metric(t('Products', '商品'), total.products) + metric(t('Recorded orders', '已记录订单'), showIssue ? '—' : total.orders) +
       metric(t('Order value after refunds', '扣除退款的订单金额'), showIssue ? '—' : net || '—') + '</div>' +
       '<small>' + t('Synced orders only, excluding cancellations. Not profit or a Shopify payout.', '只统计已同步的非取消订单金额，不代表利润或 Shopify 实际结算额。') + '</small></section>' +
-      '<section class="panel" id="themeLibrary"><div class="row between"><h2>' + t('Theme library', '主题库') + '</h2>' +
-      '<a target="_blank" rel="noopener noreferrer" href="https://global.guixinkeji.cn/">' + t('Open platform workbench', '打开平台工作台') + '</a></div>' +
-      '<p>' + t('Choose an industry theme for your store. Every theme supports section settings for collection, product and page templates, plus global colors, fonts, radius and width in Shopify Theme Editor.', '按行业选择主题包。每个主题都支持在 Shopify 主题编辑器中自定义集合页、商品页、页面模板，以及全局配色、字体、圆角与内容宽度。') + '</p>' +
-      '<div class="stats">' + themePackages.map(x => '<div><span>' + esc(x.industry || '') + '</span><strong>' + esc(x.name) + '</strong><small>' + esc(x.bestFor || '') + '</small></div>').join('') + '</div>' +
-      '<p><small>' + t('Bonus design service: standard theme setup, brand visual customization, or advanced UI/UX coaching. Choose the service in the platform store delivery project.', 'UI/UX 增值服务可选：标准主题包自助配置、品牌视觉定制、高级 UI/UX 陪跑；在平台「独立站建店交付」项目中按需选择。') + '</small></p></section>' +
-      '<section class="panel" id="chinaSellerToolkit"><h2>' + t('China seller essentials', '中国卖家出海清单') + '</h2>' +
-      '<p>' + t('The practical items Chinese factories and trading teams usually need to set up before scaling overseas sales. This is a checklist, not legal or tax advice.', '中国工厂/外贸团队在放量前通常需要逐项确认的实操清单。本清单仅作提醒，不构成税务或法律意见。') + '</p>' +
-      '<ul class="policy-list">' +
-      '<li><b>' + t('Payments & FX', '收款与结汇') + '：' + t('Complete the payment provider KYC, verify account credentials, and confirm settlement currency, FX rate and fees before reconciling payouts.', '完成收款机构 KYC，验证账户凭证，并在对账前确认结算币种、汇率与手续费；可到平台「收款与结汇」查看。') + '</li>' +
-      '<li><b>' + t('Logistics & export', '物流与出口报关') + '：' + t('Confirm carrier coverage, tracking, 9610 export declaration qualifications and customs receipts. Keep official receipts; never invent clearance status.', '确认承运范围、轨迹、9610 出口资质与官方回执；未取得资质前使用清单导出/回执导入，不伪造放行。') + '</li>' +
-      '<li><b>' + t('Language & content', '语言与内容') + '：' + t('Prepare product facts in the languages your buyers use; keep specs, materials and claims accurate in every language.', '按目标市场准备真实产品事实与多语言内容，规格、材质、认证在每种语言中保持一致，不夸大、不编造。') + '</li>' +
-      '<li><b>' + t('Tax & product compliance', '税务与产品合规') + '：' + t('Check destination-market VAT/IOSS/sales tax, labeling, product safety and certification requirements with a qualified adviser before launch.', '上线前请专业顾问核对目标市场 VAT/IOSS/销售税、标签、产品安全与认证要求。') + '</li>' +
-      '<li><b>' + t('Policies & support', '隐私、退货与客服') + '：' + t('Publish shipping, refund, privacy and terms policies, and keep a monitored support email for buyer questions.', '发布配送、退款、隐私与服务条款，并保持可回复的客服邮箱，减少纠纷与拒付。') + '</li>' +
-      '<li><b>' + t('Theme & UX', '主题与页面体验') + '：' + t('Choose an industry theme, then customize collection, product, page and mobile experience in Shopify Theme Editor.', '先选行业主题包，再在 Shopify 主题编辑器调整集合页、商品页、页面与移动端体验。') + '</li>' +
-      '</ul></section>' +
       list(productsHeading, productRows, shown.length > productLimit, 'moreProducts',
         likedOnly ? t('No liked products yet. Tap Like on a product to save it here.', '还没有喜欢的商品。点击商品上的“喜欢”即可收藏至此。') :
           t('No products loaded. Create a product draft or sync your store.', '尚无已导入商品。创建商品草稿或同步店铺。'), likeTools) +
