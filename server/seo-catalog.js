@@ -146,7 +146,7 @@ const EXTENDED = [
     check: p => arr(p.jsonLd).length > 0 && arr(p.jsonLd).every(j => has(j['@context'])) },
   { id: 'sd.type', cat: 'SEO', sev: 'high', title: 'JSON-LD 声明 @type',
     rationale: '缺 @type 时实体类型不可判定。', source: 'Schema.org',
-    check: p => arr(p.jsonLd).length > 0 && arr(p.jsonLd).every(j => has(j['@type'])) },
+    check: p => arr(p.jsonLd).length > 0 && ((Array.isArray(p.schemaTypes) && p.schemaTypes.length > 0) || arr(p.jsonLd).every(j => has(j['@type']))) },
   { id: 'sd.product', cat: 'SEO', sev: 'med', title: '含 Product 结构化数据',
     rationale: '商品页结构化数据支撑价格/库存富媒体结果。', source: 'Google Merchant / Product',
     check: p => p.schemaTypes.some(t => /^product$/i.test(t)) },

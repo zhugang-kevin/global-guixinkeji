@@ -66,6 +66,7 @@ function seoInput(f) {
 }
 
 async function pushCollection(client, shopDomain, slug, f, html, warnings) {
+  const locale = languagePolicy.normalizeLocale(f.locale, 'en') || 'en';
   const handle = String(f.collection_handle || f.handle || '').trim().toLowerCase();
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle)) {
     return { ok: false, code: 'COLLECTION_HANDLE_REQUIRED', msg: '请填写 Shopify 已有集合的 handle（只能是小写英文、数字和连字符）；平台不会自动新建集合。' };
@@ -92,14 +93,16 @@ async function pushCollection(client, shopDomain, slug, f, html, warnings) {
   const shopName = (data.shop && data.shop.name) || 'Store';
   const title = seo.title || String(f.title || '').trim() || c.title || out.title || '';
   const description = seo.description || stripTags(html).slice(0, 300);
+  const collectionUrl = base + '/collections/' + encodeURIComponent(out.handle);
   const schema = {
     '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    '@id': base + '/collections/' + encodeURIComponent(out.handle) + '#webpage',
-    name: title,
-    description,
-    url: base + '/collections/' + encodeURIComponent(out.handle),
-    isPartOf: { '@type': 'WebSite', name: shopName, url: base + '/' }
+    '@graph': [
+      { '@type': 'CollectionPage', '@id': collectionUrl + '#webpage', name: title, description, url: collectionUrl, inLanguage: locale, isPartOf: { '@type': 'WebSite', name: shopName, url: base + '/' } },
+      { '@type': 'BreadcrumbList', '@id': collectionUrl + '#breadcrumb', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: base + '/' },
+        { '@type': 'ListItem', position: 2, name: out.title || title, item: collectionUrl }
+      ] }
+    ]
   };
   const fields = [{ ownerId: c.id, namespace: 'guixin_seo', key: 'structured_data', type: 'json', value: JSON.stringify(schema) }];
   const mf = await writeMetafields(client, fields);
@@ -269,8 +272,7 @@ async function createDraft(opts) {
   if (String(f.meta_description || '').trim()) seoFields.push({ ownerId: a.id, namespace: 'global', key: 'description_tag', type: 'single_line_text_field', value: String(f.meta_description).trim().slice(0, 200) });
   const base = String((blogsData.shop && blogsData.shop.primaryDomain && blogsData.shop.primaryDomain.url) || ('https://' + shopDomain)).replace(/\/+$/, '');
   const articleUrl = base + '/blogs/' + encodeURIComponent(blog.handle) + '/' + encodeURIComponent(a.handle);
-  const schema = {
-    '@context': 'https://schema.org',
+  const blogPost = {
     '@type': 'BlogPosting',
     '@id': articleUrl + '#article',
     headline: title,
@@ -279,9 +281,24 @@ async function createDraft(opts) {
     mainEntityOfPage: articleUrl,
     inLanguage: languagePolicy.getLanguage(locale)?.htmlLang || 'en',
     author: { '@type': 'Organization', name: shopName },
-    publisher: { '@type': 'Organization', name: shopName, url: base + '/' }
+    publisher: { '@type': 'Organization', name: shopName, url: base + '/' },
+    datePublished: new Date().toISOString(),
+    dateModified: new Date().toISOString(),
+    articleSection: blog.title || '',
+    isPartOf: { '@type': 'Blog', name: blog.title || 'Blog', url: base + '/blogs/' + encodeURIComponent(blog.handle) }
   };
-  if (tags.length) schema.keywords = tags.join(', ');
+  if (tags.length) blogPost.keywords = tags.join(', ');
+  const schema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      blogPost,
+      { '@type': 'BreadcrumbList', '@id': articleUrl + '#breadcrumb', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: base + '/' },
+        { '@type': 'ListItem', position: 2, name: blog.title || 'Blog', item: base + '/blogs/' + encodeURIComponent(blog.handle) },
+        { '@type': 'ListItem', position: 3, name: title, item: articleUrl }
+      ] }
+    ]
+  };
   seoFields.push({ ownerId: a.id, namespace: 'guixin_seo', key: 'structured_data', type: 'json', value: JSON.stringify(schema) });
   let seoWritten = false, structuredDataWritten = false;
   try {

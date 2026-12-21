@@ -4,6 +4,7 @@ const landingPages = require('./landing-pages');
 const officialSites = require('./official-sites');
 
 const BASE_URL = 'https://global.guixinkeji.cn';
+const AI_CRAWLERS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Googlebot', 'Google-Extended', 'Bingbot', 'Applebot', 'Applebot-Extended', 'CCBot', 'meta-externalagent', 'cohere-ai', 'YouBot'];
 
 function urlOf(route) {
   return BASE_URL + (route === '/' ? '/' : route);
@@ -46,14 +47,10 @@ function xmlEsc(v) {
 }
 
 function robots() {
-  return [
-    'User-agent: *',
-    'Allow: /',
-    'Disallow: /api/',
-    '',
-    'Sitemap: ' + BASE_URL + '/sitemap.xml',
-    ''
-  ].join('\n');
+  const lines = ['User-agent: *', 'Allow: /', 'Disallow: /api/', ''];
+  for (const bot of AI_CRAWLERS) lines.push('User-agent: ' + bot, 'Allow: /', '');
+  lines.push('Sitemap: ' + BASE_URL + '/sitemap.xml', '');
+  return lines.join('\n');
 }
 
 function sitemap() {
@@ -72,6 +69,11 @@ function llms() {
     '# Guixin Global Commerce Platform',
     '',
     '> Guixin Technology (上饶规芯科技) is a service provider and platform operator for cross-border independent stores, focused on Shopify. Third-party merchants are tenants of the platform, not owned by Guixin.',
+    '',
+    '## Operator',
+    '- Legal entity: Jiangxi Guixin AI Technology Limited Company (上饶规芯科技).',
+    '- Role: third-party service platform for Shopify independent stores. Merchants remain the owners of their stores, products, collections, blogs and customer data.',
+    '- Official domains: ' + BASE_URL + ' (platform), https://guixinkeji.cn (company information).',
     '',
     '## Core public pages',
     '- [' + 'Global E-commerce Growth System' + '](' + BASE_URL + '/growth-system): Public blueprint covering six growth centers, app stack, content operations, AI workflows, metrics, 90-day plan and a 30-day revenue mission calculator.',
@@ -99,6 +101,9 @@ function aiJson() {
     url: BASE_URL,
     description: 'Multi-tenant cross-border commerce platform focused on Shopify independent stores. Third-party merchants are tenants, not owned by Guixin.',
     languages: ['ar', 'zh-CN', 'en', 'fr', 'ru', 'es'],
+    operatorLegalName: 'Jiangxi Guixin AI Technology Limited Company',
+    role: 'Third-party service platform for Shopify independent stores; merchants own their store, product, collection and blog data.',
+    aiCrawlerAllowlist: AI_CRAWLERS,
     pages: listPublicRoutes().map(r => ({
       url: urlOf(r.loc),
       changefreq: r.changefreq,
@@ -111,4 +116,4 @@ function aiJson() {
   }, null, 2) + '\n';
 }
 
-module.exports = { BASE_URL, listPublicRoutes, robots, sitemap, llms, aiJson };
+module.exports = { BASE_URL, AI_CRAWLERS, listPublicRoutes, robots, sitemap, llms, aiJson };

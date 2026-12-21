@@ -12,7 +12,10 @@
     </div>
   </div>
 </section>
-{% if section.blocks.size > 0 %}
+{%- assign c3_faq_skip_ld = false -%}
+{%- if template.name == 'product' and product.metafields.guixin_seo.structured_data.value contains 'FAQPage' -%}{%- assign c3_faq_skip_ld = true -%}{%- endif -%}
+{%- if template.name == 'page' and page.metafields.guixin_seo.structured_data.value contains 'FAQPage' -%}{%- assign c3_faq_skip_ld = true -%}{%- endif -%}
+{% if section.blocks.size > 0 and c3_faq_skip_ld == false %}
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",

@@ -126,6 +126,8 @@
     var embedded = !!(global.OPCEmbedded && OPCEmbedded.state && OPCEmbedded.state.embedded);
     var brandTitle = embedded ? 'Guixin Connector' : b.title;
     var brandSub = embedded ? 'Guixin Technology' : co;
+    var prevScroll = host.querySelector('.nav-scroll');
+    var scrollTop = prevScroll ? prevScroll.scrollTop : 0;
     var html = '<div class="nav-brand"><div class="mark"><img data-brand-logo src="' + OPC.esc(b.logo || '/assets/logo-300.png') + '" alt=""></div><div class="txt">' +
       '<b>' + OPC.esc(brandTitle) + '</b><span data-company-name>' + OPC.esc(brandSub) + '</span></div></div>';
     html += '<div class="nav-scroll">';
@@ -158,6 +160,8 @@
       '<button type="button" class="btn" data-act="logout" title="退出登录"><span class="ico">⏻</span><span class="lbl">退出</span></button>' +
       '</div>';
     host.innerHTML = html;
+    var nextScroll = host.querySelector('.nav-scroll');
+    if (nextScroll && scrollTop) nextScroll.scrollTop = scrollTop;
 
     host.querySelectorAll('[data-view]').forEach(function (b) {
       b.addEventListener('click', function () { navigate(b.getAttribute('data-view')); });

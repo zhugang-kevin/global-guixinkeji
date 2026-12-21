@@ -5,19 +5,57 @@ const ADDRESS = 'Xinzhou District, Shangrao, Jiangxi 334000, China';
 const DEFAULT_EMAIL = 'cutetalkers@gmail.com';
 const email = () => String(process.env.APP_SUPPORT_EMAIL || process.env.SUPPORT_EMAIL || DEFAULT_EMAIL).trim();
 const UPDATED = 'December 20, 2026';
+const BASE_URL = 'https://global.guixinkeji.cn';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function layout(title, description, body) {
+function layout(title, description, body, path) {
+  const canonical = BASE_URL + (path || '/');
+  const fullTitle = title + ' · Guixin Connector';
+  const ld = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: COMPANY, url: BASE_URL + '/', description: 'Guixin Technology operates the Guixin Connector Shopify app and the Guixin Global Commerce Platform.', address: { '@type': 'PostalAddress', addressLocality: 'Shangrao', addressRegion: 'Jiangxi', postalCode: '334000', addressCountry: 'CN' }, email: email(), contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: email() } },
+      { '@type': 'WebSite', '@id': BASE_URL + '/#website', url: BASE_URL + '/', name: 'Guixin Connector / Guixin Global Commerce Platform', publisher: { '@id': BASE_URL + '/#organization' } },
+      { '@type': 'WebPage', '@id': canonical + '#webpage', url: canonical, name: fullTitle, description: description, inLanguage: 'en', isPartOf: { '@id': BASE_URL + '/#website' } },
+      { '@type': 'BreadcrumbList', itemListElement: [ { '@type': 'ListItem', position: 1, name: 'Guixin Connector', item: BASE_URL + '/' }, { '@type': 'ListItem', position: 2, name: title, item: canonical } ] }
+    ]
+  }).replace(/</g, '\\u003c');
+  let faqLd = '';
+  if (title === 'Support') {
+    const pairs = [];
+    const re = /<h3[^>]*>([\s\S]*?)<\/h3>\s*<p>([\s\S]*?)<\/p>/gi;
+    let m;
+    while ((m = re.exec(body))) {
+      const q = m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const a = m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (q && a && /\?$/.test(q)) pairs.push({ q, a });
+    }
+    if (pairs.length) faqLd = '<script type="application/ld+json">' + JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: pairs.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }).replace(/</g, '\\u003c') + '</script>';
+  }
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · Guixin Connector</title>
+<title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(description)}">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="${esc(COMPANY)}">
+<link rel="canonical" href="${esc(canonical)}">
+<link rel="alternate" hreflang="en" href="${esc(canonical)}">
+<link rel="alternate" hreflang="x-default" href="${esc(canonical)}">
+<meta property="og:title" content="${esc(fullTitle)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${esc(canonical)}">
+<meta property="og:site_name" content="Guixin Connector">
+<meta property="og:image" content="${BASE_URL}/assets/logo-300.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="${BASE_URL}/assets/logo-300.png">
+<script type="application/ld+json">${ld}</script>${faqLd}
 <style>
 :root{--bg:#070a18;--panel:#0f1530;--line:rgba(148,163,255,.18);--text:#eef2ff;--muted:#a8b3d6;--accent:#8be9ff;--violet:#8b5cf6}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
@@ -133,7 +171,7 @@ function privacy() {
 <p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${esc(email())}">${esc(email())}</a></p>
 <div class="notice">For Shopify merchants: you can also uninstall the App at any time from your Shopify admin. Uninstalling stops new data access and triggers Shopify's shop/redact process after the applicable waiting period.</div>
 </div>`;
-  return layout('Privacy Policy', 'Privacy Policy for the Guixin Connector Shopify app operated by ' + COMPANY + '.', body);
+  return layout('Privacy Policy', 'Privacy Policy for the Guixin Connector Shopify app operated by ' + COMPANY + '.', body, '/privacy');
 }
 
 function terms() {
@@ -195,7 +233,7 @@ function terms() {
 <h2>15. Contact</h2>
 <p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${esc(email())}">${esc(email())}</a></p>
 </div>`;
-  return layout('Terms of Service', 'Terms of Service for the Guixin Connector Shopify app provided by ' + COMPANY + '.', body);
+  return layout('Terms of Service', 'Terms of Service for the Guixin Connector Shopify app provided by ' + COMPANY + '.', body, '/terms');
 }
 
 function support() {
@@ -234,7 +272,7 @@ function support() {
 <h2>Contact</h2>
 <p>${esc(COMPANY)}<br>${esc(ADDRESS)}<br>Email: <a href="mailto:${esc(email())}">${esc(email())}</a></p>
 </div>`;
-  return layout('Support', 'Support and FAQ for the Guixin Connector Shopify app.', body);
+  return layout('Support', 'Support and FAQ for the Guixin Connector Shopify app.', body, '/support');
 }
 
 module.exports = { privacy, terms, support, COMPANY, get EMAIL() { return email(); } };

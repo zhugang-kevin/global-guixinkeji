@@ -8,6 +8,10 @@
     {% if blog.description != blank %}<p class="c3-page-sub">{{ blog.description | escape }}</p>{% endif %}
   </header>
   {% paginate blog.articles by section.settings.articles_per_page %}
+    {%- assign c3_blog_total = paginate.items -%}
+    {%- capture c3_blog_item_list -%}
+    [{% for article in blog.articles %}{"@type":"ListItem","position":{{ forloop.index }},"url":{{ shop.url | append: article.url | json }},"name":{{ article.title | json }}}{% unless forloop.last %},{% endunless %}{% endfor %}]
+    {%- endcapture -%}
     <div class="c3-grid c3-grid-{{ section.settings.columns }}">
       {% for article in blog.articles %}
         <article class="c3-article-card">
@@ -32,6 +36,11 @@
     </div>
     {% if paginate.pages > 1 %}<nav class="c3-pagination" aria-label="Pagination">{{ paginate | default_pagination }}</nav>{% endif %}
   {% endpaginate %}
+  {%- if c3_blog_total > 0 -%}
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"ItemList","@id":{{ shop.url | append: blog.url | append: '#itemlist' | json }},"name":{{ blog.title | json }},"numberOfItems":{{ c3_blog_total | json }},"itemListElement":{{ c3_blog_item_list }}}
+  </script>
+  {%- endif -%}
 </section>
 {% schema %}
 {

@@ -58,5 +58,18 @@ for (const tokenExtra of ['--c3-night', '.c3-hero-stats', '.c3-collection-layout
   ok(themeCss.includes(tokenExtra), '视觉系统包含 ' + tokenExtra);
 }
 ok(themeCss.includes('color-mix(in srgb, var(--c3-accent)') && !themeCss.includes('#0f766e'), '视觉系统使用可配置主色派生令牌并采用新版 Signal Grid 配色');
+const robotsTpl = fs.readFileSync(path.join(themeDir, 'templates/robots.txt.liquid'), 'utf8');
+ok(robotsTpl.includes('User-agent: GPTBot') && robotsTpl.includes('User-agent: ClaudeBot') && robotsTpl.includes('User-agent: PerplexityBot') && robotsTpl.includes('User-agent: OAI-SearchBot') && robotsTpl.includes('User-agent: CCBot') && robotsTpl.includes('Sitemap: {{ shop.url }}/sitemap.xml'), 'robots 模板允许主流 AI 爬虫并声明 sitemap');
+ok(layout.includes('max-image-preview:large') && layout.includes('og:image') && layout.includes('twitter:card') && layout.includes('hreflang="x-default"') && layout.includes('og:locale:alternate'), 'Layout 具备 robots/og:image/Twitter/hreflang 元信息');
+ok(prod.includes('"keywords"') && prod.includes('"category"') && prod.includes('BreadcrumbList'), '商品页结构化数据含关键词、分类与面包屑');
+const colSnippet = fs.readFileSync(path.join(themeDir, 'snippets/structured-data-collection.liquid'), 'utf8');
+const artSnippet = fs.readFileSync(path.join(themeDir, 'snippets/structured-data-article.liquid'), 'utf8');
+const blogSnippet = fs.readFileSync(path.join(themeDir, 'snippets/structured-data-blog.liquid'), 'utf8');
+const globalSnippet = fs.readFileSync(path.join(themeDir, 'snippets/structured-data-global.liquid'), 'utf8');
+ok(colSnippet.includes('BreadcrumbList') && colSnippet.includes('inLanguage'), '集合结构化数据含面包屑与语言');
+ok(artSnippet.includes('isPartOf') && artSnippet.includes('datePublished') && artSnippet.includes('BreadcrumbList'), '文章结构化数据含所属博客、发布时间与面包屑');
+ok(blogSnippet.includes('BreadcrumbList') && globalSnippet.includes('contactPoint') && globalSnippet.includes('sameAs') && globalSnippet.includes('SearchAction'), '博客/全局结构化数据含面包屑、联系点、同源标识与站内搜索');
+ok(collSrcExtra.includes('ItemList') && fs.readFileSync(path.join(themeDir, 'sections/main-blog.liquid'), 'utf8').includes('ItemList'), '集合与博客列表输出 ItemList 结构化数据');
+ok(faq.includes('c3_faq_skip_ld') && faq.includes('guixin_seo.structured_data.value contains'), 'FAQ 区块避免与已写入的 FAQPage 结构化数据重复');
 console.log('\n======== 结果：PASS ' + pass + ' / FAIL ' + fail + ' ========');
 process.exit(fail ? 1 : 0);

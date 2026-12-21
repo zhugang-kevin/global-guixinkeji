@@ -550,7 +550,13 @@ function createCdp(wsUrl) {
       }
       const ppCard = await evaluate(`(()=>{
         const c=document.getElementById('pp_verify_card'), b=document.querySelector('[data-act="act.pp.accountConfig"]');
-        return { card:!!c, btn:!!b, status:(document.getElementById('pp_account_status')||{}).textContent||'' };
+        const content=document.getElementById('content');
+        const active=document.querySelector('.nav-item.active');
+        return { card:!!c, btn:!!b, status:(document.getElementById('pp_account_status')||{}).textContent||'',
+          active: active ? active.getAttribute('data-view') : '', heading: (document.querySelector('#content h1')||{}).textContent||'',
+          login: !!(document.getElementById('auth') && getComputedStyle(document.getElementById('auth')).display!=='none'),
+          modal: !!document.querySelector('.modal-back'),
+          body: ((content&&content.textContent)||'').replace(/\s+/g,' ').trim().slice(0,120) };
       })()`);
       ok('商家收款页真实渲染 PingPong 开放平台凭证卡片、脱敏状态与配置入口',
         ppCard.card && ppCard.btn && /PingPong 开放平台凭证/.test(ppCard.status),

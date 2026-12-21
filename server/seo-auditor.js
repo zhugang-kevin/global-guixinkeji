@@ -201,15 +201,15 @@ function extractMeta(html) {
   const flatten = (v, out) => {
     out = out || [];
     if (Array.isArray(v)) v.forEach(x => flatten(x, out));
-    else if (v && typeof v === 'object') { out.push(v); Object.keys(v).forEach(k => { if (k[0] !== '@') flatten(v[k], out); }); }
+    else if (v && typeof v === 'object') { out.push(v); Object.keys(v).forEach(k => { if (k === '@graph' || k[0] !== '@') flatten(v[k], out); }); }
     return out;
   };
   const nodes = flatten(jsonLd);
   const schemaTypes = [];
   for (const j of nodes) if (j['@type']) [].concat(j['@type']).forEach(t => schemaTypes.push(String(t)));
   const typeIs = (re) => schemaTypes.some(t => re.test(t));
-  const orgSchema = jsonLd.some(j => /organization|localbusiness|ngo/i.test((j['@type'] || '').toString()) && (j.address || j.location));
-  const faqSchema = jsonLd.some(j => /faqpage|qapage/i.test((j['@type'] || '').toString()));
+  const orgSchema = nodes.some(j => /organization|localbusiness|ngo/i.test(String(j['@type'] || '')) && (j.address || j.location));
+  const faqSchema = nodes.some(j => /faqpage|qapage/i.test(String(j['@type'] || '')));
   const orgNodes = nodes.filter(j => /organization|localbusiness/i.test((j['@type'] || '').toString()));
   const orgHasIdentity = orgNodes.some(j => has(j.url) && has(j.logo));
   const orgHasName = orgNodes.some(j => has(j.name));
@@ -236,9 +236,9 @@ function extractMeta(html) {
   const authorSameAs = nodes.some(j => /person/i.test(String(j['@type'] || '')) && (has(j.sameAs) || has(j.url)));
   // FAQ 内容真实性
   const faqPairs = [];
-  for (const j of jsonLd) {
-    const ents = (j.mainEntity || (j['@graph'] || []));
-    for (const q of [].concat(ents)) {
+  for (const j of nodes) {
+    if (!/faqpage|qapage/i.test(String(j['@type'] || ''))) continue;
+    for (const q of [].concat(j.mainEntity || [])) {
       if (q && q['@type'] && /question/i.test(String(q['@type'])))
         faqPairs.push({ q: String(q.name || ''), a: String((q.acceptedAnswer || {}).text || '') });
     }

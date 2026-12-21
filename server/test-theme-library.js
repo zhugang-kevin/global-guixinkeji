@@ -71,6 +71,12 @@ try {
     const prodTpl = json(path.join(root, 'templates/product.json'));
     ok(Object.values(collTpl.sections).some(s => s.type === 'collection-grid') && Object.keys(collTpl.sections).length >= 2, pkg.name + '：集合模板包含可编辑主区块和可增删内容区块');
     ok(Object.values(prodTpl.sections).some(s => s.type === 'product-specs') && Object.values(prodTpl.sections).some(s => s.type === 'faq-accordion'), pkg.name + '：商品模板包含商品主区块与 FAQ 可编辑区块');
+    const layoutTpl = fs.readFileSync(path.join(root, 'layout/theme.liquid'), 'utf8');
+    const robotsTpl = fs.existsSync(path.join(root, 'templates/robots.txt.liquid')) ? fs.readFileSync(path.join(root, 'templates/robots.txt.liquid'), 'utf8') : '';
+    const productLd = fs.readFileSync(path.join(root, 'sections/product-specs.liquid'), 'utf8');
+    ok(layoutTpl.includes('og:image') && layoutTpl.includes('hreflang="x-default"') && robotsTpl.includes('User-agent: GPTBot') && robotsTpl.includes('User-agent: ClaudeBot'), pkg.name + '：含 og:image/hreflang 与 AI 爬虫 robots 模板');
+    ok(productLd.includes('BreadcrumbList') && productLd.includes('"keywords"') && ids.includes('social_x'), pkg.name + '：商品页含关键词/面包屑与社交资料设置');
+
   }
 
   section('C. UI/UX 增值服务选择（建店交付项目）');

@@ -1,3 +1,11 @@
+{%- capture c3_locale_codes -%}{%- for locale in shop.published_locales -%}{{ locale.iso_code | json }}{% unless forloop.last %},{% endunless %}{%- endfor -%}{%- endcapture -%}
+{%- capture c3_org_sameas -%}
+{%- if settings.social_x != blank -%}{{ settings.social_x | json }}{%- endif -%}
+{%- if settings.social_instagram != blank -%}{%- if settings.social_x != blank -%},{%- endif -%}{{ settings.social_instagram | json }}{%- endif -%}
+{%- if settings.social_youtube != blank -%}{%- if settings.social_x != blank or settings.social_instagram != blank -%},{%- endif -%}{{ settings.social_youtube | json }}{%- endif -%}
+{%- if settings.social_linkedin != blank -%}{%- if settings.social_x != blank or settings.social_instagram != blank or settings.social_youtube != blank -%},{%- endif -%}{{ settings.social_linkedin | json }}{%- endif -%}
+{%- if settings.social_facebook != blank -%}{%- if settings.social_x != blank or settings.social_instagram != blank or settings.social_youtube != blank or settings.social_linkedin != blank -%},{%- endif -%}{{ settings.social_facebook | json }}{%- endif -%}
+{%- endcapture -%}
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -8,14 +16,23 @@
       "name": {{ shop.name | json }},
       "url": {{ shop.url | json }},
       "description": {{ shop.description | default: '' | json }}{% if settings.brand_logo != blank %},
-      "logo": {{ settings.brand_logo | image_url: width: 512 | prepend: 'https:' | json }}{% endif %}
+      "logo": {{ settings.brand_logo | image_url: width: 512 | prepend: 'https:' | json }}{% endif %}{% if shop.email != blank %},
+      "contactPoint": { "@type": "ContactPoint", "contactType": "customer support", "email": {{ shop.email | json }}, "availableLanguage": [{{ c3_locale_codes }}] }{% endif %}{% if settings.org_address_country != blank or settings.org_address_locality != blank or settings.org_street != blank %},
+      "address": { "@type": "PostalAddress"{% if settings.org_street != blank %}, "streetAddress": {{ settings.org_street | json }}{% endif %}{% if settings.org_address_locality != blank %}, "addressLocality": {{ settings.org_address_locality | json }}{% endif %}{% if settings.org_address_region != blank %}, "addressRegion": {{ settings.org_address_region | json }}{% endif %}{% if settings.org_postal_code != blank %}, "postalCode": {{ settings.org_postal_code | json }}{% endif %}{% if settings.org_address_country != blank %}, "addressCountry": {{ settings.org_address_country | json }}{% endif %} }{% endif %}{% if c3_org_sameas != blank %},
+      "sameAs": [{{ c3_org_sameas }}]{% endif %}
     },
     {
       "@type": "WebSite",
       "@id": {{ shop.url | append: '/#website' | json }},
       "name": {{ shop.name | json }},
       "url": {{ shop.url | json }},
-      "publisher": { "@id": {{ shop.url | append: '/#organization' | json }} }
+      "inLanguage": {{ request.locale.iso_code | default: 'en' | json }},
+      "publisher": { "@id": {{ shop.url | append: '/#organization' | json }} },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": {{ shop.url | append: routes.search_url | append: '?q={search_term_string}' | json }},
+        "query-input": "required name=search_term_string"
+      }
     }
   ]
 }

@@ -20,7 +20,22 @@ function buildProductSchema(listing, opts) {
     image: Array.isArray(L.shopifyImages) ? L.shopifyImages.map(x => x && x.url).filter(Boolean) : undefined
   };
   if (url) schema.url = url;
+  const brand = String(L.brand || (L.facts && L.facts.brand) || L.vendor || o.brand || '').trim();
+  if (brand) schema.brand = { '@type': 'Brand', name: brand };
   if (L.material) schema.material = String(L.material);
+  const tags = Array.isArray(L.tags) ? L.tags.map(x => String(x).trim()).filter(Boolean) : (typeof L.keywords === 'string' ? [L.keywords.trim()].filter(Boolean) : []);
+  if (tags.length) schema.keywords = tags.join(', ');
+  const props = [];
+  const facts = L.facts && typeof L.facts === 'object' ? L.facts : {};
+  const measurements = String(L.size || L.measurements || facts.size || facts.measurements || '').trim();
+  if (measurements) props.push({ '@type': 'PropertyValue', name: 'Measurements', value: measurements });
+  const craft = String(L.craft || facts.craft || '').trim();
+  if (craft) props.push({ '@type': 'PropertyValue', name: 'Production method', value: craft });
+  const use = String(L.use || facts.use || '').trim();
+  if (use) props.push({ '@type': 'PropertyValue', name: 'Use', value: use });
+  const origin = String(facts.origin || facts.countryOfOrigin || L.origin || '').trim();
+  if (origin) props.push({ '@type': 'PropertyValue', name: 'Origin', value: origin });
+  if (props.length) schema.additionalProperty = props;
   const price = L.priceUsd !== undefined && L.priceUsd !== null && L.priceUsd !== '' ? Number(L.priceUsd) : (L.price !== undefined && L.price !== null && L.price !== '' ? Number(L.price) : null);
   if (price !== null && Number.isFinite(price) && price >= 0) {
     schema.offers = {

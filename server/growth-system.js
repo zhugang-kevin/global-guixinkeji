@@ -172,7 +172,12 @@ function render() {
   ];
   const faqHtml = faq.map((x, i) => `<details${i === 0 ? ' open' : ''}><summary>${esc(x[0])}</summary><p>${esc(x[1])}</p></details>`).join('');
   const faqLd = JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((x) => ({ '@type': 'Question', name: x[0], acceptedAnswer: { '@type': 'Answer', text: x[1] } })) }).replace(/</g, '\\u003c');
-  const pageLd = JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebPage', name: '全球电商增长系统', description: '面向 Shopify 独立站与跨境商家的全球电商增长系统：六大增长中心、APP 选型、内容知识中心、AI 自动化工作流、增长数据面板与 90 天建设计划。', url: BASE_URL + '/growth-system', inLanguage: 'zh-CN' }).replace(/</g, '\\u003c');
+  const pageLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+    { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: '上饶规芯科技（Guixin Technology）', url: BASE_URL + '/', logo: BASE_URL + '/assets/logo-300.png', description: '面向 Shopify 独立站的第三方跨境电商服务平台，提供商品与内容、SEO/GEO/AEO、物流、收款与 9610 报关服务。', address: { '@type': 'PostalAddress', addressLocality: '上饶', addressRegion: '江西', postalCode: '334000', addressCountry: 'CN' } },
+    { '@type': 'WebSite', '@id': BASE_URL + '/#website', url: BASE_URL + '/', name: '规芯科技全球跨境电商平台', publisher: { '@id': BASE_URL + '/#organization' } },
+    { '@type': 'WebPage', '@id': BASE_URL + '/growth-system#webpage', name: '全球电商增长系统', description: '面向 Shopify 独立站与跨境商家的全球电商增长系统：六大增长中心、APP 选型、内容知识中心、AI 自动化工作流、增长数据面板与 90 天建设计划。', url: BASE_URL + '/growth-system', inLanguage: 'zh-CN', isPartOf: { '@id': BASE_URL + '/#website' }, about: { '@id': BASE_URL + '/#organization' } },
+    { '@type': 'BreadcrumbList', itemListElement: [ { '@type': 'ListItem', position: 1, name: '首页', item: BASE_URL + '/' }, { '@type': 'ListItem', position: 2, name: '全球电商增长系统', item: BASE_URL + '/growth-system' } ] }
+  ] }).replace(/</g, '\\u003c');
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -183,10 +188,16 @@ function render() {
 <meta name="description" content="全球电商增长系统：六大增长中心、Shopify APP 选型、Global Product Knowledge Hub、AI 自动化工作流、Global Growth Dashboard 与 90 天建设计划，面向 3C 电子与智能设备配件等独立站商家。">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="${BASE_URL}/growth-system">
+<link rel="alternate" hreflang="zh-CN" href="${BASE_URL}/growth-system">
+<link rel="alternate" hreflang="x-default" href="${BASE_URL}/growth-system">
+<meta name="author" content="上饶规芯科技（Guixin Technology）">
 <meta property="og:type" content="website">
 <meta property="og:title" content="全球电商增长系统 · 规芯科技公共服务平台">
 <meta property="og:description" content="Shopify 是交易中心，APP 是专业工具，自主开发的 AI 自动化系统负责把所有工具连接起来。">
 <meta property="og:url" content="${BASE_URL}/growth-system">
+<meta property="og:image" content="${BASE_URL}/assets/logo-300.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="${BASE_URL}/assets/logo-300.png">
 <script type="application/ld+json">${pageLd}</script>
 <script type="application/ld+json">${faqLd}</script>
 <style>

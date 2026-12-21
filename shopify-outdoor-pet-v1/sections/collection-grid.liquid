@@ -70,6 +70,9 @@
         </div>
         {%- endif -%}
         {% paginate collection.products by section.settings.products_per_page %}
+          {%- capture c3_collection_item_list -%}
+          [{% for product in collection.products %}{"@type":"ListItem","position":{{ forloop.index }},"url":{{ shop.url | append: product.url | json }},"name":{{ product.title | json }}}{% unless forloop.last %},{% endunless %}{% endfor %}]
+          {%- endcapture -%}
           <div class="c3-grid c3-grid-{{ section.settings.columns }}">
             {% for product in collection.products %}
               {% render 'product-card', product: product,
@@ -92,6 +95,11 @@
         {% endpaginate %}
       </div>
     </form>
+    {%- if collection.products_count > 0 -%}
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"ItemList","@id":{{ shop.url | append: collection.url | append: '#itemlist' | json }},"name":{{ collection.title | json }},"numberOfItems":{{ collection.products_count | json }},"itemListElement":{{ c3_collection_item_list }}}
+    </script>
+    {%- endif -%}
   </div>
 </section>
 {% schema %}

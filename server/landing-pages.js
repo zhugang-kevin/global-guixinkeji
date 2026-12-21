@@ -211,7 +211,16 @@ function renderGallery() {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>多行业 Landing Page 模板库 · 规芯科技</title>
 <meta name="description" content="规芯科技多行业高端落地页模板库：更换图片、标题与联系方式即可生成行业独立站落地页。">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="规芯科技">
 <link rel="canonical" href="${BASE_URL}/lp">
+<link rel="alternate" hreflang="zh-CN" href="${BASE_URL}/lp">
+<link rel="alternate" hreflang="x-default" href="${BASE_URL}/lp">
+<meta property="og:title" content="多行业 Landing Page 模板库 · 规芯科技"><meta property="og:description" content="规芯科技多行业高端落地页模板库：更换图片、标题与联系方式即可生成行业独立站落地页。"><meta property="og:type" content="website"><meta property="og:url" content="${BASE_URL}/lp"><meta property="og:image" content="${BASE_URL}/assets/logo-300.png"><meta name="twitter:card" content="summary">
+<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+  { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: '规芯科技', url: BASE_URL + '/', description: '面向 Shopify 独立站的第三方跨境电商服务平台。' },
+  { '@type': 'CollectionPage', '@id': BASE_URL + '/lp#webpage', url: BASE_URL + '/lp', name: '多行业 Landing Page 模板库', description: '规芯科技多行业高端落地页模板库。', isPartOf: { '@id': BASE_URL + '/#website' } }
+] }).replace(/</g, '\\u003c')}</script>
 <style>${CSS}</style></head>
 <body class="layout-tech" style="${themeVars(palette)}">
 <header class="lp-nav"><div class="lp-wrap lp-nav-inner"><a class="lp-brand" href="/lp"><span class="lp-mark">规</span>规芯模板库</a>
@@ -282,18 +291,32 @@ function renderTemplate(t, opts) {
   const brandHref = o.homeHref || ('/lp/' + esc(t.slug));
   const orgUrl = o.origin || BASE_URL;
   const faqLd = (t.faqs && t.faqs.length) ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: t.faqs.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }).replace(/</g, '\\u003c')}</script>` : '';
-  const orgLd = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Organization', name: brand.name || '规芯科技', url: orgUrl, description: seo.description || '' }).replace(/</g, '\\u003c')}</script>`;
+  const orgLd = `<script type="application/ld+json">${JSON.stringify(Object.assign({ '@context': 'https://schema.org', '@type': 'Organization', name: brand.name || '规芯科技', url: orgUrl, description: seo.description || '' }, o.merchant ? {} : { logo: BASE_URL + '/assets/logo-300.png', address: { '@type': 'PostalAddress', addressLocality: '上饶', addressRegion: '江西', postalCode: '334000', addressCountry: 'CN' } })).replace(/</g, '\\u003c')}</script>`;
   const pageLang = t.lang || 'zh-CN';
+  const pageLd = `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebPage', '@id': canonical + '#webpage', url: canonical, name: seo.title || t.name, description: seo.description || '', inLanguage: pageLang, isPartOf: { '@type': 'WebSite', url: orgUrl + '/' }, about: { '@type': 'Organization', name: brand.name || '规芯科技', url: orgUrl } },
+      { '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: brand.name || '规芯科技', item: orgUrl + '/' },
+        { '@type': 'ListItem', position: 2, name: seo.title || t.name, item: canonical }
+      ] }
+    ]
+  }).replace(/</g, '\\u003c')}</script>`;
   const pageDir = /^(ar|fa|he|ur)(-|$)/i.test(pageLang) ? 'rtl' : 'ltr';
   const navHtml = (t.nav || []).map(x => `<a href="${esc(safeUrl(x.href))}">${esc(x.label)}</a>`).join('');
   return `<!doctype html><html lang="${esc(pageLang)}" dir="${pageDir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(seo.title || t.name)}</title>
 <meta name="description" content="${esc(seo.description || '')}">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="${esc(o.merchant ? (brand.name || 'Merchant') : (brand.name || '规芯科技'))}">
 <link rel="canonical" href="${canonical}">
-<meta property="og:title" content="${esc(seo.title || t.name)}"><meta property="og:description" content="${esc(seo.description || '')}"><meta property="og:type" content="website"><meta property="og:url" content="${canonical}">
-${hero.image ? '<meta property="og:image" content="' + esc(new URL(safeUrl(hero.image), BASE_URL).href) + '">' : ''}
-<meta name="twitter:card" content="${hero.image ? 'summary_large_image' : 'summary'}"><meta name="theme-color" content="${esc(p.bg || '#070b16')}">
-${orgLd}${faqLd}
+<link rel="alternate" hreflang="${esc(pageLang)}" href="${canonical}">
+<link rel="alternate" hreflang="x-default" href="${canonical}">
+<meta property="og:title" content="${esc(seo.title || t.name)}"><meta property="og:description" content="${esc(seo.description || '')}"><meta property="og:type" content="website"><meta property="og:url" content="${canonical}"><meta property="og:site_name" content="${esc(brand.name || '规芯科技')}">
+${hero.image || !o.merchant ? '<meta property="og:image" content="' + esc(hero.image ? new URL(safeUrl(hero.image), BASE_URL).href : BASE_URL + '/assets/logo-300.png') + '">' : ''}
+<meta name="twitter:card" content="${hero.image || !o.merchant ? 'summary_large_image' : 'summary'}"><meta name="twitter:title" content="${esc(seo.title || t.name)}"><meta name="twitter:description" content="${esc(seo.description || '')}"><meta name="theme-color" content="${esc(p.bg || '#070b16')}">
+${orgLd}${pageLd}${faqLd}
 <style>${CSS}</style></head>
 <body class="layout-${layout}" style="${themeVars(p)}">
 <a class="lp-skip" href="#lp-main">Skip to content</a>

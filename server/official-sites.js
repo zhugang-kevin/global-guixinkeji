@@ -220,11 +220,28 @@ function footer(site) {
 function pageShell(site, pageKey, title, description, bodyHtml) {
   const br = site.brand || {};
   const canonical = BASE_URL + pageUrl(site, pageKey);
-  const ld = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Organization', name: br.name || site.name, url: canonical, description: site.seo && site.seo.description }).replace(/</g, '\\u003c')}</script>`;
+  const orgUrl = BASE_URL + basePath(site);
+  const orgName = br.name || site.name;
+  const lang = site.lang || 'zh-CN';
+  const pageType = pageKey === 'products' ? 'CollectionPage' : (pageKey === 'contact' ? 'ContactPage' : (pageKey === 'news' ? 'Blog' : (pageKey === 'manufacturing' ? 'AboutPage' : 'WebPage')));
+  const ogImage = site.hero && site.hero.image ? new URL(safeUrl(site.hero.image), BASE_URL).href : '';
+  const ld = `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'Organization', '@id': orgUrl + '#organization', name: orgName, url: orgUrl, description: (site.seo && site.seo.description) || description, inLanguage: lang },
+      { '@type': 'WebSite', '@id': orgUrl + '#website', name: orgName, url: orgUrl, inLanguage: lang, publisher: { '@id': orgUrl + '#organization' } },
+      { '@type': pageType, '@id': canonical + '#webpage', url: canonical, name: title, description, inLanguage: lang, isPartOf: { '@id': orgUrl + '#website' }, about: { '@id': orgUrl + '#organization' } },
+      { '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: orgUrl },
+        { '@type': 'ListItem', position: 2, name: labelOf(site, pageKey), item: canonical }
+      ] }
+    ]
+  }).replace(/</g, '\\u003c')}</script>`;
   const js = `<script>(function(){var b=document.getElementById('osBurger'),n=document.getElementById('osNav');if(b&&n){b.addEventListener('click',function(){n.classList.toggle('open');});}})();</script>`;
-  return `<!doctype html><html lang="${esc(site.lang || 'zh-CN')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${canonical}">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${canonical}"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="${esc((site.palette || {}).bg || '#0a0c10')}">
+  return `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="${esc(orgName)}"><link rel="canonical" href="${canonical}">
+<link rel="alternate" hreflang="${esc(lang)}" href="${canonical}"><link rel="alternate" hreflang="x-default" href="${canonical}">
+<meta property="og:site_name" content="${esc(orgName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="${pageKey === 'news' ? 'article' : 'website'}"><meta property="og:url" content="${canonical}"><meta name="twitter:card" content="${ogImage ? 'summary_large_image' : 'summary'}"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}">${ogImage ? `<meta property="og:image" content="${esc(ogImage)}"><meta name="twitter:image" content="${esc(ogImage)}">` : ''}<meta name="theme-color" content="${esc((site.palette || {}).bg || '#0a0c10')}">
 ${ld}<style>${CSS}</style></head><body style="${themeVars(site)}">${header(site, pageKey)}<main>${bodyHtml}</main>${footer(site)}${js}</body></html>`;
 }
 
@@ -255,8 +272,14 @@ function renderHome(site) {
 function renderProducts(site) {
   const list = (site.products || []).map(p => `<article class="os-prod" id="${esc(p.sku)}"><div class="os-prod-media"><img src="${esc(safeUrl(p.image))}" alt="${esc(p.imageAlt || p.title)}" loading="lazy"></div><div class="os-prod-body"><small>${esc(p.series || '')}</small><h2>${esc(p.title)}</h2><p>${esc(p.desc)}</p><div class="os-prod-foot"><span>${esc(p.spec || '')}</span><a href="${esc(safeUrl(p.shopUrl, (site.brand || {}).shopUrl || '#'))}" target="_blank" rel="noopener">在商城查看 →</a></div></div></article>`).join('');
   const seriesNav = (site.series || []).map(s => `<span class="os-chip" id="${esc(s.key)}">${esc(s.title)}</span>`).join('');
+  const productList = (site.products || []).map((p, i) => ({
+    '@type': 'ListItem', position: i + 1, name: p.title,
+    url: safeUrl(p.shopUrl, BASE_URL + basePath(site) + '/products#' + encodeURIComponent(String(p.sku || ''))),
+    description: p.desc || ''
+  }));
+  const productLd = productList.length ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', '@id': BASE_URL + pageUrl(site, 'products') + '#itemlist', name: (site.brand || {}).name || site.name, numberOfItems: productList.length, itemListElement: productList }).replace(/</g, '\\u003c')}</script>` : '';
   const body = `<section class="os-page-hero"><div class="os-wrap"><span class="os-kicker">PRODUCTS</span><h1>Product series and models.</h1><p>Use this official site to explore positioning, specifications and materials. Orders, payment, shipping and after-sales are handled by the separate Shopify store — click “View in store” on any model to continue.</p><div class="os-filter">${seriesNav}</div></div></section>
-<section class="os-sec"><div class="os-wrap"><div class="os-prod-grid">${list}</div></div></section>`;
+<section class="os-sec"><div class="os-wrap"><div class="os-prod-grid">${list}</div></div></section>${productLd}`;
   return pageShell(site, 'products', 'Products | ' + ((site.brand || {}).name || site.name), site.productsSeo || 'Explore phone data cables: 240W fast charging, digital display, USB4 and travel-ready designs.', body);
 }
 
@@ -330,7 +353,16 @@ function renderGallery() {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>品牌官网模板库 · 规芯科技</title>
 <meta name="description" content="规芯科技品牌官网模板库：多页品牌官网模板示例，商品购买链接跳转商家 Shopify 店铺。">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="规芯科技">
 <link rel="canonical" href="${BASE_URL}/site">
+<link rel="alternate" hreflang="zh-CN" href="${BASE_URL}/site">
+<link rel="alternate" hreflang="x-default" href="${BASE_URL}/site">
+<meta property="og:title" content="品牌官网模板库 · 规芯科技"><meta property="og:description" content="规芯科技品牌官网模板库：多页品牌官网模板示例，商品购买链接跳转商家 Shopify 店铺。"><meta property="og:type" content="website"><meta property="og:url" content="${BASE_URL}/site"><meta property="og:image" content="${BASE_URL}/assets/logo-300.png"><meta name="twitter:card" content="summary">
+<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+  { '@type': 'Organization', '@id': BASE_URL + '/#organization', name: '规芯科技', url: BASE_URL + '/', description: '面向 Shopify 独立站的第三方跨境电商服务平台。' },
+  { '@type': 'CollectionPage', '@id': BASE_URL + '/site#webpage', url: BASE_URL + '/site', name: '品牌官网模板库', description: '规芯科技品牌官网模板库。', isPartOf: { '@id': BASE_URL + '/#website' } }
+] }).replace(/</g, '\\u003c')}</script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#080b10;color:#eef2f6;font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
 a{color:inherit;text-decoration:none}.osg-wrap{width:min(1180px,100% - 32px);margin:0 auto}.osg-head{padding:56px 0 26px}.osg-kicker{font:700 12px/1 ui-monospace,monospace;letter-spacing:.14em;color:#d7b36a;text-transform:uppercase}.osg-head h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:14px 0 12px}.osg-head p{color:#9aa6b2;max-width:720px}.osg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding-bottom:60px}

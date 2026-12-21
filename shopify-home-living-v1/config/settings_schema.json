@@ -46,6 +46,56 @@
         "label": "Brand logo"
       },
       {
+        "type": "url",
+        "id": "social_x",
+        "label": "X / Twitter URL（可空）"
+      },
+      {
+        "type": "url",
+        "id": "social_instagram",
+        "label": "Instagram URL（可空）"
+      },
+      {
+        "type": "url",
+        "id": "social_youtube",
+        "label": "YouTube URL（可空）"
+      },
+      {
+        "type": "url",
+        "id": "social_linkedin",
+        "label": "LinkedIn URL（可空）"
+      },
+      {
+        "type": "url",
+        "id": "social_facebook",
+        "label": "Facebook URL（可空）"
+      },
+      {
+        "type": "text",
+        "id": "org_street",
+        "label": "公司街道地址（可空，用于 Organization 结构化数据）"
+      },
+      {
+        "type": "text",
+        "id": "org_address_locality",
+        "label": "公司城市（可空）"
+      },
+      {
+        "type": "text",
+        "id": "org_address_region",
+        "label": "公司省/州（可空）"
+      },
+      {
+        "type": "text",
+        "id": "org_postal_code",
+        "label": "公司邮编（可空）"
+      },
+      {
+        "type": "text",
+        "id": "org_address_country",
+        "label": "公司国家二字码（可空，例如 CN）"
+      },
+      {
         "type": "textarea",
         "id": "footer_text",
         "label": "Footer text",
