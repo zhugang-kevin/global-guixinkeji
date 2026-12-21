@@ -275,3 +275,15 @@
 - **Copilot / ChatGPT**：
   - `https://copilot.com/chat?...` 未登录请求 302 跳转 `/login?...`；浏览器已打开 Copilot 与 ChatGPT 标签，但桌面锁屏无法操作；未读取或改写任何会话内容，不把聊天工具页当作产品事实来源。
 - **需要用户解锁桌面后继续的核验**：解锁 Windows 桌面并确认 Qoder Browser Connector 恢复后，可继续在真实浏览器中核对 Google Search Console 的索引/抓取/核心网页指标、PingPong 的 KYC/消息/智+权益、云途个人中心应用权限与 IP 白名单、以及 Shopify Partner 重新提交审核状态；这些登录态证据不能在锁屏状态下伪造或推断。 
+
+### 14. 第三方服务平台统一接入中心与全服务接入流程（2026-12-21）
+
+- **定位纠偏（用户再次明确并已记录长期项目规则）**：规芯是第三方服务平台/服务商，不是商家；必须帮助入驻商家把平台提供的全部服务接入同一平台，不能单方向修补或让商家自行猜测，也不能把未配置、待官方审核或缺资质能力说成已接通。
+- **新增统一接入中心**：
+  - 后端 `server/integration-center.js` + `GET /api/services/integration-center`（登录后按角色读取；未登录 401）：聚合 10 项服务真实状态、负责方（平台统一/商家自助/外部审批）、接入步骤、外部条件与下一步入口；不返回任何密钥/令牌/私钥。
+  - 覆盖服务：`theme_library`（6 个行业主题与页面定制）、`design_service`（UI/UX 增值服务）、`shopify`（店铺与 Guixin Connector）、`ai_content`（内容工场/落地页/分发与商家自有模型 Key）、`logistics_yunexpress`（平台级共享云途通道）、`pingpong_open_platform`、`pingpong_terminal`、`pingpong_sftp`、`customs_9610`、`identity_portal`。
+  - GLOBAL「仪表盘」新增「服务接入中心」卡片：显示接入概览（已可用/待配置待验证/待官方审核资质），每项服务列出当前状态、平台统一或商家自助、外部条件、接入步骤和跳转按钮；商家不会被引导到平台专属页面（如 console），平台负责人看到平台级配置入口。
+  - 新增文档 `docs/runbooks/service-integration-center.md`：商家接入顺序（选主题与 UI/UX → 连接 Shopify → 配置门户与模型 Key → 配置 PingPong 与对账 → 使用云途 → 9610 资质/网关或兜底 → 持续复盘）与真实性边界。
+- **验证结果**：`server/test-integration-center.js` **20 / 0**（角色权限、10 项服务覆盖、状态随真实配置变化、零密钥泄露）；`test-frontend-integration.js` **96 / 0**（发现并修复商家仪表盘误引导到 console 平台页问题）；`test-new-views-ui.js` **7 / 0**；`test-branch-exhaustion.js` **253 / 0**（280 条路由 × 1597 声明分支）；`test-ux-language.js` **18 / 0**；完整 `npm test` 退出码 **0**；真实 Chrome `verify-browser.js` **73 / 0**。
+- **生产部署**：提交 `8906b1f` 已推送；备份 `deploy-backups/pre-integration-center-20261221091201-existing.tgz`；10 个文件生产 SHA-256 全部一致（`HASH_OK=10`）；`guixin-global` active，公网 `/health` 200，资源版本 `views.js?v=20261220integration1`；未登录访问 `/api/services/integration-center` 返回 401。
+- **交叉验证补充**：云途生产通道已由 platform-cross-verify 修正 sourceKey 并通过官方验证（详见第 13 节，`verified=true`）；该状态会在接入中心向商家如实显示为平台级已可用。PingPong SFTP、9610 自动申报等外部依赖项在接入中心明确标注外部条件与兜底路径，不伪装完成。
